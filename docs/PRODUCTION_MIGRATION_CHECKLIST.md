@@ -28,7 +28,7 @@ Payment Gateway        Midtrans/Xendit/Stripe
 - [x] Portal admin tidak tampil di menu user.
 - [ ] Pastikan `.env` dan secret production tidak pernah di-commit.
 - [ ] Buat branch/tag backup sebelum migrasi besar.
-- [ ] Tetapkan domain production dan subdomain API/realtime.
+- [~] Domain production `cahayatahfidz.brightacademy.sch.id` sudah aktif di Cloudflare dan frontend merespons HTTP 200; subdomain API/realtime belum dipisahkan.
 
 ## Step 1 — Neon dan database inti
 
@@ -141,7 +141,7 @@ Payment Gateway        Midtrans/Xendit/Stripe
 - [~] Cloudflare Worker `cahayatahfidz` sudah terhubung ke GitHub branch `main` dan deployment terakhir berstatus Ready; traffic masih 0% dan custom domain masih belum diarahkan ke Worker.
 - [ ] Tambahkan `wrangler` configuration dan Worker entry point; `server.ts` Express belum dapat dijalankan langsung di Workers runtime.
 - [ ] Pindahkan route backend dari `server.ts` ke Worker/Pages Functions; Cloudflare Pages/Workers tidak otomatis menjalankan Express API.
-- [ ] Hubungkan `cahayatahfidz.brightacademy.sch.id` ke deployment frontend yang benar; saat checklist ini diperbarui, hostname tersebut masih mengarah ke Vercel dan mengembalikan `404 DEPLOYMENT_NOT_FOUND`.
+- [x] Hubungkan `cahayatahfidz.brightacademy.sch.id` ke deployment Cloudflare Worker; frontend merespons HTTP 200.
 - [ ] Pastikan backend memiliki URL publik HTTPS, misalnya `https://api.cahayatahfidz.brightacademy.sch.id`.
 - [ ] Setelah backend aktif, gunakan `https://api.cahayatahfidz.brightacademy.sch.id/api/webhooks/midtrans` sebagai Midtrans Payment Notification URL.
 - [ ] Deploy database production.
@@ -151,7 +151,7 @@ Payment Gateway        Midtrans/Xendit/Stripe
 - [ ] Uji end-to-end Guest → Free → Pro.
 - [ ] Set production secrets.
 - [ ] Sambungkan custom domain.
-- [ ] Jalankan smoke test production.
+- [~] Smoke test frontend production berhasil; `/api/health` masih jatuh ke HTML SPA karena route backend Worker belum tersedia.
 - [ ] Aktifkan payment webhook production.
 - [ ] Tandai checklist ini selesai setelah monitoring stabil.
 
