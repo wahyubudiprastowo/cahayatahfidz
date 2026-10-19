@@ -28,7 +28,7 @@ Payment Gateway        Midtrans/Xendit/Stripe
 - [x] Portal admin tidak tampil di menu user.
 - [ ] Pastikan `.env` dan secret production tidak pernah di-commit.
 - [ ] Buat branch/tag backup sebelum migrasi besar.
-- [~] Domain production `cahayatahfidz.brightacademy.sch.id` sudah aktif di Cloudflare dan frontend merespons HTTP 200; subdomain API/realtime belum dipisahkan.
+- [~] Domain production `cahayatahfidz.brightacademy.sch.id` aktif di Cloudflare dan frontend merespons HTTP 200; API Worker sudah berada di domain yang sama, tetapi secret Neon/Clerk/Midtrans belum lengkap.
 
 ## Step 1 — Neon dan database inti
 
@@ -138,7 +138,7 @@ Payment Gateway        Midtrans/Xendit/Stripe
 
 - [x] Runbook deployment detail tersedia di [`LIVE_DEPLOYMENT_RUNBOOK.md`](./LIVE_DEPLOYMENT_RUNBOOK.md).
 - [x] Panduan Cloudflare frontend/backend dan GitHub auto-deploy tersedia di [`CLOUDFLARE_GITHUB_CICD.md`](./CLOUDFLARE_GITHUB_CICD.md).
-- [~] Cloudflare Worker `cahayatahfidz` sudah terhubung ke GitHub branch `main` dan deployment terakhir berstatus Ready; traffic masih 0% dan custom domain masih belum diarahkan ke Worker.
+- [x] Cloudflare Worker `cahayatahfidz` terhubung ke GitHub branch `main`; deployment berhasil dan custom domain melayani frontend serta route API Worker.
 - [x] Tambahkan `wrangler.jsonc` dan Worker entry point `worker.ts`; static assets dan core API Worker sudah dapat dibundle dengan `wrangler deploy --dry-run`.
 - [~] Route core (`health`, Clerk sync/me/entitlements, children, progress, affiliate click, Clerk webhook, Midtrans checkout/webhook, admin check) sudah dipindahkan ke Worker; tafsir/TTS/AI correction, admin audit, dan duel realtime masih perlu dipindahkan.
 - [x] Hubungkan `cahayatahfidz.brightacademy.sch.id` ke deployment Cloudflare Worker; frontend merespons HTTP 200.
@@ -151,8 +151,8 @@ Payment Gateway        Midtrans/Xendit/Stripe
 - [ ] Uji end-to-end Guest → Free → Pro.
 - [ ] Set production secrets.
 - [ ] Sambungkan custom domain.
-- [~] Smoke test frontend production berhasil; `/api/health` masih jatuh ke HTML SPA karena route backend Worker belum tersedia.
-- [ ] Aktifkan payment webhook production.
+- [~] Smoke test frontend production dan asset berhasil; `/api/health` sudah masuk ke Worker tetapi masih `503 database:not_configured` karena secret Cloudflare belum diisi.
+- [ ] Aktifkan payment webhook production setelah `MIDTRANS_SERVER_KEY` dan signing secret tersedia.
 - [ ] Tandai checklist ini selesai setelah monitoring stabil.
 
 ## Urutan eksekusi praktis

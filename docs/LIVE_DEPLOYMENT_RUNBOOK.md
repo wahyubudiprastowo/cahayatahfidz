@@ -4,11 +4,11 @@ Panduan khusus frontend/backend Cloudflare dan auto-deploy GitHub tersedia di [`
 
 ## Kondisi saat ini
 
-- Frontend masih berupa source Vite lokal.
-- Project Cloudflare Worker `cahayatahfidz` sudah terhubung ke GitHub dan deployment terakhir berstatus Ready, tetapi traffic production masih 0%.
-- `server.ts` masih merupakan Express API lokal; Worker entry point/API production belum selesai.
-- `cahayatahfidz.brightacademy.sch.id` saat ini mengarah ke Vercel dan mengembalikan `404 DEPLOYMENT_NOT_FOUND`.
-- Karena backend belum publik, URL Midtrans belum boleh didaftarkan sebagai notification URL.
+- Frontend production sudah aktif di Cloudflare pada `cahayatahfidz.brightacademy.sch.id`.
+- Cloudflare Worker `cahayatahfidz` sudah terhubung ke GitHub branch `main` dan route `/api/*` sudah aktif.
+- Smoke test `/api/health` sudah mencapai Worker, tetapi saat ini mengembalikan `503 database:not_configured`; secret production belum dimasukkan ke Cloudflare.
+- `server.ts` tetap dipakai untuk development/local; Worker menjadi entry point production.
+- URL Midtrans baru boleh didaftarkan setelah secret Midtrans dipasang dan endpoint webhook diuji.
 
 ## Urutan wajib
 
