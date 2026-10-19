@@ -17,6 +17,7 @@ import { ChildProfile, NavigationTab, UserAccount } from '../../types';
 import { StorageService } from '../../services/storageService';
 import { ChildMenuModal } from './ChildMenuModal';
 import { ParentMenuModal } from './ParentMenuModal';
+import { ClerkAuthControls } from '../auth/ClerkAuthControls';
 
 interface HeaderProps {
   title?: string;
@@ -40,7 +41,6 @@ interface HeaderProps {
   onOpenChildSwitcher?: () => void;
   onAccountUpdated?: (account: UserAccount) => void;
   onOpenCalendar?: () => void;
-  onOpenAdminPortal?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -64,7 +64,6 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenChildSwitcher,
   onAccountUpdated,
   onOpenCalendar,
-  onOpenAdminPortal,
 }) => {
   const [showChildMenu, setShowChildMenu] = useState<boolean>(false);
   const [showParentMenu, setShowParentMenu] = useState<boolean>(false);
@@ -163,6 +162,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Zone 3: Right Unified Stats & Clearly Separated Child vs Parent Triggers */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {import.meta.env.VITE_CLERK_PUBLISHABLE_KEY && <ClerkAuthControls />}
           {rightAction ? (
             rightAction
           ) : activeChild ? (
@@ -316,7 +316,6 @@ export const Header: React.FC<HeaderProps> = ({
             if (onAccountUpdated) onAccountUpdated(updatedAcc);
           }}
           onOpenCalendar={onOpenCalendar}
-          onOpenAdminPortal={onOpenAdminPortal}
         />
       )}
     </>

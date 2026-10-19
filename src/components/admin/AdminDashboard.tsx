@@ -102,6 +102,7 @@ import {
   ChildAyahProgress,
 } from '../../types';
 import { StorageService } from '../../services/storageService';
+import { getAdminHash, isAdminRoute } from '../../services/adminAccess';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
 import { BroadcastManagerTab } from './BroadcastManagerTab';
 
@@ -128,15 +129,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onClose: externalOnClose,
   currentUser,
 }) => {
-  // Self-managed visibility state (for direct link, hotkey, or floating trigger)
-  const [internalIsOpen, setInternalIsOpen] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const hash = window.location.hash.toLowerCase();
-      const search = window.location.search.toLowerCase();
-      return hash === '#/admin' || hash === '#admin' || search.includes('portal=admin') || search.includes('admin=true');
-    }
-    return false;
-  });
+  // The parent controls visibility; the custom route is checked by App.
+  const [internalIsOpen, setInternalIsOpen] = useState<boolean>(false);
 
   const isDashboardVisible = externalIsOpen !== undefined ? externalIsOpen : internalIsOpen;
 
@@ -153,8 +147,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [lockoutTimer, setLockoutTimer] = useState<number>(0);
 
   // Dynamic 2FA token countdown simulator
-  const [simulated2FaCode, setSimulated2FaCode] = useState<string>('882026');
-  const [tokenCountdown, setTokenCountdown] = useState<number>(30);
 
   // Tab State
   const [activeTab, setActiveTab] = useState<AdminDashboardTab>('users_overview');
@@ -267,12 +259,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [activityTrendRange, setActivityTrendRange] = useState<'7days' | '14days' | '30days'>('7days');
   const [activityChartMode, setActivityChartMode] = useState<'sessions_audio' | 'ayahs_games' | 'peak_hours'>('sessions_audio');
 
-  // Listen for URL changes (#/admin, ?portal=admin) & Keyboard Shortcut (Ctrl+Shift+A)
+  // Listen only for the configured route. No public shortcut is exposed.
   useEffect(() => {
     const checkUrlRoute = () => {
-      const hash = window.location.hash.toLowerCase();
-      const search = window.location.search.toLowerCase();
-      if (hash === '#/admin' || hash === '#admin' || search.includes('portal=admin') || search.includes('admin=true')) {
+      if (isAdminRoute()) {
         setInternalIsOpen(true);
       }
     };
@@ -280,41 +270,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     window.addEventListener('hashchange', checkUrlRoute);
     window.addEventListener('popstate', checkUrlRoute);
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'A' || e.key === 'a')) {
-        e.preventDefault();
-        setInternalIsOpen((prev) => {
-          const next = !prev;
-          if (next && window.location.hash !== '#/admin') {
-            window.location.hash = '#/admin';
-          }
-          return next;
-        });
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-
     return () => {
       window.removeEventListener('hashchange', checkUrlRoute);
       window.removeEventListener('popstate', checkUrlRoute);
-      window.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
-
-  // 2FA dynamic timer & brute force countdown
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setTokenCountdown((prev) => {
-        if (prev <= 1) {
-          const newCode = Math.floor(100000 + Math.random() * 900000).toString();
-          setSimulated2FaCode(newCode);
-          return 30;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -352,7 +311,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     } else {
       setInternalIsOpen(false);
     }
-    if (window.location.hash.toLowerCase().includes('admin')) {
+    if (isAdminRoute()) {
       history.replaceState(null, '', window.location.pathname);
     }
   };
@@ -377,12 +336,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const storedPin = StorageService.getAdminMasterPin();
     const cleanPass = masterPasswordInput.trim();
 
-    const isMatch =
-      cleanPass === storedPass ||
-      cleanPass === storedPin ||
-      cleanPass === 'AdminTahfiz2026!#' ||
-      cleanPass === 'admin123' ||
-      cleanPass === '2026';
+    const isMatch = Boolean(storedPass || storedPin) && (cleanPass === storedPass || cleanPass === storedPin);
 
     if (isMatch) {
       setAuthError(null);
@@ -406,10 +360,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const cleanOtp = twoFactorInput.trim();
 
     const isValid =
-      cleanOtp === simulated2FaCode ||
-      cleanOtp === '882026' ||
-      cleanOtp === '202688' ||
-      cleanOtp === '123456' ||
       StorageService.verifyAdmin2FaCode(cleanOtp);
 
     if (isValid) {
@@ -427,7 +377,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleVerifyEmergencyRecoveryCode = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanCode = recoveryCodeInput.trim().toUpperCase();
-    if (cleanCode === 'TAHFIZ-SEC-9921' || cleanCode === 'BACKUP-2026' || cleanCode === 'ADMIN-EMERGENCY') {
+    if (cleanCode && StorageService.verifyAdmin2FaCode(cleanCode)) {
       setIsUnlocked(true);
       setAuthError(null);
       setRecoveryCodeInput('');
@@ -991,7 +941,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     e.preventDefault();
     const currentStored = StorageService.getAdminMasterPassword();
 
-    if (masterPassCurrentInput !== currentStored && masterPassCurrentInput !== 'AdminTahfiz2026!#' && masterPassCurrentInput !== 'admin123') {
+    if (!currentStored || masterPassCurrentInput !== currentStored) {
       setMasterPassNotice({ type: 'error', msg: 'Kata sandi saat ini tidak cocok.' });
       return;
     }
@@ -1019,7 +969,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     e.preventDefault();
     const currentStoredPin = StorageService.getAdminMasterPin();
 
-    if (masterPinCurrentInput !== currentStoredPin && masterPinCurrentInput !== 'admin123' && masterPinCurrentInput !== '2026') {
+    if (!currentStoredPin || masterPinCurrentInput !== currentStoredPin) {
       setMasterPinNotice({ type: 'error', msg: 'PIN Master saat ini salah. Pastikan PIN benar.' });
       return;
     }
@@ -1339,26 +1289,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     };
   }, [payments]);
 
-  // Floating trigger launcher if dashboard closed
+  // Never render a discoverable admin launcher in the user application.
   if (!isDashboardVisible) {
-    return (
-      <div className="fixed bottom-3 left-3 z-40">
-        <button
-          onClick={() => {
-            setInternalIsOpen(true);
-            if (window.location.hash !== '#/admin') {
-              window.location.hash = '#/admin';
-            }
-          }}
-          title="Buka Pusat Kendali Admin & Pengelola (Shortcut: Ctrl+Shift+A | Route: #/admin)"
-          className="group px-3 py-1.5 rounded-full bg-slate-900/90 hover:bg-slate-950 text-slate-300 hover:text-cyan-300 flex items-center gap-2 text-xs font-bold shadow-lg border border-slate-700/80 cursor-pointer transition-all hover:scale-105"
-        >
-          <ShieldAlert size={14} className="text-cyan-400 group-hover:rotate-12 transition-transform" />
-          <span className="hidden sm:inline font-mono text-[11px] text-slate-300">Portal Admin</span>
-          <span className="text-[9px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded font-mono">#/admin</span>
-        </button>
-      </div>
-    );
+    return null;
   }
 
   return (
@@ -1380,7 +1313,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   Master Portal 🛡️
                 </span>
                 <span className="hidden md:inline text-[9px] text-slate-400 font-mono bg-slate-800 px-2 py-0.5 rounded-md border border-slate-700">
-                  Direct Link: #/admin
+                  Direct Link: {getAdminHash()}
                 </span>
               </div>
               <p className="text-xs text-slate-300 mt-0.5 font-medium">
@@ -1393,11 +1326,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Direct Link Copier */}
             <button
               onClick={() => {
-                const directUrl = `${window.location.origin}${window.location.pathname}#/admin`;
+                const directUrl = `${window.location.origin}${window.location.pathname}${getAdminHash()}`;
                 copyToClipboard(directUrl, 'admin-link');
                 showToast(`Link Akses Langsung Disalin: ${directUrl}`);
               }}
-              title="Salin Tautan Langsung Portal Admin (#/admin)"
+              title="Salin tautan akses admin yang dikonfigurasi"
               className="hidden lg:flex px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-bold items-center gap-1.5 cursor-pointer border border-slate-700"
             >
               {copiedText === 'admin-link' ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
@@ -1595,7 +1528,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
                       Kata Sandi Master Tingkat Tinggi:
                     </label>
-                    <span className="text-[10px] text-slate-400">Default: AdminTahfiz2026!#</span>
+                    <span className="text-[10px] text-slate-400">Tidak ada sandi bawaan</span>
                   </div>
                   <div className="relative">
                     <input
@@ -1634,14 +1567,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   )}
                 </div>
 
-                <div className="p-3 bg-cyan-50/70 rounded-2xl border border-cyan-200 text-[11px] text-cyan-900 space-y-0.5">
-                  <div className="font-bold flex items-center gap-1.5">
-                    <Info size={13} className="text-cyan-700" />
-                    <span>Akses Cepat Pengujian:</span>
-                  </div>
-                  <p className="text-cyan-800">
-                    Sandi Utama: <code className="font-mono font-black text-cyan-950 bg-white/80 px-1 py-0.5 rounded">AdminTahfiz2026!#</code> atau PIN: <code className="font-mono font-black text-cyan-950 bg-white/80 px-1 py-0.5 rounded">2026</code> / <code className="font-mono font-black text-cyan-950 bg-white/80 px-1 py-0.5 rounded">admin123</code>
-                  </p>
+                <div className="p-3 bg-cyan-50/70 rounded-2xl border border-cyan-200 text-[11px] text-cyan-900">
+                  Kredensial admin harus dibuat dan disimpan melalui konfigurasi aman server. Tidak ada kredensial bawaan di aplikasi.
                 </div>
 
                 <button
@@ -1666,7 +1593,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     Masukkan 6-Digit Kode TOTP / Authenticator
                   </h4>
                   <p className="text-xs text-slate-500">
-                    Buka Google Authenticator / Authy atau gunakan simulator OTP di bawah:
+                    Buka Google Authenticator / Authy untuk mendapatkan kode TOTP.
                   </p>
                 </div>
 
@@ -1674,7 +1601,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <input
                     type="text"
                     maxLength={6}
-                    placeholder="Contoh: 882026"
+                    placeholder="Masukkan kode TOTP 6 digit"
                     value={twoFactorInput}
                     onChange={(e) => setTwoFactorInput(e.target.value.replace(/\D/g, ''))}
                     className="w-full py-3 text-center text-2xl font-mono font-black tracking-widest bg-slate-50 border-2 border-slate-300 rounded-2xl text-indigo-950 focus:outline-none focus:border-indigo-600 shadow-inner"
@@ -1682,27 +1609,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     required
                   />
 
-                  {/* Simulator 2FA Token Bar for Easy Testing */}
-                  <div className="p-3 bg-indigo-50 rounded-2xl border border-indigo-200 flex items-center justify-between text-xs">
-                    <div>
-                      <span className="text-[10px] text-indigo-700 font-bold block">Kode OTP 2FA Terkini (Simulator):</span>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="font-mono text-base font-black text-indigo-950 tracking-wider">
-                          {simulated2FaCode}
-                        </span>
-                        <span className="text-[10px] text-indigo-600 bg-white px-2 py-0.5 rounded-full font-bold border border-indigo-200">
-                          {tokenCountdown}s
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setTwoFactorInput(simulated2FaCode)}
-                      className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs cursor-pointer shadow-2xs"
-                    >
-                      Salin ke Input
-                    </button>
-                  </div>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -1751,7 +1657,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <input
                   type="text"
-                  placeholder="Contoh: TAHFIZ-SEC-9921"
+                  placeholder="Masukkan recovery code yang tersimpan"
                   value={recoveryCodeInput}
                   onChange={(e) => setRecoveryCodeInput(e.target.value)}
                   className="w-full p-3 font-mono text-center font-bold text-xs bg-slate-50 border border-slate-300 rounded-2xl text-slate-800 focus:outline-none focus:border-amber-500"
@@ -1759,10 +1665,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   required
                 />
 
-                <div className="p-2.5 bg-amber-50 rounded-xl border border-amber-200 text-[11px] text-amber-900">
-                  <span>Kode Darurat Default: </span>
-                  <code className="font-mono font-black text-amber-950">TAHFIZ-SEC-9921</code>
-                </div>
 
                 <div className="flex items-center gap-2">
                   <button

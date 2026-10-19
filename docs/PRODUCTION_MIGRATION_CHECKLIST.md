@@ -1,0 +1,182 @@
+# Cahaya Tahfiz — Checklist Migrasi sampai Live
+
+Dokumen ini adalah checklist kerja untuk memindahkan aplikasi dari prototype `localStorage` + Express lokal menjadi aplikasi production dengan Cloudflare Pages, Pages Functions/Workers, Neon, Clerk, Resend, R2, dan Durable Objects.
+
+## Status legenda
+
+- [ ] Belum dikerjakan
+- [x] Selesai dan diverifikasi
+- [~] Sebagian / masih prototype
+
+## Target arsitektur
+
+```text
+Cloudflare Pages       React/Vite frontend
+Pages Functions        HTTP API, auth guard, webhook
+Neon                   PostgreSQL sebagai sumber kebenaran
+Clerk                  Login dan session
+Resend                 Email transaksi dan follow-up
+R2                     Rekaman suara dan bukti pembayaran
+Worker + Durable Object WebSocket duel realtime
+Payment Gateway        Midtrans/Xendit/Stripe
+```
+
+## Step 0 — Baseline dan keamanan repository
+
+- [x] `.env` dipisahkan dari `.env.example`.
+- [x] Kredensial admin default dihapus dari UI dan kode.
+- [x] Portal admin tidak tampil di menu user.
+- [ ] Pastikan `.env` dan secret production tidak pernah di-commit.
+- [ ] Buat branch/tag backup sebelum migrasi besar.
+- [ ] Tetapkan domain production dan subdomain API/realtime.
+
+## Step 1 — Neon dan database inti
+
+- [x] Draft schema awal tersedia di [`db/001_initial_schema.sql`](../db/001_initial_schema.sql).
+- [x] Panduan menjalankan migration tersedia di [`db/README.md`](../db/README.md).
+- [ ] Buat project Neon production.
+- [x] Runner migration tersedia melalui `npm run db:migrate` dan schema berhasil diterapkan ke branch Neon `production`.
+- [x] `DATABASE_URL` dan `DATABASE_URL_UNPOOLED` tersedia di `.env` lokal dan tidak masuk Git.
+- [ ] Tambahkan seed plan/feature tanpa seed user admin.
+- [~] Query koneksi dan tabel inti sudah diverifikasi; insert data bisnis nyata menunggu Clerk/payment flow.
+
+## Step 2 — Clerk authentication
+
+- [x] Clerk application development tertaut ke project.
+- [ ] Aktifkan Google dan email verification.
+- [x] Tambahkan Clerk Provider pada React.
+- [~] Tombol sign-in/sign-up dan UserButton Clerk sudah tersedia; `AuthModal` custom masih dipertahankan sebagai fallback.
+- [~] Route webhook Clerk `/api/webhooks/clerk` sudah dibuat dan memproses `user.created`, `user.updated`, serta `user.deleted`; perlu memasukkan signing secret dan mendaftarkan endpoint di Dashboard.
+- [x] Endpoint `/api/me/sync` menyinkronkan `clerk_user_id` ke tabel `users`.
+- [x] API user/progress memverifikasi Clerk Bearer token jika `CLERK_SECRET_KEY` tersedia.
+
+## Step 3 — API Worker / Pages Functions
+
+- [~] Route `/api/health`, `/api/me`, `/api/me/sync`, `/api/me/entitlements`, dan endpoint progres sudah tersedia; verifikasi Clerk production belum selesai.
+- [ ] Pindahkan API tafsir dan TTS.
+- [ ] Pindahkan AI correction dengan API key server-side.
+- [~] Endpoint Neon untuk progress dan CRUD profil anak sudah tersedia; migrasi otomatis data lama dari `localStorage` masih perlu dijalankan per akun.
+- [ ] Hapus operasi production yang menulis data bisnis ke `localStorage`.
+- [ ] Tambahkan validasi input, rate limit, CORS, dan error response standar.
+
+## Step 4 — Guest, Free, dan Pro entitlement
+
+- [ ] Guest hanya memiliki preview dan data sementara.
+- [ ] Free Login menyimpan progres ke Neon.
+- [ ] Pro ditentukan oleh subscription aktif di server.
+- [ ] Frontend hanya menampilkan hasil entitlement dari API.
+- [ ] Semua endpoint sensitif memeriksa feature access di server.
+- [ ] Uji akses langsung ke URL/endpoint terkunci.
+
+## Step 5 — Affiliate dan lead follow-up
+
+- [~] Aplikasi menangkap `/reff/:code`, `/aff/:code`, dan `?ref=:code`, lalu mengirim klik ke `/api/affiliate/click`; cookie/session server 30 hari belum diterapkan.
+- [ ] Simpan attribution dalam cookie/session 30 hari.
+- [~] `/api/me/sync` membuat lead `registered_free` saat referral tersedia; validasi alur user nyata belum selesai.
+- [ ] Simpan status `clicked`, `registered_free`, `checkout_started`, `pro_active`, `expired`.
+- [ ] Kirim email follow-up melalui Resend dengan consent yang sesuai.
+- [ ] Hitung komisi hanya dari pembayaran tervalidasi webhook.
+- [ ] Sediakan dashboard affiliate dan admin berbasis data Neon.
+
+## Step 6 — Payment gateway
+
+- [x] Midtrans dipilih untuk QRIS, e-wallet, Virtual Account, dan kartu Indonesia.
+- [~] Endpoint `/api/payments/midtrans/create` membuat checkout dari server; key Midtrans belum tersedia di `.env`.
+- [x] Invoice `pending` disimpan di Neon sebelum request ke Midtrans.
+- [x] Endpoint `/api/webhooks/midtrans` memverifikasi signature SHA-512.
+- [~] Subscription diaktifkan hanya setelah status pembayaran valid; belum diuji dengan transaksi sandbox nyata.
+- [ ] Tangani expiry, refund, chargeback, renewal, dan cancellation.
+
+## Step 7 — Resend email
+
+- [ ] Verifikasi domain pengirim.
+- [ ] Template welcome, verification, payment pending, payment success, dan follow-up.
+- [ ] Simpan event pengiriman dan kegagalan email.
+- [ ] Terapkan unsubscribe/consent untuk email marketing.
+
+## Step 8 — R2 file storage
+
+- [ ] Buat bucket private production.
+- [ ] Upload melalui presigned URL dari Worker.
+- [ ] Simpan object key dan metadata di Neon.
+- [ ] Batasi ukuran, MIME type, dan akses berdasarkan user/role.
+- [ ] Gunakan lifecycle cleanup untuk file sementara.
+
+## Step 9 — Durable Objects realtime duel
+
+- [ ] Buat Worker `realtime` dan class `DuelRoom`.
+- [ ] Satu Durable Object untuk satu `matchId`.
+- [ ] Validasi Clerk token sebelum WebSocket upgrade.
+- [ ] Implementasikan `join`, `ready`, `answer`, `state_sync`, `leave`.
+- [ ] Gunakan WebSocket Hibernation API.
+- [ ] Server menjadi sumber kebenaran skor dan timer.
+- [ ] Tambahkan reconnect, timeout, dan abuse protection.
+- [ ] Uji dua browser dan kondisi disconnect.
+
+## Step 10 — Admin production
+
+- [~] Endpoint `/api/admin/me` dan `/api/admin/audit` sudah memeriksa role `admin`/`super_admin` dari Neon; UI admin masih membaca sebagian data dari `localStorage`.
+- [ ] Admin route hanya sebagai discoverability, bukan security boundary.
+- [~] Operasi audit baru melewati API/RBAC; operasi admin lain belum seluruhnya dipindahkan.
+- [x] Audit log server-side tersedia di Neon melalui `/api/admin/audit`.
+- [ ] Admin MFA memakai Clerk Pro atau TOTP backend.
+- [ ] Tambahkan rate limit dan session timeout.
+
+## Step 11 — Testing dan observability
+
+- [ ] Unit test entitlement.
+- [ ] Integration test Clerk webhook.
+- [ ] Integration test payment webhook idempotency.
+- [ ] Test affiliate attribution lintas browser.
+- [ ] Test R2 access control.
+- [ ] Test Durable Object duel.
+- [x] `npm run lint`, `npm run build`, dan smoke test API dasar berhasil; build masih memberi warning ukuran bundle.
+- [ ] Error logging dan alert production.
+- [ ] Backup dan restore Neon diuji.
+
+## Step 12 — Deploy live
+
+- [x] Runbook deployment detail tersedia di [`LIVE_DEPLOYMENT_RUNBOOK.md`](./LIVE_DEPLOYMENT_RUNBOOK.md).
+- [x] Panduan Cloudflare frontend/backend dan GitHub auto-deploy tersedia di [`CLOUDFLARE_GITHUB_CICD.md`](./CLOUDFLARE_GITHUB_CICD.md).
+- [ ] Pilih host backend API yang menjalankan `server.ts`; Cloudflare Pages hanya menyajikan hasil build Vite (`dist`) dan tidak otomatis menjalankan Express API.
+- [ ] Hubungkan `cahayatahfidz.brightacademy.sch.id` ke deployment frontend yang benar; saat checklist ini diperbarui, hostname tersebut masih mengarah ke Vercel dan mengembalikan `404 DEPLOYMENT_NOT_FOUND`.
+- [ ] Pastikan backend memiliki URL publik HTTPS, misalnya `https://api.cahayatahfidz.brightacademy.sch.id`.
+- [ ] Setelah backend aktif, gunakan `https://api.cahayatahfidz.brightacademy.sch.id/api/webhooks/midtrans` sebagai Midtrans Payment Notification URL.
+- [ ] Deploy database production.
+- [ ] Deploy API Worker/Pages Functions preview.
+- [ ] Deploy realtime Worker dan Durable Objects preview.
+- [ ] Deploy Cloudflare Pages preview.
+- [ ] Uji end-to-end Guest → Free → Pro.
+- [ ] Set production secrets.
+- [ ] Sambungkan custom domain.
+- [ ] Jalankan smoke test production.
+- [ ] Aktifkan payment webhook production.
+- [ ] Tandai checklist ini selesai setelah monitoring stabil.
+
+## Urutan eksekusi praktis
+
+Kerjakan checklist dari atas ke bawah. Setelah setiap step selesai, ubah hanya kotak yang benar-benar sudah diuji dari `[ ]` menjadi `[x]`; gunakan `[~]` jika baru sebagian.
+
+1. Selesaikan Step 0 dan buat backup branch.
+2. Selesaikan Step 1: buat Neon development, jalankan migration, dan uji query dasar.
+3. Selesaikan Step 2: pasang Clerk dan sinkronkan user ke Neon.
+4. Selesaikan Step 3–4: pindahkan data/proteksi fitur dari `localStorage` ke API server.
+5. Selesaikan Step 5–7: affiliate, payment webhook, dan email follow-up.
+6. Selesaikan Step 8–9: R2 dan duel realtime Durable Object.
+7. Selesaikan Step 10–11: RBAC admin, audit, test, logging, dan backup.
+8. Jalankan Step 12: preview deployment, smoke test, secrets production, domain, lalu go-live.
+
+## Definition of Done
+
+Aplikasi dianggap live bila user dapat:
+
+1. membuka aplikasi sebagai Guest;
+2. mendaftar melalui Clerk menjadi Free Login;
+3. menyimpan progres di Neon;
+4. membuka link affiliate dan tercatat sebagai lead;
+5. membayar melalui gateway nyata;
+6. berubah menjadi Pro hanya setelah webhook valid;
+7. menerima email melalui Resend;
+8. mengunggah rekaman/bukti ke R2;
+9. bermain duel realtime melalui Durable Object;
+10. dan seluruh operasi admin tercatat di server.

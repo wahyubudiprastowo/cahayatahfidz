@@ -441,7 +441,7 @@ export const AdminMasterModal: React.FC<AdminMasterModalProps> = ({
     e.preventDefault();
     const currentStoredPin = StorageService.getAdminMasterPin();
 
-    if (currentMasterPinInput !== currentStoredPin && currentMasterPinInput !== 'admin123') {
+    if (!currentStoredPin || currentMasterPinInput !== currentStoredPin) {
       setMasterPinNotice({ type: 'error', msg: 'PIN Master saat ini salah. Pastikan PIN benar.' });
       return;
     }

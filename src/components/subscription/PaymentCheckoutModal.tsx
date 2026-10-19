@@ -26,6 +26,7 @@ import {
 import confetti from 'canvas-confetti';
 import { UserAccount, PaymentTransaction } from '../../types';
 import { StorageService } from '../../services/storageService';
+import { useAuth } from '@clerk/react';
 
 export interface PlanPricingItem {
   id: string;
@@ -105,6 +106,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
   userAccount,
   onSuccess,
 }) => {
+  const { getToken, isSignedIn } = useAuth();
   const [currentPlanId, setCurrentPlanId] = useState<string>(selectedPlanId);
   const [currency, setCurrency] = useState<'USD' | 'IDR'>('IDR');
   
@@ -208,9 +210,9 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
     setTimeout(() => setCopiedVa(false), 2000);
   };
 
-  const executePaymentSuccess = () => {
+  const executePaymentSuccessLegacy = () => {
     setIsProcessing(true);
-    setProcessingStep('Menghubungi Payment Gateway Midtrans & Xendit...');
+    setProcessingStep('Menghubungi Payment Gateway Midtrans...');
 
     setTimeout(() => {
       setProcessingStep('Mengamankan otorisasi & verifikasi instan...');
@@ -298,6 +300,39 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
     }, 2000);
   };
 
+  const executePaymentSuccess = async () => {
+    if (!isSignedIn) {
+      setReferralFeedback('Silakan masuk dengan Clerk sebelum melakukan pembayaran PRO.');
+      return;
+    }
+
+    setIsProcessing(true);
+    setProcessingStep('Membuat invoice aman di server...');
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Sesi login tidak tersedia. Silakan masuk ulang.');
+      const response = await fetch('/api/payments/midtrans/create', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          planId: plan.id,
+          referralCode: referralCode.trim() || userAccount.referredByCode || undefined,
+          paymentMethod,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Gagal membuat checkout Midtrans.');
+      setIsProcessing(false);
+      setProcessingStep('');
+      setReferralFeedback(`Invoice ${payload.orderId} siap. Halaman pembayaran Midtrans dibuka di tab baru.`);
+      if (payload.redirectUrl) window.open(payload.redirectUrl, '_blank', 'noopener,noreferrer');
+    } catch (error: any) {
+      setIsProcessing(false);
+      setProcessingStep('');
+      setReferralFeedback(error.message || 'Gagal menghubungkan ke Midtrans.');
+    }
+  };
+
   const handleOpenWhatsAppConfirmation = () => {
     if (!completedTx) return;
     const priceText = currency === 'IDR' ? `Rp ${completedTx.amountIdr.toLocaleString('id-ID')}` : `$${completedTx.amountUsd}`;
@@ -328,11 +363,11 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                   Cahaya Tahfiz Payment Gateway
                 </h2>
                 <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.2 rounded-full">
-                  Midtrans & Xendit Verified
+                  Midtrans Snap
                 </span>
               </div>
               <p className="text-[11px] text-cyan-200">
-                Integrasi Pembayaran Otomatis: QRIS, VA Bank, E-Wallet & Kartu Kredit
+                Pembayaran otomatis melalui QRIS, VA Bank, E-Wallet & Kartu Kredit
               </p>
             </div>
           </div>

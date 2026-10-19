@@ -37,10 +37,10 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
   initialAyahNumber,
 }) => {
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(
-    initialSurahNumber || null
+    initialSurahNumber ?? null
   );
   const [selectedAyahNumber, setSelectedAyahNumber] = useState<number>(
-    initialAyahNumber || 1
+    initialAyahNumber ?? 1
   );
   const [currentSurahTafsir, setCurrentSurahTafsir] = useState<TafsirSurahEntry | null>(null);
   const [isLoadingTafsir, setIsLoadingTafsir] = useState<boolean>(false);
@@ -67,12 +67,11 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
     };
   }, []);
 
-  // Update selection if parent props change
+  // The parent target is authoritative. This is important when this module is
+  // opened from another Quran module without unmounting the previous view.
   useEffect(() => {
-    if (initialSurahNumber) {
-      setSelectedSurahNumber(initialSurahNumber);
-      setSelectedAyahNumber(initialAyahNumber || 1);
-    }
+    setSelectedSurahNumber(initialSurahNumber ?? null);
+    setSelectedAyahNumber(initialAyahNumber ?? 1);
   }, [initialSurahNumber, initialAyahNumber]);
 
   // Load tafsir entry whenever selectedSurahNumber changes
@@ -86,6 +85,9 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
     }
 
     let isMounted = true;
+    // Prevent the previous surah's ayah content from being displayed while
+    // the newly selected surah is loading.
+    setCurrentSurahTafsir(null);
     setIsLoadingTafsir(true);
 
     TafsirService.getSurahTafsir(selectedSurahNumber)

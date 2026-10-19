@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -6,6 +7,10 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
 import { DUEL_QUESTIONS_CATALOG } from './src/data/duelQuestionsData.js';
+import { assertDatabaseConnection, neonConfigured, query } from './src/server/neonDb.js';
+import { verifyToken } from '@clerk/backend';
+import { verifyWebhook } from '@clerk/backend/webhooks';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,8 +20,487 @@ async function startServer() {
   const PORT = process.env.PORT || 3000;
   const server = http.createServer(app);
 
+  // Clerk webhook route must receive the raw body before express.json runs.
+  // The signature is verified before any event data is trusted.
+  app.post('/api/webhooks/clerk', express.raw({ type: 'application/json', limit: '2mb' }), async (req, res) => {
+    try {
+      const rawBody = Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : req.body;
+      const headers = new Headers();
+      for (const [name, value] of Object.entries(req.headers)) {
+        if (typeof value === 'string') headers.set(name, value);
+        else if (Array.isArray(value)) headers.set(name, value.join(', '));
+      }
+
+      const event = await verifyWebhook(
+        new Request(`${req.protocol}://${req.get('host')}${req.originalUrl}`, {
+          method: 'POST',
+          headers,
+          body: rawBody,
+        })
+      );
+      const eventId = req.header('svix-id') || req.header('webhook-id');
+      if (!eventId) return res.status(400).send('Missing webhook id');
+      if (!neonConfigured) return res.status(503).json({ error: 'Neon database belum dikonfigurasi' });
+
+      const accepted = await query<{ event_id: string }>(
+        `insert into clerk_webhook_events (event_id, event_type)
+         values ($1, $2) on conflict (event_id) do nothing returning event_id`,
+        [eventId, event.type]
+      );
+      if (!accepted[0]) return res.status(200).send('Already processed');
+
+      if (event.type === 'user.created' || event.type === 'user.updated') {
+        const email = event.data.email_addresses?.[0]?.email_address || null;
+        const displayName = `${event.data.first_name || ''} ${event.data.last_name || ''}`.trim() || null;
+        await query(
+          `insert into users (clerk_user_id, email, display_name, tier)
+           values ($1, $2, $3, 'free')
+           on conflict (clerk_user_id) do update set
+             email = excluded.email,
+             display_name = excluded.display_name,
+             updated_at = now(), last_seen_at = now()`,
+          [event.data.id, email, displayName]
+        );
+      } else if (event.type === 'user.deleted') {
+        await query(
+          `update users set is_suspended = true, suspended_reason = 'Clerk user deleted', updated_at = now()
+           where clerk_user_id = $1`,
+          [event.data.id]
+        );
+      }
+
+      return res.status(200).send('OK');
+    } catch (error: any) {
+      console.error('[Clerk Webhook Error]', error);
+      return res.status(400).send('Webhook verification or processing failed');
+    }
+  });
+
   // JSON Body Parser for Base64 Audio and Tahfiz Metadata
   app.use(express.json({ limit: '15mb' }));
+
+  type UserRow = {
+    id: string;
+    clerk_user_id: string;
+    email: string | null;
+    display_name: string | null;
+    role: string;
+    tier: 'guest' | 'free' | 'pro';
+    is_suspended: boolean;
+  };
+
+  async function getAuthenticatedClerkUserId(req: express.Request): Promise<string | null> {
+    const authorization = req.header('authorization') || '';
+    const token = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+
+    if (token && process.env.CLERK_SECRET_KEY) {
+      try {
+        const payload = await verifyToken(token, { secretKey: process.env.CLERK_SECRET_KEY });
+        return payload.sub || null;
+      } catch {
+        return null;
+      }
+    }
+
+    if (process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_IDENTITY === 'true') {
+      return req.header('x-dev-user-id')?.trim() || null;
+    }
+
+    return null;
+  }
+
+  async function requireUser(req: express.Request, res: express.Response): Promise<UserRow | null> {
+    if (!neonConfigured) {
+      res.status(503).json({ error: 'Neon database belum dikonfigurasi' });
+      return null;
+    }
+
+    const clerkUserId = await getAuthenticatedClerkUserId(req);
+    if (!clerkUserId) {
+      res.status(401).json({ error: 'Autentikasi Clerk diperlukan' });
+      return null;
+    }
+
+    const rows = await query<UserRow>(
+      `select id, clerk_user_id, email, display_name, role, tier, is_suspended
+       from users where clerk_user_id = $1 limit 1`,
+      [clerkUserId]
+    );
+    if (!rows[0] || rows[0].is_suspended) {
+      res.status(403).json({ error: 'Akun tidak ditemukan atau ditangguhkan' });
+      return null;
+    }
+    return rows[0];
+  }
+
+  async function requireAdmin(req: express.Request, res: express.Response): Promise<UserRow | null> {
+    const user = await requireUser(req, res);
+    if (!user) return null;
+    if (user.role !== 'admin' && user.role !== 'super_admin') {
+      res.status(403).json({ error: 'Akses admin diperlukan' });
+      return null;
+    }
+    return user;
+  }
+
+  app.get('/api/health', async (_req, res) => {
+    let database = 'not_configured';
+    if (neonConfigured) {
+      try {
+        await assertDatabaseConnection();
+        database = 'ok';
+      } catch (error) {
+        console.error('[Database Health Error]', error);
+        database = 'error';
+      }
+    }
+    res.json({ ok: database === 'ok' || database === 'not_configured', database });
+  });
+
+  app.post('/api/affiliate/click', async (req, res) => {
+    try {
+      if (!neonConfigured) return res.status(503).json({ error: 'Neon database belum dikonfigurasi' });
+      const code = String(req.body?.code || '').trim();
+      const visitorId = String(req.body?.visitorId || '').trim().slice(0, 160);
+      const landingPath = String(req.body?.landingPath || '').trim().slice(0, 500);
+      if (!/^[a-z0-9][a-z0-9_-]{2,24}$/i.test(code) || !visitorId) {
+        return res.status(400).json({ error: 'Kode referral atau visitorId tidak valid' });
+      }
+
+      const rows = await query<{ id: string }>(
+        `insert into affiliate_clicks (affiliate_id, visitor_id, landing_path)
+         select id, $2, $3 from affiliate_partners where upper(code) = upper($1)
+         returning id`,
+        [code, visitorId, landingPath || null]
+      );
+      return res.status(201).json({ recorded: rows.length > 0 });
+    } catch (error: any) {
+      console.error('[Affiliate Click Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal mencatat referral' });
+    }
+  });
+
+  const paymentPlans: Record<string, { name: string; months: number; amountIdr: number }> = {
+    '1_month': { name: 'Cahaya Tahfiz Premium 1 Bulan', months: 1, amountIdr: 49000 },
+    '3_months': { name: 'Cahaya Tahfiz Premium 3 Bulan', months: 3, amountIdr: 99000 },
+    '1_year': { name: 'Cahaya Tahfiz Premium 1 Tahun', months: 12, amountIdr: 299000 },
+    lifetime: { name: 'Cahaya Tahfiz Premium Seumur Hidup', months: 999, amountIdr: 1199000 },
+  };
+
+  app.post('/api/payments/midtrans/create', async (req, res) => {
+    try {
+      const user = await requireUser(req, res);
+      if (!user) return;
+      const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim();
+      if (!serverKey) return res.status(503).json({ error: 'Midtrans belum dikonfigurasi di server' });
+
+      const plan = paymentPlans[String(req.body?.planId || '')];
+      if (!plan) return res.status(400).json({ error: 'Paket PRO tidak valid' });
+
+      const requestedReferral = String(req.body?.referralCode || '').trim().slice(0, 32);
+      const affiliate = requestedReferral
+        ? await query<{ code: string }>(
+            `select code from affiliate_partners where upper(code) = upper($1) and enabled = true limit 1`,
+            [requestedReferral]
+          )
+        : [];
+      const discountPercent = affiliate[0] ? 10 : 0;
+      const grossAmount = Math.max(1000, Math.round(plan.amountIdr * (1 - discountPercent / 100)));
+      const orderId = `CT-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const isProduction = process.env.MIDTRANS_IS_PRODUCTION === 'true';
+      const endpoint = isProduction
+        ? 'https://app.midtrans.com/snap/v1/transactions'
+        : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+
+      await query(
+        `insert into payments
+          (user_id, provider, provider_payment_id, invoice_number, plan_key, amount_minor, currency, status, referral_code)
+         values ($1, 'midtrans', $2, $2, $3, $4, 'IDR', 'pending', $5)`,
+        [user.id, orderId, Object.keys(paymentPlans).find((key) => paymentPlans[key] === plan), grossAmount, affiliate[0]?.code || null]
+      );
+
+      const auth = Buffer.from(`${serverKey}:`).toString('base64');
+      const upstream = await fetch(endpoint, {
+        method: 'POST',
+        headers: { accept: 'application/json', 'content-type': 'application/json', authorization: `Basic ${auth}` },
+        body: JSON.stringify({
+          transaction_details: { order_id: orderId, gross_amount: grossAmount },
+          customer_details: { first_name: user.display_name || 'Pelanggan', email: user.email || undefined },
+          item_details: [{ id: plan.name, price: grossAmount, quantity: 1, name: plan.name }],
+          custom_field1: affiliate[0]?.code || '',
+        }),
+      });
+      const payload = await upstream.json();
+      if (!upstream.ok || !payload.token) {
+        await query(`update payments set status = 'failed', raw_event = $2::jsonb, updated_at = now() where invoice_number = $1`, [orderId, JSON.stringify(payload)]);
+        return res.status(502).json({ error: 'Midtrans gagal membuat checkout', detail: payload });
+      }
+
+      await query(`update payments set raw_event = $2::jsonb, updated_at = now() where invoice_number = $1`, [orderId, JSON.stringify(payload)]);
+      return res.status(201).json({ orderId, grossAmount, snapToken: payload.token, redirectUrl: payload.redirect_url, discountPercent });
+    } catch (error: any) {
+      console.error('[Midtrans Create Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal membuat pembayaran Midtrans' });
+    }
+  });
+
+  app.post('/api/webhooks/midtrans', async (req, res) => {
+    try {
+      const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim();
+      if (!serverKey) return res.status(503).json({ error: 'Midtrans belum dikonfigurasi di server' });
+      const event = req.body || {};
+      const orderId = String(event.order_id || '');
+      const statusCode = String(event.status_code || '');
+      const grossAmount = String(event.gross_amount || '');
+      const signature = String(event.signature_key || '');
+      const expected = createHash('sha512').update(`${orderId}${statusCode}${grossAmount}${serverKey}`).digest('hex');
+      const valid = signature.length === expected.length && timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+      if (!valid) return res.status(401).json({ error: 'Signature Midtrans tidak valid' });
+
+      const transactionStatus = String(event.transaction_status || '');
+      const fraudStatus = String(event.fraud_status || '');
+      const paymentStatus = transactionStatus === 'settlement' || (transactionStatus === 'capture' && fraudStatus === 'accept')
+        ? 'paid'
+        : transactionStatus === 'pending'
+        ? 'pending'
+        : transactionStatus === 'expire'
+        ? 'expired'
+        : transactionStatus === 'refund' || transactionStatus === 'partial_refund'
+        ? 'refunded'
+        : 'failed';
+
+      const updated = await query<{ id: string; user_id: string; plan_key: string }>(
+        `update payments set status = $2, paid_at = case when $2 = 'paid' then coalesce(paid_at, now()) else paid_at end,
+           raw_event = $3::jsonb, updated_at = now()
+         where invoice_number = $1
+         returning id, user_id, plan_key`,
+        [orderId, paymentStatus, JSON.stringify(event)]
+      );
+      if (paymentStatus === 'paid' && updated[0]) {
+        const plan = paymentPlans[updated[0].plan_key];
+        await query(
+          `insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at)
+           values ($1, 'midtrans', $2, $3, 'active', now(), case when $4 >= 999 then null else now() + ($4::text || ' months')::interval end)
+           on conflict (provider_subscription_id) do update set status = 'active', updated_at = now()`,
+          [updated[0].user_id, orderId, updated[0].plan_key, plan.months]
+        );
+        await query(`update users set tier = 'pro', updated_at = now() where id = $1`, [updated[0].user_id]);
+      }
+      return res.status(200).json({ ok: true });
+    } catch (error: any) {
+      console.error('[Midtrans Webhook Error]', error);
+      return res.status(500).json({ error: 'Webhook Midtrans gagal diproses' });
+    }
+  });
+
+  app.post('/api/me/sync', async (req, res) => {
+    try {
+      const clerkUserId = await getAuthenticatedClerkUserId(req);
+      if (!clerkUserId) return res.status(401).json({ error: 'Autentikasi Clerk diperlukan' });
+      if (!neonConfigured) return res.status(503).json({ error: 'Neon database belum dikonfigurasi' });
+
+      const { email = null, displayName = null, referralCode = null } = req.body || {};
+      const rows = await query<UserRow>(
+        `insert into users (clerk_user_id, email, display_name, tier)
+         values ($1, $2, $3, 'free')
+         on conflict (clerk_user_id) do update set
+           email = coalesce(excluded.email, users.email),
+           display_name = coalesce(excluded.display_name, users.display_name),
+           updated_at = now(), last_seen_at = now()
+         returning id, clerk_user_id, email, display_name, role, tier, is_suspended`,
+        [clerkUserId, email, displayName]
+      );
+
+      const user = rows[0];
+      if (referralCode && user) {
+        await query(
+          `insert into affiliate_leads (affiliate_id, user_id, referral_code, status, registered_at)
+           select id, $2, code, 'registered_free', now()
+           from affiliate_partners where upper(code) = upper($1)
+           on conflict (affiliate_id, user_id) do update set
+             status = 'registered_free', registered_at = coalesce(affiliate_leads.registered_at, now()), updated_at = now()`,
+          [String(referralCode).trim(), user.id]
+        );
+      }
+      return res.json({ user });
+    } catch (error: any) {
+      console.error('[User Sync Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal menyinkronkan akun' });
+    }
+  });
+
+  app.get('/api/me', async (req, res) => {
+    try {
+      const user = await requireUser(req, res);
+      if (!user) return;
+      return res.json({ user });
+    } catch (error: any) {
+      console.error('[Me Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal memuat akun' });
+    }
+  });
+
+  app.get('/api/me/entitlements', async (req, res) => {
+    try {
+      const user = await requireUser(req, res);
+      if (!user) return;
+      const isPro = user.tier === 'pro';
+      return res.json({
+        tier: user.tier,
+        features: {
+          allSurahs: isPro,
+          allIqra: isPro,
+          allGames: isPro,
+          savedProgress: user.tier !== 'guest',
+          aiDailyQuota: isPro ? 5 : 1,
+        },
+      });
+    } catch (error: any) {
+      console.error('[Entitlement Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal memuat hak akses' });
+    }
+  });
+
+  app.get('/api/progress', async (req, res) => {
+    try {
+      const user = await requireUser(req, res);
+      if (!user) return;
+      const childId = String(req.query.childId || '');
+      if (!childId) return res.status(400).json({ error: 'childId wajib diisi' });
+      const rows = await query(
+        `select lp.id, lp.feature_key, lp.resource_key, lp.progress, lp.updated_at
+         from learning_progress lp join children c on c.id = lp.child_id
+         where c.id = $1 and c.user_id = $2 order by lp.updated_at desc`,
+        [childId, user.id]
+      );
+      return res.json({ progress: rows });
+    } catch (error: any) {
+      console.error('[Progress Read Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal memuat progres' });
+    }
+  });
+
+  app.get('/api/children', async (req, res) => {
+    try {
+      const user = await requireUser(req, res);
+      if (!user) return;
+      const children = await query(
+        `select id, name, birth_year, learning_level, total_stars, total_xp, streak_days, created_at, updated_at
+         from children where user_id = $1 order by created_at asc`,
+        [user.id]
+      );
+      return res.json({ children });
+    } catch (error: any) {
+      console.error('[Children Read Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal memuat profil anak' });
+    }
+  });
+
+  app.post('/api/children', async (req, res) => {
+    try {
+      const user = await requireUser(req, res);
+      if (!user) return;
+      const { name, birthYear = null, learningLevel = 'pemula' } = req.body || {};
+      const cleanName = String(name || '').trim();
+      if (!cleanName || cleanName.length > 120) return res.status(400).json({ error: 'Nama anak wajib diisi' });
+      if (!['pemula', 'menengah', 'mahir'].includes(String(learningLevel))) {
+        return res.status(400).json({ error: 'Jenjang belajar tidak valid' });
+      }
+      const childrenCount = await query<{ count: string }>(`select count(*)::text as count from children where user_id = $1`, [user.id]);
+      if (Number(childrenCount[0]?.count || 0) >= 20) return res.status(400).json({ error: 'Batas profil anak tercapai' });
+      const rows = await query(
+        `insert into children (user_id, name, birth_year, learning_level)
+         values ($1, $2, $3, $4)
+         returning id, name, birth_year, learning_level, total_stars, total_xp, streak_days, created_at, updated_at`,
+        [user.id, cleanName, birthYear, learningLevel]
+      );
+      return res.status(201).json({ child: rows[0] });
+    } catch (error: any) {
+      console.error('[Children Create Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal membuat profil anak' });
+    }
+  });
+
+  app.patch('/api/children/:childId', async (req, res) => {
+    try {
+      const user = await requireUser(req, res);
+      if (!user) return;
+      const { name, birthYear, learningLevel, totalStars, totalXp, streakDays } = req.body || {};
+      const rows = await query(
+        `update children set
+           name = coalesce($3, name),
+           birth_year = coalesce($4, birth_year),
+           learning_level = coalesce($5, learning_level),
+           total_stars = coalesce($6, total_stars),
+           total_xp = coalesce($7, total_xp),
+           streak_days = coalesce($8, streak_days),
+           updated_at = now()
+         where id = $1 and user_id = $2
+         returning id, name, birth_year, learning_level, total_stars, total_xp, streak_days, created_at, updated_at`,
+        [req.params.childId, user.id, name == null ? null : String(name).trim(), birthYear ?? null, learningLevel ?? null, totalStars ?? null, totalXp ?? null, streakDays ?? null]
+      );
+      if (!rows[0]) return res.status(404).json({ error: 'Profil anak tidak ditemukan' });
+      return res.json({ child: rows[0] });
+    } catch (error: any) {
+      console.error('[Children Update Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal memperbarui profil anak' });
+    }
+  });
+
+  app.put('/api/progress', async (req, res) => {
+    try {
+      const user = await requireUser(req, res);
+      if (!user) return;
+      const { childId, featureKey, resourceKey, progress } = req.body || {};
+      if (!childId || !featureKey || !resourceKey || typeof progress !== 'object') {
+        return res.status(400).json({ error: 'childId, featureKey, resourceKey, dan progress wajib diisi' });
+      }
+      const rows = await query(
+        `insert into learning_progress (child_id, feature_key, resource_key, progress)
+         select $1, $2, $3, $4::jsonb from children where id = $1 and user_id = $5
+         on conflict (child_id, feature_key, resource_key) do update set progress = excluded.progress, updated_at = now()
+         returning id, feature_key, resource_key, progress, updated_at`,
+        [childId, featureKey, resourceKey, JSON.stringify(progress), user.id]
+      );
+      if (!rows[0]) return res.status(404).json({ error: 'Profil anak tidak ditemukan' });
+      return res.json({ progress: rows[0] });
+    } catch (error: any) {
+      console.error('[Progress Write Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal menyimpan progres' });
+    }
+  });
+
+  app.get('/api/admin/me', async (req, res) => {
+    try {
+      const user = await requireAdmin(req, res);
+      if (!user) return;
+      return res.json({ admin: user });
+    } catch (error: any) {
+      console.error('[Admin Auth Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal memverifikasi admin' });
+    }
+  });
+
+  app.post('/api/admin/audit', async (req, res) => {
+    try {
+      const actor = await requireAdmin(req, res);
+      if (!actor) return;
+      const { action, targetUserId = null, metadata = {} } = req.body || {};
+      if (!action || typeof action !== 'string' || action.length > 120) {
+        return res.status(400).json({ error: 'action wajib diisi' });
+      }
+      const rows = await query(
+        `insert into admin_audit_logs (actor_user_id, action, target_user_id, metadata)
+         values ($1, $2, $3, $4::jsonb)
+         returning id, action, target_user_id, metadata, created_at`,
+        [actor.id, action, targetUserId, JSON.stringify(metadata)]
+      );
+      return res.status(201).json({ audit: rows[0] });
+    } catch (error: any) {
+      console.error('[Admin Audit Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal menyimpan audit log' });
+    }
+  });
 
   // Initialize server-side Gemini client using the standard @google/genai SDK
   const ai = new GoogleGenAI({
@@ -460,16 +944,6 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
       console.error('[AI Correction Route Error]', err);
       res.status(500).json({ error: 'Gagal melakukan koreksi hafalan' });
     }
-  });
-
-  // Health check endpoint
-  app.get('/api/health', (_req, res) => {
-    res.json({
-      status: 'ok',
-      service: 'Cahaya Tahfiz Full-Stack',
-      hasGemini: !!process.env.GEMINI_API_KEY,
-      time: Date.now(),
-    });
   });
 
   // Natural User Bot Catalog (Realistic Indonesian Santri Peers)

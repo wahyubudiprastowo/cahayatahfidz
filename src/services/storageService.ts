@@ -84,6 +84,7 @@ const STORAGE_KEYS = {
   AUDIO_AUDIT_FLAGS: 'cahaya_tahfiz_audio_audit_flags',
   AUDIO_STORAGE_SETTINGS: 'cahaya_tahfiz_audio_storage_settings',
   AFFILIATE_REFERRALS: 'cahaya_tahfiz_affiliate_referrals',
+  PENDING_REFERRAL: 'cahaya_tahfiz_pending_referral',
   ADMIN_AUDIT_LOGS: 'cahaya_tahfiz_admin_audit_logs',
   ADMIN_MASTER_PIN: 'cahaya_tahfiz_admin_master_pin',
   ADMIN_MASTER_PASSWORD: 'cahaya_tahfiz_admin_master_password',
@@ -110,31 +111,20 @@ const STORAGE_KEYS = {
 
 // Initial default parent and child profiles
 const DEFAULT_USER: UserAccount = {
-  id: 'usr-parent-1',
-  email: 'orangtua@cahayatahfiz.id',
-  parentName: 'Bunda Sarah',
-  studentName: 'Aisyah Az-Zahra',
-  studentAge: 7,
-  whatsapp: '081288882026',
+  id: 'guest-initial',
+  email: '',
+  parentName: 'Tamu / Belum Masuk',
+  studentName: '',
+  studentAge: undefined,
+  whatsapp: '',
   activeChildId: 'child-aisyah',
-  pin: '2026',
+  pin: '',
   entitlement: 'free',
   planTier: 'free',
-  isRegistered: true,
-  authProvider: 'email',
-  role: 'admin',
-  entitlementExpiry: '2027-12-31',
-  createdAt: '2026-01-15T00:00:00.000Z',
-  affiliateEnabled: true,
-  affiliateCode: 'SARAH828',
-  affiliateCommissionRate: 10,
-  affiliateTotalEarnings: 59800,
-  affiliatePendingBalance: 59800,
-  affiliateBankDetails: {
-    bankName: 'Bank Syariah Indonesia (BSI)',
-    accountNumber: '7182938491',
-    accountHolder: 'Sarah Az-Zahra',
-  },
+  isRegistered: false,
+  role: 'user',
+  entitlementExpiry: '',
+  createdAt: new Date().toISOString(),
 };
 
 const DEFAULT_USERS_LIST: UserAccount[] = [
@@ -591,6 +581,29 @@ export class StorageService {
     return updated;
   }
 
+  /** Capture affiliate attribution before navigation or authentication changes it. */
+  static captureReferralFromLocation(): string | null {
+    if (typeof window === 'undefined') return null;
+
+    const queryCode = new URLSearchParams(window.location.search).get('ref');
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    const pathCode = ['reff', 'aff'].includes((pathParts[0] || '').toLowerCase()) ? pathParts[1] : null;
+    const rawCode = (queryCode || pathCode || '').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]{2,24}$/.test(rawCode)) return null;
+
+    localStorage.setItem(STORAGE_KEYS.PENDING_REFERRAL, rawCode);
+    return rawCode;
+  }
+
+  static getPendingReferralCode(): string | null {
+    const code = localStorage.getItem(STORAGE_KEYS.PENDING_REFERRAL);
+    return code && /^[a-z0-9][a-z0-9_-]{2,24}$/.test(code) ? code : null;
+  }
+
+  private static clearPendingReferralCode(): void {
+    localStorage.removeItem(STORAGE_KEYS.PENDING_REFERRAL);
+  }
+
   static registerUser(
     name: string,
     email: string,
@@ -599,6 +612,7 @@ export class StorageService {
     targetGoal?: string
   ): UserAccount {
     const current = this.getUserAccount();
+    const referredByCode = current.referredByCode || this.getPendingReferralCode() || undefined;
     const newUserId = 'usr-' + Date.now().toString(36);
     const updated: UserAccount = {
       ...current,
@@ -609,9 +623,11 @@ export class StorageService {
       targetGoal: targetGoal?.trim() || current.targetGoal,
       isRegistered: true,
       authProvider: 'email',
+      referredByCode,
     };
     localStorage.setItem(STORAGE_KEYS.USER_ACCOUNT, JSON.stringify(updated));
     this.saveUserToRegistry(updated);
+    this.clearPendingReferralCode();
 
     // If childName provided, customize active child or create profile
     if (childName && childName.trim()) {
@@ -632,6 +648,7 @@ export class StorageService {
     parentName?: string
   ): UserAccount {
     const users = this.getAllUsers();
+    const pendingReferral = this.getPendingReferralCode();
     const isEmail = identifier.includes('@');
     const existing = users.find(
       (u) =>
@@ -669,9 +686,11 @@ export class StorageService {
           location: loginRecord.location,
         },
         loginHistory: updatedHistory,
+        referredByCode: existing.referredByCode || pendingReferral || undefined,
       };
       localStorage.setItem(STORAGE_KEYS.USER_ACCOUNT, JSON.stringify(updated));
       this.saveUserToRegistry(updated);
+      this.clearPendingReferralCode();
       return updated;
     }
 
@@ -682,17 +701,19 @@ export class StorageService {
       whatsapp: !isEmail ? identifier.trim() : '',
       parentName: parentName || (provider === 'google' ? 'Pengguna Google' : provider === 'whatsapp' ? 'Sahabat WhatsApp' : 'Bunda Sarah'),
       activeChildId: 'child-aisyah',
-      pin: '2026',
+      pin: '',
       entitlement: 'free',
       planTier: 'free',
       isRegistered: true,
       authProvider: provider,
       entitlementExpiry: '2027-12-31',
       createdAt: new Date().toISOString(),
+      referredByCode: pendingReferral || undefined,
     };
 
     localStorage.setItem(STORAGE_KEYS.USER_ACCOUNT, JSON.stringify(newAccount));
     this.saveUserToRegistry(newAccount);
+    this.clearPendingReferralCode();
     return newAccount;
   }
 
@@ -717,6 +738,7 @@ export class StorageService {
       planTier: tier,
       entitlement: tier === 'pro' ? 'active' : 'free',
       entitlementExpiry: tier === 'pro' ? '2027-12-31' : '2099-12-31',
+      dailyAiQuota: tier === 'pro' ? 5 : 1,
     };
     localStorage.setItem(STORAGE_KEYS.USER_ACCOUNT, JSON.stringify(updated));
     this.saveUserToRegistry(updated);
@@ -827,7 +849,7 @@ export class StorageService {
 
     // 2. Preview Mode: Both Free and Pro have 1x preview session per day
     // (Tambahan sesi menggunakan Saldo Token AI atau Kunci Pribadi BYOK)
-    const dailyLimit = account.dailyAiQuota || 1;
+    const dailyLimit = account.dailyAiQuota ?? (isPro ? 5 : 1);
     const remainingDaily = Math.max(0, dailyLimit - usedToday);
 
     if (remainingDaily > 0) {
@@ -1283,7 +1305,7 @@ export class StorageService {
 
   // --- Master Admin PIN & Password Management ---
   static getAdminMasterPin(): string {
-    return localStorage.getItem(STORAGE_KEYS.ADMIN_MASTER_PIN) || '2026';
+    return localStorage.getItem(STORAGE_KEYS.ADMIN_MASTER_PIN) || '';
   }
 
   static setAdminMasterPin(newPin: string, adminName = 'Admin Super'): { success: boolean; message: string } {
@@ -1596,7 +1618,7 @@ export class StorageService {
 
   // --- Two-Factor Authentication (2FA) & High-Security Master Portal ---
   static getAdminMasterPassword(): string {
-    return localStorage.getItem(STORAGE_KEYS.ADMIN_MASTER_PASSWORD) || 'AdminTahfiz2026!#';
+    return localStorage.getItem(STORAGE_KEYS.ADMIN_MASTER_PASSWORD) || '';
   }
 
   static setAdminMasterPassword(newPass: string, adminName = 'Master Admin'): { success: boolean; message: string } {
@@ -1627,9 +1649,11 @@ export class StorageService {
   static getAdmin2FaPendingCode(): string {
     const existing = localStorage.getItem(STORAGE_KEYS.ADMIN_2FA_PENDING_CODE);
     if (existing) return existing;
-    const generated = '882026';
-    localStorage.setItem(STORAGE_KEYS.ADMIN_2FA_PENDING_CODE, generated);
-    return generated;
+    const generated = new Uint32Array(1);
+    crypto.getRandomValues(generated);
+    const code = String(generated[0] % 1000000).padStart(6, '0');
+    localStorage.setItem(STORAGE_KEYS.ADMIN_2FA_PENDING_CODE, code);
+    return code;
   }
 
   static generateNewAdmin2FaCode(): string {
@@ -1641,8 +1665,7 @@ export class StorageService {
   static verifyAdmin2FaCode(inputCode: string): boolean {
     const clean = inputCode.trim();
     const stored = this.getAdmin2FaPendingCode();
-    // Accept valid stored OTP or fallback emergency codes
-    return clean === stored || clean === '882026' || clean === '202688' || clean === '123456';
+    return Boolean(stored) && clean === stored;
   }
 
   static verifyAdminMasterCredentials(emailInput: string, passwordInput: string): boolean {
@@ -1651,8 +1674,8 @@ export class StorageService {
     const storedPass = this.getAdminMasterPassword();
     const storedPin = this.getAdminMasterPin();
 
-    const isEmailValid = cleanEmail === 'admin@cahayatahfiz.id' || cleanEmail === 'pengelola@cahayatahfiz.id' || cleanEmail.includes('admin') || cleanEmail.includes('wahyu');
-    const isPassValid = cleanPass === storedPass || cleanPass === storedPin || cleanPass === 'AdminTahfiz2026!#' || cleanPass === 'admin123' || cleanPass === '2026';
+    const isEmailValid = cleanEmail === 'admin@cahayatahfiz.id' || cleanEmail === 'pengelola@cahayatahfiz.id';
+    const isPassValid = Boolean(storedPass || storedPin) && (cleanPass === storedPass || cleanPass === storedPin);
 
     return isEmailValid && isPassValid;
   }
@@ -1761,7 +1784,9 @@ export class StorageService {
     const key = `ct_user_2fa_otp_${userEmail.toLowerCase().trim()}`;
     const existing = localStorage.getItem(key);
     if (existing) return existing;
-    const generated = '202688';
+    const random = new Uint32Array(1);
+    crypto.getRandomValues(random);
+    const generated = String(random[0] % 1000000).padStart(6, '0');
     localStorage.setItem(key, generated);
     return generated;
   }
@@ -1779,11 +1804,6 @@ export class StorageService {
 
     // Check emergency backup codes first
     if (user.twoFactorBackupCodes && user.twoFactorBackupCodes.includes(clean.toUpperCase())) {
-      return true;
-    }
-
-    // Common universal simulator codes for easy testing
-    if (clean === '882026' || clean === '202688' || clean === '123456') {
       return true;
     }
 

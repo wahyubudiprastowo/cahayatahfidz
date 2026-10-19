@@ -37,7 +37,6 @@ interface ParentMenuModalProps {
   onNavigateToAkunTab: () => void;
   onAccountUpdated: (account: UserAccount) => void;
   onOpenCalendar?: () => void;
-  onOpenAdminPortal?: () => void;
 }
 
 export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
@@ -55,7 +54,6 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
   onNavigateToAkunTab,
   onAccountUpdated,
   onOpenCalendar,
-  onOpenAdminPortal,
 }) => {
   if (!isOpen) return null;
 
@@ -429,38 +427,6 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
               </button>
             )}
 
-            {/* Portal Master Admin Yayasan */}
-            <button
-              onClick={() => {
-                onClose();
-                if (onOpenAdminPortal) {
-                  onOpenAdminPortal();
-                } else if (typeof window !== 'undefined') {
-                  window.location.hash = '#/admin';
-                }
-              }}
-              className="w-full p-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-between text-left transition-all cursor-pointer shadow-xs group"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 font-bold text-lg">
-                  🔐
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-black text-amber-300">
-                      Portal Admin & Pengurus
-                    </span>
-                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-400/20 text-amber-300 font-bold">
-                      2FA
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-slate-300 font-medium truncate mt-0.5">
-                    Verifikasi Pembayaran, Laporan Omset & Raport Santri
-                  </p>
-                </div>
-              </div>
-              <ChevronRight size={16} className="text-amber-400 shrink-0" />
-            </button>
           </div>
 
           {/* ======================================================== */}

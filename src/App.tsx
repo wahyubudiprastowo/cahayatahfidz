@@ -43,6 +43,7 @@ import { ShareModal, SharePayload } from './components/common/ShareModal';
 import { PusatIbadahDoaModal } from './components/ibadah/PusatIbadahDoaModal';
 import { NotificationService, ReminderSchedule } from './services/notificationService';
 import { AdminDashboard } from './components/admin/AdminDashboard';
+import { isAdminRoute } from './services/adminAccess';
 import { X } from 'lucide-react';
 
 export default function App() {
@@ -62,6 +63,26 @@ export default function App() {
   const [userAccount, setUserAccount] = useState<UserAccount>(() => StorageService.getUserAccount());
   const [childrenList, setChildrenList] = useState<ChildProfile[]>(() => StorageService.getChildren());
   const [activeChild, setActiveChild] = useState<ChildProfile>(() => StorageService.getActiveChild());
+
+  useEffect(() => {
+    const referralCode = StorageService.captureReferralFromLocation();
+    if (!referralCode) return;
+
+    const visitorKey = 'cahaya_affiliate_visitor_id';
+    const visitorId = localStorage.getItem(visitorKey) || crypto.randomUUID();
+    localStorage.setItem(visitorKey, visitorId);
+    void fetch('/api/affiliate/click', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: referralCode,
+        visitorId,
+        landingPath: window.location.pathname,
+      }),
+    }).catch(() => {
+      // Local attribution remains available when the API is temporarily offline.
+    });
+  }, []);
 
   // Child-specific Progress State
   const [blockProgressList, setBlockProgressList] = useState(() =>
@@ -101,12 +122,7 @@ export default function App() {
     StorageService.getUnreadBroadcasts()
   );
   const [showAdminPortal, setShowAdminPortal] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const h = window.location.hash.toLowerCase();
-      const q = window.location.search.toLowerCase();
-      return h === '#/admin' || h === '#admin' || q.includes('portal=admin') || q.includes('admin=true');
-    }
-    return false;
+    return isAdminRoute();
   });
   const [showCalendarModal, setShowCalendarModal] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -132,7 +148,7 @@ export default function App() {
     const handleUrlRoute = () => {
       const h = window.location.hash.toLowerCase();
       const q = window.location.search.toLowerCase();
-      if (h === '#/admin' || h === '#admin' || q.includes('portal=admin') || q.includes('admin=true')) {
+      if (isAdminRoute()) {
         setShowAdminPortal(true);
       }
       if (h === '#/calendar' || h === '#calendar' || q.includes('tab=calendar')) {
@@ -474,7 +490,6 @@ export default function App() {
           onOpenStarShop={() => setShowStarShopModal(true)}
           onAccountUpdated={(acc) => setUserAccount(acc)}
           onOpenCalendar={() => setShowCalendarModal(true)}
-          onOpenAdminPortal={() => setShowAdminPortal(true)}
         />
 
         {/* Mode Tamu (Guest) Info Banner with 1-Tap Registration */}
@@ -784,6 +799,7 @@ export default function App() {
               )}
               {alQuranSubView === 'tafsir' && (
                 <TafsirModule
+                  key={`${tafsirTarget?.surahNumber ?? 'directory'}-${tafsirTarget?.ayahNumber ?? 'first'}`}
                   childId={activeChild.id}
                   onBack={() => {
                     setTafsirTarget(null);
@@ -995,12 +1011,12 @@ export default function App() {
           payload={sharePayload}
         />
 
-        {/* Dedicated Master Admin Portal (Shortcut: Ctrl+Shift+A & Direct Route: #/admin & 2FA Protected) */}
+        {/* Dedicated Admin Portal, opened only through the configured route. */}
         <AdminDashboard
           isOpen={showAdminPortal}
           onClose={() => {
             setShowAdminPortal(false);
-            if (window.location.hash.toLowerCase().includes('admin')) {
+            if (isAdminRoute()) {
               history.replaceState(null, '', window.location.pathname);
             }
           }}
