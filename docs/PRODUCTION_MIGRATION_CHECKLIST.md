@@ -139,8 +139,8 @@ Payment Gateway        Midtrans/Xendit/Stripe
 - [x] Runbook deployment detail tersedia di [`LIVE_DEPLOYMENT_RUNBOOK.md`](./LIVE_DEPLOYMENT_RUNBOOK.md).
 - [x] Panduan Cloudflare frontend/backend dan GitHub auto-deploy tersedia di [`CLOUDFLARE_GITHUB_CICD.md`](./CLOUDFLARE_GITHUB_CICD.md).
 - [~] Cloudflare Worker `cahayatahfidz` sudah terhubung ke GitHub branch `main` dan deployment terakhir berstatus Ready; traffic masih 0% dan custom domain masih belum diarahkan ke Worker.
-- [ ] Tambahkan `wrangler` configuration dan Worker entry point; `server.ts` Express belum dapat dijalankan langsung di Workers runtime.
-- [ ] Pindahkan route backend dari `server.ts` ke Worker/Pages Functions; Cloudflare Pages/Workers tidak otomatis menjalankan Express API.
+- [x] Tambahkan `wrangler.jsonc` dan Worker entry point `worker.ts`; static assets dan core API Worker sudah dapat dibundle dengan `wrangler deploy --dry-run`.
+- [~] Route core (`health`, Clerk sync/me/entitlements, children, progress, affiliate click, Clerk webhook, Midtrans checkout/webhook, admin check) sudah dipindahkan ke Worker; tafsir/TTS/AI correction, admin audit, dan duel realtime masih perlu dipindahkan.
 - [x] Hubungkan `cahayatahfidz.brightacademy.sch.id` ke deployment Cloudflare Worker; frontend merespons HTTP 200.
 - [ ] Pastikan backend memiliki URL publik HTTPS, misalnya `https://api.cahayatahfidz.brightacademy.sch.id`.
 - [ ] Setelah backend aktif, gunakan `https://api.cahayatahfidz.brightacademy.sch.id/api/webhooks/midtrans` sebagai Midtrans Payment Notification URL.
