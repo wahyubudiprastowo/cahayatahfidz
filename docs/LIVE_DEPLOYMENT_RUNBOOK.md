@@ -5,7 +5,8 @@ Panduan khusus frontend/backend Cloudflare dan auto-deploy GitHub tersedia di [`
 ## Kondisi saat ini
 
 - Frontend masih berupa source Vite lokal.
-- `server.ts` masih merupakan Express API lokal; belum ada project Cloudflare Pages/Worker di repository.
+- Project Cloudflare Worker `cahayatahfidz` sudah terhubung ke GitHub dan deployment terakhir berstatus Ready, tetapi traffic production masih 0%.
+- `server.ts` masih merupakan Express API lokal; Worker entry point/API production belum selesai.
 - `cahayatahfidz.brightacademy.sch.id` saat ini mengarah ke Vercel dan mengembalikan `404 DEPLOYMENT_NOT_FOUND`.
 - Karena backend belum publik, URL Midtrans belum boleh didaftarkan sebagai notification URL.
 

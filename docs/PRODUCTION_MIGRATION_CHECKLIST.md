@@ -138,7 +138,7 @@ Payment Gateway        Midtrans/Xendit/Stripe
 
 - [x] Runbook deployment detail tersedia di [`LIVE_DEPLOYMENT_RUNBOOK.md`](./LIVE_DEPLOYMENT_RUNBOOK.md).
 - [x] Panduan Cloudflare frontend/backend dan GitHub auto-deploy tersedia di [`CLOUDFLARE_GITHUB_CICD.md`](./CLOUDFLARE_GITHUB_CICD.md).
-- [~] Cloudflare Worker `cahayatahfidz` sudah terhubung ke GitHub branch `main`; build pertama gagal karena `bun.lock` tidak sinkron dan sudah diperbaiki pada commit `586eab3`.
+- [~] Cloudflare Worker `cahayatahfidz` sudah terhubung ke GitHub branch `main` dan deployment terakhir berstatus Ready; traffic masih 0% dan custom domain masih belum diarahkan ke Worker.
 - [ ] Tambahkan `wrangler` configuration dan Worker entry point; `server.ts` Express belum dapat dijalankan langsung di Workers runtime.
 - [ ] Pindahkan route backend dari `server.ts` ke Worker/Pages Functions; Cloudflare Pages/Workers tidak otomatis menjalankan Express API.
 - [ ] Hubungkan `cahayatahfidz.brightacademy.sch.id` ke deployment frontend yang benar; saat checklist ini diperbarui, hostname tersebut masih mengarah ke Vercel dan mengembalikan `404 DEPLOYMENT_NOT_FOUND`.
