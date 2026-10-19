@@ -1,5 +1,5 @@
 // Service Worker for Cahaya Tahfiz Anak (PWA & Android Launcher Background Push)
-const CACHE_NAME = 'tahfiz-anak-v2';
+const CACHE_NAME = 'tahfiz-anak-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -41,6 +41,26 @@ self.addEventListener('fetch', (event) => {
 
   // If local static asset or public data
   if (url.origin === location.origin) {
+    // API responses must always come from the live Worker, never from a PWA cache.
+    if (url.pathname.startsWith('/api/')) return;
+
+    // Always check for the latest HTML shell so a new deployment cannot leave
+    // users stuck on an old JS asset hash.
+    if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+      event.respondWith(
+        fetch(event.request)
+          .then((response) => {
+            if (response.ok) {
+              const clone = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
+            }
+            return response;
+          })
+          .catch(() => caches.match('/index.html'))
+      );
+      return;
+    }
+
     event.respondWith(
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
