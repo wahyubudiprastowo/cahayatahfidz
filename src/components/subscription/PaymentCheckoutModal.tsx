@@ -26,7 +26,7 @@ import {
 import confetti from 'canvas-confetti';
 import { UserAccount, PaymentTransaction } from '../../types';
 import { StorageService } from '../../services/storageService';
-import { useAuth } from '@clerk/react';
+import { useAppAuth } from '../auth/ClerkAuthContext';
 
 export interface PlanPricingItem {
   id: string;
@@ -106,7 +106,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
   userAccount,
   onSuccess,
 }) => {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn } = useAppAuth();
   const [currentPlanId, setCurrentPlanId] = useState<string>(selectedPlanId);
   const [currency, setCurrency] = useState<'USD' | 'IDR'>('IDR');
   

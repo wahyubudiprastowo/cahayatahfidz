@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { ClerkAccountBridge } from './components/auth/ClerkAccountBridge';
+import { ClerkAuthContextBridge } from './components/auth/ClerkAuthContext';
 
 // Register Service Worker for PWA & Android launcher push notifications
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -38,8 +39,10 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 const app = publishableKey ? (
   <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
-    <ClerkAccountBridge />
-    <App />
+    <ClerkAuthContextBridge>
+      <ClerkAccountBridge />
+      <App />
+    </ClerkAuthContextBridge>
   </ClerkProvider>
 ) : (
   <App />
