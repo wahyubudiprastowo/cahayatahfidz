@@ -81,7 +81,7 @@ Payment Gateway        Midtrans/Xendit/Stripe
 ## Step 6 — Payment gateway
 
 - [x] Midtrans dipilih untuk QRIS, e-wallet, Virtual Account, dan kartu Indonesia.
-- [~] Endpoint `/api/payments/midtrans/create` membuat checkout dari server; key Midtrans belum tersedia di `.env`.
+- [~] Endpoint `/api/payments/midtrans/create` membuat checkout dari server; `MIDTRANS_SERVER_KEY` belum tersedia.
 - [x] Invoice `pending` disimpan di Neon sebelum request ke Midtrans.
 - [x] Endpoint `/api/webhooks/midtrans` memverifikasi signature SHA-512.
 - [~] Subscription diaktifkan hanya setelah status pembayaran valid; belum diuji dengan transaksi sandbox nyata.
@@ -149,9 +149,9 @@ Payment Gateway        Midtrans/Xendit/Stripe
 - [ ] Deploy realtime Worker dan Durable Objects preview.
 - [ ] Deploy Cloudflare Pages preview.
 - [ ] Uji end-to-end Guest → Free → Pro.
-- [ ] Set production secrets.
+- [~] Set production secrets sebagian (`DATABASE_URL`, `CLERK_SECRET_KEY`, `MIDTRANS_IS_PRODUCTION`); signing secret Clerk dan key Midtrans masih menunggu konfigurasi dashboard.
 - [ ] Sambungkan custom domain.
-- [~] Smoke test frontend production dan asset berhasil; `/api/health` sudah masuk ke Worker tetapi masih `503 database:not_configured` karena secret Cloudflare belum diisi.
+- [x] Smoke test frontend production, asset, dan Worker berhasil; `/api/health` mengembalikan `{"ok":true,"database":"ok"}`.
 - [ ] Aktifkan payment webhook production setelah `MIDTRANS_SERVER_KEY` dan signing secret tersedia.
 - [ ] Tandai checklist ini selesai setelah monitoring stabil.
 
