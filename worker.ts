@@ -453,6 +453,85 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       return json({ payments });
     }
 
+    const suspendMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/suspend$/);
+    if (suspendMatch && method === 'POST') {
+      const admin = await requireAdmin(request, env);
+      if (admin instanceof Response) return admin;
+      const body = await readJson(request);
+      const suspended = Boolean(body.suspended);
+      const reason = String(body.reason || '').trim().slice(0, 500) || null;
+      const sql = db(env);
+      const rows = await sql.query(
+        `update users set is_suspended = $2, suspended_reason = $3, updated_at = now()
+         where id::text = $1 or lower(email) = lower($1)
+         returning id, clerk_user_id, is_suspended, suspended_reason`,
+        [decodeURIComponent(suspendMatch[1]), suspended, suspended ? reason : null]
+      ) as any[];
+      if (!rows[0]) return errorJson('Pengguna tidak ditemukan', 404);
+      await sql.query(`insert into admin_audit_logs (actor_user_id, action, target_user_id, metadata) values ($1, $2, $3, $4::jsonb)`, [admin.id, suspended ? 'user_suspend' : 'user_reactivate', rows[0].id, JSON.stringify({ reason })]);
+      return json({ user: rows[0] });
+    }
+
+    const resetMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/reset-password$/);
+    if (resetMatch && method === 'POST') {
+      const admin = await requireAdmin(request, env);
+      if (admin instanceof Response) return admin;
+      if (!env.CLERK_SECRET_KEY) return errorJson('CLERK_SECRET_KEY belum dikonfigurasi', 503);
+      const body = await readJson(request);
+      const password = String(body.password || '');
+      if (password.length < 8) return errorJson('Password minimal 8 karakter', 400);
+      const sql = db(env);
+      const users = await sql.query(`select id, clerk_user_id from users where id::text = $1 or lower(email) = lower($1) limit 1`, [decodeURIComponent(resetMatch[1])]) as any[];
+      if (!users[0]) return errorJson('Pengguna tidak ditemukan', 404);
+      const clerkResponse = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(users[0].clerk_user_id)}`, {
+        method: 'PATCH',
+        headers: { authorization: `Bearer ${env.CLERK_SECRET_KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      if (!clerkResponse.ok) return errorJson('Clerk gagal mereset password pengguna', 502);
+      await sql.query(`insert into admin_audit_logs (actor_user_id, action, target_user_id, metadata) values ($1, 'user_reset_password', $2, $3::jsonb)`, [admin.id, users[0].id, JSON.stringify({ source: 'clerk_backend' })]);
+      return json({ ok: true });
+    }
+
+    if (path === '/api/admin/subscriptions/assign' && method === 'POST') {
+      const admin = await requireAdmin(request, env);
+      if (admin instanceof Response) return admin;
+      const body = await readJson(request);
+      const userId = String(body.userId || body.email || '');
+      const planKey = String(body.planKey || '1_year');
+      const plan = plans[planKey];
+      if (!userId || !plan) return errorJson('Pengguna atau paket PRO tidak valid', 400);
+      const amount = Math.max(0, Math.round(Number(body.amountIdr || plan.amountIdr)));
+      const invoice = String(body.transferRefNumber || `ADMIN-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`).slice(0, 120);
+      const sql = db(env);
+      const userRows = await sql.query(`select id from users where id::text = $1 or lower(email) = lower($1) limit 1`, [userId]) as any[];
+      if (!userRows[0]) return errorJson('Pengguna tidak ditemukan', 404);
+      const subscriptions = await sql.query(`insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at) values ($1, 'admin_manual', $2, $3, 'active', now(), case when $4 >= 999 then null else now() + ($4::text || ' months')::interval end) returning id`, [userId, `admin-${invoice}`, planKey, plan.months]) as any[];
+      await sql.query(`insert into payments (user_id, subscription_id, provider, provider_payment_id, invoice_number, plan_key, amount_minor, currency, status, paid_at, raw_event) values ($1, $2, 'admin_manual', $3, $4, $5, $6, 'IDR', 'paid', now(), $7::jsonb)`, [userId, subscriptions[0]?.id || null, invoice, invoice, planKey, amount, JSON.stringify({ source: 'admin_manual', note: body.notes || null })]);
+      await sql.query(`update users set tier = 'pro', updated_at = now() where id = $1`, [userId]);
+      await sql.query(`insert into admin_audit_logs (actor_user_id, action, target_user_id, metadata) values ($1, 'assign_pro', $2, $3::jsonb)`, [admin.id, userId, JSON.stringify({ planKey, amount, invoice })]);
+      return json({ ok: true, invoice, subscriptionId: subscriptions[0]?.id || null }, 201);
+    }
+
+    const verifyPaymentMatch = path.match(/^\/api\/admin\/payments\/([^/]+)\/verify$/);
+    if (verifyPaymentMatch && method === 'POST') {
+      const admin = await requireAdmin(request, env);
+      if (admin instanceof Response) return admin;
+      const body = await readJson(request);
+      const status = String(body.status || 'paid');
+      if (!['paid', 'failed'].includes(status)) return errorJson('Status verifikasi tidak valid', 400);
+      const sql = db(env);
+      const rows = await sql.query(`update payments set status = $2, paid_at = case when $2 = 'paid' then coalesce(paid_at, now()) else null end, updated_at = now() where id = $1 returning id, user_id, plan_key, invoice_number`, [decodeURIComponent(verifyPaymentMatch[1]), status]) as any[];
+      if (!rows[0]) return errorJson('Pembayaran tidak ditemukan', 404);
+      if (status === 'paid') {
+        const plan = plans[rows[0].plan_key] || plans['1_month'];
+        await sql.query(`insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at) values ($1, 'admin_verified', $2, $3, 'active', now(), case when $4 >= 999 then null else now() + ($4::text || ' months')::interval end) on conflict (provider_subscription_id) do update set status = 'active', updated_at = now()`, [rows[0].user_id, `verified-${rows[0].invoice_number}`, rows[0].plan_key, plan.months]);
+        await sql.query(`update users set tier = 'pro', updated_at = now() where id = $1`, [rows[0].user_id]);
+      }
+      await sql.query(`insert into admin_audit_logs (actor_user_id, action, target_user_id, metadata) values ($1, 'payment_verify', $2, $3::jsonb)`, [admin.id, rows[0].user_id, JSON.stringify({ paymentId: rows[0].id, status, notes: body.notes || null })]);
+      return json({ ok: true, status });
+    }
+
     if (path === '/api/admin/email/test' && method === 'POST') {
       const admin = await requireAdmin(request, env);
       if (admin instanceof Response) return admin;

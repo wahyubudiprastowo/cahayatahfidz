@@ -137,6 +137,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // --- KEAMANAN TINGKAT TINGGI & 2FA GATEWAY ---
   const [isUnlocked, setIsUnlocked] = useState<boolean>(false);
+  const [adminAuthStatus, setAdminAuthStatus] = useState<'idle' | 'checking' | 'ready' | 'denied'>('idle');
   const [authStep, setAuthStep] = useState<'password' | 'two_factor' | 'recovery_code'>('password');
   const [masterPasswordInput, setMasterPasswordInput] = useState<string>('');
   const [adminEmailInput, setAdminEmailInput] = useState<string>('admin@cahayatahfiz.id');
@@ -166,6 +167,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>(() => StorageService.getAdminAuditLogs());
   const [bankMutations, setBankMutations] = useState<BankMutationItem[]>(() => StorageService.getBankMutations());
   const { getToken } = useAppAuth();
+
+  // The admin portal is authorized by Clerk + the Neon role.  The legacy
+  // localStorage password/2FA gate must never decide whether this UI is open.
+  useEffect(() => {
+    if (!isDashboardVisible) {
+      setAdminAuthStatus('idle');
+      setIsUnlocked(false);
+      return;
+    }
+
+    let cancelled = false;
+    setAdminAuthStatus('checking');
+    (async () => {
+      try {
+        const token = await getToken();
+        if (!token) throw new Error('Sesi Clerk belum aktif.');
+        const response = await fetch('/api/admin/me', { headers: { Authorization: `Bearer ${token}` } });
+        if (!response.ok) {
+          const payload = await response.json().catch(() => ({}));
+          throw new Error(payload.error || 'Akun ini tidak memiliki role admin Neon.');
+        }
+        if (!cancelled) {
+          setAdminAuthStatus('ready');
+          setIsUnlocked(true);
+        }
+      } catch (error: any) {
+        if (!cancelled) {
+          setAdminAuthStatus('denied');
+          setIsUnlocked(false);
+          setAuthError(error?.message || 'Akses admin ditolak.');
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isDashboardVisible, getToken]);
 
   // --- TAB 1: USER PENDAFTARAN (Search, Filter, Pagination, Detail) ---
   const [userSearchQuery, setUserSearchQuery] = useState<string>('');
@@ -302,6 +341,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const showToast = (msg: string) => {
     setActionToast(msg);
     setTimeout(() => setActionToast(null), 4000);
+  };
+
+  const adminRequest = async (path: string, options: RequestInit = {}) => {
+    const token = await getToken();
+    if (!token) throw new Error('Sesi Clerk admin belum tersedia.');
+    const response = await fetch(path, {
+      ...options,
+      headers: { 'content-type': 'application/json', ...(options.headers || {}), Authorization: `Bearer ${token}` },
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || 'Aksi admin gagal.');
+    return payload;
   };
 
   const handleSendResendTest = async () => {
@@ -857,9 +908,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [users, referrals]);
 
   // --- ACTIONS: VERIFIKASI TRANSFER 1-KLIK & TOLAK TRANSFER ---
-  const handleVerifyPayment = (paymentId: string) => {
-    const success = StorageService.verifyManualBankTransfer(paymentId);
-    if (success) {
+  const handleVerifyPayment = async (paymentId: string) => {
+    try {
+      await adminRequest(`/api/admin/payments/${encodeURIComponent(paymentId)}/verify`, { method: 'POST', body: JSON.stringify({ status: 'paid' }) });
       showToast('Transfer pembayaran berhasil diverifikasi & PRO aktif!');
       refreshData();
       const updatedList = StorageService.getPaymentHistory();
@@ -868,26 +919,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setReceiptModalPayment(verifiedOne);
       }
       setInspectingPayment(null);
-    } else {
-      showToast('Gagal memverifikasi transfer pembayaran.');
+    } catch (error: any) {
+      showToast(error.message || 'Gagal memverifikasi transfer pembayaran.');
     }
   };
 
-  const handleConfirmRejectPayment = (e: React.FormEvent) => {
+  const handleConfirmRejectPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rejectPromptPayment) return;
-    const success = StorageService.rejectManualBankTransfer(
-      rejectPromptPayment.id,
-      rejectReasonInput
-    );
-    if (success) {
+    try {
+      await adminRequest(`/api/admin/payments/${encodeURIComponent(rejectPromptPayment.id)}/verify`, { method: 'POST', body: JSON.stringify({ status: 'failed', notes: rejectReasonInput }) });
       showToast('Transfer pembayaran berhasil ditolak.');
       refreshData();
       setRejectPromptPayment(null);
       setRejectReasonInput('');
       setInspectingPayment(null);
-    } else {
-      showToast('Gagal menolak pembayaran.');
+    } catch (error: any) {
+      showToast(error.message || 'Gagal menolak pembayaran.');
     }
   };
 
@@ -901,37 +949,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   // --- ACTIONS: TOGGLE TIER USER ---
-  const handleQuickToggleTier = (user: UserAccount) => {
+  const handleQuickToggleTier = async (user: UserAccount) => {
     const newTier: PlanTier = user.planTier === 'pro' ? 'free' : 'pro';
-    StorageService.updateUserByAdmin(user.id, {
-      planTier: newTier,
-      entitlement: newTier === 'pro' ? 'pro' : 'free',
-      entitlementExpiry: newTier === 'pro' ? '2027-10-15' : '2026-12-31',
-    });
-    showToast(`Status langganan ${user.parentName} diubah ke ${newTier.toUpperCase()}`);
-    refreshData();
+    if (newTier === 'free') {
+      showToast('Pencabutan PRO dilakukan dari webhook/subscription server; gunakan audit admin untuk tindakan ini.');
+      return;
+    }
+    try {
+      await adminRequest('/api/admin/subscriptions/assign', { method: 'POST', body: JSON.stringify({ userId: user.id, planKey: '1_year', notes: 'Assign PRO dari dashboard admin' }) });
+      showToast(`Status langganan ${user.parentName} diubah ke PRO`);
+      refreshData();
+    } catch (error: any) { showToast(error.message || 'Gagal mengaktifkan PRO.'); }
   };
 
   // --- ACTIONS: GANTI PASSWORD USER / RESET PIN (REQUIREMENT 4) ---
-  const handleSaveUserPassword = (e: React.FormEvent) => {
+  const handleSaveUserPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!passwordModalUser) return;
 
-    const res = StorageService.updateUserPasswordOrPin(
-      passwordModalUser.id,
-      newPasswordInput,
-      passwordNotesInput,
-      currentUser?.parentName || 'Master Admin'
-    );
-
-    if (res.success) {
-      showToast(res.message);
+    try {
+      await adminRequest(`/api/admin/users/${encodeURIComponent(passwordModalUser.email || passwordModalUser.id)}/reset-password`, { method: 'POST', body: JSON.stringify({ password: newPasswordInput }) });
+      showToast('Password pengguna berhasil direset melalui Clerk.');
       refreshData();
       setPasswordModalUser(null);
       setNewPasswordInput('');
       setPasswordNotesInput('');
-    } else {
-      showToast(res.message);
+    } catch (error: any) {
+      showToast(error.message || 'Gagal mereset password pengguna.');
     }
   };
 
@@ -946,39 +990,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   // --- ACTIONS: SUSPEND & REACTIVATE USER (REQUIREMENT 4) ---
-  const handleConfirmSuspendUser = (e: React.FormEvent) => {
+  const handleConfirmSuspendUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!suspendTargetUser) return;
 
-    const res = StorageService.suspendUser(
-      suspendTargetUser.id,
-      suspendReasonInput,
-      currentUser?.parentName || 'Master Admin Keamanan'
-    );
-
-    if (res.success) {
-      showToast(res.message);
+    try {
+      await adminRequest(`/api/admin/users/${encodeURIComponent(suspendTargetUser.email || suspendTargetUser.id)}/suspend`, { method: 'POST', body: JSON.stringify({ suspended: true, reason: suspendReasonInput }) });
+      showToast('Pengguna berhasil ditangguhkan melalui server.');
       refreshData();
       setSuspendTargetUser(null);
       setSuspendReasonInput('');
       if (detailUser?.id === suspendTargetUser.id) {
         setDetailUser((prev) => (prev ? { ...prev, accountStatus: 'suspended' } : null));
       }
-    } else {
-      showToast(res.message);
+    } catch (error: any) {
+      showToast(error.message || 'Gagal menangguhkan pengguna.');
     }
   };
 
-  const handleReactivateUser = (targetUser: UserAccount) => {
-    const res = StorageService.reactivateUser(targetUser.id, currentUser?.parentName || 'Master Admin Keamanan');
-    if (res.success) {
-      showToast(res.message);
+  const handleReactivateUser = async (targetUser: UserAccount) => {
+    try {
+      await adminRequest(`/api/admin/users/${encodeURIComponent(targetUser.email || targetUser.id)}/suspend`, { method: 'POST', body: JSON.stringify({ suspended: false }) });
+      showToast('Pengguna berhasil diaktifkan kembali melalui server.');
       refreshData();
       if (detailUser?.id === targetUser.id) {
         setDetailUser((prev) => (prev ? { ...prev, accountStatus: 'active' } : null));
       }
-    } else {
-      showToast(res.message);
+    } catch (error: any) {
+      showToast(error.message || 'Gagal mengaktifkan pengguna.');
     }
   };
 
@@ -1097,7 +1136,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   // Submit Manual Assign PRO
-  const handleSubmitManualAssign = (e: React.FormEvent) => {
+  const handleSubmitManualAssign = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assignUserId) {
       showToast('Pilih akun pengguna tujuan terlebih dahulu.');
@@ -1122,12 +1161,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       adminNotes: assignNotes.trim() || `Assign manual via ${assignPaymentSource}`,
     };
 
-    const updated = StorageService.assignProSubscriptionManual(payload);
-    showToast(`🎉 Sukses! Paket PRO ${payload.planName} berhasil diaktifkan untuk ${updated.parentName}.`);
-    setAssignRefNumber('');
-    setAssignNotes('');
-    setShowManualAssignModal(false);
-    refreshData();
+    try {
+      const assignedUser = users.find((item) => item.id === payload.userId);
+      await adminRequest('/api/admin/subscriptions/assign', { method: 'POST', body: JSON.stringify({ userId: assignedUser?.id, email: assignedUser?.email, planKey: payload.planId === 'plan_lifetime' ? 'lifetime' : payload.planId === 'plan_yearly' ? '1_year' : payload.planId === 'plan_6month' ? '3_months' : '1_month', durationMonths: payload.durationMonths, amountIdr: payload.amountIdr, paymentSource: payload.paymentSource, transferRefNumber: payload.transferRefNumber, notes: payload.adminNotes }) });
+      showToast(`🎉 Sukses! Paket PRO ${payload.planName} berhasil diaktifkan melalui server.`);
+      setAssignRefNumber('');
+      setAssignNotes('');
+      setShowManualAssignModal(false);
+      refreshData();
+    } catch (error: any) { showToast(error.message || 'Gagal mengaktifkan paket PRO.'); }
   };
 
   // Export Active Subscriptions CSV
@@ -1338,6 +1380,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Never render a discoverable admin launcher in the user application.
   if (!isDashboardVisible) {
     return null;
+  }
+
+  if (isDashboardVisible && adminAuthStatus !== 'ready') {
+    return (
+      <div className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl p-8 text-center">
+          <div className="mx-auto mb-4 w-16 h-16 rounded-3xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-cyan-700">
+            {adminAuthStatus === 'checking' ? <RefreshCw size={30} className="animate-spin" /> : <ShieldAlert size={30} />}
+          </div>
+          <h2 className="text-xl font-black text-slate-900">{adminAuthStatus === 'checking' ? 'Memverifikasi akses admin…' : 'Akses admin ditolak'}</h2>
+          <p className="mt-2 text-sm text-slate-600">{adminAuthStatus === 'checking' ? 'Memeriksa sesi Clerk dan role admin di Neon.' : (authError || 'Masuk dengan akun Clerk yang memiliki role admin atau super_admin.')}</p>
+          <button onClick={handleClose} className="mt-6 px-5 py-2.5 rounded-2xl bg-[#164C68] text-white font-bold">Tutup</button>
+        </div>
+      </div>
+    );
   }
 
   return (
