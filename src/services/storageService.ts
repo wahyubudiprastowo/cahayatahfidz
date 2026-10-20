@@ -69,6 +69,7 @@ const STORAGE_KEYS = {
   CHILDREN_PROFILES: 'cahaya_tahfiz_children_profiles',
   ACTIVE_CHILD_ID: 'cahaya_tahfiz_active_child_id',
   LAST_SESSION: 'cahaya_tahfiz_last_session_',
+  TILAWAH_HISTORY_PREFIX: 'cahaya_tahfiz_tilawah_history_',
   BLOCKS_PREFIX: 'cahaya_tahfiz_blocks_',
   AYAHS_PREFIX: 'cahaya_tahfiz_ayahs_',
   LEDGER_PREFIX: 'cahaya_tahfiz_ledger_',
@@ -3057,6 +3058,22 @@ export class StorageService {
 
   static setLastSession(childId: string, sessionData: any) {
     localStorage.setItem(STORAGE_KEYS.LAST_SESSION + childId, JSON.stringify(sessionData));
+  }
+
+  static recordTilawahHistory(childId: string, surahNumber: number, ayahNumber: number): void {
+    const key = STORAGE_KEYS.TILAWAH_HISTORY_PREFIX + childId;
+    let history: Array<{ surahNumber: number; ayahNumber: number; timestamp: string }> = [];
+    try { history = JSON.parse(localStorage.getItem(key) || '[]'); } catch { history = []; }
+    const next = { surahNumber, ayahNumber, timestamp: new Date().toISOString() };
+    history = [next, ...history.filter((item) => item.surahNumber !== surahNumber || item.ayahNumber !== ayahNumber)].slice(0, 20);
+    localStorage.setItem(key, JSON.stringify(history));
+  }
+
+  static getTilawahHistory(childId: string): Array<{ surahNumber: number; ayahNumber: number; timestamp: string }> {
+    try {
+      const value = JSON.parse(localStorage.getItem(STORAGE_KEYS.TILAWAH_HISTORY_PREFIX + childId) || '[]');
+      return Array.isArray(value) ? value : [];
+    } catch { return []; }
   }
 
   // --- Full Sessions & Achievement Badges ---

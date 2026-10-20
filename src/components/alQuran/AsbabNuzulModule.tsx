@@ -25,9 +25,10 @@ import { Button } from '../common/Button';
 interface AsbabNuzulModuleProps {
   childId: string;
   onBack: () => void;
+  accountTier?: 'guest' | 'free' | 'pro';
 }
 
-export const AsbabNuzulModule: React.FC<AsbabNuzulModuleProps> = ({ childId, onBack }) => {
+export const AsbabNuzulModule: React.FC<AsbabNuzulModuleProps> = ({ childId, onBack, accountTier = 'guest' }) => {
   const [selectedStory, setSelectedStory] = useState<AsbabNuzulStory | null>(null);
   const [completedStoryIds, setCompletedStoryIds] = useState<string[]>(() =>
     StorageService.getCompletedStories(childId)
@@ -67,6 +68,7 @@ export const AsbabNuzulModule: React.FC<AsbabNuzulModuleProps> = ({ childId, onB
   };
 
   const filteredStories = ASBAB_NUZUL_STORIES.filter((s) => {
+    if (accountTier === 'guest' && s.id !== ASBAB_NUZUL_STORIES[0]?.id) return false;
     const matchSearch =
       s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       s.surahName.toLowerCase().includes(searchQuery.toLowerCase()) ||

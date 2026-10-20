@@ -678,6 +678,12 @@ export default function App() {
                 <DengarModule
                   initialSurahNumber={lastSession.surahNumber}
                   initialBlockNumber={lastSession.blockNumber}
+                  accountTier={StorageService.getAccountTier(userAccount)}
+                  onOpenRegisterModal={() => {
+                    setAuthModalMode('register');
+                    setShowAuthModal(true);
+                  }}
+                  onOpenPlanModal={() => setShowPlanModal(true)}
                   onProceedToLatihan={(surahNum, blockNum) => {
                     navigateTahfiz('ziadah_config');
                   }}
@@ -699,9 +705,15 @@ export default function App() {
               {tahfizSubView === 'ziadah_config' && (
                 <ZiadahModule
                   childId={activeChild.id}
+                  accountTier={StorageService.getAccountTier(userAccount)}
                   blockProgressList={blockProgressList}
                   onStartPractice={handleStartPractice}
                   onMarkBlocksMemorized={handleMarkBlocksMemorized}
+                  onOpenRegisterModal={() => {
+                    setAuthModalMode('register');
+                    setShowAuthModal(true);
+                  }}
+                  onOpenPlanModal={() => setShowPlanModal(true)}
                   onBack={() => navigateTahfiz('latihan_menu')}
                 />
               )}
@@ -725,8 +737,14 @@ export default function App() {
                 <MurojaahModule
                   key={activeChild.id}
                   childId={activeChild.id}
+                  accountTier={StorageService.getAccountTier(userAccount)}
                   initialSurahNumber={lastSession.surahNumber}
                   initialBlockNumber={lastSession.blockNumber}
+                  onOpenRegisterModal={() => {
+                    setAuthModalMode('register');
+                    setShowAuthModal(true);
+                  }}
+                  onOpenPlanModal={() => setShowPlanModal(true)}
                   onFinishMurojaah={() => {
                     refreshChildData(activeChild.id);
                     navigateTahfiz('home');
@@ -781,12 +799,17 @@ export default function App() {
                 />
               )}
               {alQuranSubView === 'tajwid' && (
-                <TajwidModule childId={activeChild.id} onBack={() => navigateAlQuran(null)} />
+                <TajwidModule childId={activeChild.id} accountTier={StorageService.getAccountTier(userAccount)} onBack={() => navigateAlQuran(null)} />
               )}
               {alQuranSubView === 'tilawah' && (
                 <TilawahModule
                   childId={activeChild.id}
                   accountTier={StorageService.getAccountTier(userAccount)}
+                  onOpenRegisterModal={() => {
+                    setAuthModalMode('register');
+                    setShowAuthModal(true);
+                  }}
+                  onOpenPlanModal={() => setShowPlanModal(true)}
                   onBack={() => navigateAlQuran(null)}
                   onOpenTafsir={(surah, ayah) => handleOpenTafsir(surah, ayah)}
                 />
@@ -795,6 +818,11 @@ export default function App() {
                 <BahasaQuranModule
                   childId={activeChild.id}
                   accountTier={StorageService.getAccountTier(userAccount)}
+                  onOpenRegisterModal={() => {
+                    setAuthModalMode('register');
+                    setShowAuthModal(true);
+                  }}
+                  onOpenPlanModal={() => setShowPlanModal(true)}
                   onBack={() => navigateAlQuran(null)}
                   onOpenTafsir={(surah, ayah) => handleOpenTafsir(surah, ayah)}
                 />
@@ -810,10 +838,15 @@ export default function App() {
                   initialSurahNumber={tafsirTarget?.surahNumber}
                   initialAyahNumber={tafsirTarget?.ayahNumber}
                   accountTier={StorageService.getAccountTier(userAccount)}
+                  onOpenRegisterModal={() => {
+                    setAuthModalMode('register');
+                    setShowAuthModal(true);
+                  }}
+                  onOpenPlanModal={() => setShowPlanModal(true)}
                 />
               )}
               {alQuranSubView === 'asbab' && (
-                <AsbabNuzulModule childId={activeChild.id} onBack={() => navigateAlQuran(null)} />
+                <AsbabNuzulModule childId={activeChild.id} accountTier={StorageService.getAccountTier(userAccount)} onBack={() => navigateAlQuran(null)} />
               )}
             </>
           )}

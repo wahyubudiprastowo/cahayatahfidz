@@ -44,6 +44,9 @@ interface MurojaahModuleProps {
   initialBlockNumber?: number;
   onFinishMurojaah: () => void;
   onBack: () => void;
+  accountTier?: 'guest' | 'free' | 'pro';
+  onOpenRegisterModal?: () => void;
+  onOpenPlanModal?: () => void;
 }
 
 export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
@@ -51,6 +54,9 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
   initialSurahNumber = 1,
   initialBlockNumber = 1,
   onFinishMurojaah,
+  accountTier = 'guest',
+  onOpenRegisterModal,
+  onOpenPlanModal,
 }) => {
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number>(initialSurahNumber);
   const [selectedBlockNumber, setSelectedBlockNumber] = useState<number>(initialBlockNumber);
@@ -101,6 +107,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
   const [rewardModalOpen, setRewardModalOpen] = useState<boolean>(false);
   const [companionPulseTrigger, setCompanionPulseTrigger] = useState<number>(0);
   const companion = CompanionService.getCompanionData(childId);
+  const accessibleSurahs = useMemo(() => SURAHS_METADATA, []);
 
   const playerRef = useRef<QuranAudioPlayer | null>(null);
   const ayahsRef = useRef<AyahData[]>([]);
@@ -347,14 +354,19 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
             value={selectedSurahNumber}
             onChange={(e) => {
               const num = Number(e.target.value);
+              if (!StorageService.isSurahUnlockedForTahfiz(num, accountTier)) {
+                if (accountTier === 'guest') onOpenRegisterModal?.();
+                else onOpenPlanModal?.();
+                return;
+              }
               setSelectedSurahNumber(num);
               setSelectedBlockNumber(1);
             }}
             className="bg-[#EEF8FF] border border-[#C9E1ED] text-xs font-bold text-[#164C68] rounded-xl px-2.5 py-1.5 focus:outline-[#B797F6]"
           >
-            {SURAHS_METADATA.map((s) => (
+            {accessibleSurahs.map((s) => (
               <option key={s.number} value={s.number}>
-                {s.number}. {s.nameLatin} ({s.nameArabic})
+                {!StorageService.isSurahUnlockedForTahfiz(s.number, accountTier) ? '🔒 ' : ''}{s.number}. {s.nameLatin} ({s.nameArabic})
               </option>
             ))}
           </select>

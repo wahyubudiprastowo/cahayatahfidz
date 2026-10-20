@@ -33,6 +33,8 @@ interface TilawahModuleProps {
   onBack: () => void;
   onOpenTafsir?: (surahNumber: number, ayahNumber: number) => void;
   accountTier?: 'guest' | 'free' | 'pro';
+  onOpenRegisterModal?: () => void;
+  onOpenPlanModal?: () => void;
 }
 
 export const TilawahModule: React.FC<TilawahModuleProps> = ({
@@ -40,6 +42,8 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
   onBack,
   onOpenTafsir,
   accountTier = 'guest',
+  onOpenRegisterModal,
+  onOpenPlanModal,
 }) => {
   // If null -> surah list; if set -> reading view
   const [activeSurah, setActiveSurah] = useState<SurahMetadata | null>(null);
@@ -76,9 +80,9 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
         s.translation.toLowerCase().includes(searchQuery.toLowerCase()) ||
         s.number.toString() === searchQuery.trim();
       const matchJuz = selectedJuz === 'all' || s.juzNumber === selectedJuz;
-      return matchQuery && matchJuz && StorageService.isSurahUnlockedForTahfiz(s.number, accountTier);
+      return matchQuery && matchJuz;
     });
-  }, [searchQuery, selectedJuz, accountTier]);
+  }, [searchQuery, selectedJuz]);
 
   // Load Ayahs when active surah is selected
   useEffect(() => {
@@ -129,6 +133,7 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
     customReciter?: string
   ) => {
     if (!activeSurah) return;
+    StorageService.recordTilawahHistory(childId, activeSurah.number, ayahNumber);
 
     // Toggle pause if clicking already playing ayah (unless forceRestart is true)
     if (!forceRestart && currentPlayingAyah === ayahNumber && audioRef.current && !audioRef.current.paused) {
@@ -728,7 +733,10 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
         {filteredSurahs.map((surah) => (
           <div
             key={surah.number}
-            onClick={() => setActiveSurah(surah)}
+            onClick={() => {
+              setActiveSurah(surah);
+              StorageService.recordTilawahHistory(childId, surah.number, 1);
+            }}
             className="bg-white border border-[#C9E1ED] hover:border-[#08B9EF] rounded-3xl p-4 shadow-xs hover:shadow-md transition-all flex items-center justify-between cursor-pointer select-none group"
           >
             <div className="flex items-center gap-3">

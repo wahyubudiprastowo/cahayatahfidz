@@ -32,14 +32,20 @@ import { SubtleCompanionReaction } from '../companion/SubtleCompanionReaction';
 interface DengarModuleProps {
   initialSurahNumber?: number;
   initialBlockNumber?: number;
+  accountTier?: 'guest' | 'free' | 'pro';
   onProceedToLatihan: (surahNumber: number, blockNumber: number) => void;
   onBack: () => void;
+  onOpenRegisterModal?: () => void;
+  onOpenPlanModal?: () => void;
 }
 
 export const DengarModule: React.FC<DengarModuleProps> = ({
   initialSurahNumber = 1,
   initialBlockNumber = 1,
+  accountTier = 'guest',
   onProceedToLatihan,
+  onOpenRegisterModal,
+  onOpenPlanModal,
 }) => {
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number>(initialSurahNumber);
   const [selectedBlockNumber, setSelectedBlockNumber] = useState<number>(initialBlockNumber);
@@ -60,6 +66,7 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
 
   const activeChildId = StorageService.getActiveChildId();
   const companion = CompanionService.getCompanionData(activeChildId);
+  const accessibleSurahs = useMemo(() => SURAHS_METADATA, []);
 
   const playerRef = useRef<QuranAudioPlayer | null>(null);
 
@@ -253,12 +260,20 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
           <label className="text-xs font-bold text-[#8C9BA7]">Surah:</label>
           <select
             value={selectedSurahNumber}
-            onChange={(e) => setSelectedSurahNumber(Number(e.target.value))}
+            onChange={(e) => {
+              const next = Number(e.target.value);
+              if (!StorageService.isSurahUnlockedForTahfiz(next, accountTier)) {
+                if (accountTier === 'guest') onOpenRegisterModal?.();
+                else onOpenPlanModal?.();
+                return;
+              }
+              setSelectedSurahNumber(next);
+            }}
             className="bg-[#EEF8FF] border border-[#C9E1ED] text-xs font-bold text-[#164C68] rounded-xl px-2.5 py-1.5 focus:outline-[#08B9EF]"
           >
-            {SURAHS_METADATA.map((s) => (
+            {accessibleSurahs.map((s) => (
               <option key={s.number} value={s.number}>
-                {s.number}. {s.nameLatin} ({s.nameArabic})
+                {!StorageService.isSurahUnlockedForTahfiz(s.number, accountTier) ? '🔒 ' : ''}{s.number}. {s.nameLatin} ({s.nameArabic})
               </option>
             ))}
           </select>

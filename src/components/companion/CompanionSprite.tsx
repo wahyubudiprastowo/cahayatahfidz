@@ -60,11 +60,11 @@ export const CompanionSprite: React.FC<CompanionSpriteProps> = ({
     return (
       <div
         style={{ width: size, height: size }}
-        className={`relative flex items-center justify-center select-none ${className}`}
+        className={`paper-cut-companion paper-cut-faceless paper-cut-faceless-${activePose} relative flex items-center justify-center select-none ${className}`}
       >
         <svg
           viewBox="0 0 240 240"
-          className="w-full h-full filter drop-shadow-lg overflow-visible"
+          className="w-full h-full overflow-visible"
         >
           <defs>
             {/* 3D Porcelain Clay / White Fur Gradient */}
@@ -955,6 +955,7 @@ export const CompanionSprite: React.FC<CompanionSpriteProps> = ({
             </g>
           )}
         </svg>
+        <span className="paper-cut-face-mask" aria-hidden="true" />
       </div>
     );
   }
@@ -962,7 +963,7 @@ export const CompanionSprite: React.FC<CompanionSpriteProps> = ({
   // --- RENDER FOR BURAQ BINTANG ---
   if (species === 'buraq') {
     return (
-      <div style={{ width: size, height: size }} className={`relative flex items-center justify-center select-none ${className}`}>
+      <div style={{ width: size, height: size }} className={`paper-cut-companion paper-cut-faceless relative flex items-center justify-center select-none ${className}`}>
         <svg viewBox="0 0 200 200" className="w-full h-full filter drop-shadow-lg">
           <defs>
             <linearGradient id="buraqBody" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -991,6 +992,7 @@ export const CompanionSprite: React.FC<CompanionSpriteProps> = ({
           <circle cx="113" cy="83" r="2" fill="#FFFFFF" />
           <polygon points="100,125 103,132 110,133 105,138 106,145 100,141 94,145 95,138 90,133 97,132" fill="#F59E0B" />
         </svg>
+        <span className="paper-cut-face-mask" aria-hidden="true" />
       </div>
     );
   }
@@ -998,7 +1000,7 @@ export const CompanionSprite: React.FC<CompanionSpriteProps> = ({
   // --- RENDER FOR FAJR (BURUNG MERPATI) ---
   if (species === 'fajr') {
     return (
-      <div style={{ width: size, height: size }} className={`relative flex items-center justify-center select-none ${className}`}>
+      <div style={{ width: size, height: size }} className={`paper-cut-companion paper-cut-faceless relative flex items-center justify-center select-none ${className}`}>
         <svg viewBox="0 0 200 200" className="w-full h-full filter drop-shadow-lg">
           <defs>
             <linearGradient id="fajrBody" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -1021,6 +1023,7 @@ export const CompanionSprite: React.FC<CompanionSpriteProps> = ({
           <circle cx="112" cy="74" r="4.5" fill="#1E140F" />
           <circle cx="110" cy="72" r="1.8" fill="#FFFFFF" />
         </svg>
+        <span className="paper-cut-face-mask" aria-hidden="true" />
       </div>
     );
   }
@@ -1028,7 +1031,7 @@ export const CompanionSprite: React.FC<CompanionSpriteProps> = ({
   // --- RENDER FOR KIBO (PANDA AL-HIKMAH) ---
   if (species === 'kibo') {
     return (
-      <div style={{ width: size, height: size }} className={`relative flex items-center justify-center select-none ${className}`}>
+      <div style={{ width: size, height: size }} className={`paper-cut-companion paper-cut-faceless relative flex items-center justify-center select-none ${className}`}>
         <svg viewBox="0 0 200 200" className="w-full h-full filter drop-shadow-lg">
           <ellipse cx="100" cy="175" rx="60" ry="12" fill="#15803D" opacity="0.3" />
           <circle cx="70" cy="60" r="16" fill="#1E293B" />
@@ -1042,13 +1045,14 @@ export const CompanionSprite: React.FC<CompanionSpriteProps> = ({
           <ellipse cx="100" cy="96" rx="6" ry="4" fill="#1E293B" />
           <rect x="75" y="125" width="50" height="12" rx="4" fill="#15803D" />
         </svg>
+        <span className="paper-cut-face-mask" aria-hidden="true" />
       </div>
     );
   }
 
   // Default fallback to Lumi Explorer
   return (
-    <div style={{ width: size, height: size }} className={`relative flex items-center justify-center select-none ${className}`}>
+    <div style={{ width: size, height: size }} className={`paper-cut-companion relative flex items-center justify-center select-none ${className}`}>
       <span className="text-4xl">🌟</span>
     </div>
   );

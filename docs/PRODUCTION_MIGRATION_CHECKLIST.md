@@ -75,11 +75,16 @@ Payment Gateway        Midtrans/Xendit/Stripe
 - [~] Guest memiliki preview dan data sementara; guard server untuk konten/fitur Guest belum lengkap.
 - [x] Aktivitas publik dipisahkan dari progres pribadi dan diberi label simulasi harian; tidak dihitung sebagai user nyata.
 - [x] UX Guest → Free → Pro diperhalus: preview terbatas, daftar Free untuk menyimpan progres, lalu upgrade Pro untuk konten penuh.
+- [x] Selector surah dan materi di Tahfiz/Al-Qur'an memakai policy tier yang sama; item premium tetap terlihat sebagai terkunci dan Guest/Free diarahkan ke CTA tier yang sesuai.
+- [x] Tilawah dan Tafsir adalah area baca terbuka untuk Guest/Free; lock tier hanya berlaku pada fitur hafalan/progres premium.
+- [x] Tilawah menyimpan riwayat surat/ayat terakhir secara lokal agar sesi Free dapat dilanjutkan; sinkronisasi riwayat ke API Neon tetap menjadi pekerjaan production berikutnya.
 - [~] Free Login dapat menyimpan progres melalui endpoint Neon; seluruh UI belum memakai API sebagai sumber kebenaran tunggal.
 - [~] Pro ditentukan oleh subscription/webhook server; matrix entitlement server sudah diperjelas, tetapi transaksi sandbox end-to-end belum diuji.
+- [x] Harga CTA diselaraskan dengan checkout dan Worker: Pro mulai Rp49.000/bulan.
 - [ ] Frontend hanya menampilkan hasil entitlement dari API.
 - [ ] Semua endpoint sensitif memeriksa feature access di server.
 - [ ] Uji akses langsung ke URL/endpoint terkunci.
+- [x] Kartu Guest menampilkan CTA edukatif Bright Academy; harga aplikasi dan program pendampingan dipisahkan agar tidak menyesatkan.
 
 ## Step 5 — Affiliate dan lead follow-up
 

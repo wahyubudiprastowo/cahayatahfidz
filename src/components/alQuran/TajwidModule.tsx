@@ -13,9 +13,11 @@ import { Button } from '../common/Button';
 interface TajwidModuleProps {
   childId: string;
   onBack: () => void;
+  accountTier?: 'guest' | 'free' | 'pro';
 }
 
-export const TajwidModule: React.FC<TajwidModuleProps> = ({ childId, onBack }) => {
+export const TajwidModule: React.FC<TajwidModuleProps> = ({ childId, onBack, accountTier = 'guest' }) => {
+  const availableTopics = accountTier === 'guest' ? TAJWID_CURRICULUM.slice(0, 2) : TAJWID_CURRICULUM;
   const [selectedTopicId, setSelectedTopicId] = useState<string>(TAJWID_CURRICULUM[0].id);
   const [completedTopicIds, setCompletedTopicIds] = useState<string[]>(() =>
     StorageService.getCompletedTajwid(childId)
@@ -112,7 +114,7 @@ export const TajwidModule: React.FC<TajwidModuleProps> = ({ childId, onBack }) =
     <div className="space-y-4 pb-24 animate-in fade-in duration-200">
       {/* Category Pills Header */}
       <div className="flex gap-1.5 p-1 bg-white border border-[#C9E1ED] rounded-2xl shadow-xs overflow-x-auto">
-        {TAJWID_CURRICULUM.map((topic) => {
+        {availableTopics.map((topic) => {
           const isDone = completedTopicIds.includes(topic.id);
           const isSelected = selectedTopicId === topic.id;
 

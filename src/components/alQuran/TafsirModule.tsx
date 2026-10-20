@@ -30,6 +30,8 @@ interface TafsirModuleProps {
   initialSurahNumber?: number;
   initialAyahNumber?: number;
   accountTier?: 'guest' | 'free' | 'pro';
+  onOpenRegisterModal?: () => void;
+  onOpenPlanModal?: () => void;
 }
 
 export const TafsirModule: React.FC<TafsirModuleProps> = ({
@@ -38,6 +40,8 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
   initialSurahNumber,
   initialAyahNumber,
   accountTier = 'guest',
+  onOpenRegisterModal,
+  onOpenPlanModal,
 }) => {
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(
     initialSurahNumber ?? null
@@ -73,9 +77,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
   // The parent target is authoritative. This is important when this module is
   // opened from another Quran module without unmounting the previous view.
   useEffect(() => {
-    const initialAllowed = initialSurahNumber === undefined
-      || StorageService.isSurahUnlockedForTahfiz(initialSurahNumber, accountTier);
-    setSelectedSurahNumber(initialAllowed ? (initialSurahNumber ?? null) : null);
+    setSelectedSurahNumber(initialSurahNumber ?? null);
     setSelectedAyahNumber(initialAyahNumber ?? 1);
   }, [initialSurahNumber, initialAyahNumber, accountTier]);
 
@@ -181,9 +183,9 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
         matchCategory = [1, 18, 36, 55, 56, 67, 112, 113, 114].includes(s.number);
       }
 
-      return matchQuery && matchCategory && StorageService.isSurahUnlockedForTahfiz(s.number, accountTier);
+      return matchQuery && matchCategory;
     });
-  }, [searchQuery, categoryFilter, accountTier]);
+  }, [searchQuery, categoryFilter]);
 
   // --- RENDER 1: DETAILED TAFSIR AYAH READER ---
   if (selectedSurahNumber) {

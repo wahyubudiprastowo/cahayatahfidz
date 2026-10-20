@@ -29,6 +29,7 @@ import {
   Filter,
   AlertTriangle,
   Lightbulb,
+  Lock,
 } from 'lucide-react';
 import {
   QURAN_VOCABULARY_LIST,
@@ -50,6 +51,8 @@ interface BahasaQuranModuleProps {
   onBack: () => void;
   onOpenTafsir?: (surahNumber: number, ayahNumber: number) => void;
   accountTier?: 'guest' | 'free' | 'pro';
+  onOpenRegisterModal?: () => void;
+  onOpenPlanModal?: () => void;
 }
 
 type MainTab = 'ayat' | 'jenjang' | 'kuis' | 'kamus';
@@ -59,6 +62,8 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
   onBack,
   onOpenTafsir,
   accountTier = 'guest',
+  onOpenRegisterModal,
+  onOpenPlanModal,
 }) => {
   // Navigation tabs
   const [activeTab, setActiveTab] = useState<MainTab>('ayat');
@@ -511,17 +516,16 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
   // Filtered surahs for modal search
   const filteredSurahs = useMemo(() => {
     if (!surahSearchQuery.trim()) {
-      return SURAHS_METADATA.filter((s) => StorageService.isSurahUnlockedForTahfiz(s.number, accountTier));
+      return SURAHS_METADATA;
     }
     const q = surahSearchQuery.toLowerCase();
     return SURAHS_METADATA.filter(
       (s) =>
-        StorageService.isSurahUnlockedForTahfiz(s.number, accountTier) &&
         (s.nameLatin.toLowerCase().includes(q) ||
           s.translation.toLowerCase().includes(q) ||
           s.number.toString().includes(q))
     );
-  }, [surahSearchQuery, accountTier]);
+  }, [surahSearchQuery]);
 
   // Filtered items for Kamus Kecilku
   const filteredKamusItems = useMemo(() => {
@@ -2140,6 +2144,10 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
                 <button
                   key={surah.number}
                   onClick={() => {
+                    if (!StorageService.isSurahUnlockedForTahfiz(surah.number, accountTier)) {
+                      if (accountTier === 'guest') onOpenRegisterModal?.(); else onOpenPlanModal?.();
+                      return;
+                    }
                     setSelectedSurahNumber(surah.number);
                     setSelectedAyahNumber(1);
                     setShowSurahModal(false);
@@ -2154,12 +2162,13 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
                     <span className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black font-mono ${
                       selectedSurahNumber === surah.number ? 'bg-white/20 text-white' : 'bg-slate-100 text-[#164C68]'
                     }`}>
-                      {surah.number}
+                      {StorageService.isSurahUnlockedForTahfiz(surah.number, accountTier) ? surah.number : <Lock size={13} className="text-amber-600" />}
                     </span>
                     <div>
                       <span className="text-xs font-bold block">
                         {surah.nameLatin}
                       </span>
+                      {!StorageService.isSurahUnlockedForTahfiz(surah.number, accountTier) && <span className="text-[10px] font-black text-amber-700">🔒 {accountTier === 'guest' ? 'Daftar Free' : 'PRO'}</span>}
                       <span className={`text-[10px] ${
                         selectedSurahNumber === surah.number ? 'text-purple-100' : 'text-[#8C9BA7]'
                       }`}>

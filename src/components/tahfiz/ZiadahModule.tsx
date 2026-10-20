@@ -1,8 +1,9 @@
 import React, { useState, useMemo } from 'react';
-import { Mic, CheckCircle2, ChevronRight, ArrowLeft, Filter, Sparkles, AlertCircle } from 'lucide-react';
+import { Mic, CheckCircle2, ChevronRight, ArrowLeft, Filter, Sparkles, AlertCircle, Lock } from 'lucide-react';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
 import { getBlocksForSurah } from '../../data/blocksData';
 import { ChildBlockProgress, MemorizationBlock, SurahMetadata } from '../../types';
+import { StorageService } from '../../services/storageService';
 import { Button } from '../common/Button';
 
 interface ZiadahModuleProps {
@@ -16,6 +17,9 @@ interface ZiadahModuleProps {
   }) => void;
   onMarkBlocksMemorized: (surahNumber: number, blockNumbers: number[]) => void;
   onBack: () => void;
+  accountTier?: 'guest' | 'free' | 'pro';
+  onOpenRegisterModal?: () => void;
+  onOpenPlanModal?: () => void;
 }
 
 export const ZiadahModule: React.FC<ZiadahModuleProps> = ({
@@ -24,6 +28,9 @@ export const ZiadahModule: React.FC<ZiadahModuleProps> = ({
   onStartPractice,
   onMarkBlocksMemorized,
   onBack,
+  accountTier = 'guest',
+  onOpenRegisterModal,
+  onOpenPlanModal,
 }) => {
   // If null, we are showing the Surah list; if set, we are showing that Surah's detail block config
   const [selectedSurah, setSelectedSurah] = useState<SurahMetadata | null>(null);
@@ -59,7 +66,7 @@ export const ZiadahModule: React.FC<ZiadahModuleProps> = ({
         totalRepeats,
       };
     });
-  }, [blockProgressList]);
+  }, [blockProgressList, accountTier]);
 
   // Filtered surahs list
   const filteredSurahs = useMemo(() => {
@@ -98,6 +105,11 @@ export const ZiadahModule: React.FC<ZiadahModuleProps> = ({
   }, [surahBlocks, selectedSurah, blockStatusFilter, blockProgressList]);
 
   const handleSelectSurah = (surah: SurahMetadata) => {
+    if (!StorageService.isSurahUnlockedForTahfiz(surah.number, accountTier)) {
+      if (accountTier === 'guest') onOpenRegisterModal?.();
+      else onOpenPlanModal?.();
+      return;
+    }
     setSelectedSurah(surah);
     const blocks = getBlocksForSurah(surah.number, surah.ayahCount);
     // By default, select the first incomplete block or block 1
@@ -429,12 +441,12 @@ export const ZiadahModule: React.FC<ZiadahModuleProps> = ({
             <div
               key={surah.number}
               onClick={() => handleSelectSurah(surah)}
-              className="bg-white border border-[#C9E1ED] hover:border-[#08B9EF] rounded-3xl p-4 shadow-xs hover:shadow-md transition-all flex items-center justify-between cursor-pointer select-none group"
+              className={`bg-white border rounded-3xl p-4 shadow-xs transition-all flex items-center justify-between select-none group ${StorageService.isSurahUnlockedForTahfiz(surah.number, accountTier) ? 'border-[#C9E1ED] hover:border-[#08B9EF] hover:shadow-md cursor-pointer' : 'border-amber-200 bg-amber-50/40 cursor-pointer'}`}
             >
               <div className="flex items-center gap-3">
                 {/* Number / Mic Avatar */}
                 <div className="w-11 h-11 rounded-2xl bg-[#EEF8FF] border border-[#C9E1ED] flex items-center justify-center font-black text-[#164C68] font-heading shrink-0 group-hover:bg-[#08B9EF] group-hover:text-white transition-colors">
-                  {surah.number}
+                  {StorageService.isSurahUnlockedForTahfiz(surah.number, accountTier) ? surah.number : <Lock size={17} className="text-amber-600" />}
                 </div>
 
                 <div>
@@ -442,6 +454,7 @@ export const ZiadahModule: React.FC<ZiadahModuleProps> = ({
                     <h3 className="text-sm font-black text-[#164C68] font-heading group-hover:text-[#08B9EF] transition-colors">
                       {surah.nameLatin}
                     </h3>
+                    {!StorageService.isSurahUnlockedForTahfiz(surah.number, accountTier) && <span className="text-[10px] font-black text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">{accountTier === 'guest' ? 'Daftar Free' : 'PRO'}</span>}
                     {surah.isLearning && (
                       <span className="text-[10px] font-bold text-cyan-700 bg-cyan-100 px-2 py-0.2 rounded-full">
                         lanjut

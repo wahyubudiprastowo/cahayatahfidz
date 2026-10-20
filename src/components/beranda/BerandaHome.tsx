@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Sparkles,
   Flame,
@@ -81,6 +81,10 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
   onOpenSmartGoalWizard,
 }) => {
   const [showWeeklyModal, setShowWeeklyModal] = useState<boolean>(false);
+  const [academySlide, setAcademySlide] = useState<number>(0);
+  const [showAcademySlide, setShowAcademySlide] = useState<boolean>(() => {
+    try { return sessionStorage.getItem('cahaya_academy_slide_dismissed') !== '1'; } catch { return true; }
+  });
   const memorizedBlocksCount = blockProgressList.filter((b) => b.state === 'MEMORIZED').length;
   const learningBlocksCount = blockProgressList.filter((b) => b.state === 'LEARNING').length;
   const memorizedAyahsCount = ayahProgressList.filter((a) => a.memorized).length;
@@ -91,6 +95,12 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
   const completedAdabCount = AdabService.getCompletedCount(adabTasks);
   const isPro = userAccount?.planTier === 'pro' || userAccount?.entitlement === 'active' || userAccount?.entitlement === 'trial';
   const isGuestWorkspace = !userAccount?.isRegistered || child.id === 'guest-child';
+
+  useEffect(() => {
+    if (!isGuestWorkspace || !showAcademySlide) return;
+    const timer = window.setInterval(() => setAcademySlide((current) => (current + 1) % 3), 7000);
+    return () => window.clearInterval(timer);
+  }, [isGuestWorkspace, showAcademySlide]);
 
   const activeSmartGoal = StorageService.getActiveSmartGoal(child.id);
   const todayDateStr = new Date().toISOString().split('T')[0];
@@ -121,6 +131,42 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                     </button>
                   )}
                 </div>
+              </div>
+            </div>
+          )}
+          {isGuestWorkspace && (
+            showAcademySlide && <div className="paper-cut-panel relative overflow-hidden rounded-3xl border border-[#D9C7A7] bg-gradient-to-br from-[#FFF9ED] via-[#F7F0E2] to-[#E8F4F8] p-4 shadow-sm sm:p-5">
+              <button aria-label="Tutup informasi" onClick={() => { setShowAcademySlide(false); try { sessionStorage.setItem('cahaya_academy_slide_dismissed', '1'); } catch {} }} className="absolute right-3 top-3 z-10 rounded-full bg-white/70 px-2.5 py-1 text-xs font-black text-[#8A6A38] hover:bg-white">Tutup</button>
+              <div className="flex min-h-[170px] items-center gap-4 pr-12">
+                <div className="paper-poster-scene hidden h-36 w-32 shrink-0 overflow-hidden rounded-2xl sm:block" aria-hidden="true">
+                  <div className="paper-poster-sun" />
+                  <div className="paper-poster-gate" />
+                  <div className="paper-poster-child paper-poster-child-a" />
+                  <div className="paper-poster-child paper-poster-child-b" />
+                  <div className="paper-poster-bag" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  {academySlide === 0 && <>
+                    <p className="text-[11px] font-black uppercase tracking-wider text-[#8A6A38]">Teman belajar keluarga</p>
+                    <h2 className="mt-1 text-lg font-black text-[#164C68] font-heading">Mulai dari satu ayat hari ini</h2>
+                    <p className="mt-1 text-sm font-medium leading-relaxed text-slate-600">Coba Tilawah dan Tafsir tanpa berbayar. Buat akun Free hanya jika ingin menyimpan progres dan riwayat belajar.</p>
+                  </>}
+                  {academySlide === 1 && <>
+                    <p className="text-[11px] font-black uppercase tracking-wider text-[#8A6A38]">Orang tua hadir dengan tenang</p>
+                    <h2 className="mt-1 text-lg font-black text-[#164C68] font-heading">Ajarkan batasan diri dengan lembut</h2>
+                    <p className="mt-1 text-sm font-medium leading-relaxed text-slate-600">Materi keluarga dapat menjadi pintu percakapan tentang rasa aman, adab, dan keberanian berkata tidak.</p>
+                  </>}
+                  {academySlide === 2 && <>
+                    <p className="text-[11px] font-black uppercase tracking-wider text-[#8A6A38]">Pendampingan keluarga</p>
+                    <h2 className="mt-1 text-lg font-black text-[#164C68] font-heading">Butuh teman belajar yang lebih dekat?</h2>
+                    <p className="mt-1 text-sm font-medium leading-relaxed text-slate-600">Untuk homeschooling, tahfidz online, atau private ngaji 1-on-1, lihat program pendampingan Bright Academy.</p>
+                    <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-bold text-[#164C68]"><span className="rounded-full border border-[#D9C7A7] bg-white/80 px-2.5 py-1">KITT mulai Rp100rb/bln</span><span className="rounded-full border border-[#D9C7A7] bg-white/80 px-2.5 py-1">Private mulai Rp280rb/bln</span></div>
+                    <a href="https://brightacademy.sch.id/" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 rounded-2xl bg-[#164C68] px-4 py-2.5 text-xs font-black text-white shadow-sm transition hover:bg-[#0B7893]">Lihat program & konsultasi <ChevronRight size={14} /></a>
+                  </>}
+                </div>
+              </div>
+              <div className="mt-3 flex items-center justify-center gap-1.5" aria-label="Slide informasi">
+                {[0, 1, 2].map((slide) => <button key={slide} onClick={() => setAcademySlide(slide)} aria-label={`Slide ${slide + 1}`} className={`h-1.5 rounded-full transition-all ${academySlide === slide ? 'w-7 bg-[#164C68]' : 'w-2 bg-[#CDBB9C]'}`} />)}
               </div>
             </div>
           )}
@@ -515,7 +561,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                   </div>
                 </div>
                 <span className="text-xs font-black text-amber-400 bg-amber-400/15 px-2.5 py-1 rounded-xl border border-amber-400/30 shrink-0 font-mono">
-                  Mulai Rp15rb/bln
+                  Mulai Rp49rb/bln
                 </span>
               </div>
 
