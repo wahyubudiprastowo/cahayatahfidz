@@ -8,6 +8,16 @@ Dokumen ini adalah checklist kerja untuk memindahkan aplikasi dari prototype `lo
 - [x] Selesai dan diverifikasi
 - [~] Sebagian / masih prototype
 
+## Status user dan login saat ini
+
+| Tipe | Cara masuk | Sumber kebenaran | Status |
+|---|---|---|---|
+| Guest | Tanpa login | Sesi/browser lokal untuk preview | Aktif; endpoint data terlindungi menolak request tanpa Clerk (`401`) |
+| Free Login | Clerk Google/email | Baris `users` Neon dengan `tier = free` setelah `/api/me/sync` | Aktif secara API; batas fitur frontend dan migrasi progres lama masih perlu diselesaikan |
+| Pro | Clerk + pembayaran Midtrans tervalidasi | `subscriptions`, `payments`, dan `users.tier = pro` di Neon | Endpoint webhook tersedia; transaksi sandbox end-to-end belum dibuktikan |
+
+Catatan: presence secret di Cloudflare belum membuktikan webhook sudah mengirim event. Login, pembayaran, dan webhook harus diuji dengan transaksi/user nyata di environment yang sesuai.
+
 ## Target arsitektur
 
 ```text
@@ -46,13 +56,13 @@ Payment Gateway        Midtrans/Xendit/Stripe
 - [ ] Aktifkan Google dan email verification.
 - [x] Tambahkan Clerk Provider pada React.
 - [~] Tombol sign-in/sign-up dan UserButton Clerk sudah tersedia; `AuthModal` custom masih dipertahankan sebagai fallback.
-- [~] Route webhook Clerk `/api/webhooks/clerk` sudah dibuat dan memproses `user.created`, `user.updated`, serta `user.deleted`; perlu memasukkan signing secret dan mendaftarkan endpoint di Dashboard.
+- [~] Route webhook Clerk `/api/webhooks/clerk` sudah dibuat dan signing secret sudah tersimpan di Cloudflare; pendaftaran endpoint/event di Dashboard masih perlu dibuktikan dengan delivery `2xx`.
 - [x] Endpoint `/api/me/sync` menyinkronkan `clerk_user_id` ke tabel `users`.
 - [x] API user/progress memverifikasi Clerk Bearer token jika `CLERK_SECRET_KEY` tersedia.
 
 ## Step 3 — API Worker / Pages Functions
 
-- [~] Route `/api/health`, `/api/me`, `/api/me/sync`, `/api/me/entitlements`, dan endpoint progres sudah tersedia; verifikasi Clerk production belum selesai.
+- [x] Route `/api/health`, `/api/me`, `/api/me/sync`, `/api/me/entitlements`, dan endpoint progres sudah tersedia; endpoint terlindungi terbukti mengembalikan `401` tanpa Clerk dan health production mengembalikan database `ok`.
 - [ ] Pindahkan API tafsir dan TTS.
 - [ ] Pindahkan AI correction dengan API key server-side.
 - [~] Endpoint Neon untuk progress dan CRUD profil anak sudah tersedia; migrasi otomatis data lama dari `localStorage` masih perlu dijalankan per akun.
@@ -61,9 +71,9 @@ Payment Gateway        Midtrans/Xendit/Stripe
 
 ## Step 4 — Guest, Free, dan Pro entitlement
 
-- [ ] Guest hanya memiliki preview dan data sementara.
-- [ ] Free Login menyimpan progres ke Neon.
-- [ ] Pro ditentukan oleh subscription aktif di server.
+- [~] Guest memiliki preview dan data sementara; guard server untuk konten/fitur Guest belum lengkap.
+- [~] Free Login dapat menyimpan progres melalui endpoint Neon; seluruh UI belum memakai API sebagai sumber kebenaran tunggal.
+- [~] Pro ditentukan oleh subscription/webhook server; transaksi sandbox end-to-end belum diuji.
 - [ ] Frontend hanya menampilkan hasil entitlement dari API.
 - [ ] Semua endpoint sensitif memeriksa feature access di server.
 - [ ] Uji akses langsung ke URL/endpoint terkunci.
@@ -81,7 +91,7 @@ Payment Gateway        Midtrans/Xendit/Stripe
 ## Step 6 — Payment gateway
 
 - [x] Midtrans dipilih untuk QRIS, e-wallet, Virtual Account, dan kartu Indonesia.
-- [~] Endpoint `/api/payments/midtrans/create` membuat checkout dari server; `MIDTRANS_SERVER_KEY` belum tersedia.
+- [~] Endpoint `/api/payments/midtrans/create` membuat checkout dari server dan `MIDTRANS_SERVER_KEY` sudah tersedia; checkout/webhook sandbox belum diuji end-to-end.
 - [x] Invoice `pending` disimpan di Neon sebelum request ke Midtrans.
 - [x] Endpoint `/api/webhooks/midtrans` memverifikasi signature SHA-512.
 - [~] Subscription diaktifkan hanya setelah status pembayaran valid; belum diuji dengan transaksi sandbox nyata.
@@ -149,10 +159,10 @@ Payment Gateway        Midtrans/Xendit/Stripe
 - [ ] Deploy realtime Worker dan Durable Objects preview.
 - [ ] Deploy Cloudflare Pages preview.
 - [ ] Uji end-to-end Guest → Free → Pro.
-- [~] Set production secrets sebagian (`DATABASE_URL`, `CLERK_SECRET_KEY`, `MIDTRANS_IS_PRODUCTION`); signing secret Clerk dan key Midtrans masih menunggu konfigurasi dashboard.
+- [x] Runtime secrets utama tersedia di Cloudflare (`DATABASE_URL`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION`) dan `VITE_CLERK_PUBLISHABLE_KEY` tersedia sebagai build variable.
 - [ ] Sambungkan custom domain.
 - [x] Smoke test frontend production, asset, dan Worker berhasil; `/api/health` mengembalikan `{"ok":true,"database":"ok"}`.
-- [ ] Aktifkan payment webhook production setelah `MIDTRANS_SERVER_KEY` dan signing secret tersedia.
+- [ ] Aktifkan dan buktikan payment webhook pada environment Midtrans yang sesuai.
 - [ ] Tandai checklist ini selesai setelah monitoring stabil.
 
 ## Urutan eksekusi praktis
