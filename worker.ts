@@ -28,6 +28,56 @@ const plans: Record<string, { name: string; months: number; amountIdr: number }>
   lifetime: { name: 'Cahaya Tahfiz Premium Seumur Hidup', months: 999, amountIdr: 1199000 },
 };
 
+type Entitlements = {
+  allSurahs: boolean;
+  allIqra: boolean;
+  allGames: boolean;
+  savedProgress: boolean;
+  surahLimit: number;
+  gameLimit: number;
+  iqraPageLimit: number | null;
+  aiDailyQuota: number;
+};
+
+function entitlementsForTier(tier: UserRow['tier']): Entitlements {
+  if (tier === 'pro') {
+    return {
+      allSurahs: true,
+      allIqra: true,
+      allGames: true,
+      savedProgress: true,
+      surahLimit: 114,
+      gameLimit: 8,
+      iqraPageLimit: null,
+      aiDailyQuota: 20,
+    };
+  }
+
+  if (tier === 'free') {
+    return {
+      allSurahs: false,
+      allIqra: false,
+      allGames: false,
+      savedProgress: true,
+      surahLimit: 22,
+      gameLimit: 3,
+      iqraPageLimit: null,
+      aiDailyQuota: 1,
+    };
+  }
+
+  return {
+    allSurahs: false,
+    allIqra: false,
+    allGames: false,
+    savedProgress: false,
+    surahLimit: 4,
+    gameLimit: 1,
+    iqraPageLimit: 5,
+    aiDailyQuota: 0,
+  };
+}
+
 const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
   new Response(JSON.stringify(body), {
     status,
@@ -143,8 +193,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     if (path === '/api/me/entitlements' && method === 'GET') {
       const user = await requireUser(request, env);
       if (user instanceof Response) return user;
-      const pro = user.tier === 'pro';
-      return json({ tier: user.tier, features: { allSurahs: pro, allIqra: pro, allGames: pro, savedProgress: user.tier !== 'guest', aiDailyQuota: pro ? 5 : 1 } });
+      return json({ tier: user.tier, source: 'neon.users.tier', features: entitlementsForTier(user.tier) });
     }
 
     if (path === '/api/children' && method === 'GET') {
@@ -236,7 +285,12 @@ async function api(request: Request, env: Env): Promise<Response | null> {
 
     if (path === '/api/webhooks/clerk' && method === 'POST') {
       if (!env.CLERK_WEBHOOK_SIGNING_SECRET) return errorJson('CLERK_WEBHOOK_SIGNING_SECRET belum dikonfigurasi', 503);
-      const event = await verifyWebhook(request.clone(), { signingSecret: env.CLERK_WEBHOOK_SIGNING_SECRET });
+      let event: Awaited<ReturnType<typeof verifyWebhook>>;
+      try {
+        event = await verifyWebhook(request.clone(), { signingSecret: env.CLERK_WEBHOOK_SIGNING_SECRET });
+      } catch {
+        return errorJson('Signature Clerk webhook tidak valid', 400);
+      }
       const eventId = request.headers.get('svix-id') || request.headers.get('webhook-id');
       if (!eventId) return errorJson('Missing webhook id', 400);
       const sql = db(env);

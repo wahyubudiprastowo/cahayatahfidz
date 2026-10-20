@@ -35,11 +35,20 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
       });
 
       if (!response.ok || cancelled) return;
-      const payload = await response.json();
+      await response.json();
       const email = user.primaryEmailAddress?.emailAddress || `${user.id}@clerk.user`;
-      const account = StorageService.loginWithProvider(email, 'email', user.fullName || undefined);
-      if (payload.user?.tier === 'pro' || payload.user?.tier === 'free') {
-        StorageService.setAccountTier(payload.user.tier);
+      StorageService.loginWithProvider(email, 'email', user.fullName || undefined);
+
+      // The API is the authority for the tier. The local account is only a
+      // presentation cache so offline UI does not silently grant Pro access.
+      const entitlementResponse = await fetch('/api/me/entitlements', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (entitlementResponse.ok) {
+        const entitlements = await entitlementResponse.json();
+        if (entitlements.tier === 'pro' || entitlements.tier === 'free') {
+          StorageService.setAccountTier(entitlements.tier);
+        }
       }
       lastSyncedUserId.current = user.id;
       onAccountSynced?.(StorageService.getUserAccount());
