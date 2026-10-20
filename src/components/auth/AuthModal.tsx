@@ -3,17 +3,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
   Mail,
-  Phone,
   ArrowRight,
-  ShieldCheck,
-  User,
   Users,
   LogOut,
   CheckCircle2,
   Sparkles,
-  Lock,
-  Globe,
-  KeyRound,
   Check,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -35,15 +29,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onAuthSuccess,
 }) => {
   const [activeTab, setActiveTab] = useState<'login' | 'register' | 'switch'>(initialMode);
-  const [authChannel, setAuthChannel] = useState<'google' | 'whatsapp' | 'email'>('google');
-  const { openSignIn, openSignUp } = useAppAuth();
+  const [authChannel, setAuthChannel] = useState<'google' | 'email'>('google');
+  const { openSignIn, openSignUp, signInWithGoogle, signUpWithGoogle } = useAppAuth();
 
   // Input states
   const [emailInput, setEmailInput] = useState<string>('');
-  const [passwordInput, setPasswordInput] = useState<string>('');
   const [whatsappInput, setWhatsappInput] = useState<string>('');
   const [parentNameInput, setParentNameInput] = useState<string>('');
-  const [childNameInput, setChildNameInput] = useState<string>('');
 
   // Notices
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -64,28 +56,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMessage('Nama orang tua/wali wajib diisi.');
       return false;
     }
-    if (!childNameInput.trim()) {
-      setErrorMessage('Nama anak wajib diisi agar profil anak dapat dibuat.');
-      return false;
-    }
     sessionStorage.setItem('cahaya_pending_registration_profile', JSON.stringify({
       whatsapp: whatsapp.startsWith('0') ? `62${whatsapp.slice(1)}` : whatsapp.startsWith('62') ? whatsapp : `62${whatsapp}`,
       parentName: parentNameInput.trim(),
-      childName: childNameInput.trim(),
+      childName: null,
     }));
+    sessionStorage.setItem('cahaya_needs_profile_setup', '1');
     return true;
   };
 
   // Clerk handles authentication; WhatsApp is collected only as a contact.
   const handleGoogleLogin = () => {
     setErrorMessage(null);
-    const clerkAction = activeTab === 'register' ? openSignUp : openSignIn;
+    const clerkAction = activeTab === 'register' ? signUpWithGoogle : signInWithGoogle;
     if (!clerkAction) {
       setErrorMessage('SSO Google belum aktif. Konfigurasikan Clerk dan aktifkan Google OAuth terlebih dahulu.');
       return;
     }
     if (activeTab === 'register' && !savePendingRegistrationProfile()) return;
-    void clerkAction();
+    void clerkAction().catch((error: any) => setErrorMessage(error?.errors?.[0]?.message || 'Google login gagal dimulai.'));
   };
 
   // Standard Email Login or Register
@@ -105,7 +94,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
     if (activeTab === 'register' && !savePendingRegistrationProfile()) return;
-    void clerkAction();
+    void clerkAction({
+      initialValues: activeTab === 'register'
+        ? { emailAddress: cleanEmail }
+        : { identifier: cleanEmail },
+    });
   };
 
   // Switch between existing registered users on device
@@ -323,18 +316,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setAuthChannel('whatsapp')}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                        authChannel === 'whatsapp'
-                          ? 'border-[#25D366] bg-emerald-50/60 text-[#25D366] shadow-2xs font-black'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span>💬</span>
-                      <span>Kontak WhatsApp</span>
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setAuthChannel('email')}
                       className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                         authChannel === 'email'
@@ -364,10 +345,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         <label className="text-[11px] font-bold text-slate-600 block mb-1">Nama Orang Tua/Wali</label>
                         <input type="text" value={parentNameInput} onChange={(e) => setParentNameInput(e.target.value)} placeholder="Ayah / Bunda" className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none" />
                       </div>
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-600 block mb-1">Nama Anak</label>
-                        <input type="text" value={childNameInput} onChange={(e) => setChildNameInput(e.target.value)} placeholder="Nama santri" className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none" />
-                      </div>
+                      <p className="text-[10px] text-emerald-800">Profil yang belajar akan dibuat setelah login berhasil. Anda dapat memilih profil anak atau profil orang tua.</p>
                     </div>
                   )}
 
@@ -412,41 +390,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         </span>
                       </button>
 
-                      {/* Custom google email input if desired */}
-                      <div className="space-y-1.5 pt-1">
-                        <label className="text-[10px] font-bold text-slate-500 block">
-                          Atau gunakan akun Google / Gmail lainnya:
-                        </label>
-                        <div className="flex gap-2">
-                          <input
-                            type="email"
-                            value={emailInput}
-                            onChange={(e) => setEmailInput(e.target.value)}
-                            placeholder="nama.kamu@gmail.com"
-                            className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#08B9EF]"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleGoogleLogin}
-                            className="px-3 py-2 rounded-xl bg-[#08B9EF] text-white text-xs font-bold cursor-pointer"
-                          >
-                            Masuk
-                          </button>
-                        </div>
-                      </div>
                     </div>
                   )}
 
-                  {/* 2. WHATSAPP SIGN-IN */}
-                  {authChannel === 'whatsapp' && (
-                    <div className="space-y-3 p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200">
-                      <p className="text-xs font-bold text-emerald-950">WhatsApp bukan metode login</p>
-                      <p className="text-[11px] text-emerald-800">Isi data kontak di atas, lalu pilih Google/Gmail atau Email untuk membuat akun.</p>
-                      <button type="button" onClick={() => setAuthChannel('email')} className="w-full py-2.5 rounded-xl bg-[#164C68] text-white text-xs font-black cursor-pointer">Lanjutkan dengan Email</button>
-                    </div>
-                  )}
-
-                  {/* 3. EMAIL SIGN-IN */}
+                  {/* 2. EMAIL SIGN-IN */}
                   {authChannel === 'email' && (
                     <form onSubmit={handleEmailSubmit} className="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
                       <div>
@@ -462,24 +409,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         />
                       </div>
 
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 block mb-1">
-                          Kata Sandi
-                        </label>
-                        <input
-                          type="password"
-                          value={passwordInput}
-                          onChange={(e) => setPasswordInput(e.target.value)}
-                          placeholder="Minimal 6 karakter"
-                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#08B9EF]"
-                        />
-                      </div>
-
                       <button
                         type="submit"
                         className="w-full py-2.5 rounded-xl bg-[#164C68] hover:bg-[#08B9EF] text-white text-xs font-black shadow-xs cursor-pointer flex items-center justify-center gap-2 transition-colors"
                       >
-                        <span>{activeTab === 'register' ? 'Daftar Sekarang' : 'Masuk dengan Email'}</span>
+                        <span>Lanjutkan dengan Email</span>
                         <ArrowRight size={14} />
                       </button>
                     </form>
@@ -521,7 +455,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {/* Checklist */}
               <div className="space-y-2.5 pt-2 text-xs">
                 {[
-                  'Bisa login lewat Gmail, WhatsApp, & Email',
+                  'Login cepat lewat Gmail atau Email',
                   'Ganti akun multi-wali murid di 1 HP',
                   'Akses 8 arena mini-game edukatif',
                   'Laporan hafalan mingguan visual',

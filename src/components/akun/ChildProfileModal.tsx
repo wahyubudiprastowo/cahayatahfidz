@@ -27,6 +27,8 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
 }) => {
   const [name, setName] = useState<string>('');
   const [avatar, setAvatar] = useState<string>('👧');
+  const [learnerType, setLearnerType] = useState<'child' | 'parent'>('child');
+  const [gender, setGender] = useState<'female' | 'male' | 'neutral'>('female');
   const [petSpecies, setPetSpecies] = useState<CompanionSpecies>('lumi');
   const [level, setLevel] = useState<LearningLevel>('pemula');
   const [birthYear, setBirthYear] = useState<string>('2018');
@@ -86,10 +88,10 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
             {avatar}
           </div>
           <h2 className="text-xl font-black text-[#164C68] font-heading">
-            Tambah Profil Anak
+            Buat Profil Belajar
           </h2>
           <p className="text-xs text-[#8C9BA7] font-medium mt-0.5">
-            Setiap anak memiliki catatan hafalan & bintang tersendiri
+            Pilih siapa yang akan belajar dan simpan progresnya secara terpisah
           </p>
         </div>
 
@@ -117,6 +119,44 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="text-xs font-bold text-[#8C9BA7] uppercase tracking-wider block mb-1.5">Profil yang belajar</label>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                ['child', '👧 Anak / Santri'],
+                ['parent', '🧑 Orang Tua / Wali'],
+              ] as const).map(([value, label]) => (
+                <button
+                  type="button"
+                  key={value}
+                  onClick={() => setLearnerType(value)}
+                  className={`py-2 rounded-xl text-xs font-bold border transition-all ${learnerType === value ? 'bg-cyan-50 border-[#08B9EF] text-[#164C68] ring-1 ring-[#08B9EF]' : 'bg-white border-slate-200 text-slate-600'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-[#8C9BA7] uppercase tracking-wider block mb-1.5">Jenis profil</label>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                ['female', 'Perempuan', '👧'],
+                ['male', 'Laki-laki', '👦'],
+                ['neutral', 'Netral', '🧒'],
+              ] as const).map(([value, label, icon]) => (
+                <button
+                  type="button"
+                  key={value}
+                  onClick={() => { setGender(value); setAvatar(icon); }}
+                  className={`py-2 rounded-xl text-[11px] font-bold border transition-all ${gender === value ? 'bg-cyan-50 border-[#08B9EF] text-[#164C68] ring-1 ring-[#08B9EF]' : 'bg-white border-slate-200 text-slate-600'}`}
+                >
+                  {icon} {label}
+                </button>
+              ))}
+            </div>
+          </div>
           {/* Avatar selector */}
           <div>
             <label className="text-xs font-bold text-[#8C9BA7] uppercase tracking-wider block mb-1.5">
@@ -199,7 +239,7 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
           {/* Child Name */}
           <div>
             <label className="text-xs font-bold text-[#8C9BA7] uppercase tracking-wider block mb-1.5">
-              Nama Panggilan Anak
+              {learnerType === 'child' ? 'Nama Panggilan Anak' : 'Nama Orang Tua / Wali'}
             </label>
             <input
               type="text"
@@ -207,7 +247,7 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
               disabled={isExceededFreeLimit}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Contoh: Fatimah / Yusuf"
+              placeholder={learnerType === 'child' ? 'Contoh: Fatimah / Yusuf' : 'Contoh: Ayah / Bunda'}
               className="w-full bg-[#EEF8FF] border border-[#C9E1ED] focus:border-[#08B9EF] rounded-2xl py-2.5 px-3.5 text-xs font-bold text-[#164C68] focus:outline-none disabled:opacity-50"
             />
           </div>

@@ -613,6 +613,13 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const result = await api(request, env);
     if (result) return result;
-    return env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
+    // OAuth callback and hash-based SPA routes do not have physical files in
+    // the Assets bundle. Return the app shell so Clerk can finish the flow.
+    if (assetResponse.status === 404 && request.method === 'GET') {
+      const indexUrl = new URL('/', request.url);
+      return env.ASSETS.fetch(new Request(indexUrl, request));
+    }
+    return assetResponse;
   },
 };

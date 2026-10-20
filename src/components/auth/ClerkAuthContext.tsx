@@ -4,8 +4,10 @@ import { useAuth, useClerk } from '@clerk/react';
 export interface AppAuthContextValue {
   isSignedIn: boolean;
   getToken: () => Promise<string | null>;
-  openSignIn?: () => void;
-  openSignUp?: () => void;
+  openSignIn?: (props?: any) => void;
+  openSignUp?: (props?: any) => void;
+  signInWithGoogle?: () => Promise<void>;
+  signUpWithGoogle?: () => Promise<void>;
 }
 
 const defaultAuth: AppAuthContextValue = {
@@ -21,10 +23,19 @@ const AppAuthContext = createContext<AppAuthContextValue>(defaultAuth);
  */
 export function ClerkAuthContextBridge({ children }: { children: ReactNode }) {
   const { getToken, isSignedIn } = useAuth();
-  const { openSignIn, openSignUp } = useClerk();
+  const clerk = useClerk();
+  const { openSignIn, openSignUp } = clerk;
+  const signInWithGoogle = async () => {
+    const origin = window.location.origin;
+    await clerk.client?.signIn.authenticateWithRedirect({ strategy: 'oauth_google', redirectUrl: `${origin}/sso-callback`, redirectUrlComplete: origin });
+  };
+  const signUpWithGoogle = async () => {
+    const origin = window.location.origin;
+    await clerk.client?.signUp.authenticateWithRedirect({ strategy: 'oauth_google', redirectUrl: `${origin}/sso-callback`, redirectUrlComplete: origin });
+  };
   const value = useMemo(
-    () => ({ isSignedIn: Boolean(isSignedIn), getToken, openSignIn, openSignUp }),
-    [getToken, isSignedIn, openSignIn, openSignUp]
+    () => ({ isSignedIn: Boolean(isSignedIn), getToken, openSignIn, openSignUp, signInWithGoogle, signUpWithGoogle }),
+    [getToken, isSignedIn, openSignIn, openSignUp, clerk]
   );
 
   return <AppAuthContext.Provider value={value}>{children}</AppAuthContext.Provider>;

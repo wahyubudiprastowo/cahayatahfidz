@@ -1,4 +1,4 @@
-import { ClerkProvider } from '@clerk/react';
+import { AuthenticateWithRedirectCallback, ClerkProvider } from '@clerk/react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
@@ -37,11 +37,11 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 }
 
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+const isClerkCallback = typeof window !== 'undefined' && window.location.pathname === '/sso-callback';
 const app = publishableKey ? (
   <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
     <ClerkAuthContextBridge>
-      <ClerkAccountBridge />
-      <App />
+      {isClerkCallback ? <AuthenticateWithRedirectCallback /> : <><ClerkAccountBridge /><App /></>}
     </ClerkAuthContextBridge>
   </ClerkProvider>
 ) : (

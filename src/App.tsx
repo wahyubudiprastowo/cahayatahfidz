@@ -45,6 +45,7 @@ import { NotificationService, ReminderSchedule } from './services/notificationSe
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { isAdminRoute } from './services/adminAccess';
 import { X } from 'lucide-react';
+import { useAppAuth } from './components/auth/ClerkAuthContext';
 
 export default function App() {
   // Navigation Tabs
@@ -63,6 +64,7 @@ export default function App() {
   const [userAccount, setUserAccount] = useState<UserAccount>(() => StorageService.getUserAccount());
   const [childrenList, setChildrenList] = useState<ChildProfile[]>(() => StorageService.getChildren());
   const [activeChild, setActiveChild] = useState<ChildProfile>(() => StorageService.getActiveChild());
+  const { isSignedIn } = useAppAuth();
 
   useEffect(() => {
     const referralCode = StorageService.captureReferralFromLocation();
@@ -83,6 +85,18 @@ export default function App() {
       // Local attribution remains available when the API is temporarily offline.
     });
   }, []);
+
+  // Registration collects contact data first, then asks who will learn after
+  // Clerk authentication succeeds. This keeps OAuth focused and avoids
+  // mixing child-profile fields into the login form.
+  useEffect(() => {
+    if (!isSignedIn || sessionStorage.getItem('cahaya_needs_profile_setup') !== '1') return;
+    const timer = window.setTimeout(() => {
+      sessionStorage.removeItem('cahaya_needs_profile_setup');
+      setShowAddChildModal(true);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [isSignedIn]);
 
   // Child-specific Progress State
   const [blockProgressList, setBlockProgressList] = useState(() =>
