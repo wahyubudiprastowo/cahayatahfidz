@@ -226,7 +226,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
                       ? 'Paket PRO Hafiz (Aktif)'
                       : StorageService.getAccountTier(userAccount) === 'free'
                       ? `Akun Terdaftar: ${userAccount.parentName}`
-                      : 'Mode Tamu (Guest - Coba Langsung)'}
+                      : 'Mode Tamu · Coba Langsung'}
                   </h3>
                   <span
                     className={`text-[9px] font-black px-2 py-0.5 rounded-full uppercase ${
@@ -278,7 +278,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                Free Login
+                      Akun Free
               </button>
               <button
                 type="button"
@@ -292,7 +292,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                Pro Login 👑
+                      Akun Pro 👑
               </button>
             </div>
           </div>

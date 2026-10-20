@@ -12,6 +12,7 @@ import {
   Moon,
   ChevronDown,
   Calendar,
+  ShieldCheck,
 } from 'lucide-react';
 import { ChildProfile, NavigationTab, UserAccount } from '../../types';
 import { StorageService } from '../../services/storageService';
@@ -227,9 +228,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-gradient-to-r from-slate-50 to-cyan-50/80 border border-[#C9E1ED] hover:border-[#164C68] active:scale-95 transition-all shadow-xs cursor-pointer group"
                 title={`Menu Orang Tua (${StorageService.getAccountTier(userAccount).toUpperCase()}) - Dasbor Wali, Jenjang & Pengaturan`}
               >
-                <span className="text-sm sm:text-base leading-none shrink-0" role="img" aria-label="Orang Tua">
-                  👨‍👧
-                </span>
+                <ShieldCheck size={17} className="shrink-0 text-[#164C68]" aria-hidden="true" />
 
                 <span className="hidden sm:inline text-xs font-black text-[#164C68]">
                   Orang Tua

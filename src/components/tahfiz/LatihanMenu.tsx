@@ -61,7 +61,7 @@ export const LatihanMenu: React.FC<LatihanMenuProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="text-xl font-black font-heading text-[#164C68]">
-                  Ziadah
+                  Ziyadah
                 </h4>
                 <span className="px-2 py-0.5 rounded-full bg-white/70 text-[10px] font-bold text-green-900">
                   + Mulai di sini
@@ -120,7 +120,7 @@ export const LatihanMenu: React.FC<LatihanMenuProps> = ({
             </div>
             <div>
               <h5 className="text-sm font-bold text-[#164C68] font-heading">
-                {lastSession.surahName} • {lastSession.mode === 'ziadah' ? 'Ziadah' : 'Murojaah'}
+                {lastSession.surahName} • {lastSession.mode === 'ziadah' ? 'Ziyadah' : 'Murojaah'}
               </h5>
               <p className="text-xs text-[#8C9BA7] font-medium mt-0.5">
                 Blok {lastSession.blockNumber} • Hari ini

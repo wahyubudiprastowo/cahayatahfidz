@@ -52,7 +52,7 @@ export const Button: React.FC<ButtonProps> = ({
       {...props}
     >
       {icon && <span className="shrink-0">{icon}</span>}
-      <span className="truncate">{children}</span>
+      <span className="min-w-0 text-center leading-tight">{children}</span>
     </button>
   );
 };

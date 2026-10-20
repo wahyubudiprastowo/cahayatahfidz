@@ -540,7 +540,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
         {/* === COLUMN 2 (RIGHT / ACTIONS & CURRICULUM SHORTCUTS) === */}
         <div className="lg:col-span-5 space-y-4">
           {/* Conversion card: Guest -> Free -> Pro */}
-          {!isPro && (
+          {!isPro && !isGuestWorkspace && (
             <div className="relative overflow-hidden bg-gradient-to-br from-[#164C68] via-[#0F354A] to-[#1E293B] text-white rounded-3xl p-5 shadow-xl border-2 border-amber-300/80 space-y-3.5 animate-in fade-in duration-300">
               {/* Background Glow Accents */}
               <div className="absolute -right-8 -top-8 w-32 h-32 bg-amber-400/20 rounded-full blur-2xl pointer-events-none" />
@@ -556,7 +556,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                       {isGuestWorkspace ? 'MODE TAMU • COBA GRATIS' : 'AKUN FREE AKTIF'}
                     </span>
                     <h3 className="text-sm sm:text-base font-black font-heading tracking-tight text-white leading-snug">
-                      Upgrade ke Cahaya Tahfiz PRO
+                      {isGuestWorkspace ? 'Simpan progres dengan akun Free' : 'Buka seluruh pengalaman Cahaya Tahfiz'}
                     </h3>
                   </div>
                 </div>
@@ -566,9 +566,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
               </div>
 
               <p className="text-xs text-slate-200 font-medium leading-relaxed relative z-10">
-                {isGuestWorkspace
-                  ? 'Coba fitur inti gratis, lalu simpan progres dengan akun Free:'
-                  : "Buka seluruh potensi belajar Qur'an ananda tanpa batasan:"}
+                "Buka lebih banyak ruang belajar Qur'an ananda dengan paket yang sesuai kebutuhan:"
               </p>
 
               {/* 4 Key PRO Feature Highlights */}

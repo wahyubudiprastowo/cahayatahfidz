@@ -150,7 +150,7 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Tamu (Guest)
+                Mode Tamu
               </button>
               <button
                 type="button"
@@ -161,7 +161,7 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Free Login
+                Akun Free
               </button>
               <button
                 type="button"
@@ -172,7 +172,7 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Pro Login 👑
+                Akun Pro 👑
               </button>
             </div>
 
@@ -451,7 +451,7 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
                 className="w-full py-2 px-3 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <LogOut size={13} />
-                <span>Keluar & Beralih ke Mode Tamu (Guest)</span>
+                <span>Keluar & beralih ke Mode Tamu</span>
               </button>
             ) : null}
           </div>

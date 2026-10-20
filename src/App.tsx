@@ -412,7 +412,7 @@ export default function App() {
       headerSubtitle = 'Langkah 2: Latihan Bertahap';
       onBackHandler = () => navigateTahfiz('home');
     } else if (tahfizSubView === 'ziadah_config') {
-      headerTitle = 'Ziadah — Hafalan Baru';
+      headerTitle = 'Ziyadah — Hafalan Baru';
       headerSubtitle = 'Atur Blok & Pengulangan';
       onBackHandler = () => navigateTahfiz('latihan_menu');
     } else if (tahfizSubView === 'ziadah_player') {

@@ -377,7 +377,7 @@ export const ZiadahModule: React.FC<ZiadahModuleProps> = ({
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-cyan-50 to-blue-50 border border-[#C9E1ED] rounded-3xl p-4.5 shadow-xs">
         <h2 className="text-lg font-black text-[#164C68] font-heading">
-          Ziadah — Latihan
+        Ziyadah — Latihan
         </h2>
         <p className="text-xs text-[#8C9BA7] font-medium mt-0.5">
           Lafalkan dengan suara • teks dibuka bertahap

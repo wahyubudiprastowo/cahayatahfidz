@@ -1259,7 +1259,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
                   <li className="flex items-start gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
                     <span className="text-base">🌷</span>
                     <div>
-                      <strong>Mekar Harian:</strong> Selesaikan minimal 1 sesi belajar (Dengar Qari, Ziyadah, Murojaah, atau Arena Game). Benih hari itu akan mekar jadi bunga.
+                      <strong>Mekar Harian:</strong> Selesaikan minimal 1 sesi belajar (Dengar Qari, Ziyadah, Murojaah, atau Arena Game). Benih hari itu akan mekar menjadi bunga.
                     </div>
                   </li>
                   <li className="flex items-start gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">

@@ -445,7 +445,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                   </h4>
                 </div>
                 <p className="text-xs text-amber-50 leading-relaxed font-medium">
-                  Menurut ulama tahfiz, <strong>Ba'da Subuh</strong> (05:00 - 06:30) dan <strong>Ba'da Maghrib</strong> (18:15 - 19:00) adalah waktu konsentrasi otak santri paling tajam untuk menyerap hafalan baru (Ziadah) dan memperkuat Murojaah!
+                  Menurut ulama tahfiz, <strong>Ba'da Subuh</strong> (05:00–06:30) dan <strong>Ba'da Maghrib</strong> (18:15–19:00) adalah waktu konsentrasi santri untuk menyerap hafalan baru (Ziyadah) dan memperkuat Murojaah.
                 </p>
               </div>
 
