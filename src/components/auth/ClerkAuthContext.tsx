@@ -1,9 +1,11 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { useAuth } from '@clerk/react';
+import { useAuth, useClerk } from '@clerk/react';
 
 export interface AppAuthContextValue {
   isSignedIn: boolean;
   getToken: () => Promise<string | null>;
+  openSignIn?: () => void;
+  openSignUp?: () => void;
 }
 
 const defaultAuth: AppAuthContextValue = {
@@ -19,7 +21,11 @@ const AppAuthContext = createContext<AppAuthContextValue>(defaultAuth);
  */
 export function ClerkAuthContextBridge({ children }: { children: ReactNode }) {
   const { getToken, isSignedIn } = useAuth();
-  const value = useMemo(() => ({ isSignedIn: Boolean(isSignedIn), getToken }), [getToken, isSignedIn]);
+  const { openSignIn, openSignUp } = useClerk();
+  const value = useMemo(
+    () => ({ isSignedIn: Boolean(isSignedIn), getToken, openSignIn, openSignUp }),
+    [getToken, isSignedIn, openSignIn, openSignUp]
+  );
 
   return <AppAuthContext.Provider value={value}>{children}</AppAuthContext.Provider>;
 }

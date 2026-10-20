@@ -112,9 +112,9 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
   
   // Payer Channel: Gmail / Google, WhatsApp, or Email
   const [payerChannel, setPayerChannel] = useState<'gmail' | 'whatsapp' | 'email'>('gmail');
-  const [payerName, setPayerName] = useState<string>(userAccount.parentName || 'Wahyu Budi Prastowo');
-  const [payerEmail, setPayerEmail] = useState<string>(userAccount.email || 'wahyubudiprastowo@gmail.com');
-  const [payerWhatsapp, setPayerWhatsapp] = useState<string>(userAccount.whatsapp || '081288882026');
+  const [payerName, setPayerName] = useState<string>(userAccount.parentName || '');
+  const [payerEmail, setPayerEmail] = useState<string>(userAccount.email || '');
+  const [payerWhatsapp, setPayerWhatsapp] = useState<string>(userAccount.whatsapp || '');
 
   // Payment Gateway method
   const [paymentMethod, setPaymentMethod] = useState<'qris' | 'bank_va' | 'ewallet' | 'card' | 'paypal'>('qris');

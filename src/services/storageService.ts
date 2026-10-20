@@ -816,8 +816,8 @@ export class StorageService {
         isRegistered: true,
         planTier: 'free',
         entitlement: 'free',
-        parentName: current.parentName === 'Tamu / Belum Masuk' ? 'Wahyu (Orang Tua Hafiz)' : current.parentName,
-        email: current.email || 'wahyubudiprastowo@gmail.com',
+        parentName: current.parentName === 'Tamu / Belum Masuk' ? 'Orang Tua / Wali' : current.parentName,
+        email: current.email || '',
         authProvider: current.authProvider || 'google',
       };
     } else {
@@ -827,8 +827,8 @@ export class StorageService {
         isRegistered: true,
         planTier: 'pro',
         entitlement: 'active',
-        parentName: current.parentName === 'Tamu / Belum Masuk' ? 'Wahyu (Orang Tua Hafiz)' : current.parentName,
-        email: current.email || 'wahyubudiprastowo@gmail.com',
+        parentName: current.parentName === 'Tamu / Belum Masuk' ? 'Orang Tua / Wali' : current.parentName,
+        email: current.email || '',
         authProvider: current.authProvider || 'google',
         entitlementExpiry: '2027-12-31',
       };

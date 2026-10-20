@@ -20,6 +20,7 @@ import {
 import confetti from 'canvas-confetti';
 import { UserAccount } from '../../types';
 import { StorageService } from '../../services/storageService';
+import { useAppAuth } from './ClerkAuthContext';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -36,17 +37,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'login' | 'register' | 'switch'>(initialMode);
   const [authChannel, setAuthChannel] = useState<'google' | 'whatsapp' | 'email'>('google');
+  const { openSignIn, openSignUp } = useAppAuth();
 
   // Input states
-  const [emailInput, setEmailInput] = useState<string>('wahyubudiprastowo@gmail.com');
-  const [passwordInput, setPasswordInput] = useState<string>('••••••••');
-  const [whatsappInput, setWhatsappInput] = useState<string>('081288882026');
-  const [parentNameInput, setParentNameInput] = useState<string>('Wahyu Budi Prastowo');
+  const [emailInput, setEmailInput] = useState<string>('');
+  const [passwordInput, setPasswordInput] = useState<string>('');
+  const [whatsappInput, setWhatsappInput] = useState<string>('');
+  const [parentNameInput, setParentNameInput] = useState<string>('');
   const [childNameInput, setChildNameInput] = useState<string>('');
 
   // WhatsApp OTP simulation state
   const [otpSent, setOtpSent] = useState<boolean>(false);
-  const [otpCode, setOtpCode] = useState<string>('202688');
+  const [otpCode, setOtpCode] = useState<string>('');
 
   // Notices
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -58,31 +60,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const currentAccount = StorageService.getUserAccount();
 
   // Fast One-Tap Google / Gmail Sign In
-  const handleGoogleLogin = (customEmail?: string, customName?: string) => {
+  const handleGoogleLogin = () => {
     setErrorMessage(null);
-    const targetEmail = customEmail || emailInput.trim() || 'wahyubudiprastowo@gmail.com';
-    const targetName = customName || parentNameInput.trim() || 'Wahyu Budi Prastowo';
-
-    try {
-      const account = StorageService.loginWithProvider(targetEmail, 'google', targetName);
-      
-      try {
-        confetti({
-          particleCount: 50,
-          spread: 70,
-          origin: { y: 0.5 },
-          colors: ['#08B9EF', '#FFD83E', '#81E850', '#EA4335'],
-        });
-      } catch {}
-
-      setSuccessNotice(`Berhasil masuk dengan Akun Google (${targetEmail})! Selamat datang, ${account.parentName}.`);
-      setTimeout(() => {
-        onAuthSuccess(account);
-        onClose();
-      }, 1000);
-    } catch (err: any) {
-      setErrorMessage(err.message?.replace('AKUN_SUSPENDED: ', '') || 'Gagal masuk akun.');
+    if (!openSignIn) {
+      setErrorMessage('SSO Google belum aktif. Konfigurasikan Clerk dan aktifkan Google OAuth terlebih dahulu.');
+      return;
     }
+    void openSignIn();
   };
 
   // WhatsApp OTP Login
@@ -92,39 +76,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
     setErrorMessage(null);
-    setOtpSent(true);
-    setSuccessNotice(`Kode OTP 6-digit berhasil dikirim via WhatsApp ke ${whatsappInput}! (Gunakan kode: 202688)`);
+    setErrorMessage('OTP WhatsApp belum dapat dikirim karena provider WhatsApp belum dikonfigurasi. Tidak ada OTP simulasi yang diterima.');
   };
 
   const handleVerifyWhatsAppOtp = () => {
-    if (otpCode !== '202688' && otpCode.length !== 6) {
-      setErrorMessage('Kode OTP salah. Masukkan kode 202688 untuk verifikasi tes.');
-      return;
-    }
-    const cleanWa = whatsappInput.trim();
-    try {
-      const account = StorageService.loginWithProvider(
-        cleanWa,
-        'whatsapp',
-        parentNameInput.trim() || 'Keluarga WhatsApp'
-      );
-
-      try {
-        confetti({
-          particleCount: 45,
-          spread: 60,
-          origin: { y: 0.5 },
-        });
-      } catch {}
-
-      setSuccessNotice(`Verifikasi WhatsApp Berhasil! Selamat datang, ${account.parentName}.`);
-      setTimeout(() => {
-        onAuthSuccess(account);
-        onClose();
-      }, 1000);
-    } catch (err: any) {
-      setErrorMessage(err.message?.replace('AKUN_SUSPENDED: ', '') || 'Gagal masuk akun.');
-    }
+    setErrorMessage('Verifikasi WhatsApp belum aktif. Hubungkan provider OTP WhatsApp sebelum menerima pendaftaran.');
   };
 
   // Standard Email Login or Register
@@ -138,36 +94,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    try {
-      const account = StorageService.loginWithProvider(
-        cleanEmail,
-        'email',
-        parentNameInput.trim() || undefined
-      );
-
-      if (childNameInput.trim()) {
-        const activeChild = StorageService.getActiveChild();
-        if (activeChild) {
-          StorageService.updateChild(activeChild.id, { name: childNameInput.trim() });
-        }
-      }
-
-      try {
-        confetti({
-          particleCount: 40,
-          spread: 60,
-          origin: { y: 0.5 },
-        });
-      } catch {}
-
-      setSuccessNotice(`Berhasil masuk dengan email! Selamat datang, ${account.parentName}.`);
-      setTimeout(() => {
-        onAuthSuccess(account);
-        onClose();
-      }, 1000);
-    } catch (err: any) {
-      setErrorMessage(err.message?.replace('AKUN_SUSPENDED: ', '') || 'Gagal masuk akun.');
+    const clerkAction = activeTab === 'register' ? openSignUp : openSignIn;
+    if (!clerkAction) {
+      setErrorMessage('Autentikasi email belum aktif. Konfigurasikan Clerk terlebih dahulu.');
+      return;
     }
+    void clerkAction();
   };
 
   // Switch between existing registered users on device
@@ -421,10 +353,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         </p>
                       </div>
 
-                      {/* Fast Google Account Button (matching user's actual email) */}
+                      {/* Google OAuth is handled by Clerk; no personal account is prefilled. */}
                       <button
                         type="button"
-                        onClick={() => handleGoogleLogin('wahyubudiprastowo@gmail.com', 'Wahyu Budi Prastowo')}
+                        onClick={() => handleGoogleLogin()}
                         className="w-full py-3 px-4 rounded-2xl bg-white hover:bg-slate-100 border-2 border-slate-300 text-slate-800 text-xs font-bold shadow-xs cursor-pointer flex items-center justify-center gap-2.5 transition-all group"
                       >
                         <svg className="w-4 h-4" viewBox="0 0 24 24">
@@ -446,7 +378,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           />
                         </svg>
                         <span className="truncate">
-                          Lanjutkan sebagai Wahyu Budi (wahyubudiprastowo@gmail.com)
+                          Lanjutkan dengan Google
                         </span>
                       </button>
 
@@ -465,7 +397,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           />
                           <button
                             type="button"
-                            onClick={() => handleGoogleLogin(emailInput)}
+                            onClick={handleGoogleLogin}
                             className="px-3 py-2 rounded-xl bg-[#08B9EF] text-white text-xs font-bold cursor-pointer"
                           >
                             Masuk
@@ -523,7 +455,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       ) : (
                         <div className="space-y-2 pt-1 animate-in fade-in">
                           <label className="text-xs font-bold text-emerald-950 block">
-                            Masukkan 6-Digit Kode OTP WhatsApp (Gunakan: 202688)
+                            Masukkan 6-Digit Kode OTP WhatsApp
                           </label>
                           <input
                             type="text"
