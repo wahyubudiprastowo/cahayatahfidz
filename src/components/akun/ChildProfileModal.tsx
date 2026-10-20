@@ -7,6 +7,7 @@ import { CompanionService } from '../../services/companionService';
 import { StorageService } from '../../services/storageService';
 import { Button } from '../common/Button';
 import { CompanionSprite } from '../companion/CompanionSprite';
+import { useAppAuth } from '../auth/ClerkAuthContext';
 
 interface ChildProfileModalProps {
   isOpen: boolean;
@@ -33,6 +34,7 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
   const [level, setLevel] = useState<LearningLevel>('pemula');
   const [birthYear, setBirthYear] = useState<string>('2018');
   const [petUpgradeNotice, setPetUpgradeNotice] = useState<string | null>(null);
+  const { getToken } = useAppAuth();
 
   if (!isOpen) return null;
 
@@ -51,7 +53,7 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
     setPetUpgradeNotice(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isExceededFreeLimit) {
       onOpenUpgradeModal?.();
@@ -59,6 +61,20 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
     }
 
     if (!name.trim()) return;
+
+    const token = await getToken();
+    if (token) {
+      const response = await fetch('/api/children', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), learningLevel: level, birthYear: birthYear ? parseInt(birthYear, 10) : null }),
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        setPetUpgradeNotice(payload.error || 'Profil belum tersimpan di cloud. Silakan coba lagi.');
+        return;
+      }
+    }
 
     const newChild = StorageService.createChild(
       name.trim(),
