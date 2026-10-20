@@ -318,6 +318,8 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
           planId: plan.id,
           referralCode: referralCode.trim() || userAccount.referredByCode || undefined,
           paymentMethod,
+          selectedBank,
+          selectedEwallet,
         }),
       });
       const payload = await response.json();
@@ -733,7 +735,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                     </p>
                   </div>
 
-                  {/* Instant Test Simulator Button */}
+                  {/* Actual Midtrans checkout */}
                   <div className="pt-1">
                     <button
                       type="button"
@@ -741,7 +743,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                       className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-xs cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <Sparkles size={12} />
-                      <span>Simulasikan Scan & Pembayaran QRIS Berhasil</span>
+                      <span>Lanjutkan ke Pembayaran QRIS Midtrans</span>
                     </button>
                   </div>
                 </div>
@@ -779,18 +781,18 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                       <span className="text-[10px] text-[#8C9BA7] font-bold block uppercase">
                         Nomor Virtual Account {selectedBank.toUpperCase()}
                       </span>
-                      <span className="font-mono text-base font-black text-[#164C68] tracking-wider">
-                        {getBankVaNumber(selectedBank)}
+                        <span className="font-mono text-sm font-black text-[#164C68] tracking-wider">
+                        Nomor VA dibuat oleh Midtrans
                       </span>
                     </div>
 
                     <button
                       type="button"
-                      onClick={handleCopyVa}
+                      onClick={executePaymentSuccess}
                       className="px-3 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                     >
-                      {copiedVa ? <Check size={13} /> : <Copy size={13} />}
-                      <span>{copiedVa ? 'Disalin ✓' : 'Salin VA'}</span>
+                      <ArrowRight size={13} />
+                      <span>Buka Checkout</span>
                     </button>
                   </div>
 
@@ -805,7 +807,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                       className="px-3.5 py-1.5 rounded-xl bg-[#164C68] hover:bg-[#08B9EF] text-white text-[11px] font-bold shadow-xs cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <Sparkles size={12} />
-                      <span>Simulasikan Transfer VA {selectedBank.toUpperCase()} Berhasil</span>
+                      <span>Lanjutkan ke VA {selectedBank.toUpperCase()} Midtrans</span>
                     </button>
                   </div>
                 </div>
@@ -856,7 +858,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                       className="px-3.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold shadow-xs cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <Sparkles size={12} />
-                      <span>Buka Aplikasi & Bayar di {selectedEwallet.toUpperCase()}</span>
+                      <span>Buka Pembayaran {selectedEwallet.toUpperCase()}</span>
                     </button>
                   </div>
                 </div>

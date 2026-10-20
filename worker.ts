@@ -406,6 +406,16 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const planKey = String(body.planId || '');
       const plan = plans[planKey];
       if (!plan) return errorJson('Paket PRO tidak valid', 400);
+      const paymentMethod = String(body.paymentMethod || 'qris');
+      const selectedBank = String(body.selectedBank || 'bca');
+      const selectedEwallet = String(body.selectedEwallet || 'gopay');
+      const enabledPayments: Record<string, string[]> = {
+        qris: ['other_qris'],
+        bank_va: [selectedBank === 'mandiri' ? 'echannel' : `${selectedBank}_va`],
+        ewallet: [selectedEwallet],
+        card: ['credit_card'],
+      };
+      if (!enabledPayments[paymentMethod]) return errorJson('Metode pembayaran tidak didukung', 400);
       const referral = String(body.referralCode || '').trim().slice(0, 32);
       const sql = db(env);
       const affiliate = referral ? await sql.query(`select code from affiliate_partners where upper(code) = upper($1) and enabled = true limit 1`, [referral]) as { code: string }[] : [];
@@ -415,7 +425,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       await sql.query(`insert into payments (user_id, provider, provider_payment_id, invoice_number, plan_key, amount_minor, currency, status, referral_code) values ($1, 'midtrans', $2, $2, $3, $4, 'IDR', 'pending', $5)`, [user.id, orderId, planKey, grossAmount, affiliate[0]?.code || null]);
       const endpoint = env.MIDTRANS_IS_PRODUCTION === 'true' ? 'https://app.midtrans.com/snap/v1/transactions' : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
       const auth = btoa(`${env.MIDTRANS_SERVER_KEY}:`);
-      const upstream = await fetch(endpoint, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json', authorization: `Basic ${auth}` }, body: JSON.stringify({ transaction_details: { order_id: orderId, gross_amount: grossAmount }, customer_details: { first_name: user.display_name || 'Pelanggan', email: user.email || undefined }, item_details: [{ id: planKey, price: grossAmount, quantity: 1, name: plan.name }] }) });
+      const upstream = await fetch(endpoint, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json', authorization: `Basic ${auth}` }, body: JSON.stringify({ transaction_details: { order_id: orderId, gross_amount: grossAmount }, customer_details: { first_name: user.display_name || 'Pelanggan', email: user.email || undefined }, item_details: [{ id: planKey, price: grossAmount, quantity: 1, name: plan.name }], enabled_payments: enabledPayments[paymentMethod] }) });
       const payload = await upstream.json() as any;
       if (!upstream.ok || !payload.token) return errorJson('Midtrans gagal membuat checkout', 502);
       await sql.query(`update payments set raw_event = $2::jsonb, updated_at = now() where invoice_number = $1`, [orderId, JSON.stringify(payload)]);
@@ -425,6 +435,19 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     if (path === '/api/admin/me' && method === 'GET') {
       const admin = await requireAdmin(request, env);
       return admin instanceof Response ? admin : json({ admin });
+    }
+
+    if (path === '/api/admin/payments' && method === 'GET') {
+      const admin = await requireAdmin(request, env);
+      if (admin instanceof Response) return admin;
+      const payments = await db(env).query(
+        `select p.id, p.invoice_number, p.provider, p.plan_key, p.amount_minor, p.currency,
+                p.status, p.referral_code, p.paid_at, p.created_at, p.updated_at,
+                u.display_name, u.email, u.phone
+         from payments p join users u on u.id = p.user_id
+         order by p.created_at desc limit 100`
+      );
+      return json({ payments });
     }
 
     if (path === '/api/admin/email/test' && method === 'POST') {

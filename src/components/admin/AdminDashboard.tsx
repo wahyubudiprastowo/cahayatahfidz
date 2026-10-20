@@ -156,6 +156,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const [actionToast, setActionToast] = useState<string | null>(null);
   const [isSendingTestEmail, setIsSendingTestEmail] = useState<boolean>(false);
+  const [gatewayPayments, setGatewayPayments] = useState<Array<{ id: string; invoice_number: string; plan_key: string; amount_minor: number; currency: string; status: string; display_name: string | null; email: string | null; phone: string | null; created_at: string; paid_at: string | null }>>([]);
+  const [isLoadingGatewayPayments, setIsLoadingGatewayPayments] = useState<boolean>(false);
 
   // Live Data State
   const [users, setUsers] = useState<UserAccount[]>(() => StorageService.getAllUsers());
@@ -324,6 +326,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setActionToast(error.message || 'Tes email Resend gagal.');
     } finally {
       setIsSendingTestEmail(false);
+    }
+  };
+
+  const handleRefreshGatewayPayments = async () => {
+    setIsLoadingGatewayPayments(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Sesi Clerk admin belum tersedia.');
+      const response = await fetch('/api/admin/payments', { headers: { Authorization: `Bearer ${token}` } });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Gagal memuat pembayaran Midtrans.');
+      setGatewayPayments(payload.payments || []);
+    } catch (error: any) {
+      setActionToast(error.message || 'Gagal memuat pembayaran Midtrans.');
+    } finally {
+      setIsLoadingGatewayPayments(false);
     }
   };
 
@@ -2967,6 +2985,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* ======================================================== */}
               {activeTab === 'payments_tracking' && (
                 <div className="space-y-6 animate-in fade-in duration-200">
+                  <div className="bg-sky-50 border border-sky-200 rounded-3xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-black text-sky-900">Tracking Midtrans resmi</p>
+                      <p className="text-[11px] text-sky-700">Data ini berasal dari Neon dan webhook Midtrans, bukan simulasi browser.</p>
+                    </div>
+                    <button type="button" onClick={handleRefreshGatewayPayments} disabled={isLoadingGatewayPayments} className="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer">
+                      <RefreshCw size={14} className={isLoadingGatewayPayments ? 'animate-spin' : ''} />
+                      {isLoadingGatewayPayments ? 'Memuat...' : 'Refresh Midtrans'}
+                    </button>
+                  </div>
+                  {gatewayPayments.length > 0 && (
+                    <div className="bg-white border border-slate-200 rounded-3xl p-4 overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead><tr className="text-left text-slate-500 border-b border-slate-100"><th className="p-2">Invoice</th><th className="p-2">Pengguna</th><th className="p-2">Nominal</th><th className="p-2">Status</th><th className="p-2">Dibuat</th></tr></thead>
+                        <tbody>{gatewayPayments.map((payment) => <tr key={payment.id} className="border-b border-slate-50"><td className="p-2 font-mono font-bold">{payment.invoice_number}</td><td className="p-2">{payment.display_name || payment.email || payment.phone || '-'}</td><td className="p-2 font-bold">Rp {Number(payment.amount_minor).toLocaleString('id-ID')}</td><td className="p-2"><span className={`px-2 py-1 rounded-full font-black ${payment.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : payment.status === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'}`}>{payment.status}</span></td><td className="p-2 text-slate-500">{new Date(payment.created_at).toLocaleString('id-ID')}</td></tr>)}</tbody>
+                      </table>
+                    </div>
+                  )}
                   {/* Summary Metric Cards */}
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                     <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-xs space-y-1">

@@ -217,6 +217,16 @@ async function startServer() {
 
       const plan = paymentPlans[String(req.body?.planId || '')];
       if (!plan) return res.status(400).json({ error: 'Paket PRO tidak valid' });
+      const paymentMethod = String(req.body?.paymentMethod || 'qris');
+      const selectedBank = String(req.body?.selectedBank || 'bca');
+      const selectedEwallet = String(req.body?.selectedEwallet || 'gopay');
+      const enabledPayments: Record<string, string[]> = {
+        qris: ['other_qris'],
+        bank_va: [selectedBank === 'mandiri' ? 'echannel' : `${selectedBank}_va`],
+        ewallet: [selectedEwallet],
+        card: ['credit_card'],
+      };
+      if (!enabledPayments[paymentMethod]) return res.status(400).json({ error: 'Metode pembayaran tidak didukung' });
 
       const requestedReferral = String(req.body?.referralCode || '').trim().slice(0, 32);
       const affiliate = requestedReferral
@@ -248,6 +258,7 @@ async function startServer() {
           transaction_details: { order_id: orderId, gross_amount: grossAmount },
           customer_details: { first_name: user.display_name || 'Pelanggan', email: user.email || undefined },
           item_details: [{ id: plan.name, price: grossAmount, quantity: 1, name: plan.name }],
+          enabled_payments: enabledPayments[paymentMethod],
           custom_field1: affiliate[0]?.code || '',
         }),
       });
@@ -522,6 +533,24 @@ async function startServer() {
     } catch (error: any) {
       console.error('[Admin Auth Error]', error);
       return res.status(500).json({ error: error.message || 'Gagal memverifikasi admin' });
+    }
+  });
+
+  app.get('/api/admin/payments', async (req, res) => {
+    try {
+      const admin = await requireAdmin(req, res);
+      if (!admin) return;
+      const payments = await query(
+        `select p.id, p.invoice_number, p.provider, p.plan_key, p.amount_minor, p.currency,
+                p.status, p.referral_code, p.paid_at, p.created_at, p.updated_at,
+                u.display_name, u.email, u.phone
+         from payments p join users u on u.id = p.user_id
+         order by p.created_at desc limit 100`
+      );
+      return res.json({ payments });
+    } catch (error: any) {
+      console.error('[Admin Payments Error]', error);
+      return res.status(500).json({ error: error.message || 'Gagal memuat pembayaran Midtrans' });
     }
   });
 
