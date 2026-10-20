@@ -64,7 +64,7 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
       level,
       birthYear ? parseInt(birthYear, 10) : undefined
     );
-    // Initialize chosen Tamagotchi companion
+    // Initialize chosen Sahabat Belajar companion
     CompanionService.setCompanionSpecies(newChild.id, petSpecies);
 
     onChildCreated(newChild);
@@ -140,7 +140,7 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
             </div>
           </div>
 
-          {/* Pet Companion (Tamagotchi) Selector */}
+          {/* Sahabat Belajar selector */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-bold text-[#8C9BA7] uppercase tracking-wider block">

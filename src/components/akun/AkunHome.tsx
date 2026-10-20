@@ -378,7 +378,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-300 font-medium mt-0.5">
-                Bandingkan hak akses 30 Juz, 20x AI Guru/hari, 8 arena game, & 5 karakter Tamagotchi
+                    Bandingkan hak akses 30 Juz, 20x AI Guru/hari, 8 arena game, & 5 karakter Sahabat Belajar
               </p>
             </div>
           </div>

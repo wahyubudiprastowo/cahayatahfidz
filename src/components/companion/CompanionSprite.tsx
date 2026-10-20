@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { CompanionSpecies, CompanionStage, PetMood } from '../../types/companion';
+import { getCompanionAssetSrc } from './assetCatalog';
 
 export type LumiPose =
   | 'egg'
@@ -53,6 +54,23 @@ export const CompanionSprite: React.FC<CompanionSpriteProps> = ({
   } else {
     // Stage little or explorer
     activePose = 'explorer';
+  }
+
+  if (!forcePose) {
+    return (
+      <div
+        style={{ width: size, height: size }}
+        className={`paper-cut-companion paper-cut-faceless relative flex items-center justify-center select-none ${className}`}
+      >
+        <img
+          src={getCompanionAssetSrc(species, stage, mood, isFeeding)}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="w-full h-full object-contain drop-shadow-lg"
+        />
+      </div>
+    );
   }
 
   // --- RENDER FOR LUMI & EGG (Faithful 3D reproduction of attachments 01 to 08) ---

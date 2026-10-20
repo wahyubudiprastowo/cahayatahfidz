@@ -64,7 +64,7 @@ export const PLAN_FEATURES: PlanFeatureItem[] = [
   },
   {
     id: 'tamagotchi_characters',
-    category: 'Sahabat Tamagotchi',
+    category: 'Sahabat Belajar',
     name: 'Karakter Sahabat Belajar',
     description: 'Pilihan maskot interaktif yang menemani dan bereaksi terhadap progres anak',
     freeValue: '1 Karakter (Lumi si Kucing Tartil)',
@@ -73,7 +73,7 @@ export const PLAN_FEATURES: PlanFeatureItem[] = [
   },
   {
     id: 'tamagotchi_room',
-    category: 'Sahabat Tamagotchi',
+    category: 'Sahabat Belajar',
     name: 'Dekorasi Kamar & Kostum Langka',
     description: 'Item kustomisasi kamar sahabat dan pakaian bertema islami',
     freeValue: 'Dekorasi Standar Toko',
@@ -133,7 +133,7 @@ export const PRICING_PLANS = [
     badge: 'POPULER',
     priceText: 'Rp 49.000',
     periodText: '/ bulan',
-    description: 'Akses penuh tanpa batas seluruh 30 Juz, AI voice analysis, dan semua sahabat Tamagotchi.',
+    description: 'Akses penuh tanpa batas seluruh 30 Juz, AI voice analysis, dan semua Sahabat Belajar.',
     ctaText: 'Aktifkan Pro Bulanan',
     isCurrentDefault: false,
     highlight: true,

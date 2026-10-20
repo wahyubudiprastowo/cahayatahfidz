@@ -47,8 +47,13 @@ import {
 import { CardShareButton } from '../common/CardShareButton';
 import { ShareModal, SharePayload } from '../common/ShareModal';
 import { LeaderboardAndActivityView } from '../game/LeaderboardAndActivityView';
+import { getDecorationAssetSrc } from './assetCatalog';
 
 const renderDecorationVisual = (id: string, fallbackIcon: string, size = 42) => {
+  const suppliedAsset = getDecorationAssetSrc(id);
+  if (suppliedAsset) {
+    return <img src={suppliedAsset} alt="" aria-hidden="true" draggable={false} className="object-contain drop-shadow-sm" style={{ width: size, height: size }} />;
+  }
   if (id === 'carpet-bintang') return <PrayerRugVisual size={size} />;
   if (id === 'tanaman-cahaya') return <BloomingTreeVisual size={size} />;
   if (id === 'lampu-kubah') return <LanternVisual size={size} />;

@@ -36,7 +36,7 @@ export interface CompanionData {
   level: number;
   traits: Record<CompanionTrait, number>;
   hunger?: number; // 0 - 100 (Kenyang Energi)
-  happiness?: number; // 0 - 100 (Kebahagiaan Tamagotchi)
+  happiness?: number; // 0 - 100 (Kebahagiaan Sahabat Belajar)
   cleanliness?: number; // 0 - 100 (Kesucian Wudhu)
   energy?: number; // 0 - 100 (Daya Semangat / Istirahat)
   isSleeping?: boolean; // Whether companion is sleeping

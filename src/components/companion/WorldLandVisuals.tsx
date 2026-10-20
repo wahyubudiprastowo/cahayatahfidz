@@ -1,4 +1,5 @@
 import React from 'react';
+import { getWorldAssetSrc } from './assetCatalog';
 
 interface WorldLandVisualProps {
   landId: string;
@@ -12,6 +13,21 @@ export const WorldLandVisual: React.FC<WorldLandVisualProps> = ({
   isLocked = false,
 }) => {
   const filterClass = isLocked ? 'grayscale opacity-60' : '';
+  const suppliedAsset = getWorldAssetSrc(landId);
+
+  if (suppliedAsset) {
+    return (
+      <img
+        src={suppliedAsset}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        width={size}
+        height={size}
+        className={`object-contain drop-shadow-md transition-all ${filterClass}`}
+      />
+    );
+  }
 
   switch (landId) {
     case 'lembah-fatihah':

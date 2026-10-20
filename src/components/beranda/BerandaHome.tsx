@@ -115,7 +115,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
   return (
     <div className="pb-24 animate-in fade-in duration-200">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4.5 items-start">
-        {/* === COLUMN 1 (LEFT / MAIN STAGE: Living Tamagotchi Companion & Learning Report) === */}
+        {/* === COLUMN 1 (LEFT / MAIN STAGE: Sahabat Belajar & Learning Report) === */}
         <div className="lg:col-span-7 space-y-4">
           {isGuestWorkspace && (
             <div className="rounded-3xl border-2 border-cyan-200 bg-gradient-to-br from-cyan-50 via-white to-amber-50 p-5 shadow-sm">
@@ -170,7 +170,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
               </div>
             </div>
           )}
-          {/* 1. Living Companion Card (Hero with Tamagotchi, Care Actions & Interactive Weekly Garden) */}
+          {/* 1. Living Companion Card (Hero with Sahabat Belajar, Care Actions & Interactive Weekly Garden) */}
           <LivingCompanionCard
             child={child}
             companion={companion}
@@ -385,15 +385,6 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
               </button>
             </div>
 
-            {/* 3. Recharts Daily Memorization Duration Bar Chart */}
-            <DailyDurationBarChart
-              report={weeklyReport}
-              onOpenReport={() => setShowWeeklyModal(true)}
-              title="Tren Durasi Hafalan Sepekan"
-              subtitle="Waktu latihan & murojaah Al-Qur'an anak sepekan terakhir"
-              showSummaryCards={true}
-              compact={true}
-            />
           </div>
 
         </div>
@@ -706,6 +697,18 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
             </div>
           </div>
 
+        </div>
+
+        {/* Weekly learning rhythm: full-width so the chart never leaves a blank side column. */}
+        <div className="lg:col-span-12">
+          <DailyDurationBarChart
+            report={weeklyReport}
+            onOpenReport={() => setShowWeeklyModal(true)}
+            title="Ritme Belajar Sepekan"
+            subtitle="Waktu latihan dan murojaah Al-Qur’an anak selama tujuh hari terakhir"
+            showSummaryCards={true}
+            compact={false}
+          />
         </div>
 
         {/* 8. Pusat Ibadah, Adab & Doa Santri — full-width below both dashboard columns */}

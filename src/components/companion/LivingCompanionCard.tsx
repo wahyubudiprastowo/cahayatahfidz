@@ -54,8 +54,8 @@ interface LivingCompanionCardProps {
   onOpenUpgradeModal?: () => void;
 }
 
-// Gentle pleasant synthesizer sounds for offline Tamagotchi care
-const playTamagotchiSound = (type: 'eat' | 'pet' | 'wash' | 'water' | 'sleep' | 'wake' | 'joyful') => {
+// Gentle pleasant synthesizer sounds for offline Sahabat Belajar care
+const playCompanionSound = (type: 'eat' | 'pet' | 'wash' | 'water' | 'sleep' | 'wake' | 'joyful') => {
   try {
     const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
     const now = ctx.currentTime;
@@ -177,7 +177,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
     setSharePayload({
       title: `Sahabat Qur'an ${child.name}: ${companion.name} (${stageConfig.name})`,
       text: `Alhamdulillah! Sahabat Qur'an ${companion.name} saat ini berada di wujud ${stageConfig.name} dengan ${companion.xp} EXP dan ${bloomed}/7 hari mekar di Kebun Belajar Cahaya Tahfiz!`,
-      category: "Tamagotchi Sahabat Tahfiz",
+      category: "Sahabat Belajar Cahaya Tahfiz",
       badge: `${stageConfig.name} • Lv. ${companion.level}`,
     });
     setIsShareModalOpen(true);
@@ -194,7 +194,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
   const xpNeededForNext = nextStage.minXp - stageConfig.minXp || 100;
   const progressPercent = Math.min(100, Math.max(10, Math.round((xpInStage / xpNeededForNext) * 100)));
 
-  // Tamagotchi Vitals
+  // Sahabat Belajar vitals
   const hunger = companion.hunger ?? 85;
   const happiness = companion.happiness ?? 90;
   const cleanliness = companion.cleanliness ?? 95;
@@ -211,9 +211,9 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
     intelligentAdvice = `${companion.name} senang sekali sudah menetas! Suka sekali mendengar nada qari yang tartil.`;
   }
 
-  // Tamagotchi Actions
+  // Sahabat Belajar actions
   const handlePet = () => {
-    playTamagotchiSound('pet');
+    playCompanionSound('pet');
     setActionFeedback({ icon: '💖', text: `Sayang ${companion.name}!` });
     const res = CompanionService.petCompanion(child.id);
     setDialogue(res.message);
@@ -231,8 +231,8 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
 
     const res = CompanionService.feedCompanion(child.id, 'kurma');
     if (res.success) {
-      playTamagotchiSound('eat');
-      setTimeout(() => playTamagotchiSound('joyful'), 220);
+      playCompanionSound('eat');
+      setTimeout(() => playCompanionSound('joyful'), 220);
       try {
         confetti({
           particleCount: 50,
@@ -257,7 +257,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
       setTimeout(() => setActionFeedback(null), 2200);
       onRefreshCompanion();
     } else {
-      playTamagotchiSound('pet');
+      playCompanionSound('pet');
       setActionFeedback({ icon: '📖', text: 'Selesaikan 1 Surah!' });
       setDialogue(res.message);
       setTimeout(() => setActionFeedback(null), 2800);
@@ -265,7 +265,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
   };
 
   const handleClean = () => {
-    playTamagotchiSound('wash');
+    playCompanionSound('wash');
     setActionFeedback({ icon: '🫧', text: 'Bersih & Suci Air Wudhu!' });
     const res = CompanionService.cleanCompanion(child.id);
     setDialogue(res.message);
@@ -275,7 +275,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
 
   const handleToggleSleep = () => {
     const willSleep = !companion.isSleeping;
-    playTamagotchiSound(willSleep ? 'sleep' : 'wake');
+    playCompanionSound(willSleep ? 'sleep' : 'wake');
     const res = CompanionService.toggleSleep(child.id);
     setActionFeedback({
       icon: willSleep ? '🌙' : '☀️',
@@ -287,7 +287,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
   };
 
   const handleWaterGarden = () => {
-    playTamagotchiSound('water');
+    playCompanionSound('water');
     try {
       confetti({
         particleCount: 25,
@@ -308,7 +308,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
   const handleClaimWeeklyHarvest = () => {
     const res = CompanionService.claimWeeklyGardenHarvest(child.id);
     if (res.success) {
-      playTamagotchiSound('pet');
+    playCompanionSound('pet');
       try {
         confetti({
           particleCount: 50,
@@ -380,7 +380,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
           <div>
             <div className="flex items-center gap-1.5">
               <span className="text-[10px] font-black text-[#08B9EF] uppercase tracking-wider">
-                Sahabat Tamagotchi
+                Sahabat Belajar
               </span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#81E850] animate-pulse" />
             </div>
@@ -418,7 +418,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
         </div>
       </div>
 
-      {/* --- 2. INTERACTIVE TAMAGOTCHI HABITAT & SPRITE --- */}
+      {/* --- 2. INTERACTIVE SAHABAT BELAJAR HABITAT & SPRITE --- */}
       <div className="bg-white/85 backdrop-blur-md border border-[#C9E1ED] rounded-3xl p-4 relative z-10 flex flex-col md:flex-row items-center gap-4 group">
         {/* Card Share Button (Hidden on desktop until hover, sleek on mobile) */}
         <CardShareButton
@@ -426,7 +426,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
           title="Bagikan Sahabat Qur'an Ini"
           className="top-3 right-3"
         />
-        {/* Tamagotchi Mascot Sprite with Emotive Animations and Transitions */}
+        {/* Sahabat mascot sprite with emotive animations and transitions */}
         <div className="flex flex-col items-center shrink-0">
           <div
             onClick={companion.isSleeping || mood === 'sleeping' ? handleToggleSleep : handlePet}
@@ -688,7 +688,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
           </div>
         </div>
 
-        {/* Speech Bubble & Tamagotchi Status Vitals */}
+        {/* Speech Bubble & Sahabat Status Vitals */}
         <div className="flex-1 space-y-3 w-full text-left">
           {/* Pet Dialogue Speech Bubble */}
           <div className="bg-white border border-[#C9E1ED] rounded-2xl p-3 shadow-xs relative">
@@ -701,7 +701,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
             </p>
           </div>
 
-          {/* Tamagotchi Vitals Gauge (Kenyang, Bahagia, Kebersihan, Energi) */}
+          {/* Sahabat Vitals Gauge (Kenyang, Bahagia, Kebersihan, Energi) */}
           <div className="grid grid-cols-2 gap-2 bg-[#F6FBFF] p-2.5 rounded-2xl border border-[#C9E1ED]/70">
             {/* Hunger */}
             <div className="space-y-1">
@@ -1091,7 +1091,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
         </button>
       </div>
 
-      {/* --- MODAL 1: CHOOSE / SWITCH TAMAGOTCHI PET --- */}
+      {/* --- MODAL 1: CHOOSE / SWITCH SAHABAT BELAJAR --- */}
       <AnimatePresence>
         {showPetPicker && (
           <motion.div
@@ -1109,7 +1109,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-[10px] font-black text-[#08B9EF] uppercase tracking-wider block">
-                    Pilih Sahabat Tamagotchi
+                    Pilih Sahabat Belajar
                   </span>
                   <h3 className="text-base font-black text-[#164C68] font-heading">
                     Ganti Karakter Sahabat

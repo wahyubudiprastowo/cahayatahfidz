@@ -28,8 +28,13 @@ import {
   TelescopeVisual,
   QuranBookVisual,
 } from '../companion/ObjectVisuals';
+import { getDecorationAssetSrc } from '../companion/assetCatalog';
 
 const renderDecorationVisual = (id: string, fallbackIcon: string, size = 36) => {
+  const suppliedAsset = getDecorationAssetSrc(id);
+  if (suppliedAsset) {
+    return <img src={suppliedAsset} alt="" aria-hidden="true" draggable={false} className="object-contain drop-shadow-sm" style={{ width: size, height: size }} />;
+  }
   if (id === 'carpet-bintang') return <PrayerRugVisual size={size} />;
   if (id === 'tanaman-cahaya') return <BloomingTreeVisual size={size} />;
   if (id === 'lampu-kubah') return <LanternVisual size={size} />;
@@ -228,7 +233,7 @@ export const StarShopModal: React.FC<StarShopModalProps> = ({
             Toko Bintang & Camilan Sahabat
           </h2>
           <p className="text-xs text-slate-600 font-medium max-w-sm mx-auto">
-            Beli bintang untuk memberi makan pet tamagotchi, menghias kamar, dan mengapresiasi santri!
+            Beli bintang untuk merawat Sahabat Belajar, menghias kamar, dan mengapresiasi santri!
           </p>
 
           {/* Child Active Star Balance */}
@@ -475,7 +480,7 @@ export const StarShopModal: React.FC<StarShopModalProps> = ({
                     </div>
                     <div>
                       <h5 className="text-xs font-black text-slate-800">
-                        15x Jamuan Tamagotchi Lengkap
+                        15x Jamuan Sahabat Lengkap
                       </h5>
                       <p className="text-[10px] text-slate-500">
                         Paket hemat pesta hidangan untuk sahabat

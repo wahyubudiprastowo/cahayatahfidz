@@ -9,7 +9,7 @@ import {
 } from '../types/companion';
 
 /**
- * 5 Distinct Tamagotchi Companions with unique traits and Islamic values
+ * 5 Distinct Sahabat Belajar companions with unique traits and Islamic values
  */
 export const COMPANION_SPECIES_LIST: CompanionSpeciesConfig[] = [
   {
