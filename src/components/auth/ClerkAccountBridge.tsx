@@ -47,7 +47,11 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
       await response.json();
       if (pendingProfile) sessionStorage.removeItem('cahaya_pending_registration_profile');
       const email = user.primaryEmailAddress?.emailAddress || `${user.id}@clerk.user`;
-      StorageService.loginWithProvider(email, 'email', user.fullName || undefined);
+      const provider = user.externalAccounts?.some((account) => {
+        const providerId = String(account.provider || account.providerUserId || '').toLowerCase();
+        return providerId.includes('google');
+      }) ? 'google' : 'email';
+      StorageService.loginWithProvider(email, provider, user.fullName || undefined);
 
       // The API is the authority for the tier. The local account is only a
       // presentation cache so offline UI does not silently grant Pro access.

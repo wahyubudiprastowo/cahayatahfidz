@@ -440,6 +440,60 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       return admin instanceof Response ? admin : json({ admin });
     }
 
+    if (path === '/api/admin/users' && method === 'GET') {
+      const admin = await requireAdmin(request, env);
+      if (admin instanceof Response) return admin;
+      const users = await db(env).query(
+        `select u.id, u.clerk_user_id, u.email, u.display_name, u.phone, u.role, u.tier,
+                u.is_suspended, u.suspended_reason, u.created_at, u.updated_at,
+                c.id as child_id, c.name as child_name, c.total_stars, c.total_xp,
+                c.streak_days, c.learning_level
+         from users u
+         left join lateral (select * from children where children.user_id = u.id order by created_at asc limit 1) c on true
+         order by u.created_at desc limit 500`
+      );
+      return json({ users });
+    }
+
+    if (path === '/api/admin/subscriptions' && method === 'GET') {
+      const admin = await requireAdmin(request, env);
+      if (admin instanceof Response) return admin;
+      const subscriptions = await db(env).query(
+        `select s.id, s.user_id, s.provider, s.provider_subscription_id, s.plan_key, s.status,
+                s.starts_at, s.ends_at, s.created_at, u.display_name, u.email, u.phone
+         from subscriptions s join users u on u.id = s.user_id
+         order by s.created_at desc limit 500`
+      );
+      return json({ subscriptions });
+    }
+
+    if (path === '/api/admin/reports' && method === 'GET') {
+      const admin = await requireAdmin(request, env);
+      if (admin instanceof Response) return admin;
+      const sql = db(env);
+      const [users, payments, subscriptions, children] = await Promise.all([
+        sql.query(`select count(*)::int as total, count(*) filter (where tier = 'pro')::int as pro, count(*) filter (where is_suspended)::int as suspended from users`),
+        sql.query(`select count(*)::int as total, count(*) filter (where status = 'paid')::int as paid, coalesce(sum(amount_minor) filter (where status = 'paid'), 0)::bigint as revenue from payments`),
+        sql.query(`select count(*)::int as active from subscriptions where status = 'active' and (ends_at is null or ends_at > now())`),
+        sql.query(`select count(*)::int as total, coalesce(sum(total_stars), 0)::int as stars, coalesce(sum(total_xp), 0)::int as xp from children`),
+      ]);
+      return json({ report: { users: users[0] || {}, payments: payments[0] || {}, subscriptions: subscriptions[0] || {}, children: children[0] || {} } });
+    }
+
+    if (path === '/api/admin/audit' && method === 'GET') {
+      const admin = await requireAdmin(request, env);
+      if (admin instanceof Response) return admin;
+      const logs = await db(env).query(
+        `select l.id, l.action, l.target_user_id, l.metadata, l.created_at,
+                a.display_name as actor_name, t.display_name as target_name, t.email as target_email
+         from admin_audit_logs l
+         left join users a on a.id = l.actor_user_id
+         left join users t on t.id = l.target_user_id
+         order by l.created_at desc limit 500`
+      );
+      return json({ logs });
+    }
+
     if (path === '/api/admin/payments' && method === 'GET') {
       const admin = await requireAdmin(request, env);
       if (admin instanceof Response) return admin;

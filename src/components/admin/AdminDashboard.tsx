@@ -114,6 +114,25 @@ interface AdminDashboardProps {
   currentUser?: UserAccount;
 }
 
+type NeonAdminUser = {
+  id: string;
+  clerk_user_id: string;
+  email: string | null;
+  display_name: string | null;
+  phone: string | null;
+  role: string;
+  tier: 'guest' | 'free' | 'pro';
+  is_suspended: boolean;
+  suspended_reason: string | null;
+  created_at: string;
+  child_id: string | null;
+  child_name: string | null;
+  total_stars: number | null;
+  total_xp: number | null;
+  streak_days: number | null;
+  learning_level: string | null;
+};
+
 export type AdminDashboardTab =
   | 'users_overview'
   | 'payments_tracking'
@@ -159,6 +178,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [isSendingTestEmail, setIsSendingTestEmail] = useState<boolean>(false);
   const [gatewayPayments, setGatewayPayments] = useState<Array<{ id: string; invoice_number: string; plan_key: string; amount_minor: number; currency: string; status: string; display_name: string | null; email: string | null; phone: string | null; created_at: string; paid_at: string | null }>>([]);
   const [isLoadingGatewayPayments, setIsLoadingGatewayPayments] = useState<boolean>(false);
+  const [neonSubscriptions, setNeonSubscriptions] = useState<any[]>([]);
+  const [neonReport, setNeonReport] = useState<any | null>(null);
 
   // Live Data State
   const [users, setUsers] = useState<UserAccount[]>(() => StorageService.getAllUsers());
@@ -336,6 +357,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setAuditLogs(StorageService.getAdminAuditLogs());
     setBankMutations(StorageService.getBankMutations());
     setSuspiciousAlerts(StorageService.getSuspiciousPatternAlerts());
+    if (adminAuthStatus === 'ready') void loadNeonAdminData();
   };
 
   const showToast = (msg: string) => {
@@ -354,6 +376,76 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!response.ok) throw new Error(payload.error || 'Aksi admin gagal.');
     return payload;
   };
+
+  const toCachedUser = (user: NeonAdminUser): UserAccount => ({
+    id: user.id,
+    email: user.email || '',
+    parentName: user.display_name || 'Pengguna Cahaya Tahfiz',
+    studentName: user.child_name || undefined,
+    whatsapp: user.phone || undefined,
+    activeChildId: user.child_id || '',
+    pin: '',
+    entitlement: user.tier === 'pro' ? 'pro' : user.tier,
+    planTier: user.tier === 'pro' ? 'pro' : 'free',
+    entitlementExpiry: user.tier === 'pro' ? '2099-12-31' : '',
+    createdAt: user.created_at,
+    accountStatus: user.is_suspended ? 'suspended' : 'active',
+    suspendedReason: user.suspended_reason || undefined,
+    authProvider: 'email',
+    role: user.role === 'super_admin' ? 'admin' : (user.role as UserAccount['role']),
+  });
+
+  const toCachedPayment = (payment: any): PaymentTransaction => ({
+    id: payment.id,
+    userId: payment.user_id,
+    userName: payment.display_name || undefined,
+    userEmail: payment.email || undefined,
+    userWhatsapp: payment.phone || undefined,
+    planId: payment.plan_key,
+    planName: payment.plan_key,
+    amountUsd: 0,
+    amountIdr: Number(payment.amount_minor || 0),
+    paymentMethod: payment.provider === 'admin_manual' || payment.provider === 'admin_verified' ? 'admin_manual' : 'qris',
+    status: payment.status === 'paid' ? 'success' : payment.status === 'failed' || payment.status === 'refunded' ? 'failed' : 'pending',
+    invoiceNumber: payment.invoice_number,
+    createdAt: payment.created_at,
+    referralCode: payment.referral_code || undefined,
+  });
+
+  const loadNeonAdminData = async () => {
+    try {
+      const [userPayload, paymentPayload, subscriptionPayload, reportPayload, auditPayload] = await Promise.all([
+        adminRequest('/api/admin/users'),
+        adminRequest('/api/admin/payments'),
+        adminRequest('/api/admin/subscriptions'),
+        adminRequest('/api/admin/reports'),
+        adminRequest('/api/admin/audit'),
+      ]);
+      const remoteUsers = (userPayload.users || []) as NeonAdminUser[];
+      setUsers(remoteUsers.map(toCachedUser));
+      setPayments((paymentPayload.payments || []).map(toCachedPayment));
+      setNeonSubscriptions(subscriptionPayload.subscriptions || []);
+      setNeonReport(reportPayload.report || null);
+      setAuditLogs((auditPayload.logs || []).map((log: any) => ({
+        id: log.id,
+        timestamp: log.created_at,
+        adminName: log.actor_name || 'Admin',
+        adminId: log.actor_user_id,
+        action: log.action,
+        targetUserId: log.target_user_id,
+        targetUserName: log.target_name || undefined,
+        targetUserEmail: log.target_email || undefined,
+        description: log.action,
+        metadata: log.metadata || {},
+      })));
+    } catch (error: any) {
+      showToast(error.message || 'Gagal memuat sumber data Neon.');
+    }
+  };
+
+  useEffect(() => {
+    if (adminAuthStatus === 'ready') void loadNeonAdminData();
+  }, [adminAuthStatus]);
 
   const handleSendResendTest = async () => {
     const targetEmail = currentUser?.email?.trim();
@@ -837,6 +929,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // --- TAB 5: ACTIVE SUBSCRIPTIONS ---
   const activeSubscriptions = useMemo(() => {
+    if (neonSubscriptions.length > 0) {
+      return neonSubscriptions
+        .filter((subscription) => subscription.status === 'active' && (!subscription.ends_at || new Date(subscription.ends_at).getTime() > Date.now()))
+        .map((subscription) => ({
+          id: subscription.id,
+          userName: subscription.display_name || 'Pengguna Cahaya Tahfiz',
+          userEmail: subscription.email || '',
+          userPhone: subscription.phone || '-',
+          planName: subscription.plan_key,
+          amountIdr: 0,
+          invoiceNumber: subscription.provider_subscription_id || subscription.id,
+          expiryDate: subscription.ends_at || '2099-12-31',
+          paymentMethod: subscription.provider,
+          isLifetime: !subscription.ends_at,
+          referralCode: '-',
+        }));
+    }
     return users
       .filter((u) => u.planTier === 'pro')
       .map((u) => {
@@ -858,7 +967,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           referralCode: u.referredByCode || '-',
         };
       });
-  }, [users, payments]);
+  }, [users, payments, neonSubscriptions]);
 
   const filteredActiveSubscriptions = useMemo(() => {
     return activeSubscriptions.filter((s) => {
@@ -4669,7 +4778,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-xs space-y-1">
                           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Santri Terdata</span>
                           <div className="text-2xl sm:text-3xl font-black font-heading text-blue-700">
-                            {allChildrenData.length} <span className="text-xs font-bold text-slate-400">Santri</span>
+                            {neonReport?.children?.total ?? allChildrenData.length} <span className="text-xs font-bold text-slate-400">Santri</span>
                           </div>
                           <span className="text-[11px] text-slate-500 block">Profil santri aktif belajar</span>
                         </div>
@@ -4677,7 +4786,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-xs space-y-1">
                           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Bintang Diraih</span>
                           <div className="text-2xl sm:text-3xl font-black font-heading text-amber-500">
-                            {allChildrenData.reduce((acc, c) => acc + (c.totalStars || 0), 0).toLocaleString('id-ID')} <span className="text-xs font-bold text-slate-400">⭐</span>
+                            {Number(neonReport?.children?.stars ?? allChildrenData.reduce((acc, c) => acc + (c.totalStars || 0), 0)).toLocaleString('id-ID')} <span className="text-xs font-bold text-slate-400">⭐</span>
                           </div>
                           <span className="text-[11px] text-slate-500 block">Reward hafalan & adab harian</span>
                         </div>
