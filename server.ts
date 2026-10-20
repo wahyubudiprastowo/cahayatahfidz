@@ -336,19 +336,26 @@ async function startServer() {
       if (!clerkUserId) return res.status(401).json({ error: 'Autentikasi Clerk diperlukan' });
       if (!neonConfigured) return res.status(503).json({ error: 'Neon database belum dikonfigurasi' });
 
-      const { email = null, displayName = null, referralCode = null } = req.body || {};
+      const { email = null, displayName = null, whatsapp = null, childName = null, referralCode = null } = req.body || {};
       const rows = await query<UserRow>(
-        `insert into users (clerk_user_id, email, display_name, tier)
-         values ($1, $2, $3, 'free')
+        `insert into users (clerk_user_id, email, display_name, phone, tier)
+         values ($1, $2, $3, $4, 'free')
          on conflict (clerk_user_id) do update set
            email = coalesce(excluded.email, users.email),
            display_name = coalesce(excluded.display_name, users.display_name),
+           phone = coalesce(excluded.phone, users.phone),
            updated_at = now(), last_seen_at = now()
          returning id, clerk_user_id, email, display_name, role, tier, is_suspended`,
-        [clerkUserId, email, displayName]
+        [clerkUserId, email, displayName, whatsapp]
       );
 
       const user = rows[0];
+      if (user && String(childName || '').trim()) {
+        const existingChildren = await query<{ id: string }>('select id from children where user_id = $1 limit 1', [user.id]);
+        if (!existingChildren[0]) {
+          await query(`insert into children (user_id, name, learning_level) values ($1, $2, 'pemula')`, [user.id, String(childName).trim().slice(0, 120)]);
+        }
+      }
       if (referralCode && user) {
         await query(
           `insert into affiliate_leads (affiliate_id, user_id, referral_code, status, registered_at)

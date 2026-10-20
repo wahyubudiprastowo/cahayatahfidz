@@ -11,7 +11,6 @@ import {
   LogOut,
   CheckCircle2,
   Sparkles,
-  Smartphone,
   Lock,
   Globe,
   KeyRound,
@@ -46,10 +45,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [parentNameInput, setParentNameInput] = useState<string>('');
   const [childNameInput, setChildNameInput] = useState<string>('');
 
-  // WhatsApp OTP simulation state
-  const [otpSent, setOtpSent] = useState<boolean>(false);
-  const [otpCode, setOtpCode] = useState<string>('');
-
   // Notices
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
@@ -59,28 +54,38 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const allUsers = StorageService.getAllUsers();
   const currentAccount = StorageService.getUserAccount();
 
-  // Fast One-Tap Google / Gmail Sign In
+  const savePendingRegistrationProfile = () => {
+    const whatsapp = whatsappInput.replace(/\D/g, '');
+    if (whatsapp.length < 9) {
+      setErrorMessage('Masukkan nomor WhatsApp wali yang valid (minimal 9 digit).');
+      return false;
+    }
+    if (!parentNameInput.trim()) {
+      setErrorMessage('Nama orang tua/wali wajib diisi.');
+      return false;
+    }
+    if (!childNameInput.trim()) {
+      setErrorMessage('Nama anak wajib diisi agar profil anak dapat dibuat.');
+      return false;
+    }
+    sessionStorage.setItem('cahaya_pending_registration_profile', JSON.stringify({
+      whatsapp: whatsapp.startsWith('0') ? `62${whatsapp.slice(1)}` : whatsapp.startsWith('62') ? whatsapp : `62${whatsapp}`,
+      parentName: parentNameInput.trim(),
+      childName: childNameInput.trim(),
+    }));
+    return true;
+  };
+
+  // Clerk handles authentication; WhatsApp is collected only as a contact.
   const handleGoogleLogin = () => {
     setErrorMessage(null);
-    if (!openSignIn) {
+    const clerkAction = activeTab === 'register' ? openSignUp : openSignIn;
+    if (!clerkAction) {
       setErrorMessage('SSO Google belum aktif. Konfigurasikan Clerk dan aktifkan Google OAuth terlebih dahulu.');
       return;
     }
-    void openSignIn();
-  };
-
-  // WhatsApp OTP Login
-  const handleSendWhatsAppOtp = () => {
-    if (!whatsappInput || whatsappInput.replace(/\D/g, '').length < 9) {
-      setErrorMessage('Masukkan nomor WhatsApp yang valid (minimal 9 digit).');
-      return;
-    }
-    setErrorMessage(null);
-    setErrorMessage('OTP WhatsApp belum dapat dikirim karena provider WhatsApp belum dikonfigurasi. Tidak ada OTP simulasi yang diterima.');
-  };
-
-  const handleVerifyWhatsAppOtp = () => {
-    setErrorMessage('Verifikasi WhatsApp belum aktif. Hubungkan provider OTP WhatsApp sebelum menerima pendaftaran.');
+    if (activeTab === 'register' && !savePendingRegistrationProfile()) return;
+    void clerkAction();
   };
 
   // Standard Email Login or Register
@@ -99,6 +104,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMessage('Autentikasi email belum aktif. Konfigurasikan Clerk terlebih dahulu.');
       return;
     }
+    if (activeTab === 'register' && !savePendingRegistrationProfile()) return;
     void clerkAction();
   };
 
@@ -325,7 +331,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       }`}
                     >
                       <span>💬</span>
-                      <span>WhatsApp</span>
+                      <span>Kontak WhatsApp</span>
                     </button>
                     <button
                       type="button"
@@ -340,6 +346,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       <span>Email</span>
                     </button>
                   </div>
+
+                  {activeTab === 'register' && (
+                    <div className="space-y-3 p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200">
+                      <div>
+                        <p className="text-xs font-black text-emerald-950">Data wali & profil anak</p>
+                        <p className="text-[11px] text-emerald-800 mt-1">WhatsApp hanya untuk follow-up aplikasi. Login tetap memakai Google atau email.</p>
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600 block mb-1">Nomor WhatsApp Orang Tua/Wali</label>
+                        <div className="flex gap-2">
+                          <span className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-black text-slate-700 flex items-center">🇮🇩 +62</span>
+                          <input type="tel" value={whatsappInput} onChange={(e) => setWhatsappInput(e.target.value)} placeholder="81288882026" className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#25D366]" />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600 block mb-1">Nama Orang Tua/Wali</label>
+                        <input type="text" value={parentNameInput} onChange={(e) => setParentNameInput(e.target.value)} placeholder="Ayah / Bunda" className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none" />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600 block mb-1">Nama Anak</label>
+                        <input type="text" value={childNameInput} onChange={(e) => setChildNameInput(e.target.value)} placeholder="Nama santri" className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none" />
+                      </div>
+                    </div>
+                  )}
 
                   {/* 1. GOOGLE SIGN-IN */}
                   {authChannel === 'google' && (
@@ -410,70 +440,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   {/* 2. WHATSAPP SIGN-IN */}
                   {authChannel === 'whatsapp' && (
                     <div className="space-y-3 p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200">
-                      <div>
-                        <label className="text-xs font-bold text-emerald-950 block mb-1">
-                          Nomor WhatsApp Orang Tua
-                        </label>
-                        <div className="flex gap-2">
-                          <span className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-black text-slate-700 flex items-center">
-                            🇮🇩 +62
-                          </span>
-                          <input
-                            type="tel"
-                            value={whatsappInput}
-                            onChange={(e) => setWhatsappInput(e.target.value)}
-                            placeholder="81288882026"
-                            className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#25D366]"
-                          />
-                        </div>
-                      </div>
-
-                      {activeTab === 'register' && (
-                        <div>
-                          <label className="text-[11px] font-bold text-slate-600 block mb-1">
-                            Nama Wali / Orang Tua
-                          </label>
-                          <input
-                            type="text"
-                            value={parentNameInput}
-                            onChange={(e) => setParentNameInput(e.target.value)}
-                            placeholder="Bunda Sarah / Ayah Hendra"
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none"
-                          />
-                        </div>
-                      )}
-
-                      {!otpSent ? (
-                        <button
-                          type="button"
-                          onClick={handleSendWhatsAppOtp}
-                          className="w-full py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-black shadow-xs cursor-pointer flex items-center justify-center gap-2"
-                        >
-                          <Smartphone size={14} />
-                          <span>Kirim Kode OTP ke WhatsApp</span>
-                        </button>
-                      ) : (
-                        <div className="space-y-2 pt-1 animate-in fade-in">
-                          <label className="text-xs font-bold text-emerald-950 block">
-                            Masukkan 6-Digit Kode OTP WhatsApp
-                          </label>
-                          <input
-                            type="text"
-                            value={otpCode}
-                            onChange={(e) => setOtpCode(e.target.value)}
-                            maxLength={6}
-                            className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-xl text-center text-lg font-mono font-black tracking-widest text-[#164C68] focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleVerifyWhatsAppOtp}
-                            className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs cursor-pointer flex items-center justify-center gap-2"
-                          >
-                            <span>Verifikasi & Masuk Akun</span>
-                            <ArrowRight size={14} />
-                          </button>
-                        </div>
-                      )}
+                      <p className="text-xs font-bold text-emerald-950">WhatsApp bukan metode login</p>
+                      <p className="text-[11px] text-emerald-800">Isi data kontak di atas, lalu pilih Google/Gmail atau Email untuk membuat akun.</p>
+                      <button type="button" onClick={() => setAuthChannel('email')} className="w-full py-2.5 rounded-xl bg-[#164C68] text-white text-xs font-black cursor-pointer">Lanjutkan dengan Email</button>
                     </div>
                   )}
 
@@ -505,21 +474,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#08B9EF]"
                         />
                       </div>
-
-                      {activeTab === 'register' && (
-                        <div>
-                          <label className="text-xs font-bold text-slate-700 block mb-1">
-                            Nama Orang Tua
-                          </label>
-                          <input
-                            type="text"
-                            value={parentNameInput}
-                            onChange={(e) => setParentNameInput(e.target.value)}
-                            placeholder="Ayah / Bunda"
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#08B9EF]"
-                          />
-                        </div>
-                      )}
 
                       <button
                         type="submit"

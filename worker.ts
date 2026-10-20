@@ -10,6 +10,8 @@ interface Env {
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
   MIDTRANS_SERVER_KEY?: string;
+  MIDTRANS_CLIENT_KEY?: string;
+  MIDTRANS_MERCHANT_ID?: string;
   MIDTRANS_IS_PRODUCTION?: string;
 }
 
@@ -192,15 +194,26 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const body = await readJson(request);
       const sql = db(env);
       const rows = await sql.query(
-        `insert into users (clerk_user_id, email, display_name, tier)
-         values ($1, $2, $3, 'free')
+        `insert into users (clerk_user_id, email, display_name, phone, tier)
+         values ($1, $2, $3, $4, 'free')
          on conflict (clerk_user_id) do update set
            email = coalesce(excluded.email, users.email),
            display_name = coalesce(excluded.display_name, users.display_name),
+           phone = coalesce(excluded.phone, users.phone),
            updated_at = now(), last_seen_at = now()
          returning id, clerk_user_id, email, display_name, role, tier, is_suspended`,
-        [clerkId, body.email || null, body.displayName || null]
+        [clerkId, body.email || null, body.displayName || null, body.whatsapp || null]
       ) as UserRow[];
+      if (rows[0] && String(body.childName || '').trim()) {
+        const childName = String(body.childName).trim().slice(0, 120);
+        const existingChildren = await sql.query('select id from children where user_id = $1 limit 1', [rows[0].id]);
+        if (!existingChildren[0]) {
+          await sql.query(
+            `insert into children (user_id, name, learning_level) values ($1, $2, 'pemula')`,
+            [rows[0].id, childName]
+          );
+        }
+      }
       if (body.referralCode && rows[0]) {
         await sql.query(
           `insert into affiliate_leads (affiliate_id, user_id, referral_code, status, registered_at)

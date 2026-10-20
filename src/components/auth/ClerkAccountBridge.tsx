@@ -14,7 +14,14 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
   const lastSyncedUserId = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || !user || lastSyncedUserId.current === user.id) return;
+    let pendingProfile: { whatsapp?: string; parentName?: string; childName?: string } | null = null;
+    try {
+      const raw = sessionStorage.getItem('cahaya_pending_registration_profile');
+      pendingProfile = raw ? JSON.parse(raw) : null;
+    } catch {
+      pendingProfile = null;
+    }
+    if (!isLoaded || !isSignedIn || !user || (lastSyncedUserId.current === user.id && !pendingProfile)) return;
 
     let cancelled = false;
     void (async () => {
@@ -29,13 +36,16 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
         },
         body: JSON.stringify({
           email: user.primaryEmailAddress?.emailAddress || '',
-          displayName: user.fullName || user.firstName || 'Pengguna Cahaya Tahfiz',
+          displayName: pendingProfile?.parentName || user.fullName || user.firstName || 'Pengguna Cahaya Tahfiz',
+          whatsapp: pendingProfile?.whatsapp || null,
+          childName: pendingProfile?.childName || null,
           referralCode: StorageService.getPendingReferralCode(),
         }),
       });
 
       if (!response.ok || cancelled) return;
       await response.json();
+      if (pendingProfile) sessionStorage.removeItem('cahaya_pending_registration_profile');
       const email = user.primaryEmailAddress?.emailAddress || `${user.id}@clerk.user`;
       StorageService.loginWithProvider(email, 'email', user.fullName || undefined);
 
