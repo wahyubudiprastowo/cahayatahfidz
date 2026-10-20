@@ -73,7 +73,7 @@ Payment Gateway        Midtrans/Xendit/Stripe
 
 - [~] Guest memiliki preview dan data sementara; guard server untuk konten/fitur Guest belum lengkap.
 - [~] Free Login dapat menyimpan progres melalui endpoint Neon; seluruh UI belum memakai API sebagai sumber kebenaran tunggal.
-- [~] Pro ditentukan oleh subscription/webhook server; transaksi sandbox end-to-end belum diuji.
+- [~] Pro ditentukan oleh subscription/webhook server; matrix entitlement server sudah diperjelas, tetapi transaksi sandbox end-to-end belum diuji.
 - [ ] Frontend hanya menampilkan hasil entitlement dari API.
 - [ ] Semua endpoint sensitif memeriksa feature access di server.
 - [ ] Uji akses langsung ke URL/endpoint terkunci.
@@ -134,8 +134,8 @@ Payment Gateway        Midtrans/Xendit/Stripe
 
 ## Step 11 — Testing dan observability
 
-- [ ] Unit test entitlement.
-- [ ] Integration test Clerk webhook.
+- [~] Unit/production smoke test entitlement tersedia melalui `npm run test:production`; authenticated test memerlukan `CLERK_TEST_BEARER_TOKEN`.
+- [~] Integration smoke test Clerk webhook signature dan Midtrans signature tersedia; delivery/event nyata dan idempotency payment masih perlu diuji.
 - [ ] Integration test payment webhook idempotency.
 - [ ] Test affiliate attribution lintas browser.
 - [ ] Test R2 access control.
