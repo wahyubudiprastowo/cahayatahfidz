@@ -392,26 +392,27 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
               title="Tren Durasi Hafalan Sepekan"
               subtitle="Waktu latihan & murojaah Al-Qur'an anak sepekan terakhir"
               showSummaryCards={true}
+              compact={true}
             />
           </div>
 
           {/* 3. Pusat Ibadah, Adab & Doa Santri (Fitur Utama Baru) */}
-          <div className="bg-gradient-to-r from-sky-600 via-cyan-600 to-teal-700 text-white rounded-3xl p-5 shadow-md shadow-cyan-950/20 space-y-3.5 border border-cyan-400/40">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+          <div className="bg-gradient-to-r from-sky-600 via-cyan-600 to-teal-700 text-white rounded-3xl p-4 sm:p-5 shadow-md shadow-cyan-950/20 space-y-3 border border-cyan-400/40">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="w-12 h-12 rounded-2xl bg-white/20 text-white flex items-center justify-center text-2xl shadow-inner shrink-0">
                   🕌
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-base font-black font-heading tracking-tight">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-sm sm:text-base font-black font-heading tracking-tight leading-tight">
                       Pusat Ibadah, Adab & Doa Santri
                     </h4>
                     <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-cyan-300 text-cyan-950 shadow-2xs">
                       FITUR HARIAN
                     </span>
                   </div>
-                  <p className="text-xs text-cyan-100 font-medium mt-0.5">
+                  <p className="text-[11px] sm:text-xs text-cyan-100 font-medium mt-0.5">
                     Sholat tepat waktu, waktu emas tahfiz, amalan adab, doa & notifikasi murojaah
                   </p>
                 </div>
@@ -429,7 +430,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
             </div>
 
             {/* Quick status bar: Adab progress & Prayer Time */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 pt-1">
               {/* Daily Task Adab Preview */}
               <div
                 onClick={() => onOpenIbadahModal && onOpenIbadahModal('adab')}
@@ -509,31 +510,6 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
               )}
             </div>
 
-            {/* Kalender & Evaluasi Santri Quick Banner */}
-            {onOpenCalendar && (
-              <div
-                onClick={onOpenCalendar}
-                className="mt-3 p-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/25 cursor-pointer transition-all flex items-center justify-between gap-3 text-white shadow-2xs group"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black text-sm shrink-0 shadow-xs">
-                    📅
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-black block truncate text-amber-200">
-                      🎯 Smart Goal & Kalender Progres Santri
-                    </span>
-                    <span className="text-[10px] text-teal-100 font-medium truncate block">
-                      Target Mingguan Otomatis, Daily Adab & Jadwal Ujian Hafalan
-                    </span>
-                  </div>
-                </div>
-
-                <span className="px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[10px] font-black shrink-0 shadow-xs">
-                  Buka Kalender ➔
-                </span>
-              </div>
-            )}
           </div>
         </div>
 
