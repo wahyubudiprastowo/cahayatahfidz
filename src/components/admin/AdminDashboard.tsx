@@ -105,6 +105,7 @@ import { StorageService } from '../../services/storageService';
 import { getAdminHash, isAdminRoute } from '../../services/adminAccess';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
 import { BroadcastManagerTab } from './BroadcastManagerTab';
+import { useAppAuth } from '../auth/ClerkAuthContext';
 
 interface AdminDashboardProps {
   /** If controlled externally via URL hash or parent state */
@@ -154,6 +155,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Global notification toast & copied text tracker
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const [actionToast, setActionToast] = useState<string | null>(null);
+  const [isSendingTestEmail, setIsSendingTestEmail] = useState<boolean>(false);
 
   // Live Data State
   const [users, setUsers] = useState<UserAccount[]>(() => StorageService.getAllUsers());
@@ -161,6 +163,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [referrals, setReferrals] = useState<AffiliateReferralRecord[]>(() => StorageService.getAllAffiliateReferrals());
   const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>(() => StorageService.getAdminAuditLogs());
   const [bankMutations, setBankMutations] = useState<BankMutationItem[]>(() => StorageService.getBankMutations());
+  const { getToken } = useAppAuth();
 
   // --- TAB 1: USER PENDAFTARAN (Search, Filter, Pagination, Detail) ---
   const [userSearchQuery, setUserSearchQuery] = useState<string>('');
@@ -297,6 +300,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const showToast = (msg: string) => {
     setActionToast(msg);
     setTimeout(() => setActionToast(null), 4000);
+  };
+
+  const handleSendResendTest = async () => {
+    const targetEmail = currentUser?.email?.trim();
+    if (!targetEmail) {
+      setActionToast('Email admin belum tersedia untuk tes Resend.');
+      return;
+    }
+    setIsSendingTestEmail(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Sesi Clerk admin belum tersedia.');
+      const response = await fetch('/api/admin/email/test', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: targetEmail }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Tes email gagal dikirim.');
+      setActionToast(`Email tes Resend dikirim ke ${targetEmail}.`);
+    } catch (error: any) {
+      setActionToast(error.message || 'Tes email Resend gagal.');
+    } finally {
+      setIsSendingTestEmail(false);
+    }
   };
 
   const copyToClipboard = (text: string, id: string) => {
@@ -1830,14 +1858,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <div className="flex items-center gap-2 shrink-0">
                 {activeTab === 'payments_tracking' && (
-                  <button
-                    onClick={handleExportPaymentsCsv}
-                    className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0 transition-all active:scale-95"
-                    title="Unduh seluruh data transaksi pembayaran CSV"
-                  >
-                    <FileSpreadsheet size={14} />
-                    <span>Ekspor CSV Pembayaran</span>
-                  </button>
+                  <>
+                    <button
+                      onClick={handleSendResendTest}
+                      disabled={isSendingTestEmail}
+                      className="px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0 transition-all active:scale-95 disabled:opacity-60"
+                      title="Kirim email tes melalui Resend ke email admin"
+                    >
+                      <Mail size={14} />
+                      <span>{isSendingTestEmail ? 'Mengirim...' : 'Tes Email Resend'}</span>
+                    </button>
+                    <button
+                      onClick={handleExportPaymentsCsv}
+                      className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0 transition-all active:scale-95"
+                      title="Unduh seluruh data transaksi pembayaran CSV"
+                    >
+                      <FileSpreadsheet size={14} />
+                      <span>Ekspor CSV Pembayaran</span>
+                    </button>
+                  </>
                 )}
 
                 {activeTab === 'reports_analytics' && (

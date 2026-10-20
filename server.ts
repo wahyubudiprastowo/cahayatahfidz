@@ -143,6 +143,27 @@ async function startServer() {
     return user;
   }
 
+  async function sendTransactionalEmail(input: { to: string; subject: string; html: string; text: string }): Promise<boolean> {
+    const apiKey = process.env.RESEND_API_KEY?.trim();
+    if (!apiKey) return false;
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM_EMAIL?.trim() || 'Cahaya Tahfiz <onboarding@resend.dev>',
+        to: [input.to],
+        subject: input.subject,
+        html: input.html,
+        text: input.text,
+      }),
+    });
+    if (!response.ok) {
+      console.error('[Resend Error]', response.status, await response.text());
+      return false;
+    }
+    return true;
+  }
+
   app.get('/api/health', async (_req, res) => {
     let database = 'not_configured';
     if (neonConfigured) {
@@ -285,6 +306,22 @@ async function startServer() {
           [updated[0].user_id, orderId, updated[0].plan_key, plan.months]
         );
         await query(`update users set tier = 'pro', updated_at = now() where id = $1`, [updated[0].user_id]);
+      }
+      if (updated[0] && process.env.RESEND_API_KEY) {
+        const recipients = await query<{ email: string | null; display_name: string | null }>(
+          `select email, display_name from users where id = $1 limit 1`,
+          [updated[0].user_id]
+        );
+        const recipient = recipients[0];
+        if (recipient?.email) {
+          const statusLabel = paymentStatus === 'paid' ? 'berhasil' : paymentStatus === 'pending' ? 'menunggu pembayaran' : paymentStatus;
+          await sendTransactionalEmail({
+            to: recipient.email,
+            subject: paymentStatus === 'paid' ? 'Pembayaran Cahaya Tahfiz berhasil' : `Status pembayaran Cahaya Tahfiz: ${statusLabel}`,
+            text: `Assalamu'alaikum ${recipient.display_name || 'Wali Santri'},\n\nStatus pembayaran invoice ${orderId}: ${statusLabel}.\n\nCahaya Tahfiz`,
+            html: `<div style="font-family:Arial,sans-serif;line-height:1.6"><h2>Cahaya Tahfiz</h2><p>Assalamu'alaikum ${recipient.display_name || 'Wali Santri'},</p><p>Status pembayaran invoice <strong>${orderId}</strong>: <strong>${statusLabel}</strong>.</p><p>Jazakumullahu khairan.</p></div>`,
+          });
+        }
       }
       return res.status(200).json({ ok: true });
     } catch (error: any) {
@@ -478,6 +515,28 @@ async function startServer() {
     } catch (error: any) {
       console.error('[Admin Auth Error]', error);
       return res.status(500).json({ error: error.message || 'Gagal memverifikasi admin' });
+    }
+  });
+
+  app.post('/api/admin/email/test', async (req, res) => {
+    try {
+      const admin = await requireAdmin(req, res);
+      if (!admin) return;
+      if (!process.env.RESEND_API_KEY) return res.status(503).json({ error: 'RESEND_API_KEY belum dikonfigurasi' });
+      const to = String(req.body?.to || admin.email || '').trim().toLowerCase();
+      if (!to || !to.includes('@')) return res.status(400).json({ error: 'Alamat email tujuan tidak valid' });
+      const sent = await sendTransactionalEmail({
+        to,
+        subject: 'Tes email Cahaya Tahfiz berhasil',
+        text: 'Email Resend Cahaya Tahfiz berhasil dikonfigurasi.',
+        html: '<div style="font-family:Arial,sans-serif"><h2>Email Resend aktif</h2><p>Konfigurasi email transaksional Cahaya Tahfiz berhasil.</p></div>',
+      });
+      return sent
+        ? res.json({ ok: true, to })
+        : res.status(502).json({ error: 'Resend gagal mengirim email. Periksa sender domain dan API key.' });
+    } catch (error: any) {
+      console.error('[Resend Test Error]', error);
+      return res.status(500).json({ error: error.message || 'Tes email gagal' });
     }
   });
 

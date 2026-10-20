@@ -7,6 +7,8 @@ interface Env {
   DATABASE_URL?: string;
   CLERK_SECRET_KEY?: string;
   CLERK_WEBHOOK_SIGNING_SECRET?: string;
+  RESEND_API_KEY?: string;
+  RESEND_FROM_EMAIL?: string;
   MIDTRANS_SERVER_KEY?: string;
   MIDTRANS_IS_PRODUCTION?: string;
 }
@@ -85,6 +87,32 @@ const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
   });
 
 const errorJson = (message: string, status: number) => json({ error: message }, status);
+
+async function sendTransactionalEmail(
+  env: Env,
+  input: { to: string; subject: string; html: string; text: string }
+): Promise<boolean> {
+  if (!env.RESEND_API_KEY) return false;
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${env.RESEND_API_KEY}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: env.RESEND_FROM_EMAIL || 'Cahaya Tahfiz <onboarding@resend.dev>',
+      to: [input.to],
+      subject: input.subject,
+      html: input.html,
+      text: input.text,
+    }),
+  });
+  if (!response.ok) {
+    console.error('[Resend Error]', response.status, await response.text());
+    return false;
+  }
+  return true;
+}
 
 function db(env: Env) {
   if (!env.DATABASE_URL) throw new Error('DATABASE_URL belum dikonfigurasi');
@@ -334,6 +362,26 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         );
         await sql.query(`update users set tier = 'pro', updated_at = now() where id = $1`, [updated[0].user_id]);
       }
+
+      if (updated[0] && env.RESEND_API_KEY) {
+        const recipients = await sql.query(
+          `select email, display_name from users where id = $1 limit 1`,
+          [updated[0].user_id]
+        ) as { email: string | null; display_name: string | null }[];
+        const recipient = recipients[0];
+        if (recipient?.email) {
+          const statusLabel = paymentStatus === 'paid' ? 'berhasil' : paymentStatus === 'pending' ? 'menunggu pembayaran' : paymentStatus;
+          const subject = paymentStatus === 'paid'
+            ? 'Pembayaran Cahaya Tahfiz berhasil'
+            : `Status pembayaran Cahaya Tahfiz: ${statusLabel}`;
+          await sendTransactionalEmail(env, {
+            to: recipient.email,
+            subject,
+            text: `Assalamu'alaikum ${recipient.display_name || 'Wali Santri'},\n\nStatus pembayaran untuk invoice ${event.order_id}: ${statusLabel}.\n\nCahaya Tahfiz`,
+            html: `<div style="font-family:Arial,sans-serif;line-height:1.6"><h2>Cahaya Tahfiz</h2><p>Assalamu'alaikum ${recipient.display_name || 'Wali Santri'},</p><p>Status pembayaran invoice <strong>${event.order_id}</strong>: <strong>${statusLabel}</strong>.</p><p>Jazakumullahu khairan.</p></div>`,
+          });
+        }
+      }
       return json({ ok: true });
     }
 
@@ -364,6 +412,22 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     if (path === '/api/admin/me' && method === 'GET') {
       const admin = await requireAdmin(request, env);
       return admin instanceof Response ? admin : json({ admin });
+    }
+
+    if (path === '/api/admin/email/test' && method === 'POST') {
+      const admin = await requireAdmin(request, env);
+      if (admin instanceof Response) return admin;
+      if (!env.RESEND_API_KEY) return errorJson('RESEND_API_KEY belum dikonfigurasi', 503);
+      const body = await readJson(request);
+      const to = String(body.to || admin.email || '').trim().toLowerCase();
+      if (!to || !to.includes('@')) return errorJson('Alamat email tujuan tidak valid', 400);
+      const sent = await sendTransactionalEmail(env, {
+        to,
+        subject: 'Tes email Cahaya Tahfiz berhasil',
+        text: 'Email Resend Cahaya Tahfiz berhasil dikonfigurasi.',
+        html: '<div style="font-family:Arial,sans-serif"><h2>Email Resend aktif</h2><p>Konfigurasi email transaksional Cahaya Tahfiz berhasil.</p></div>',
+      });
+      return sent ? json({ ok: true, to }) : errorJson('Resend gagal mengirim email. Periksa sender domain dan API key.', 502);
     }
 
     return errorJson('API route tidak ditemukan', 404);
