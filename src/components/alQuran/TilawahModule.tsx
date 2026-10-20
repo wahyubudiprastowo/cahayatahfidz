@@ -26,17 +26,20 @@ import { ArabicText } from '../common/ArabicText';
 import { GlobalAudioManager } from '../../services/audioService';
 import { SoundEffects } from '../../services/soundEffects';
 import { TafsirService, AyahTafsirItem } from '../../services/tafsirService';
+import { StorageService } from '../../services/storageService';
 
 interface TilawahModuleProps {
   childId: string;
   onBack: () => void;
   onOpenTafsir?: (surahNumber: number, ayahNumber: number) => void;
+  accountTier?: 'guest' | 'free' | 'pro';
 }
 
 export const TilawahModule: React.FC<TilawahModuleProps> = ({
   childId,
   onBack,
   onOpenTafsir,
+  accountTier = 'guest',
 }) => {
   // If null -> surah list; if set -> reading view
   const [activeSurah, setActiveSurah] = useState<SurahMetadata | null>(null);
@@ -73,9 +76,9 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
         s.translation.toLowerCase().includes(searchQuery.toLowerCase()) ||
         s.number.toString() === searchQuery.trim();
       const matchJuz = selectedJuz === 'all' || s.juzNumber === selectedJuz;
-      return matchQuery && matchJuz;
+      return matchQuery && matchJuz && StorageService.isSurahUnlockedForTahfiz(s.number, accountTier);
     });
-  }, [searchQuery, selectedJuz]);
+  }, [searchQuery, selectedJuz, accountTier]);
 
   // Load Ayahs when active surah is selected
   useEffect(() => {

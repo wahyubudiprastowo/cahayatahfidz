@@ -67,6 +67,7 @@ interface WorldMapViewProps {
   onLaunchMiniGame: (gameId: string) => void;
   userAccount?: UserAccount;
   onOpenUpgradeModal?: () => void;
+  onOpenRegisterModal?: () => void;
   onOpenStarShop?: () => void;
 }
 
@@ -79,6 +80,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   onLaunchMiniGame,
   userAccount,
   onOpenUpgradeModal,
+  onOpenRegisterModal,
   onOpenStarShop,
 }) => {
   const [activeMainTab, setActiveMainTab] = useState<'map' | 'games' | 'room' | 'collection' | 'leaderboard'>(initialTab);
@@ -644,7 +646,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                           <Lock size={16} />
                         </div>
                         <span className="text-[11px] font-black text-amber-300 tracking-wide">
-                          Khusus Paket PRO 👑
+                          {accountTier === 'guest' ? 'Daftar FREE untuk Membuka' : 'Khusus Paket PRO 👑'}
                         </span>
                         <span className="text-[9px] text-slate-300">Ketuk untuk Buka</span>
                       </div>
@@ -716,7 +718,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       {isGameLocked ? (
                         <div className="w-full py-2 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition-colors">
                           <Lock size={13} />
-                          <span>BUKA DENGAN PRO</span>
+                          <span>{accountTier === 'guest' ? 'DAFTAR FREE GRATIS' : 'BUKA DENGAN PRO'}</span>
                         </div>
                       ) : (
                         <div className="w-full py-2 px-3 rounded-2xl bg-[#08B9EF] group-hover:bg-[#069bc9] text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition-colors">
@@ -1216,7 +1218,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 
               <div>
                 <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-100 px-3 py-1 rounded-full border border-amber-300">
-                  Fitur Eksklusif Paket PRO
+                  {accountTier === 'guest' ? 'Buka dengan akun Free' : 'Fitur Eksklusif Paket PRO'}
                 </span>
                 <h3 className="text-lg font-black text-[#164C68] font-heading mt-2">
                   Game {lockedGamePrompt.title} Masih Terkunci
@@ -1229,7 +1231,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               {/* Benefits list */}
               <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 text-left text-xs space-y-1.5 text-slate-700">
                 <span className="font-bold text-amber-900 block mb-1">
-                  Keuntungan Cahaya Tahfiz PRO:
+                  {accountTier === 'guest' ? 'Daftar Free untuk mendapatkan:' : 'Keuntungan Cahaya Tahfiz PRO:'}
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="text-emerald-600 font-bold">✓</span>
@@ -1249,12 +1251,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 <button
                   onClick={() => {
                     setLockedGamePrompt(null);
-                    onOpenUpgradeModal?.();
+                    if (accountTier === 'guest') onOpenRegisterModal?.();
+                    else onOpenUpgradeModal?.();
                   }}
                   className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-700 text-amber-950 font-black text-xs shadow-md shadow-amber-500/25 cursor-pointer flex items-center justify-center gap-2 transition-all hover:scale-101"
                 >
                   <Sparkles size={16} />
-                  <span>Lihat Paket PRO & Buka Sekarang</span>
+                  <span>{accountTier === 'guest' ? 'Daftar Free & Mulai Bermain' : 'Lihat Paket PRO & Buka Sekarang'}</span>
                 </button>
 
                 <button

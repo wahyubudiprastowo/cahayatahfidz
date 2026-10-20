@@ -109,6 +109,34 @@ const STORAGE_KEYS = {
   LEARNING_GRAPH_PROGRESS_PREFIX: 'cahaya_tahfiz_graph_progress_',
 };
 
+const GUEST_CHILD_ID = 'guest-child';
+const LEGACY_DEMO_USER_IDS = new Set([
+  'usr-abi-rahman', 'usr-hendra', 'usr-maryam', 'usr-fatimah', 'usr-yusuf',
+  'usr-khadijah', 'usr-tarmizi', 'usr-dian', 'usr-ahmad', 'usr-nurul',
+  'usr-salman', 'usr-anisa', 'usr-fajar', 'usr-rudi', 'usr-suspicious-ip-2',
+  'usr-suspicious-ip-3', 'usr-zahra',
+]);
+const COMMUNITY_BOT_NAMES = ['Nabila', 'Rafi', 'Hana', 'Rayyan', 'Alya', 'Fathan', 'Zahra', 'Ilham'];
+
+function getDailySyntheticActivities(): UserActivityItem[] {
+  const dayNumber = Math.floor(Date.now() / 86400000);
+  return INITIAL_RECENT_ACTIVITIES.slice(0, 8).map((item, index) => {
+    const name = COMMUNITY_BOT_NAMES[(dayNumber + index) % COMMUNITY_BOT_NAMES.length];
+    const secondsAgo = 18 + ((dayNumber + index * 17) % 9) * 31;
+    const score = 1200 + ((dayNumber * 37 + index * 613) % 4200);
+    return {
+      ...item,
+      id: `community-bot-${dayNumber}-${index}`,
+      userName: name,
+      score,
+      timestamp: Date.now() - secondsAgo * 1000,
+      timeAgoText: secondsAgo < 60 ? `${secondsAgo} detik yang lalu` : `${Math.floor(secondsAgo / 60)} menit yang lalu`,
+      actionText: `berlatih ${item.gameName} dan meraih ${score} poin`,
+      isSynthetic: true,
+    };
+  });
+}
+
 // Initial default parent and child profiles
 const DEFAULT_USER: UserAccount = {
   id: 'guest-initial',
@@ -117,9 +145,9 @@ const DEFAULT_USER: UserAccount = {
   studentName: '',
   studentAge: undefined,
   whatsapp: '',
-  activeChildId: 'child-aisyah',
+  activeChildId: GUEST_CHILD_ID,
   pin: '',
-  entitlement: 'free',
+  entitlement: 'guest',
   planTier: 'free',
   isRegistered: false,
   role: 'user',
@@ -452,22 +480,20 @@ const DEFAULT_USERS_LIST: UserAccount[] = [
 
 const DEFAULT_CHILDREN: ChildProfile[] = [
   {
-    id: 'child-aisyah',
-    name: 'Aisyah',
-    avatar: '👧',
-    birthYear: 2018,
-    age: 8,
+    id: GUEST_CHILD_ID,
+    name: 'Santri Baru',
+    avatar: '🌱',
     learningLevel: 'pemula',
-    targetSurahNumber: 114,
-    targetSurahName: 'An-Nas',
-    lastPracticedAyah: 1,
-    dailyTargetAyahs: 3,
-    totalStars: 245,
-    totalXp: 420,
-    level: 2,
-    streakDays: 4,
-    lastActiveDate: new Date().toISOString().split('T')[0],
-    createdAt: '2026-01-15T00:00:00.000Z',
+    targetSurahNumber: 1,
+    targetSurahName: 'Al-Fatihah',
+    lastPracticedAyah: 0,
+    dailyTargetAyahs: 1,
+    totalStars: 0,
+    totalXp: 0,
+    level: 1,
+    streakDays: 0,
+    lastActiveDate: '',
+    createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   },
 ];
@@ -477,26 +503,18 @@ export class StorageService {
   static getAllUsers(): UserAccount[] {
     const raw = localStorage.getItem(STORAGE_KEYS.ALL_USERS);
     if (!raw) {
-      localStorage.setItem(STORAGE_KEYS.ALL_USERS, JSON.stringify(DEFAULT_USERS_LIST));
-      return DEFAULT_USERS_LIST;
+      const initialUsers = [DEFAULT_USER];
+      localStorage.setItem(STORAGE_KEYS.ALL_USERS, JSON.stringify(initialUsers));
+      return initialUsers;
     }
     try {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         let updated = false;
-        DEFAULT_USERS_LIST.forEach((seed) => {
-          const matchIdx = parsed.findIndex((u: UserAccount) => u.id === seed.id || u.email.toLowerCase() === seed.email.toLowerCase());
-          if (matchIdx < 0) {
-            parsed.push(seed);
-            updated = true;
-          } else if (!parsed[matchIdx].studentName && seed.studentName) {
-            parsed[matchIdx].studentName = seed.studentName;
-            parsed[matchIdx].studentAge = seed.studentAge;
-            updated = true;
-          }
-        });
+        const sanitized = parsed.filter((u: UserAccount) => !LEGACY_DEMO_USER_IDS.has(u.id));
+        if (sanitized.length !== parsed.length) updated = true;
 
-        parsed.forEach((u: UserAccount) => {
+        sanitized.forEach((u: UserAccount) => {
           if (!u.accountStatus) {
             u.accountStatus = 'active';
             updated = true;
@@ -516,14 +534,14 @@ export class StorageService {
         });
 
         if (updated) {
-          localStorage.setItem(STORAGE_KEYS.ALL_USERS, JSON.stringify(parsed));
+          localStorage.setItem(STORAGE_KEYS.ALL_USERS, JSON.stringify(sanitized));
         }
-        return parsed;
+        return sanitized;
       }
-      localStorage.setItem(STORAGE_KEYS.ALL_USERS, JSON.stringify(DEFAULT_USERS_LIST));
-      return DEFAULT_USERS_LIST;
+      localStorage.setItem(STORAGE_KEYS.ALL_USERS, JSON.stringify([DEFAULT_USER]));
+      return [DEFAULT_USER];
     } catch {
-      return DEFAULT_USERS_LIST;
+      return [DEFAULT_USER];
     }
   }
 
@@ -567,10 +585,29 @@ export class StorageService {
         localStorage.setItem(STORAGE_KEYS.USER_ACCOUNT, JSON.stringify(parsed));
         this.saveUserToRegistry(parsed);
       }
+      if (!parsed.isRegistered && parsed.activeChildId !== GUEST_CHILD_ID) {
+        this.resetGuestWorkspace();
+        return this.getUserAccount();
+      }
       return parsed;
     } catch {
       return DEFAULT_USER;
     }
+  }
+
+  /** Remove the old prototype's personal demo workspace when this browser is a guest. */
+  private static resetGuestWorkspace(): void {
+    const guest = { ...DEFAULT_USER, id: 'guest-' + Date.now().toString(36) };
+    localStorage.setItem(STORAGE_KEYS.USER_ACCOUNT, JSON.stringify(guest));
+    localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(DEFAULT_CHILDREN));
+    localStorage.setItem(STORAGE_KEYS.ACTIVE_CHILD_ID, GUEST_CHILD_ID);
+    ['child-aisyah', 'child-ahmad'].forEach((childId) => {
+      [STORAGE_KEYS.BLOCKS_PREFIX, STORAGE_KEYS.AYAHS_PREFIX, STORAGE_KEYS.LEDGER_PREFIX,
+        STORAGE_KEYS.RECORDINGS_PREFIX, STORAGE_KEYS.SESSIONS_PREFIX, STORAGE_KEYS.LAST_SESSION].forEach((prefix) => {
+        localStorage.removeItem(prefix + childId);
+      });
+    });
+    this.saveUserToRegistry(guest);
   }
 
   static updateUserAccount(updates: Partial<UserAccount>): UserAccount {
@@ -700,7 +737,7 @@ export class StorageService {
       email: isEmail ? identifier.trim().toLowerCase() : `${identifier.replace(/\D/g, '')}@whatsapp.user`,
       whatsapp: !isEmail ? identifier.trim() : '',
       parentName: parentName || (provider === 'google' ? 'Pengguna Google' : provider === 'whatsapp' ? 'Sahabat WhatsApp' : 'Bunda Sarah'),
-      activeChildId: 'child-aisyah',
+      activeChildId: GUEST_CHILD_ID,
       pin: '',
       entitlement: 'free',
       planTier: 'free',
@@ -725,7 +762,8 @@ export class StorageService {
       email: '',
       isRegistered: false,
       planTier: 'free',
-      entitlement: 'free',
+      entitlement: 'guest',
+      activeChildId: GUEST_CHILD_ID,
     };
     localStorage.setItem(STORAGE_KEYS.USER_ACCOUNT, JSON.stringify(guestUser));
     return guestUser;
@@ -765,10 +803,11 @@ export class StorageService {
         ...current,
         isRegistered: false,
         planTier: 'free',
-        entitlement: 'free',
+        entitlement: 'guest',
         parentName: 'Tamu / Belum Masuk',
         email: '',
         whatsapp: '',
+        activeChildId: GUEST_CHILD_ID,
       };
     } else if (tier === 'free') {
       updated = {
@@ -2703,13 +2742,22 @@ export class StorageService {
   static getRecentActivities(): UserActivityItem[] {
     const raw = localStorage.getItem(STORAGE_KEYS.RECENT_ACTIVITIES);
     if (!raw) {
-      localStorage.setItem(STORAGE_KEYS.RECENT_ACTIVITIES, JSON.stringify(INITIAL_RECENT_ACTIVITIES));
-      return INITIAL_RECENT_ACTIVITIES;
+      const scaffold = getDailySyntheticActivities();
+      localStorage.setItem(STORAGE_KEYS.RECENT_ACTIVITIES, JSON.stringify(scaffold));
+      return scaffold;
     }
     try {
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return getDailySyntheticActivities();
+      const storedSynthetic = parsed.filter((item: UserActivityItem) => item.isSynthetic || String(item.id).startsWith('act-'));
+      if (storedSynthetic.length === parsed.length) {
+        const scaffold = getDailySyntheticActivities();
+        localStorage.setItem(STORAGE_KEYS.RECENT_ACTIVITIES, JSON.stringify(scaffold));
+        return scaffold;
+      }
+      return parsed;
     } catch {
-      return INITIAL_RECENT_ACTIVITIES;
+      return getDailySyntheticActivities();
     }
   }
 
@@ -2764,18 +2812,23 @@ export class StorageService {
   }
 
   static getChildren(): ChildProfile[] {
+    const user = this.getUserAccount();
     const data = localStorage.getItem(STORAGE_KEYS.CHILDREN_PROFILES);
     if (!data) {
       localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(DEFAULT_CHILDREN));
-      this.seedInitialChildProgress('child-aisyah');
-      this.seedInitialChildProgress('child-ahmad');
       return DEFAULT_CHILDREN;
     }
     try {
       const parsed: ChildProfile[] = JSON.parse(data);
+      if (!user.isRegistered && parsed.some((child) => child.id !== GUEST_CHILD_ID)) {
+        localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(DEFAULT_CHILDREN));
+        localStorage.setItem(STORAGE_KEYS.ACTIVE_CHILD_ID, GUEST_CHILD_ID);
+        return DEFAULT_CHILDREN;
+      }
       let updated = false;
       const currentYear = new Date().getFullYear();
       const enriched = parsed.map((c) => {
+        if (c.id === GUEST_CHILD_ID) return c;
         const calcAge = c.age || (c.birthYear ? currentYear - c.birthYear : 8);
         const targetSurah = c.targetSurahNumber || (c.id === 'child-ahmad' ? 18 : 114);
         const targetName = c.targetSurahName || (c.id === 'child-ahmad' ? 'Al-Kahf' : 'An-Nas');
@@ -2798,7 +2851,6 @@ export class StorageService {
       }
 
       // Enforce 1 child limit for Free tier accounts
-      const user = this.getUserAccount();
       const isPro = user.planTier === 'pro' || user.entitlement === 'active' || user.entitlement === 'trial';
       if (!isPro && enriched.length > 1) {
         // If secondary profile is default Ahmad or user is on Free tier, keep 1 primary child
@@ -2815,7 +2867,7 @@ export class StorageService {
 
   static getActiveChildId(): string {
     const user = this.getUserAccount();
-    return localStorage.getItem(STORAGE_KEYS.ACTIVE_CHILD_ID) || user.activeChildId || DEFAULT_CHILDREN[0].id;
+    return localStorage.getItem(STORAGE_KEYS.ACTIVE_CHILD_ID) || user.activeChildId || GUEST_CHILD_ID;
   }
 
   static setActiveChildId(childId: string): void {
@@ -2915,6 +2967,7 @@ export class StorageService {
 
   // --- Seed Initial Child Progress ---
   private static seedInitialChildProgress(childId: string) {
+    if (childId === GUEST_CHILD_ID) return;
     // Seed initial memorized surahs & blocks for Aisyah
     const blocks: ChildBlockProgress[] = [
       { id: '1-1', childId, surahNumber: 1, blockNumber: 1, state: 'MEMORIZED', repeatCount: 15, lastPracticedAt: new Date().toISOString() },
@@ -2956,6 +3009,17 @@ export class StorageService {
 
   // --- Last Learning Session ---
   static getLastSession(childId: string) {
+    if (childId === GUEST_CHILD_ID) {
+      return {
+        surahNumber: 1,
+        surahName: 'Al-Fatihah',
+        blockNumber: 1,
+        startAyah: 1,
+        endAyah: 1,
+        mode: 'dengar' as const,
+        timestamp: '',
+      };
+    }
     const data = localStorage.getItem(STORAGE_KEYS.LAST_SESSION + childId);
     if (!data) {
       const children = this.getChildren();

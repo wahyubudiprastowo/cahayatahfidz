@@ -235,7 +235,7 @@ export interface UserAccount {
   };
   loginHistory?: UserLoginRecord[];
   affiliateCustomSlug?: string;
-  entitlement: 'trial' | 'active' | 'lifetime' | 'free' | 'pro';
+  entitlement: 'trial' | 'active' | 'lifetime' | 'free' | 'pro' | 'guest';
   planTier: PlanTier;
   entitlementExpiry: string;
   createdAt: string;

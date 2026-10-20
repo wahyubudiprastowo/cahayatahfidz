@@ -786,6 +786,7 @@ export default function App() {
               {alQuranSubView === 'tilawah' && (
                 <TilawahModule
                   childId={activeChild.id}
+                  accountTier={StorageService.getAccountTier(userAccount)}
                   onBack={() => navigateAlQuran(null)}
                   onOpenTafsir={(surah, ayah) => handleOpenTafsir(surah, ayah)}
                 />
@@ -793,6 +794,7 @@ export default function App() {
               {alQuranSubView === 'bahasa' && (
                 <BahasaQuranModule
                   childId={activeChild.id}
+                  accountTier={StorageService.getAccountTier(userAccount)}
                   onBack={() => navigateAlQuran(null)}
                   onOpenTafsir={(surah, ayah) => handleOpenTafsir(surah, ayah)}
                 />
@@ -807,6 +809,7 @@ export default function App() {
                   }}
                   initialSurahNumber={tafsirTarget?.surahNumber}
                   initialAyahNumber={tafsirTarget?.ayahNumber}
+                  accountTier={StorageService.getAccountTier(userAccount)}
                 />
               )}
               {alQuranSubView === 'asbab' && (
@@ -834,6 +837,10 @@ export default function App() {
               initialTab={gameSubTab}
               userAccount={userAccount}
               onOpenUpgradeModal={() => setShowPlanModal(true)}
+              onOpenRegisterModal={() => {
+                setAuthModalMode('register');
+                setShowAuthModal(true);
+              }}
               onOpenStarShop={() => setShowStarShopModal(true)}
               onNavigateToLand={(tab, subView) => {
                 GlobalAudioManager.stopAll();

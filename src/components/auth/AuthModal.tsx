@@ -42,7 +42,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [passwordInput, setPasswordInput] = useState<string>('••••••••');
   const [whatsappInput, setWhatsappInput] = useState<string>('081288882026');
   const [parentNameInput, setParentNameInput] = useState<string>('Wahyu Budi Prastowo');
-  const [childNameInput, setChildNameInput] = useState<string>('Aisyah');
+  const [childNameInput, setChildNameInput] = useState<string>('');
 
   // WhatsApp OTP simulation state
   const [otpSent, setOtpSent] = useState<boolean>(false);

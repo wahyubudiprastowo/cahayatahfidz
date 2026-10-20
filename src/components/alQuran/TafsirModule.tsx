@@ -22,12 +22,14 @@ import { GlobalAudioManager } from '../../services/audioService';
 import { SoundEffects } from '../../services/soundEffects';
 import { getAyahAudioUrl } from '../../data/recitersData';
 import { TafsirService, AyahTafsirItem } from '../../services/tafsirService';
+import { StorageService } from '../../services/storageService';
 
 interface TafsirModuleProps {
   childId: string;
   onBack: () => void;
   initialSurahNumber?: number;
   initialAyahNumber?: number;
+  accountTier?: 'guest' | 'free' | 'pro';
 }
 
 export const TafsirModule: React.FC<TafsirModuleProps> = ({
@@ -35,6 +37,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
   onBack,
   initialSurahNumber,
   initialAyahNumber,
+  accountTier = 'guest',
 }) => {
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(
     initialSurahNumber ?? null
@@ -70,9 +73,11 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
   // The parent target is authoritative. This is important when this module is
   // opened from another Quran module without unmounting the previous view.
   useEffect(() => {
-    setSelectedSurahNumber(initialSurahNumber ?? null);
+    const initialAllowed = initialSurahNumber === undefined
+      || StorageService.isSurahUnlockedForTahfiz(initialSurahNumber, accountTier);
+    setSelectedSurahNumber(initialAllowed ? (initialSurahNumber ?? null) : null);
     setSelectedAyahNumber(initialAyahNumber ?? 1);
-  }, [initialSurahNumber, initialAyahNumber]);
+  }, [initialSurahNumber, initialAyahNumber, accountTier]);
 
   // Load tafsir entry whenever selectedSurahNumber changes
   useEffect(() => {
@@ -176,9 +181,9 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
         matchCategory = [1, 18, 36, 55, 56, 67, 112, 113, 114].includes(s.number);
       }
 
-      return matchQuery && matchCategory;
+      return matchQuery && matchCategory && StorageService.isSurahUnlockedForTahfiz(s.number, accountTier);
     });
-  }, [searchQuery, categoryFilter]);
+  }, [searchQuery, categoryFilter, accountTier]);
 
   // --- RENDER 1: DETAILED TAFSIR AYAH READER ---
   if (selectedSurahNumber) {

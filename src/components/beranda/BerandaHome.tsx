@@ -90,6 +90,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
   const adabTasks = AdabService.getDailyTasks(child.id);
   const completedAdabCount = AdabService.getCompletedCount(adabTasks);
   const isPro = userAccount?.planTier === 'pro' || userAccount?.entitlement === 'active' || userAccount?.entitlement === 'trial';
+  const isGuestWorkspace = !userAccount?.isRegistered || child.id === 'guest-child';
 
   const activeSmartGoal = StorageService.getActiveSmartGoal(child.id);
   const todayDateStr = new Date().toISOString().split('T')[0];
@@ -106,6 +107,23 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4.5 items-start">
         {/* === COLUMN 1 (LEFT / MAIN STAGE: Living Tamagotchi Companion & Learning Report) === */}
         <div className="lg:col-span-7 space-y-4">
+          {isGuestWorkspace && (
+            <div className="rounded-3xl border-2 border-cyan-200 bg-gradient-to-br from-cyan-50 via-white to-amber-50 p-5 shadow-sm">
+              <div className="flex items-start gap-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cyan-500 text-2xl shadow-sm">🌱</div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-cyan-700">Selamat datang di Cahaya Tahfiz</p>
+                  <h2 className="mt-1 text-xl font-black text-[#164C68] font-heading">Mulai perjalanan hafalanmu</h2>
+                  <p className="mt-1 text-sm font-medium leading-relaxed text-slate-600">Data belajar masih kosong karena kamu sedang memakai Mode Tamu. Buat profil santri agar progres, bintang, dan hafalan tersimpan di akunmu.</p>
+                  {onOpenAuth && (
+                    <button onClick={() => onOpenAuth('register')} className="mt-3 rounded-2xl bg-[#164C68] px-4 py-2.5 text-xs font-black text-white shadow-sm transition hover:bg-cyan-700">
+                      Daftar Gratis & Mulai Belajar <ChevronRight size={14} className="ml-1 inline" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           {/* 1. Living Companion Card (Hero with Tamagotchi, Care Actions & Interactive Weekly Garden) */}
           <LivingCompanionCard
             child={child}
@@ -475,7 +493,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
 
         {/* === COLUMN 2 (RIGHT / ACTIONS & CURRICULUM SHORTCUTS) === */}
         <div className="lg:col-span-5 space-y-4">
-          {/* PRO Upgrade Card (Ditampilkan HANYA saat akun berstatus Free) */}
+          {/* Conversion card: Guest -> Free -> Pro */}
           {!isPro && (
             <div className="relative overflow-hidden bg-gradient-to-br from-[#164C68] via-[#0F354A] to-[#1E293B] text-white rounded-3xl p-5 shadow-xl border-2 border-amber-300/80 space-y-3.5 animate-in fade-in duration-300">
               {/* Background Glow Accents */}
@@ -489,7 +507,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                   </div>
                   <div>
                     <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 inline-block mb-0.5">
-                      AKUN FREE AKTIF
+                      {isGuestWorkspace ? 'MODE TAMU • COBA GRATIS' : 'AKUN FREE AKTIF'}
                     </span>
                     <h3 className="text-sm sm:text-base font-black font-heading tracking-tight text-white leading-snug">
                       Upgrade ke Cahaya Tahfiz PRO
@@ -502,41 +520,46 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
               </div>
 
               <p className="text-xs text-slate-200 font-medium leading-relaxed relative z-10">
-                Buka seluruh potensi belajar Qur'an ananda tanpa batasan:
+                {isGuestWorkspace
+                  ? 'Coba fitur inti gratis, lalu simpan progres dengan akun Free:'
+                  : "Buka seluruh potensi belajar Qur'an ananda tanpa batasan:"}
               </p>
 
               {/* 4 Key PRO Feature Highlights */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] relative z-10">
                 <div className="flex items-center gap-1.5 bg-white/10 p-2 rounded-xl border border-white/10">
                   <span className="text-amber-400 font-bold shrink-0">✓</span>
-                  <span className="font-semibold text-slate-100">Multi-Anak (2+ santri)</span>
+                  <span className="font-semibold text-slate-100">{isGuestWorkspace ? 'Simpan progres di cloud' : 'Multi-Anak (2+ santri)'}</span>
                 </div>
                 <div className="flex items-center gap-1.5 bg-white/10 p-2 rounded-xl border border-white/10">
                   <span className="text-amber-400 font-bold shrink-0">✓</span>
-                  <span className="font-semibold text-slate-100">Bebas Pilih Semua Pet</span>
+                  <span className="font-semibold text-slate-100">{isGuestWorkspace ? '22 Surah Juz 30 setelah daftar' : 'Bebas Pilih Semua Pet'}</span>
                 </div>
                 <div className="flex items-center gap-1.5 bg-white/10 p-2 rounded-xl border border-white/10">
                   <span className="text-amber-400 font-bold shrink-0">✓</span>
-                  <span className="font-semibold text-slate-100">20x Ustadz AI/Hari (FUP)</span>
+                  <span className="font-semibold text-slate-100">{isGuestWorkspace ? 'Iqra 1 penuh setelah daftar' : '20x Ustadz AI/Hari (FUP)'}</span>
                 </div>
                 <div className="flex items-center gap-1.5 bg-white/10 p-2 rounded-xl border border-white/10">
                   <span className="text-amber-400 font-bold shrink-0">✓</span>
-                  <span className="font-semibold text-slate-100">Semua 8 Game & 114 Surah</span>
+                  <span className="font-semibold text-slate-100">{isGuestWorkspace ? 'Game pilihan untuk dicoba' : 'Semua 8 Game & 114 Surah'}</span>
                 </div>
               </div>
 
               <div className="pt-1 relative z-10">
                 <button
                   type="button"
-                  onClick={onOpenPlanModal}
+                  onClick={() => {
+                    if (isGuestWorkspace) onOpenAuth?.('register');
+                    else onOpenPlanModal?.();
+                  }}
                   className="w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 hover:from-amber-500 hover:to-yellow-600 text-amber-950 font-black text-xs shadow-md shadow-amber-500/20 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 group"
                 >
                   <Crown size={15} className="fill-amber-950 text-amber-950" />
-                  <span>Upgrade ke PRO Sekarang 👑</span>
+                  <span>{isGuestWorkspace ? 'Daftar Free Gratis' : 'Upgrade ke PRO Sekarang 👑'}</span>
                   <ChevronRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
                 </button>
                 <div className="flex items-center justify-center gap-3 text-[10px] text-slate-300 font-semibold pt-1.5">
-                  <span>🔒 Pembayaran Resmi QRIS & Transfer</span>
+                  <span>{isGuestWorkspace ? '✨ Daftar gratis • progres tersimpan' : '🔒 Pembayaran Resmi QRIS & Transfer'}</span>
                   <span>•</span>
                   <span>⚡ Akses Langsung Aktif</span>
                 </div>
@@ -551,7 +574,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
           >
             <div className="space-y-1">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/25 text-[11px] font-bold">
-                ↻ Lanjutkan Belajar
+                {isGuestWorkspace ? '▶ Coba Sekarang' : '↻ Lanjutkan Belajar'}
               </span>
               <div className="flex items-baseline gap-2">
                 <h3 className="text-2xl font-black font-heading tracking-tight">
@@ -562,7 +585,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                 </span>
               </div>
               <p className="text-xs text-orange-100 font-semibold">
-                Blok {lastSession.blockNumber} (Ayat {lastSession.startAyah}–{lastSession.endAyah}) • Hari ini
+                {isGuestWorkspace ? 'Dengarkan ayat pembuka • Gratis tanpa daftar' : `Blok ${lastSession.blockNumber} (Ayat ${lastSession.startAyah}–${lastSession.endAyah}) • Hari ini`}
               </p>
             </div>
 
@@ -615,15 +638,15 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                 <span className="text-xl">🏆</span>
                 <div>
                   <h4 className="text-sm font-black text-[#164C68] font-heading">
-                    Aktivitas Santri & Papan Peringkat
+                    Aktivitas Komunitas & Papan Peringkat
                   </h4>
                   <p className="text-[11px] text-[#8C9BA7]">
-                    Motivasi belajar & hafalan Qur'an nusantara
+                    Contoh aktivitas sintetis untuk memberi inspirasi belajar
                   </p>
                 </div>
               </div>
               <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                ● Live Feed
+                ● Simulasi Harian
               </span>
             </div>
 

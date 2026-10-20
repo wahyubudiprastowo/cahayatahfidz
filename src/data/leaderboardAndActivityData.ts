@@ -13,6 +13,8 @@ export interface UserActivityItem {
   isPvp?: boolean;
   pvpOpponent?: string;
   location?: string;
+  /** Public scaffold activity, never treated as a user's personal progress. */
+  isSynthetic?: boolean;
 }
 
 export interface LeaderboardPlayerItem {

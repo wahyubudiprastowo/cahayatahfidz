@@ -62,6 +62,7 @@ interface GameHubProps {
   onNavigateToLand?: (tab: 'tahfiz' | 'alquran', subView?: string) => void;
   userAccount?: UserAccount;
   onOpenUpgradeModal?: () => void;
+  onOpenRegisterModal?: () => void;
   onOpenStarShop?: () => void;
 }
 
@@ -75,6 +76,7 @@ export const GameHub: React.FC<GameHubProps> = ({
   onNavigateToLand,
   userAccount,
   onOpenUpgradeModal,
+  onOpenRegisterModal,
   onOpenStarShop,
 }) => {
   const currentUserAccount = userAccount || StorageService.getUserAccount();
@@ -1891,6 +1893,7 @@ export const GameHub: React.FC<GameHubProps> = ({
         initialTab={initialTab}
         userAccount={currentUserAccount}
         onOpenUpgradeModal={onOpenUpgradeModal}
+        onOpenRegisterModal={onOpenRegisterModal}
         onOpenStarShop={onOpenStarShop}
         onNavigateToLand={(tab, subView) => {
           onNavigateToLand?.(tab, subView);

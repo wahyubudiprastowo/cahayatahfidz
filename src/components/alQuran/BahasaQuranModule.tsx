@@ -49,6 +49,7 @@ interface BahasaQuranModuleProps {
   childId: string;
   onBack: () => void;
   onOpenTafsir?: (surahNumber: number, ayahNumber: number) => void;
+  accountTier?: 'guest' | 'free' | 'pro';
 }
 
 type MainTab = 'ayat' | 'jenjang' | 'kuis' | 'kamus';
@@ -57,6 +58,7 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
   childId,
   onBack,
   onOpenTafsir,
+  accountTier = 'guest',
 }) => {
   // Navigation tabs
   const [activeTab, setActiveTab] = useState<MainTab>('ayat');
@@ -508,15 +510,18 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
 
   // Filtered surahs for modal search
   const filteredSurahs = useMemo(() => {
-    if (!surahSearchQuery.trim()) return SURAHS_METADATA;
+    if (!surahSearchQuery.trim()) {
+      return SURAHS_METADATA.filter((s) => StorageService.isSurahUnlockedForTahfiz(s.number, accountTier));
+    }
     const q = surahSearchQuery.toLowerCase();
     return SURAHS_METADATA.filter(
       (s) =>
-        s.nameLatin.toLowerCase().includes(q) ||
-        s.translation.toLowerCase().includes(q) ||
-        s.number.toString().includes(q)
+        StorageService.isSurahUnlockedForTahfiz(s.number, accountTier) &&
+        (s.nameLatin.toLowerCase().includes(q) ||
+          s.translation.toLowerCase().includes(q) ||
+          s.number.toString().includes(q))
     );
-  }, [surahSearchQuery]);
+  }, [surahSearchQuery, accountTier]);
 
   // Filtered items for Kamus Kecilku
   const filteredKamusItems = useMemo(() => {

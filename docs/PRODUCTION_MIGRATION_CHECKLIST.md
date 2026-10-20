@@ -36,6 +36,7 @@ Payment Gateway        Midtrans/Xendit/Stripe
 - [x] `.env` dipisahkan dari `.env.example`.
 - [x] Kredensial admin default dihapus dari UI dan kode.
 - [x] Portal admin tidak tampil di menu user.
+- [x] Guest tidak lagi memakai profil/progres seed Aisyah atau akun demo; workspace awal dimulai kosong dengan profil sementara.
 - [ ] Pastikan `.env` dan secret production tidak pernah di-commit.
 - [ ] Buat branch/tag backup sebelum migrasi besar.
 - [~] Domain production `cahayatahfidz.brightacademy.sch.id` aktif di Cloudflare dan frontend merespons HTTP 200; API Worker sudah berada di domain yang sama, tetapi secret Neon/Clerk/Midtrans belum lengkap.
@@ -72,6 +73,8 @@ Payment Gateway        Midtrans/Xendit/Stripe
 ## Step 4 — Guest, Free, dan Pro entitlement
 
 - [~] Guest memiliki preview dan data sementara; guard server untuk konten/fitur Guest belum lengkap.
+- [x] Aktivitas publik dipisahkan dari progres pribadi dan diberi label simulasi harian; tidak dihitung sebagai user nyata.
+- [x] UX Guest → Free → Pro diperhalus: preview terbatas, daftar Free untuk menyimpan progres, lalu upgrade Pro untuk konten penuh.
 - [~] Free Login dapat menyimpan progres melalui endpoint Neon; seluruh UI belum memakai API sebagai sumber kebenaran tunggal.
 - [~] Pro ditentukan oleh subscription/webhook server; matrix entitlement server sudah diperjelas, tetapi transaksi sandbox end-to-end belum diuji.
 - [ ] Frontend hanya menampilkan hasil entitlement dari API.
