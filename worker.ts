@@ -349,7 +349,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const paymentStatus = status === 'settlement' || (status === 'capture' && event.fraud_status === 'accept') ? 'paid' : status === 'pending' ? 'pending' : status === 'expire' ? 'expired' : status.includes('refund') ? 'refunded' : 'failed';
       const sql = db(env);
       const updated = await sql.query(
-        `update payments set status = $2, paid_at = case when $2 = 'paid' then coalesce(paid_at, now()) else paid_at end, raw_event = $3::jsonb, updated_at = now() where invoice_number = $1 returning id, user_id, plan_key`,
+        `update payments set status = $2, paid_at = case when $2 = 'paid' then coalesce(paid_at, now()) else paid_at end, raw_event = $3::jsonb, updated_at = now() where invoice_number = $1 and status is distinct from $2 returning id, user_id, plan_key`,
         [String(event.order_id), paymentStatus, JSON.stringify(event)]
       ) as { id: string; user_id: string; plan_key: string }[];
       if (paymentStatus === 'paid' && updated[0]) {

@@ -293,7 +293,7 @@ async function startServer() {
       const updated = await query<{ id: string; user_id: string; plan_key: string }>(
         `update payments set status = $2, paid_at = case when $2 = 'paid' then coalesce(paid_at, now()) else paid_at end,
            raw_event = $3::jsonb, updated_at = now()
-         where invoice_number = $1
+         where invoice_number = $1 and status is distinct from $2
          returning id, user_id, plan_key`,
         [orderId, paymentStatus, JSON.stringify(event)]
       );
