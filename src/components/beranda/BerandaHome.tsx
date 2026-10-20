@@ -396,121 +396,6 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
             />
           </div>
 
-          {/* 3. Pusat Ibadah, Adab & Doa Santri (Fitur Utama Baru) */}
-          <div className="bg-gradient-to-r from-sky-600 via-cyan-600 to-teal-700 text-white rounded-3xl p-4 sm:p-5 shadow-md shadow-cyan-950/20 space-y-3 border border-cyan-400/40">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-12 h-12 rounded-2xl bg-white/20 text-white flex items-center justify-center text-2xl shadow-inner shrink-0">
-                  🕌
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="text-sm sm:text-base font-black font-heading tracking-tight leading-tight">
-                      Pusat Ibadah, Adab & Doa Santri
-                    </h4>
-                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-cyan-300 text-cyan-950 shadow-2xs">
-                      FITUR HARIAN
-                    </span>
-                  </div>
-                  <p className="text-[11px] sm:text-xs text-cyan-100 font-medium mt-0.5">
-                    Sholat tepat waktu, waktu emas tahfiz, amalan adab, doa & notifikasi murojaah
-                  </p>
-                </div>
-              </div>
-
-              {onOpenIbadahModal && (
-                <button
-                  onClick={() => onOpenIbadahModal('jadwal')}
-                  className="hidden sm:flex items-center gap-1 py-1.5 px-3 rounded-xl bg-white text-[#164C68] hover:bg-cyan-50 font-bold text-xs shadow-xs cursor-pointer transition-all active:scale-95 shrink-0"
-                >
-                  <span>Buka Semua</span>
-                  <ChevronRight size={14} />
-                </button>
-              )}
-            </div>
-
-            {/* Quick status bar: Adab progress & Prayer Time */}
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 pt-1">
-              {/* Daily Task Adab Preview */}
-              <div
-                onClick={() => onOpenIbadahModal && onOpenIbadahModal('adab')}
-                className="bg-black/15 hover:bg-black/25 p-3 rounded-2xl border border-white/20 cursor-pointer transition-all flex items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-lg">🌟</span>
-                  <div className="min-w-0">
-                    <span className="text-xs font-bold block truncate">
-                      Daily Task Adab Santri
-                    </span>
-                    <span className="text-[10px] text-cyan-200">
-                      {completedAdabCount}/{adabTasks.length} Misi Selesai Hari Ini
-                    </span>
-                  </div>
-                </div>
-                <span className="text-[10px] font-black px-2 py-1 rounded-lg bg-amber-400 text-amber-950 shrink-0 font-mono">
-                  +{completedAdabCount * 2} ⭐
-                </span>
-              </div>
-
-              {/* Murojaah Reminder Quick Setup */}
-              <div
-                onClick={() => onOpenIbadahModal && onOpenIbadahModal('notifikasi')}
-                className="bg-black/15 hover:bg-black/25 p-3 rounded-2xl border border-white/20 cursor-pointer transition-all flex items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-lg">🔔</span>
-                  <div className="min-w-0">
-                    <span className="text-xs font-bold block truncate">
-                      Pengingat Murojaah PWA
-                    </span>
-                    <span className="text-[10px] text-cyan-200">
-                      Subuh (05:30) • Maghrib (18:30)
-                    </span>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-emerald-400 text-slate-950 shrink-0 font-mono">
-                  Atur Jam →
-                </span>
-              </div>
-            </div>
-
-            {/* Quick Jump Pills */}
-            <div className="flex items-center gap-2 pt-1 border-t border-white/10 overflow-x-auto">
-              <button
-                onClick={() => onOpenIbadahModal && onOpenIbadahModal('jadwal')}
-                className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all"
-              >
-                🕌 Jadwal Sholat 5 Waktu
-              </button>
-              <button
-                onClick={() => onOpenIbadahModal && onOpenIbadahModal('adab')}
-                className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all"
-              >
-                🌟 Misi Adab Santri
-              </button>
-              <button
-                onClick={() => onOpenIbadahModal && onOpenIbadahModal('doa')}
-                className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all"
-              >
-                📖 Doa Harian
-              </button>
-              <button
-                onClick={() => onOpenIbadahModal && onOpenIbadahModal('tasbih')}
-                className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all"
-              >
-                📿 Tasbih Digital
-              </button>
-              {onOpenCalendar && (
-                <button
-                  onClick={onOpenCalendar}
-                  className="py-1 px-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black whitespace-nowrap cursor-pointer transition-all shadow-xs"
-                >
-                  📅 Kalender Santri
-                </button>
-              )}
-            </div>
-
-          </div>
         </div>
 
         {/* === COLUMN 2 (RIGHT / ACTIONS & CURRICULUM SHORTCUTS) === */}
@@ -818,6 +703,96 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                   </span>
                 </div>
               </button>
+            </div>
+          </div>
+
+          {/* 8. Pusat Ibadah, Adab & Doa Santri */}
+          <div className="bg-gradient-to-r from-sky-600 via-cyan-600 to-teal-700 text-white rounded-3xl p-4 sm:p-5 shadow-md shadow-cyan-950/20 space-y-3 border border-cyan-400/40">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-12 h-12 rounded-2xl bg-white/20 text-white flex items-center justify-center text-2xl shadow-inner shrink-0">
+                  🕌
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-sm sm:text-base font-black font-heading tracking-tight leading-tight">
+                      Pusat Ibadah, Adab & Doa Santri
+                    </h4>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-cyan-300 text-cyan-950 shadow-2xs">
+                      FITUR HARIAN
+                    </span>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-cyan-100 font-medium mt-0.5">
+                    Sholat tepat waktu, waktu emas tahfiz, amalan adab, doa & notifikasi murojaah
+                  </p>
+                </div>
+              </div>
+
+              {onOpenIbadahModal && (
+                <button
+                  onClick={() => onOpenIbadahModal('jadwal')}
+                  className="hidden sm:flex items-center gap-1 py-1.5 px-3 rounded-xl bg-white text-[#164C68] hover:bg-cyan-50 font-bold text-xs shadow-xs cursor-pointer transition-all active:scale-95 shrink-0"
+                >
+                  <span>Buka Semua</span>
+                  <ChevronRight size={14} />
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2.5 pt-1">
+              <div
+                onClick={() => onOpenIbadahModal && onOpenIbadahModal('adab')}
+                className="bg-black/15 hover:bg-black/25 p-3 rounded-2xl border border-white/20 cursor-pointer transition-all flex items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-lg">🌟</span>
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold block truncate">Daily Task Adab Santri</span>
+                    <span className="text-[10px] text-cyan-200">
+                      {completedAdabCount}/{adabTasks.length} Misi Selesai Hari Ini
+                    </span>
+                  </div>
+                </div>
+                <span className="text-[10px] font-black px-2 py-1 rounded-lg bg-amber-400 text-amber-950 shrink-0 font-mono">
+                  +{completedAdabCount * 2} ⭐
+                </span>
+              </div>
+
+              <div
+                onClick={() => onOpenIbadahModal && onOpenIbadahModal('notifikasi')}
+                className="bg-black/15 hover:bg-black/25 p-3 rounded-2xl border border-white/20 cursor-pointer transition-all flex items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-lg">🔔</span>
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold block truncate">Pengingat Murojaah PWA</span>
+                    <span className="text-[10px] text-cyan-200">Subuh (05:30) • Maghrib (18:30)</span>
+                  </div>
+                </div>
+                <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-emerald-400 text-slate-950 shrink-0 font-mono">
+                  Atur Jam →
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-1 border-t border-white/10 overflow-x-auto">
+              <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('jadwal')} className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
+                🕌 Jadwal Sholat 5 Waktu
+              </button>
+              <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('adab')} className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
+                🌟 Misi Adab Santri
+              </button>
+              <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('doa')} className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
+                📖 Doa Harian
+              </button>
+              <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('tasbih')} className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
+                📿 Tasbih Digital
+              </button>
+              {onOpenCalendar && (
+                <button onClick={onOpenCalendar} className="py-1 px-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black whitespace-nowrap cursor-pointer transition-all shadow-xs">
+                  📅 Kalender Santri
+                </button>
+              )}
             </div>
           </div>
         </div>
