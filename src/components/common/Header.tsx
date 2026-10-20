@@ -129,7 +129,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <button
                     key={t.id}
                     onClick={() => onTabChange(t.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer relative ${
+                    className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer relative whitespace-nowrap ${
                       isActive
                         ? 'bg-[#08B9EF] text-white shadow-xs'
                         : 'text-[#8C9BA7] hover:text-[#164C68] hover:bg-slate-100/70'
@@ -191,7 +191,7 @@ export const Header: React.FC<HeaderProps> = ({
                   type="button"
                   onClick={onOpenCalendar}
                   aria-label="Buka Kalender & Evaluasi Santri"
-                  className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 active:scale-95 transition-all shadow-2xs cursor-pointer group"
+                    className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 active:scale-95 transition-all shadow-2xs cursor-pointer group whitespace-nowrap"
                   title="Kalender Progres Santri (Daily Task Adab, Rekap Kronologis & Ujian Hafalan)"
                 >
                   <Calendar size={13} className="text-teal-700 shrink-0" />
@@ -206,7 +206,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => setShowChildMenu(true)}
                 aria-label={`Profil Santri: ${activeChild.name}`}
-                className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-white border border-[#C9E1ED] hover:border-[#08B9EF] active:scale-95 transition-all shadow-xs cursor-pointer group"
+                className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-white border border-[#C9E1ED] hover:border-[#08B9EF] active:scale-95 transition-all shadow-xs cursor-pointer group whitespace-nowrap"
                 title={`Profil Santri: ${activeChild.name} (Klik untuk Capaian, Bintang & Ganti Santri)`}
               >
                 <span className="text-base sm:text-lg leading-none shrink-0" role="img" aria-label="Avatar Santri">
@@ -225,7 +225,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => setShowParentMenu(true)}
                 aria-label="Menu Orang Tua & Dasbor Wali"
-                className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-gradient-to-r from-slate-50 to-cyan-50/80 border border-[#C9E1ED] hover:border-[#164C68] active:scale-95 transition-all shadow-xs cursor-pointer group"
+                className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-gradient-to-r from-slate-50 to-cyan-50/80 border border-[#C9E1ED] hover:border-[#164C68] active:scale-95 transition-all shadow-xs cursor-pointer group whitespace-nowrap"
                 title={`Menu Orang Tua (${StorageService.getAccountTier(userAccount).toUpperCase()}) - Dasbor Wali, Jenjang & Pengaturan`}
               >
                 <ShieldCheck size={17} className="shrink-0 text-[#164C68]" aria-hidden="true" />

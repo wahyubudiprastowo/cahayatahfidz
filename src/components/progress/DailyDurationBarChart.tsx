@@ -179,7 +179,7 @@ export const DailyDurationBarChart: React.FC<DailyDurationBarChartProps> = ({
       )}
 
       {/* Recharts Bar Chart Canvas */}
-      <div className={`w-full pt-1 ${compact ? 'h-48' : 'h-56 sm:h-64'}`}>
+      <div className={`w-full pt-1 ${compact ? 'h-40 sm:h-48' : 'h-44 sm:h-56 lg:h-60'}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             data={dailyData}
