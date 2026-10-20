@@ -14,18 +14,34 @@ export function getCompanionAssetSrc(
   isFeeding = false,
 ): string {
   let pose = '03_explorer_companion';
-  if (mood === 'celebrating' || isFeeding) pose = '05_happy_companion';
+  // Evolution is the source of truth for the earliest stage: an egg must
+  // remain an egg even when the companion is sleeping, hungry, or celebrating.
+  if (stage === 'egg') pose = '01_egg_companion';
+  else if (mood === 'celebrating' || isFeeding) pose = '05_happy_companion';
   else if (mood === 'thoughtful' || mood === 'curious') pose = '06_curious_companion';
   else if (mood === 'proud' || mood === 'proud_quran') pose = '07_proud_companion_quran';
   else if (mood === 'sleeping' || mood === 'calm') pose = '08_calm_companion';
-  else if (stage === 'egg') pose = '01_egg_companion';
   else if (stage === 'hatchling') pose = '02_baby_companion';
   else if (stage === 'guardian' || stage === 'master') pose = '04_guardian_companion';
 
   if (species === 'lumi') return `/assets/tahfiz/${pose}.png`;
 
   const stem = companionStems[species as Exclude<CompanionSpecies, 'lumi'>];
-  const poseName = pose.replace(/^\d+_/, '').replace('_companion_quran', '').replace('_companion', '');
+  const poseName = pose.includes('egg')
+    ? 'telur'
+    : pose.includes('hatchling') || pose.includes('baby')
+    ? 'bayi'
+    : pose.includes('guardian')
+    ? 'penjaga'
+    : pose.includes('happy')
+    ? 'senang'
+    : pose.includes('curious')
+    ? 'penasaran'
+    : pose.includes('proud')
+    ? 'bangga'
+    : pose.includes('calm')
+    ? 'tenang'
+    : 'penjelajah';
   return `/assets/companions/${species}/${stem}_${poseName}.png`;
 }
 

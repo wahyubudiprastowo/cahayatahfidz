@@ -261,56 +261,54 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
       </AnimatePresence>
 
       {/* Main Adventure Diorama World Canvas */}
-      <div className="relative rounded-3xl overflow-hidden shadow-xl border-3 border-[#7dd3fc] select-none bg-gradient-to-b from-[#7dd3fc] via-[#bae6fd] to-[#bbf7d0]">
+      <div className="relative rounded-3xl overflow-hidden shadow-xl border-2 border-[#C9E1ED] select-none bg-gradient-to-b from-[#EEF8FA] via-[#E7F2F0] to-[#F7F2E8]">
         {/* World Scenery: Floating Clouds, Mountains & Sun */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
           {/* Glowing Sun */}
-          <div className="absolute top-4 right-8 w-20 h-20 rounded-full bg-gradient-to-tr from-amber-300 to-yellow-200 blur-[1px] shadow-[0_0_40px_rgba(251,191,36,0.6)] flex items-center justify-center text-3xl">
-            ☀️
+          <div className="absolute top-8 right-10 w-20 h-20 rounded-full bg-[#F7D98A]/45 blur-[1px] shadow-[0_0_40px_rgba(247,217,138,0.35)]">
           </div>
 
           {/* Drifting Clouds */}
           <motion.div
             animate={{ x: [-20, 30, -20] }}
             transition={{ repeat: Infinity, duration: 14, ease: 'easeInOut' }}
-            className="absolute top-12 left-6 text-4xl opacity-80"
+            className="absolute top-12 left-6 text-4xl opacity-35 grayscale"
           >
             ☁️
           </motion.div>
           <motion.div
             animate={{ x: [30, -30, 30] }}
             transition={{ repeat: Infinity, duration: 18, ease: 'easeInOut' }}
-            className="absolute top-36 right-16 text-3xl opacity-75"
+            className="absolute top-36 right-16 text-3xl opacity-30 grayscale"
           >
             ☁️
           </motion.div>
           <motion.div
             animate={{ x: [-15, 20, -15] }}
             transition={{ repeat: Infinity, duration: 12, ease: 'easeInOut' }}
-            className="absolute top-80 left-10 text-3xl opacity-70"
+            className="absolute top-80 left-10 text-3xl opacity-25 grayscale"
           >
             ☁️
           </motion.div>
 
           {/* Rainbow in the sky */}
-          <div className="absolute top-6 left-1/2 -translate-x-1/2 w-72 h-36 border-t-8 border-rose-300/40 rounded-t-full pointer-events-none" />
-          <div className="absolute top-8 left-1/2 -translate-x-1/2 w-68 h-34 border-t-8 border-amber-300/40 rounded-t-full pointer-events-none" />
-          <div className="absolute top-10 left-1/2 -translate-x-1/2 w-64 h-32 border-t-8 border-emerald-300/40 rounded-t-full pointer-events-none" />
+          <div className="absolute top-6 left-1/2 -translate-x-1/2 w-72 h-36 border-t-8 border-[#A8D8D0]/25 rounded-t-full pointer-events-none" />
+          <div className="absolute top-8 left-1/2 -translate-x-1/2 w-68 h-34 border-t-8 border-[#F1C978]/25 rounded-t-full pointer-events-none" />
 
           {/* Mountain silhouettes in background */}
-          <div className="absolute bottom-96 left-0 right-0 h-40 opacity-25 flex justify-between pointer-events-none">
+          <div className="absolute bottom-96 left-0 right-0 h-40 opacity-15 grayscale flex justify-between pointer-events-none">
             <span className="text-7xl">🏔️</span>
             <span className="text-8xl">⛰️</span>
             <span className="text-7xl">🏔️</span>
           </div>
 
           {/* Lush Greenery & Floral Details at Bottom */}
-          <div className="absolute bottom-4 left-4 text-2xl opacity-80">🌱</div>
-          <div className="absolute bottom-8 right-6 text-2xl opacity-80">🌷</div>
-          <div className="absolute bottom-20 left-10 text-2xl opacity-80">🌳</div>
-          <div className="absolute bottom-32 right-12 text-2xl opacity-80">🌲</div>
-          <div className="absolute bottom-52 left-4 text-2xl opacity-75">🌸</div>
-          <div className="absolute bottom-72 right-4 text-2xl opacity-75">🌿</div>
+          <div className="absolute bottom-4 left-4 text-2xl opacity-35 grayscale">🌱</div>
+          <div className="absolute bottom-8 right-6 text-2xl opacity-35 grayscale">🌷</div>
+          <div className="absolute bottom-20 left-10 text-2xl opacity-30 grayscale">🌳</div>
+          <div className="absolute bottom-32 right-12 text-2xl opacity-30 grayscale">🌲</div>
+          <div className="absolute bottom-52 left-4 text-2xl opacity-30 grayscale">🌸</div>
+          <div className="absolute bottom-72 right-4 text-2xl opacity-30 grayscale">🌿</div>
         </div>
 
         {/* Top Floating Game Dashboard HUD */}
@@ -319,16 +317,16 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
             <motion.div
               animate={{ rotate: [0, 10, -10, 0] }}
               transition={{ repeat: Infinity, duration: 4, ease: 'easeInOut' }}
-              className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#08B9EF] via-[#07a6d7] to-[#81E850] flex items-center justify-center text-xl shadow-md text-white"
+              className="w-10 h-10 rounded-2xl bg-[#DFF1F0] border border-[#B9DCD7] flex items-center justify-center shadow-sm text-[#2B7A78]"
             >
-              🧭
+              <Compass size={22} strokeWidth={2.5} />
             </motion.div>
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] font-black uppercase tracking-wider text-[#08B9EF]">
                   Peta Petualangan
                 </span>
-                <span className="bg-[#81E850] text-[#164C68] text-[10px] font-black px-2 py-0.5 rounded-full shadow-xs">
+                <span className="bg-[#E8F3D9] text-[#48702C] text-[10px] font-black px-2 py-0.5 rounded-full shadow-xs">
                   Level {child.level}
                 </span>
               </div>
@@ -341,7 +339,7 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
           {/* Shortcut to child's level */}
           <button
             onClick={handleJumpToMyLevel}
-            className="py-1 px-3 rounded-xl bg-gradient-to-r from-[#08B9EF] to-[#07a6d7] text-white font-black text-xs shadow-sm hover:opacity-95 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+            className="py-1 px-3 rounded-xl bg-[#2B9A9A] text-white font-black text-xs shadow-sm hover:bg-[#247F80] active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
           >
             <CompanionSprite species={companion.species || 'lumi'} stage={stageConfig.id} mood="content" size={20} />
             <span>Posisiku</span>
@@ -371,15 +369,14 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
             <defs>
               {/* Golden Road Gradient */}
               <linearGradient id="roadGradient" x1="0%" y1="100%" x2="0%" y2="0%">
-                <stop offset="0%" stopColor="#81E850" />
-                <stop offset="40%" stopColor="#38bdf8" />
-                <stop offset="80%" stopColor="#fbbf24" />
-                <stop offset="100%" stopColor="#f59e0b" />
+                <stop offset="0%" stopColor="#B7DCD6" />
+                <stop offset="55%" stopColor="#9FCBC6" />
+                <stop offset="100%" stopColor="#D3B982" />
               </linearGradient>
 
               {/* Shadow Filter */}
               <filter id="roadShadow" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#047857" floodOpacity="0.3" />
+                <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#477D7B" floodOpacity="0.22" />
               </filter>
             </defs>
 
@@ -387,7 +384,7 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
             <path
               d={buildSerpentinePath()}
               fill="none"
-              stroke="#0f766e"
+              stroke="#6FA7A3"
               strokeWidth="28"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -409,7 +406,7 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
             <path
               d={buildSerpentinePath()}
               fill="none"
-              stroke="#ffffff"
+              stroke="#FFF9ED"
               strokeWidth="5"
               strokeDasharray="10 14"
               strokeLinecap="round"
@@ -600,18 +597,14 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                     onClick={() => handleSelectLevel(idx)}
                     className={`w-18 h-18 sm:w-20 sm:h-20 rounded-3xl flex flex-col items-center justify-center relative shadow-xl cursor-pointer transition-all border-3 ${
                       isSelected
-                        ? 'border-[#FFD83E] bg-gradient-to-tr ' +
-                          land.color +
-                          ' shadow-[0_8px_0_#b45309] text-white ring-4 ring-[#FFD83E]/50'
+                        ? 'border-[#E5B94F] bg-white shadow-[0_0_0_4px_rgba(229,185,79,0.20),0_8px_0_#D6C28A] text-[#164C68]'
                         : isLocked
-                        ? 'border-slate-300 bg-slate-100 shadow-[0_6px_0_#94a3b8] text-slate-400'
-                        : 'border-white bg-gradient-to-tr ' +
-                          land.color +
-                          ' shadow-[0_7px_0_#0f766e] text-white'
+                        ? 'border-slate-200 bg-white/75 shadow-[0_6px_0_#CBD5E1] text-slate-400'
+                        : 'border-white bg-white shadow-[0_7px_0_#B9D8D5] text-[#164C68]'
                     }`}
                   >
                     {/* 3D Island Diorama Visual matching uploaded PNGs */}
-                    <div className="w-13 h-13 sm:w-14 sm:h-14 flex items-center justify-center filter drop-shadow-sm">
+                    <div className={`w-13 h-13 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center p-1 filter drop-shadow-sm ${isLocked ? 'bg-slate-100/90 grayscale' : 'bg-[#F4F8F6]'}`}>
                       <WorldLandVisual landId={land.id} size={50} isLocked={isLocked} />
                     </div>
 

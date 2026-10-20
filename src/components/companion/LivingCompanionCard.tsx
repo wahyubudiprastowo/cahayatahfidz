@@ -33,7 +33,6 @@ import {
   COMPANION_STAGES,
   COMPANION_SPECIES_LIST,
   getCompanionSpeciesConfig,
-  getSpeciesStageAvatar,
 } from '../../data/companionData';
 import { CompanionService } from '../../services/companionService';
 import { CompanionSprite } from './CompanionSprite';
@@ -186,8 +185,6 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
   const species = companion.species || 'lumi';
   const speciesConfig = getCompanionSpeciesConfig(species);
   const stageConfig = getStageForXp(companion.xp);
-  const currentAvatar = getSpeciesStageAvatar(species, stageConfig.id);
-
   const nextStageIdx = COMPANION_STAGES.findIndex((s) => s.id === stageConfig.id) + 1;
   const nextStage = COMPANION_STAGES[nextStageIdx] || stageConfig;
   const xpInStage = companion.xp - stageConfig.minXp;
@@ -374,8 +371,8 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
       {/* --- 1. TOP HEADER: Pet Identity, Level & Species Switcher --- */}
       <div className="flex items-center justify-between relative z-10">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-white border border-[#C9E1ED] shadow-xs flex items-center justify-center text-2xl shrink-0">
-            {child.avatar}
+          <div className="w-11 h-11 rounded-2xl bg-white border border-[#C9E1ED] shadow-xs flex items-center justify-center overflow-hidden shrink-0">
+            <CompanionSprite species={species} stage={stageConfig.id} mood="content" size={38} />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
