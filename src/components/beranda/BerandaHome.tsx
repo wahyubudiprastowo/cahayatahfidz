@@ -706,7 +706,10 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
             </div>
           </div>
 
-          {/* 8. Pusat Ibadah, Adab & Doa Santri */}
+        </div>
+
+        {/* 8. Pusat Ibadah, Adab & Doa Santri — full-width below both dashboard columns */}
+        <div className="lg:col-span-12 mt-1">
           <div className="bg-gradient-to-r from-sky-600 via-cyan-600 to-teal-700 text-white rounded-3xl p-4 sm:p-5 shadow-md shadow-cyan-950/20 space-y-3 border border-cyan-400/40">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -775,7 +778,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 pt-1 border-t border-white/10 overflow-x-auto">
+            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/10">
               <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('jadwal')} className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
                 🕌 Jadwal Sholat 5 Waktu
               </button>

@@ -56,7 +56,7 @@ export const CompanionSprite: React.FC<CompanionSpriteProps> = ({
   }
 
   // --- RENDER FOR LUMI & EGG (Faithful 3D reproduction of attachments 01 to 08) ---
-  if (species === 'lumi' || stage === 'egg' || forcePose) {
+  if (species === 'lumi' || forcePose) {
     return (
       <div
         style={{ width: size, height: size }}
@@ -959,6 +959,44 @@ export const CompanionSprite: React.FC<CompanionSpriteProps> = ({
       </div>
     );
   }
+
+  // The supplied companion packs are the visual source of truth for the
+  // four selectable companions. Their PNGs already contain the intended
+  // faceless paper-cut treatment, so keep the image intact instead of
+  // rebuilding the character with emoji/SVG primitives.
+  const assetPose = (() => {
+    if (mood === 'celebrating' || isFeeding) return 'senang';
+    if (mood === 'thoughtful' || mood === 'curious') return 'penasaran';
+    if (mood === 'proud' || mood === 'proud_quran') return 'bangga';
+    if (mood === 'sleeping' || mood === 'calm') return 'tenang';
+    if (stage === 'egg') return 'telur';
+    if (stage === 'hatchling') return 'bayi';
+    if (stage === 'guardian' || stage === 'master') return 'penjaga';
+    return 'penjelajah';
+  })();
+
+  const assetStems: Record<Exclude<CompanionSpecies, 'lumi'>, string> = {
+    buraq: 'kuda_bintang',
+    fajr: 'burung_bulbul_subuh',
+    kibo: 'panda_kaligrafi',
+    dino: 'dino_nur_penjelajah',
+  };
+  const assetSrc = `/assets/companions/${species}/${assetStems[species as Exclude<CompanionSpecies, 'lumi'>]}_${assetPose}.png`;
+
+  return (
+    <div
+      style={{ width: size, height: size }}
+      className={`paper-cut-companion paper-cut-faceless relative flex items-center justify-center select-none ${className}`}
+    >
+      <img
+        src={assetSrc}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="w-full h-full object-contain drop-shadow-lg"
+      />
+    </div>
+  );
 
   // --- RENDER FOR BURAQ BINTANG ---
   if (species === 'buraq') {
