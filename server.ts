@@ -281,6 +281,9 @@ async function startServer() {
       const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim();
       if (!serverKey) return res.status(503).json({ error: 'Midtrans belum dikonfigurasi di server' });
       const event = req.body || {};
+      // Midtrans dashboard's "Test notification URL" may send an empty probe.
+      // A probe is acknowledged but can never change payment state.
+      if (!event.order_id && !event.signature_key) return res.status(200).json({ ok: true, probe: true });
       const orderId = String(event.order_id || '');
       const statusCode = String(event.status_code || '');
       const grossAmount = String(event.gross_amount || '');

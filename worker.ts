@@ -356,6 +356,9 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     if (path === '/api/webhooks/midtrans' && method === 'POST') {
       if (!env.MIDTRANS_SERVER_KEY) return errorJson('MIDTRANS_SERVER_KEY belum dikonfigurasi', 503);
       const event = await readJson(request);
+      // Midtrans dashboard's "Test notification URL" may send an empty probe.
+      // A probe is acknowledged but can never change payment state.
+      if (!event.order_id && !event.signature_key) return json({ ok: true, probe: true });
       const expected = await sha512(`${event.order_id || ''}${event.status_code || ''}${event.gross_amount || ''}${env.MIDTRANS_SERVER_KEY}`);
       if (!constantTimeEqual(String(event.signature_key || ''), expected)) return errorJson('Signature Midtrans tidak valid', 401);
       const status = String(event.transaction_status || '');
