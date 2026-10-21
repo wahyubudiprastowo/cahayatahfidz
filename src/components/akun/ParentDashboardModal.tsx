@@ -490,38 +490,77 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                   const companion = CompanionService.getCompanionData(activeChild.id);
                   const stage = getStageForXp(companion.xp);
                   const bloomedDays = (companion.gardenDays || []).filter(Boolean).length;
+                  const narratorMsg = CompanionService.getCurriculumNarratorDialogue(activeChild.id);
+                  const evalStage = CompanionService.evaluateMaterialStage(activeChild.id, companion);
 
                   return (
-                    <div className="p-4 bg-gradient-to-r from-sky-50 to-cyan-50 border border-cyan-200 rounded-2xl space-y-2">
+                    <div className="p-4 bg-gradient-to-r from-sky-50 to-cyan-50 border border-cyan-200 rounded-2xl space-y-3">
                       <div className="flex items-center justify-between">
-                        <h4 className="text-xs font-black text-[#164C68] uppercase tracking-wider">
-                          Companion & Motivasi Anak
-                        </h4>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-base">🐾</span>
+                          <h4 className="text-xs font-black text-[#164C68] uppercase tracking-wider font-heading">
+                            Kondisi Sahabat = Cermin Kondisi Belajar
+                          </h4>
+                        </div>
                         <span className="text-[10px] font-bold text-[#08B9EF] bg-white px-2 py-0.5 rounded-full border border-cyan-200">
-                          Living Companion Layer
+                          Satu Bahasa Orang Tua
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-                        <div className="bg-white/80 p-2 rounded-xl border border-cyan-100">
-                          <span className="text-[10px] text-[#8C9BA7] font-semibold block">Sahabat & Fase:</span>
-                          <span className="font-bold text-[#164C68]">{stage.avatarIcon} {companion.name} ({stage.name})</span>
+                      <div className="p-3 bg-white/90 rounded-xl border border-cyan-100 text-xs text-[#164C68] space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold flex items-center gap-1.5">
+                            <span className="text-lg">{stage.avatarIcon}</span>
+                            <span>{companion.name} ({stage.name})</span>
+                          </span>
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                            Fase: {evalStage.stage.toUpperCase()}
+                          </span>
                         </div>
-                        <div className="bg-white/80 p-2 rounded-xl border border-cyan-100">
-                          <span className="text-[10px] text-[#8C9BA7] font-semibold block">Tingkat Karakter:</span>
-                          <span className="font-bold text-[#164C68]">Level {companion.level} ({companion.xp} XP)</span>
+                        <p className="text-[11px] text-[#556977] leading-relaxed">
+                          <strong>Kunci Evolusi Nyata:</strong> {evalStage.reason}
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div className="bg-white/80 p-2 rounded-xl border border-cyan-100 text-center">
+                          <span className="text-[9px] text-[#8C9BA7] font-bold block uppercase">Energi & Hati</span>
+                          <span className="font-black text-rose-600 text-sm">
+                            ❤️ {companion.happiness}%
+                          </span>
                         </div>
-                        <div className="bg-white/80 p-2 rounded-xl border border-cyan-100">
-                          <span className="text-[10px] text-[#8C9BA7] font-semibold block">Kebun Mingguan:</span>
-                          <span className="font-bold text-emerald-600">{bloomedDays}/7 Hari Mekar</span>
+                        <div className="bg-white/80 p-2 rounded-xl border border-cyan-100 text-center">
+                          <span className="text-[9px] text-[#8C9BA7] font-bold block uppercase">Kenyang (Adab)</span>
+                          <span className="font-black text-amber-600 text-sm">
+                            🍖 {companion.hunger}%
+                          </span>
                         </div>
-                        <div className="bg-white/80 p-2 rounded-xl border border-cyan-100">
-                          <span className="text-[10px] text-[#8C9BA7] font-semibold block">Kartu Surah Koleksi:</span>
-                          <span className="font-bold text-purple-600">{(companion.unlockedCards || []).length} Kartu Terbuka</span>
+                        <div className="bg-white/80 p-2 rounded-xl border border-cyan-100 text-center">
+                          <span className="text-[9px] text-[#8C9BA7] font-bold block uppercase">Kebun Mekar</span>
+                          <span className="font-black text-emerald-600 text-sm">
+                            🌿 {bloomedDays}/7 Hari
+                          </span>
+                        </div>
+                        <div className="bg-white/80 p-2 rounded-xl border border-cyan-100 text-center">
+                          <span className="text-[9px] text-[#8C9BA7] font-bold block uppercase">Level Karakter</span>
+                          <span className="font-black text-cyan-700 text-sm">
+                            Lvl {companion.level}
+                          </span>
                         </div>
                       </div>
-                      <p className="text-[10px] text-[#8C9BA7] font-medium pt-1 border-t border-cyan-100">
-                        *Catatan: Sistem reward ini murni lapisan motivasi positif tanpa hukuman, streak putus tidak mengurangi progres hafalan anak.
+
+                      {/* Curriculum Narrator Insight */}
+                      <div className="p-2.5 bg-amber-50/80 border border-amber-200 rounded-xl text-left">
+                        <span className="text-[10px] font-bold text-amber-900 block mb-0.5">
+                          🗣️ Yang Disuarakan Sahabat ke Santri Saat Ini:
+                        </span>
+                        <p className="text-[11px] text-amber-950 italic font-medium">
+                          "{narratorMsg}"
+                        </p>
+                      </div>
+
+                      <p className="text-[10px] text-[#8C9BA7] font-medium pt-1 border-t border-cyan-100 leading-relaxed">
+                        *Prinsip Tanpa Hukuman: Sahabat Qur'an hanya mencerminkan frekuensi mengaji santri. Jika santri belum sempat belajar beberapa hari, sahabat tetap setia menunggu tanpa mengurangi skor atau materi yang sudah pernah dihafal.
                       </p>
                     </div>
                   );
@@ -1269,6 +1308,22 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                   </span>
                   <p className="text-emerald-800 leading-relaxed text-[11px]">
                     Seluruh rekaman suara anak disimpan secara lokal & terenkripsi di perangkat ini dan hanya dapat diakses melalui verifikasi PIN orang tua terdaftar.
+                  </p>
+                </div>
+
+                {/* Kunci Konfirmasi Duel Kode & Izin Liga Online */}
+                <div className="p-3.5 bg-amber-50/80 rounded-2xl border border-amber-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-amber-950 flex items-center gap-1.5 text-xs">
+                      <Key size={15} className="text-amber-600" />
+                      <span>Kunci Izin Duel Teman & Liga Santri</span>
+                    </span>
+                    <span className="font-mono font-black text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-lg border border-amber-300 text-xs">
+                      {userAccount.pin || '2026'}
+                    </span>
+                  </div>
+                  <p className="text-amber-900 text-[11px] leading-relaxed">
+                    Kunci 4 angka ini wajib dimasukkan oleh teman santri saat masuk ke <strong>Duel Kode</strong>. Tanpa kunci ini, orang asing tidak dapat memasuki ruangan tanding anak Anda (mencegah stranger contact & grooming).
                   </p>
                 </div>
 

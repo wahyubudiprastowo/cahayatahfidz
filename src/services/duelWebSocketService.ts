@@ -19,6 +19,9 @@ export interface DuelRoomState {
   roomCode: string;
   status: 'waiting' | 'countdown' | 'in_game' | 'round_result' | 'game_over';
   category: string;
+  mode?: 'duel_kode' | 'hafal_bersama' | 'quick_match';
+  roundDeadline?: number;
+  coopScore?: number;
   host: DuelPlayer;
   guest?: DuelPlayer;
   currentRound: number;
@@ -114,12 +117,21 @@ export class DuelWebSocketService {
     }
   }
 
-  public createRoom(player: { id: string; name: string; avatar: string; schoolName?: string }, category: string = 'mix'): boolean {
-    return this.send('CREATE_ROOM', { ...player, category });
+  public createRoom(
+    player: { id: string; name: string; avatar: string; schoolName?: string },
+    category: string = 'mix',
+    mode: 'duel_kode' | 'hafal_bersama' = 'duel_kode',
+    parentKey?: string
+  ): boolean {
+    return this.send('CREATE_ROOM', { ...player, category, mode, parentKey });
   }
 
-  public joinRoom(roomCode: string, player: { id: string; name: string; avatar: string; schoolName?: string }): boolean {
-    return this.send('JOIN_ROOM', { roomCode: roomCode.trim().toUpperCase(), ...player });
+  public joinRoom(
+    roomCode: string,
+    player: { id: string; name: string; avatar: string; schoolName?: string },
+    parentKey?: string
+  ): boolean {
+    return this.send('JOIN_ROOM', { roomCode: roomCode.trim().toUpperCase(), ...player, parentKey });
   }
 
   public quickMatch(player: { id: string; name: string; avatar: string; schoolName?: string }): boolean {

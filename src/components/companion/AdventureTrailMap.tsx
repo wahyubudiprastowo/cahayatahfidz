@@ -20,6 +20,7 @@ import { ChildProfile, LearningGraph, LearningNode } from '../../types';
 import { CompanionData, WorldLand, StageConfig } from '../../types/companion';
 import { WORLD_LANDS, getStageForXp } from '../../data/companionData';
 import { StorageService } from '../../services/storageService';
+import { CompanionService } from '../../services/companionService';
 import { CompanionSprite } from './CompanionSprite';
 import { WorldLandVisual } from './WorldLandVisuals';
 import { RewardStarVisual, RewardOrbVisual } from './ObjectVisuals';
@@ -224,10 +225,39 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
   };
 
   const handleOpenChest = (chestId: number) => {
+    const claimKey = `cahaya_trail_chest_${child.id}_${chestId}`;
+    const alreadyOpened = localStorage.getItem(claimKey) === 'true';
+
     setOpenedChest(chestId);
     playChimeSound('chest');
     triggerCelebration();
-    setToastMessage('🎉 Selamat! Kamu menemukan Peti Hadiah Kejutan (+50 XP & 1 Benih Cahaya)!');
+
+    if (alreadyOpened) {
+      setToastMessage('🌟 Peti Kejutan ini sudah pernah kamu buka. Teruskan petualanganmu!');
+      setTimeout(() => setToastMessage(null), 3500);
+      return;
+    }
+
+    // Persist claim
+    localStorage.setItem(claimKey, 'true');
+
+    // Honestly award XP and Stars through the ledger
+    StorageService.recordPoints(
+      child.id,
+      'COMPLETE_SESSION',
+      50,
+      2,
+      `Membuka Peti Harta Karun Petualangan #${chestId + 1}`,
+      'trail_chest',
+      `trail_chest_${child.id}_${chestId}`
+    );
+
+    // Give 1 Benih Cahaya to companion
+    try {
+      CompanionService.addSeed(child.id, 1);
+    } catch {}
+
+    setToastMessage('🎉 Selamat! Kamu membuka Peti Kejutan (+50 XP, +2 ⭐, & 1 Benih Cahaya tercatat di riwayat)!');
     setTimeout(() => setToastMessage(null), 4000);
   };
 

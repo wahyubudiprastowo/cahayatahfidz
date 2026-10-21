@@ -10,6 +10,7 @@ import { getDeterministicHiddenIndices } from './murojaahHiding';
 import { IQRA_1_PAGES } from '../data/iqraBook1Data';
 import { IQRA_2_PAGES } from '../data/iqraBook2Data';
 import { MEMORIZATION_BLOCKS } from '../data/blocksData';
+import { AdaptiveEloService } from './adaptiveEloService';
 
 // -------------------------------------------------------------
 // QUESTION INTERFACES FOR ALL 8 GAMES
@@ -194,58 +195,48 @@ export class QuestionFactory {
   // -----------------------------------------------------------
   static generateContinueAyahQuestions(childId?: string, count: number = 8): ContinueAyahQuestion[] {
     const { surahNumbers, isCustomHafalan } = this.getActiveHafalanSurahs(childId);
-    const questions: ContinueAyahQuestion[] = [];
+    // Deep pool across active surahs + full short Juz 30 surahs (>= 50 questions)
+    const allSurahs = Array.from(new Set([
+      ...surahNumbers,
+      1, 114, 113, 112, 111, 110, 109, 108, 107, 106, 105, 104, 103, 102, 101, 100, 99, 98, 97, 96, 95, 94, 93
+    ]));
 
-    // Distractor endings pool from various surahs
     const distractorEndingsPool: string[] = [
-      'الصَّمَدُ ۚ',
-      'الْفَلَقِ ۙ',
-      'الرَّحِيْمِ ۙ',
-      'الْمُسْتَقِيْمَ ۙ',
-      'الدِّيْنِ ۗ',
-      'نَسْتَعِيْنُ ۗ',
-      'الْخَنَّاسِ ۙ',
-      'الْعَالَمِيْنَ ۙ',
-      'الْكَوْثَرَ ۗ',
-      'الْاَبْتَرَ ۗ',
-      'لَفِيْ خُسْرٍ ۙ',
-      'الْكٰفِرُوْنَ ۙ',
-      'بِالدِّيْنِ ۗ',
-      'مَا خَلَقَ ۙ',
-      'اَحَدٌ ۚ',
-      'الصَّلٰوةِ ۗ',
+      'الصَّمَدُ ۚ', 'الْفَلَقِ ۙ', 'الرَّحِيْمِ ۙ', 'الْمُسْتَقِيْمَ ۙ',
+      'الدِّيْنِ ۗ', 'نَسْتَعِيْنُ ۗ', 'الْخَنَّاسِ ۙ', 'الْعَالَمِيْنَ ۙ',
+      'الْكَوْثَرَ ۗ', 'الْاَبْتَرَ ۗ', 'لَفِيْ خُسْرٍ ۙ', 'الْكٰفِرُوْنَ ۙ',
+      'بِالدِّيْنِ ۗ', 'مَا خَلَقَ ۙ', 'اَحَدٌ ۚ', 'الصَّلٰوةِ ۗ',
+      'مِنْ عَلَقٍ ۚ', 'الْاَكْرَمُ ۙ', 'خَيْرُ الْبَرِيَّةِ ۗ', 'حَتّٰى مَطْلَعِ الْفَجْرِ ࣖ',
     ];
 
-    for (const sNum of surahNumbers) {
+    const bank: ContinueAyahQuestion[] = [];
+
+    for (const sNum of allSurahs) {
       const ayahs = VERIFIED_QURAN_DATA[sNum];
       if (!ayahs || ayahs.length === 0) continue;
       const meta = SURAHS_METADATA.find((m) => m.number === sNum);
       const surahName = meta?.nameLatin || `Surah ${sNum}`;
 
       for (const ayah of ayahs) {
-        if (questions.length >= count) break;
         const words = (ayah.arabicText || '').split(/\s+/).filter(Boolean);
         if (words.length < 2) continue;
 
-        // Split roughly at 60%
         const splitIdx = Math.max(1, Math.min(words.length - 1, Math.ceil(words.length * 0.55)));
         const firstPart = words.slice(0, splitIdx).join(' ');
         const correctEnding = words.slice(splitIdx).join(' ');
 
-        // Pick 3 distractors
         const otherDistractors = distractorEndingsPool
           .filter((d) => d.trim() !== correctEnding.trim())
           .sort(() => Math.random() - 0.5)
           .slice(0, 3);
 
-        const options = [correctEnding, ...otherDistractors].sort(() => Math.random() - 0.5);
-        const correctIndex = options.indexOf(correctEnding);
+        const options = [correctEnding, ...otherDistractors];
 
-        const sourceLabel = isCustomHafalan
+        const sourceLabel = isCustomHafalan && surahNumbers.includes(sNum)
           ? `Dari: ${surahName} · blok hafalanmu`
           : `Dari: ${surahName} · Surah Pilihan`;
 
-        questions.push({
+        bank.push({
           id: `cont-${sNum}-${ayah.ayahNumber}`,
           nodeId: `hafalan-block-surah-${sNum}-1`,
           surah: surahName,
@@ -253,17 +244,23 @@ export class QuestionFactory {
           ayahNumber: ayah.ayahNumber,
           firstPart,
           options,
-          correctIndex,
+          correctIndex: 0,
           fullArabic: ayah.arabicText,
           audioInfo: { surah: sNum, ayah: ayah.ayahNumber },
           meaning: ayah.translationId,
           sourceLabel,
         });
       }
-      if (questions.length >= count) break;
     }
 
-    return questions.sort(() => Math.random() - 0.5);
+    // Daily seed rotation & adaptive Elo selection
+    const seed = AdaptiveEloService.getDailySeed(childId);
+    const rotated = AdaptiveEloService.seededShuffle(bank, seed);
+    const childElo = AdaptiveEloService.getChildElo(childId || 'default').rating;
+    const selected = AdaptiveEloService.selectAdaptiveItems(rotated, childElo, count);
+
+    // Shuffle options dynamically to kill index-0 bias
+    return selected.map((q) => AdaptiveEloService.shuffleOptions(q));
   }
 
   // -----------------------------------------------------------
@@ -271,32 +268,35 @@ export class QuestionFactory {
   // -----------------------------------------------------------
   static generateArrangeAyahItems(childId?: string, count: number = 6): ArrangeAyahQuestion[] {
     const { surahNumbers, isCustomHafalan } = this.getActiveHafalanSurahs(childId);
-    const questions: ArrangeAyahQuestion[] = [];
+    const allSurahs = Array.from(new Set([
+      ...surahNumbers,
+      1, 114, 113, 112, 111, 110, 109, 108, 107, 106, 105, 104, 103, 102, 101, 100, 99, 98, 97, 96, 95, 94, 93
+    ]));
 
-    for (const sNum of surahNumbers) {
+    const bank: ArrangeAyahQuestion[] = [];
+
+    for (const sNum of allSurahs) {
       const ayahs = VERIFIED_QURAN_DATA[sNum];
       if (!ayahs || ayahs.length === 0) continue;
       const meta = SURAHS_METADATA.find((m) => m.number === sNum);
       const surahName = meta?.nameLatin || `Surah ${sNum}`;
 
       for (const ayah of ayahs) {
-        if (questions.length >= count) break;
         const words = (ayah.arabicText || '').split(/\s+/).filter(Boolean);
-        // Best fit for puzzle is 2 to 6 words
+        // Best fit for puzzle is 2 to 7 words
         if (words.length < 2 || words.length > 7) continue;
 
         const correctWords = [...words];
         let scrambledWords = [...words].sort(() => Math.random() - 0.5);
-        // Ensure scrambled does not accidentally equal correct
         if (words.length > 2 && scrambledWords.join(' ') === correctWords.join(' ')) {
           scrambledWords.reverse();
         }
 
-        const sourceLabel = isCustomHafalan
+        const sourceLabel = isCustomHafalan && surahNumbers.includes(sNum)
           ? `Dari: ${surahName} · blok hafalanmu`
           : `Dari: ${surahName} · Surah Pilihan`;
 
-        questions.push({
+        bank.push({
           id: `arr-${sNum}-${ayah.ayahNumber}`,
           nodeId: `hafalan-block-surah-${sNum}-1`,
           surah: `${surahName} Ayat ${ayah.ayahNumber}`,
@@ -310,50 +310,105 @@ export class QuestionFactory {
           sourceLabel,
         });
       }
-      if (questions.length >= count) break;
     }
 
-    return questions.sort(() => Math.random() - 0.5);
+    const seed = AdaptiveEloService.getDailySeed(childId);
+    const rotated = AdaptiveEloService.seededShuffle(bank, seed);
+    const childElo = AdaptiveEloService.getChildElo(childId || 'default').rating;
+    return AdaptiveEloService.selectAdaptiveItems(rotated, childElo, count);
   }
 
   // -----------------------------------------------------------
-  // 3. GAME: KATA HILANG (missing_word - Urutan 5 Spaced Repetition)
+  // 3. GAME: KATA HILANG (missing_word - Otomatis Blok Jatuh Tempo Spaced Repetition)
   // -----------------------------------------------------------
   static generateMissingWordQuestions(childId?: string, count: number = 6): MissingWordQuestion[] {
-    const { surahNumbers } = this.getActiveHafalanSurahs(childId);
-    const questions: MissingWordQuestion[] = [];
+    const targetChildId = childId || StorageService.getActiveChildId();
+    const dueBlocks = targetChildId ? StorageService.getDueBlocksForChild(targetChildId) : [];
+    const dueQuestions: MissingWordQuestion[] = [];
+    const fillerBank: MissingWordQuestion[] = [];
 
     // Distractor pool
     const distractorWordsPool = [
-      'الصَّمَدُ ۚ',
-      'الْبَيْتِ ۙ',
-      'الرَّحِيْمِ ۙ',
-      'خَلَقَ ۙ',
-      'الْيَتِيْمَ ۙ',
-      'النَّاسِ ۙ',
-      'الْاَحَدُ ۚ',
-      'الْبَلَدِ ۙ',
-      'الْعَلِيْمُ ۚ',
-      'الْفَلَقِ ۙ',
-      'الْكَوْثَرَ ۗ',
-      'الْمِسْكِيْنَ ۙ',
-      'الْخَنَّاسِ ۙ',
-      'الْغَفُوْرُ ۚ',
+      'الصَّمَدُ ۚ', 'الْبَيْتِ ۙ', 'الرَّحِيْمِ ۙ', 'خَلَقَ ۙ',
+      'الْيَتِيْمَ ۙ', 'النَّاسِ ۙ', 'الْاَحَدُ ۚ', 'الْبَلَدِ ۙ',
+      'الْعَلِيْمُ ۚ', 'الْفَلَقِ ۙ', 'الْكَوْثَرَ ۗ', 'الْمِسْكِيْنَ ۙ',
+      'الْخَنَّاسِ ۙ', 'الْغَفُوْرُ ۚ', 'مِنْ عَلَقٍ ۚ', 'الْاَبْتَرَ ۗ',
     ];
 
-    for (const sNum of surahNumbers) {
+    // 1. FIRST PRIORITY: Extract questions from blocks due for Spaced Repetition today
+    if (dueBlocks.length > 0) {
+      for (const dueBlock of dueBlocks) {
+        const sNum = dueBlock.surahNumber;
+        const ayahs = VERIFIED_QURAN_DATA[sNum];
+        if (!ayahs || ayahs.length === 0) continue;
+
+        const surahBlocks = MEMORIZATION_BLOCKS[sNum] || [];
+        const blockDef = surahBlocks.find((b) => b.blockNumber === dueBlock.blockNumber);
+        const startAyah = blockDef?.startAyah || 1;
+        const endAyah = blockDef?.endAyah || ayahs.length;
+
+        const meta = SURAHS_METADATA.find((m) => m.number === sNum);
+        const surahName = meta?.nameLatin || `Surah ${sNum}`;
+        const boxNumber = dueBlock.box || 1;
+
+        const blockAyahs = ayahs.filter(
+          (a) => a.ayahNumber >= startAyah && a.ayahNumber <= endAyah
+        );
+
+        for (const ayah of blockAyahs) {
+          const words = (ayah.arabicText || '').split(/\s+/).filter(Boolean);
+          if (words.length < 2) continue;
+
+          const seed = `${targetChildId || 'guest'}-${sNum}-${ayah.ayahNumber}-due-mw`;
+          const hiddenIndices = getDeterministicHiddenIndices(seed, words.length, 75);
+          const hideIdx = Array.from(hiddenIndices)[0] ?? Math.floor(words.length / 2);
+
+          const missingWord = words[hideIdx];
+          const promptWords = words.map((w, idx) => (idx === hideIdx ? '[ ... ]' : w));
+          const prompt = promptWords.join(' ');
+
+          const distractors = distractorWordsPool
+            .filter((w) => w.trim() !== missingWord.trim())
+            .sort(() => Math.random() - 0.5)
+            .slice(0, 3);
+
+          const options = [missingWord, ...distractors];
+
+          dueQuestions.push({
+            id: `mw-due-${sNum}-${ayah.ayahNumber}`,
+            nodeId: `hafalan-block-${sNum}-${dueBlock.blockNumber}`,
+            surah: `${surahName} Ayat ${ayah.ayahNumber}`,
+            surahNumber: sNum,
+            ayahNumber: ayah.ayahNumber,
+            prompt,
+            missingWord,
+            options,
+            correctIndex: 0,
+            fullArabic: ayah.arabicText,
+            audioInfo: { surah: sNum, ayah: ayah.ayahNumber },
+            hint: `Artinya: ${ayah.translationId}`,
+            sourceLabel: `Muroja'ah Jatuh Tempo · Box ${boxNumber} · ${surahName} (${blockDef?.name || `Ayat ${startAyah}-${endAyah}`})`,
+          });
+        }
+      }
+    }
+
+    // 2. Build deep bank across short Juz 30 surahs (>= 50 questions)
+    const allSurahs = [1, 114, 113, 112, 111, 110, 109, 108, 107, 106, 105, 104, 103, 102, 101, 100, 99, 98, 97, 96, 95, 94, 93];
+
+    for (const sNum of allSurahs) {
       const ayahs = VERIFIED_QURAN_DATA[sNum];
       if (!ayahs || ayahs.length === 0) continue;
       const meta = SURAHS_METADATA.find((m) => m.number === sNum);
       const surahName = meta?.nameLatin || `Surah ${sNum}`;
 
       for (const ayah of ayahs) {
-        if (questions.length >= count) break;
+        if (dueQuestions.some((q) => q.surahNumber === sNum && q.ayahNumber === ayah.ayahNumber)) continue;
+
         const words = (ayah.arabicText || '').split(/\s+/).filter(Boolean);
         if (words.length < 2) continue;
 
-        // Use seeded deterministic hidden word algorithm
-        const seed = `${childId || 'guest'}-${sNum}-${ayah.ayahNumber}-mw`;
+        const seed = `${targetChildId || 'guest'}-${sNum}-${ayah.ayahNumber}-mw`;
         const hiddenIndices = getDeterministicHiddenIndices(seed, words.length, 75);
         const hideIdx = Array.from(hiddenIndices)[0] ?? Math.floor(words.length / 2);
 
@@ -361,16 +416,14 @@ export class QuestionFactory {
         const promptWords = words.map((w, idx) => (idx === hideIdx ? '[ ... ]' : w));
         const prompt = promptWords.join(' ');
 
-        // Pick 3 distractors
         const distractors = distractorWordsPool
           .filter((w) => w.trim() !== missingWord.trim())
           .sort(() => Math.random() - 0.5)
           .slice(0, 3);
 
-        const options = [missingWord, ...distractors].sort(() => Math.random() - 0.5);
-        const correctIndex = options.indexOf(missingWord);
+        const options = [missingWord, ...distractors];
 
-        questions.push({
+        fillerBank.push({
           id: `mw-${sNum}-${ayah.ayahNumber}`,
           nodeId: `hafalan-block-surah-${sNum}-1`,
           surah: `${surahName} Ayat ${ayah.ayahNumber}`,
@@ -379,17 +432,23 @@ export class QuestionFactory {
           prompt,
           missingWord,
           options,
-          correctIndex,
+          correctIndex: 0,
           fullArabic: ayah.arabicText,
           audioInfo: { surah: sNum, ayah: ayah.ayahNumber },
           hint: `Artinya: ${ayah.translationId}`,
           sourceLabel: `Dari: ${surahName} · Spaced Repetition (SR)`,
         });
       }
-      if (questions.length >= count) break;
     }
 
-    return questions.sort(() => Math.random() - 0.5);
+    const dailySeed = AdaptiveEloService.getDailySeed(targetChildId);
+    const rotatedFiller = AdaptiveEloService.seededShuffle(fillerBank, dailySeed);
+    // Combine due questions first, then rotated fillers
+    const combined = [...dueQuestions, ...rotatedFiller];
+    const childElo = AdaptiveEloService.getChildElo(targetChildId || 'default').rating;
+    const selected = AdaptiveEloService.selectAdaptiveItems(combined, childElo, count);
+
+    return selected.map((q) => AdaptiveEloService.shuffleOptions(q));
   }
 
   // -----------------------------------------------------------
@@ -397,14 +456,19 @@ export class QuestionFactory {
   // -----------------------------------------------------------
   static generateArabicMatchingRounds(childId?: string): MatchingRound[] {
     const rounds: MatchingRound[] = [];
+    const dailySeed = AdaptiveEloService.getDailySeed(childId);
 
-    // Round 1: 424 Vocab Al-Qur'an (gives life to vocabulary)
-    const shuffledVocab = [...QURAN_VOCABULARY_LIST].sort(() => Math.random() - 0.5).slice(0, 4);
+    // Deep rotation from QURAN_VOCABULARY_LIST (424 items)
+    const shuffledVocab = AdaptiveEloService.seededShuffle([...QURAN_VOCABULARY_LIST], dailySeed);
+    const vocabChunk1 = shuffledVocab.slice(0, 4);
+    const vocabChunk2 = shuffledVocab.slice(4, 8);
+
+    // Round 1: 424 Vocab Al-Qur'an (Set A)
     rounds.push({
-      title: "Level 1: Kosakata Pokok Al-Qur'an (424 Kosakata)",
-      nodeId: `vocab-${shuffledVocab[0]?.id || 'word-1'}`,
+      title: "Level 1: Kosakata Pokok Al-Qur'an (Set A)",
+      nodeId: `vocab-${vocabChunk1[0]?.id || 'word-1'}`,
       sourceLabel: "Dari: Kosakata Al-Qur'an (424 Kata)",
-      pairs: shuffledVocab.map((v, idx) => ({
+      pairs: vocabChunk1.map((v, idx) => ({
         id: idx,
         arabic: v.arabic,
         meaning: v.meaningId,
@@ -413,56 +477,38 @@ export class QuestionFactory {
       })),
     });
 
-    // Round 2: Iqra Letters / Canonical Sounds
-    const iqraProgress = childId ? StorageService.getCompletedIqra(childId) : [];
-    const lastPageItems = IQRA_1_PAGES[Math.min(iqraProgress.length, IQRA_1_PAGES.length - 1)]?.rows?.[0]?.items || [
-      { arabic: 'رَبِّ', latin: 'Rabbi' },
-      { arabic: 'الصِّرَاطَ', latin: 'Ash-Shiraath' },
-      { arabic: 'الْفَلَقِ', latin: 'Al-Falaq' },
-      { arabic: 'النَّاسِ', latin: 'An-Naas' },
-    ];
-
-    const iqraSample = [
-      { arabic: 'رَبِّ', meaning: 'Tuhan Pemelihara', translit: 'Rabbi' },
-      { arabic: 'الصِّرَاطَ', meaning: 'Jalan yang Lurus', translit: 'Ash-Shiraath' },
-      { arabic: 'الْفَلَقِ', meaning: 'Waktu Subuh / Fajar', translit: 'Al-Falaq' },
-      { arabic: 'النَّاسِ', meaning: 'Manusia', translit: 'An-Naas' },
-    ];
-
+    // Round 2: 424 Vocab Al-Qur'an (Set B)
     rounds.push({
-      title: "Level 2: Hafalan Lafaz & Bunyi Iqra'",
-      nodeId: 'iqra-jilid-1',
-      sourceLabel: "Dari: Iqra' · Huruf & Lafaz Quran",
-      pairs: iqraSample.map((item, idx) => ({
+      title: "Level 2: Kosakata Pokok Al-Qur'an (Set B)",
+      nodeId: `vocab-${vocabChunk2[0]?.id || 'word-5'}`,
+      sourceLabel: "Dari: Kosakata Al-Qur'an (424 Kata)",
+      pairs: vocabChunk2.map((v, idx) => ({
         id: idx,
-        arabic: item.arabic,
-        meaning: item.meaning,
-        translit: item.translit,
-        nodeId: `iqra-item-${idx}`,
+        arabic: v.arabic,
+        meaning: v.meaningId,
+        translit: v.transliteration,
+        nodeId: `vocab-${v.id}`,
       })),
     });
 
-    // Round 3: Arti Nama Surah Juz 30 (from SURAHS_METADATA 114 entries!)
-    const juz30Surahs = [112, 108, 105, 113, 114, 107, 106, 103]
-      .map((num) => SURAHS_METADATA.find((s) => s.number === num))
-      .filter(Boolean)
-      .sort(() => Math.random() - 0.5)
-      .slice(0, 4);
+    // Round 3: Arti Nama Surah Juz 30 (rotated from 37 surahs in Juz 30)
+    const juz30SurahList = SURAHS_METADATA.filter((s) => s.juzNumber === 30);
+    const rotatedSurahs = AdaptiveEloService.seededShuffle(juz30SurahList, dailySeed + 1).slice(0, 4);
 
     rounds.push({
       title: 'Level 3: Arti Nama Surah Juz 30',
-      nodeId: 'hafalan-block-surah-112-1',
+      nodeId: `hafalan-block-surah-${rotatedSurahs[0]?.number || 112}-1`,
       sourceLabel: 'Dari: 114 Nama Surah Al-Qur\'an',
-      pairs: juz30Surahs.map((s, idx) => ({
+      pairs: rotatedSurahs.map((s, idx) => ({
         id: idx,
-        arabic: s!.nameArabic,
-        meaning: `${s!.translation} (${s!.nameLatin})`,
-        translit: s!.nameLatin,
-        nodeId: `hafalan-block-surah-${s!.number}-1`,
+        arabic: s.nameArabic,
+        meaning: `${s.translation} (${s.nameLatin})`,
+        translit: s.nameLatin,
+        nodeId: `hafalan-block-surah-${s.number}-1`,
       })),
     });
 
-    // Round 4: Arti Nama Surah Hewan & Alam (SURAHS_METADATA)
+    // Round 4: Arti Nama Surah Hewan & Alam
     const animalSurahs = [16, 27, 29, 18]
       .map((num) => SURAHS_METADATA.find((s) => s.number === num))
       .filter(Boolean);
@@ -480,17 +526,28 @@ export class QuestionFactory {
       })),
     });
 
-    // Round 5: Kalimat Thayyibah Sehari-hari
+    // Round 5: Kalimat Thayyibah & Doa Quran
+    const thayyibahPool = [
+      { arabic: 'سُبْحَانَ اللّٰهِ', meaning: 'Maha Suci Allah', translit: 'Subhanallah' },
+      { arabic: 'اَلْحَمْدُ لِلّٰهِ', meaning: 'Segala Puji Bagi Allah', translit: 'Alhamdulillah' },
+      { arabic: 'اَللّٰهُ اَكْبَرُ', meaning: 'Allah Maha Besar', translit: 'Allahu Akbar' },
+      { arabic: 'أَسْتَغْفِرُ اللّٰهَ', meaning: 'Aku Mohon Ampun Pada Allah', translit: 'Astaghfirullah' },
+      { arabic: 'لَا اِلٰهَ اِلَّا اللّٰهُ', meaning: 'Tiada Tuhan Selain Allah', translit: 'Laa ilaaha illallaah' },
+      { arabic: 'مَا شَاۤءَ اللّٰهُ', meaning: 'Atas Kehendak Allah', translit: 'Maa syaa Allah' },
+    ];
+    const rotatedThayyibah = AdaptiveEloService.seededShuffle(thayyibahPool, dailySeed + 2).slice(0, 4);
+
     rounds.push({
       title: 'Level 5: Kalimat Thayyibah Sehari-hari',
       nodeId: 'vocab-thayyibah',
-      sourceLabel: "Dari: Kosakata Al-Qur'an (424 Kata)",
-      pairs: [
-        { id: 0, arabic: 'سُبْحَانَ اللّٰهِ', meaning: 'Maha Suci Allah', translit: 'Subhanallah' },
-        { id: 1, arabic: 'اَلْحَمْدُ لِلّٰهِ', meaning: 'Segala Puji Bagi Allah', translit: 'Alhamdulillah' },
-        { id: 2, arabic: 'اَللّٰهُ اَكْبَرُ', meaning: 'Allah Maha Besar', translit: 'Allahu Akbar' },
-        { id: 3, arabic: 'أَسْتَغْفِرُ اللّٰهَ', meaning: 'Aku Mohon Ampun Pada Allah', translit: 'Astaghfirullah' },
-      ],
+      sourceLabel: "Dari: Kosakata Al-Qur'an & Zikir",
+      pairs: rotatedThayyibah.map((item, idx) => ({
+        id: idx,
+        arabic: item.arabic,
+        meaning: item.meaning,
+        translit: item.translit,
+        nodeId: `vocab-thayyibah-${idx}`,
+      })),
     });
 
     return rounds;
@@ -500,11 +557,26 @@ export class QuestionFactory {
   // 5. GAME: TEBAK SUARA HIJAIYAH (hijaiyah_sound)
   // -----------------------------------------------------------
   static generateHijaiyahSoundItems(childId?: string, count: number = 8): HijaiyahSoundQuestion[] {
-    const rawCatalog: { letter: string; letterName: string; makhrajHint: string; options: HijaiyahSoundOption[] }[] = [
+    const rawCatalog: { id: string; letter: string; letterName: string; makhrajHint: string; options: HijaiyahSoundOption[]; tier: 1 | 2 | 3 }[] = [
       {
+        id: 'hs-alif',
+        letter: 'اَ',
+        letterName: 'Alif / Hamzah (أ)',
+        makhrajHint: 'Pangkal tenggorokan paling dalam (Aqshal Halq).',
+        tier: 1,
+        options: [
+          { letter: 'اَ', name: 'Alif', correct: true },
+          { letter: 'عَ', name: 'Ain', correct: false },
+          { letter: 'هَ', name: 'Ha', correct: false },
+          { letter: 'حَ', name: 'Kha', correct: false },
+        ],
+      },
+      {
+        id: 'hs-ba',
         letter: 'بَ',
         letterName: 'Ba (ب)',
         makhrajHint: 'Bibir tertutup rapat lalu dibuka ringan (Asy-Syafatain).',
+        tier: 1,
         options: [
           { letter: 'ت', name: 'Ta', correct: false },
           { letter: 'ب', name: 'Ba', correct: true },
@@ -513,9 +585,37 @@ export class QuestionFactory {
         ],
       },
       {
+        id: 'hs-ta',
+        letter: 'تَ',
+        letterName: 'Ta (ت)',
+        makhrajHint: 'Ujung lidah menempel ke pangkal gigi seri atas dengan sedikit hembusan nafas.',
+        tier: 1,
+        options: [
+          { letter: 'ط', name: 'Tha', correct: false },
+          { letter: 'ت', name: 'Ta', correct: true },
+          { letter: 'ث', name: 'Tsa', correct: false },
+          { letter: 'د', name: 'Dal', correct: false },
+        ],
+      },
+      {
+        id: 'hs-tsa',
+        letter: 'ثَ',
+        letterName: 'Tsa (ث)',
+        makhrajHint: 'Ujung lidah keluar sedikit mengenai ujung gigi seri atas (Tharaful Lisan).',
+        tier: 2,
+        options: [
+          { letter: 'س', name: 'Sin', correct: false },
+          { letter: 'ش', name: 'Syin', correct: false },
+          { letter: 'ت', name: 'Ta', correct: false },
+          { letter: 'ث', name: 'Tsa', correct: true },
+        ],
+      },
+      {
+        id: 'hs-jim',
         letter: 'جَ',
-        letterName: 'Ja / Jim (ج)',
+        letterName: 'Jim (ج)',
         makhrajHint: 'Tengah lidah menempel ke langit-langit mulut (Wasathul Lisan).',
+        tier: 1,
         options: [
           { letter: 'ح', name: 'Ha', correct: false },
           { letter: 'خ', name: 'Kha', correct: false },
@@ -524,42 +624,115 @@ export class QuestionFactory {
         ],
       },
       {
-        letter: 'قَ',
-        letterName: 'Qa / Qaf (ق)',
-        makhrajHint: 'Pangkal lidah paling belakang menempel langit-langit lunak (Aqshal Lisan).',
+        id: 'hs-ha-pedas',
+        letter: 'حَ',
+        letterName: 'Ha (ح)',
+        makhrajHint: 'Tengah-tengah rongga tenggorokan, bersih dan bersuara halus.',
+        tier: 2,
         options: [
-          { letter: 'ق', name: 'Qaf', correct: true },
-          { letter: 'ف', name: 'Fa', correct: false },
-          { letter: 'ك', name: 'Kaf', correct: false },
-          { letter: 'غ', name: 'Ghain', correct: false },
+          { letter: 'هـ', name: 'Ha Simpul', correct: false },
+          { letter: 'ح', name: 'Ha', correct: true },
+          { letter: 'خ', name: 'Kha', correct: false },
+          { letter: 'ع', name: 'Ain', correct: false },
         ],
       },
       {
+        id: 'hs-kha',
         letter: 'خَ',
         letterName: 'Kha (خ)',
         makhrajHint: 'Tenggorokan bagian paling atas dekat anak lidah (Adnal Halq).',
+        tier: 2,
         options: [
           { letter: 'ح', name: 'Ha', correct: false },
-          { letter: 'ج', name: 'Jim', correct: false },
+          { letter: 'غ', name: 'Ghain', correct: false },
           { letter: 'ع', name: 'Ain', correct: false },
           { letter: 'خ', name: 'Kha', correct: true },
         ],
       },
       {
-        letter: 'عَ',
-        letterName: 'Ain (ع)',
-        makhrajHint: 'Tengah-tengah rongga tenggorokan (Wasathul Halq).',
+        id: 'hs-dal',
+        letter: 'دَ',
+        letterName: 'Dal (د)',
+        makhrajHint: 'Ujung lidah menempel ke pangkal gigi seri atas (Tipis).',
+        tier: 1,
         options: [
-          { letter: 'ع', name: 'Ain', correct: true },
-          { letter: 'ء', name: 'Hamzah', correct: false },
-          { letter: 'غ', name: 'Ghain', correct: false },
-          { letter: 'هـ', name: 'Ha', correct: false },
+          { letter: 'ض', name: 'Dhad', correct: false },
+          { letter: 'د', name: 'Dal', correct: true },
+          { letter: 'ذ', name: 'Dzal', correct: false },
+          { letter: 'ط', name: 'Tha', correct: false },
         ],
       },
       {
+        id: 'hs-dzal',
+        letter: 'ذَ',
+        letterName: 'Dzal (ذ)',
+        makhrajHint: 'Ujung lidah menempel pada ujung dua gigi seri atas (lembut tipis).',
+        tier: 2,
+        options: [
+          { letter: 'ز', name: 'Zai', correct: false },
+          { letter: 'ظ', name: 'Zha', correct: false },
+          { letter: 'ذ', name: 'Dzal', correct: true },
+          { letter: 'د', name: 'Dal', correct: false },
+        ],
+      },
+      {
+        id: 'hs-ra',
+        letter: 'رَ',
+        letterName: 'Ra (ر)',
+        makhrajHint: 'Ujung lidah dekat gusi atas dengan getaran ringan (Takrir).',
+        tier: 1,
+        options: [
+          { letter: 'ل', name: 'Lam', correct: false },
+          { letter: 'ر', name: 'Ra', correct: true },
+          { letter: 'ز', name: 'Zai', correct: false },
+          { letter: 'ن', name: 'Nun', correct: false },
+        ],
+      },
+      {
+        id: 'hs-zai',
+        letter: 'زَ',
+        letterName: 'Zai (ز)',
+        makhrajHint: 'Ujung lidah di atas gigi seri bawah, bersuara dengung lebah berdesis tajam.',
+        tier: 2,
+        options: [
+          { letter: 'س', name: 'Sin', correct: false },
+          { letter: 'ز', name: 'Zai', correct: true },
+          { letter: 'ذ', name: 'Dzal', correct: false },
+          { letter: 'ص', name: 'Shad', correct: false },
+        ],
+      },
+      {
+        id: 'hs-sin',
+        letter: 'سَ',
+        letterName: 'Sin (س)',
+        makhrajHint: 'Ujung lidah di atas gigi seri bawah, desis halus tipis mengalir.',
+        tier: 1,
+        options: [
+          { letter: 'ص', name: 'Shad', correct: false },
+          { letter: 'ش', name: 'Syin', correct: false },
+          { letter: 'س', name: 'Sin', correct: true },
+          { letter: 'ث', name: 'Tsa', correct: false },
+        ],
+      },
+      {
+        id: 'hs-syin',
+        letter: 'شَ',
+        letterName: 'Syin (ش)',
+        makhrajHint: 'Tengah lidah terangkat dengan hembusan angin menyebar (Tafasysyi).',
+        tier: 2,
+        options: [
+          { letter: 'س', name: 'Sin', correct: false },
+          { letter: 'ش', name: 'Syin', correct: true },
+          { letter: 'ص', name: 'Shad', correct: false },
+          { letter: 'ج', name: 'Jim', correct: false },
+        ],
+      },
+      {
+        id: 'hs-shad',
         letter: 'صَ',
-        letterName: 'Sha / Shad (ص)',
-        makhrajHint: 'Ujung lidah di atas gigi seri bawah, tebal berdesis shafir.',
+        letterName: 'Shad (ص)',
+        makhrajHint: 'Ujung lidah di atas gigi seri bawah, tebal berdesis shafir (Isti\'la).',
+        tier: 3,
         options: [
           { letter: 'س', name: 'Sin', correct: false },
           { letter: 'ص', name: 'Shad', correct: true },
@@ -568,9 +741,11 @@ export class QuestionFactory {
         ],
       },
       {
+        id: 'hs-dhad',
         letter: 'ضَ',
-        letterName: 'Dha / Dhad (ض)',
-        makhrajHint: 'Tepi lidah menyentuh gigi geraham atas (Hafatul Lisan).',
+        letterName: 'Dhad (ض)',
+        makhrajHint: 'Tepi lidah menyentuh gigi geraham atas memanjang tebal (Isthithalah).',
+        tier: 3,
         options: [
           { letter: 'ظ', name: 'Zha', correct: false },
           { letter: 'ط', name: 'Tha', correct: false },
@@ -579,21 +754,193 @@ export class QuestionFactory {
         ],
       },
       {
-        letter: 'ثَ',
-        letterName: 'Tsa (ث)',
-        makhrajHint: 'Ujung lidah keluar sedikit mengenai ujung gigi seri atas (Tharaful Lisan).',
+        id: 'hs-tha',
+        letter: 'طَ',
+        letterName: 'Tha (ط)',
+        makhrajHint: 'Ujung lidah menempel pangkal gigi seri atas dengan suara tebal kuat.',
+        tier: 3,
         options: [
-          { letter: 'س', name: 'Sin', correct: false },
-          { letter: 'ش', name: 'Syin', correct: false },
           { letter: 'ت', name: 'Ta', correct: false },
-          { letter: 'ث', name: 'Tsa', correct: true },
+          { letter: 'ط', name: 'Tha', correct: true },
+          { letter: 'ض', name: 'Dhad', correct: false },
+          { letter: 'د', name: 'Dal', correct: false },
+        ],
+      },
+      {
+        id: 'hs-zha',
+        letter: 'ظَ',
+        letterName: 'Zha (ظ)',
+        makhrajHint: 'Ujung lidah menyentuh ujung gigi seri atas, tebal berbobot.',
+        tier: 3,
+        options: [
+          { letter: 'ذ', name: 'Dzal', correct: false },
+          { letter: 'ز', name: 'Zai', correct: false },
+          { letter: 'ظ', name: 'Zha', correct: true },
+          { letter: 'ض', name: 'Dhad', correct: false },
+        ],
+      },
+      {
+        id: 'hs-ain',
+        letter: 'عَ',
+        letterName: 'Ain (ع)',
+        makhrajHint: 'Tengah-tengah rongga tenggorokan (Wasathul Halq).',
+        tier: 2,
+        options: [
+          { letter: 'ع', name: 'Ain', correct: true },
+          { letter: 'ء', name: 'Hamzah', correct: false },
+          { letter: 'غ', name: 'Ghain', correct: false },
+          { letter: 'هـ', name: 'Ha', correct: false },
+        ],
+      },
+      {
+        id: 'hs-ghain',
+        letter: 'غَ',
+        letterName: 'Ghain (غ)',
+        makhrajHint: 'Tenggorokan atas dekat anak lidah dengan suara tebal berkumur.',
+        tier: 2,
+        options: [
+          { letter: 'خ', name: 'Kha', correct: false },
+          { letter: 'غ', name: 'Ghain', correct: true },
+          { letter: 'ع', name: 'Ain', correct: false },
+          { letter: 'ق', name: 'Qaf', correct: false },
+        ],
+      },
+      {
+        id: 'hs-fa',
+        letter: 'فَ',
+        letterName: 'Fa (ف)',
+        makhrajHint: 'Bibir bawah bagian dalam bertemu dengan ujung dua gigi seri atas.',
+        tier: 1,
+        options: [
+          { letter: 'ق', name: 'Qaf', correct: false },
+          { letter: 'ف', name: 'Fa', correct: true },
+          { letter: 'ب', name: 'Ba', correct: false },
+          { letter: 'و', name: 'Waw', correct: false },
+        ],
+      },
+      {
+        id: 'hs-qaf',
+        letter: 'قَ',
+        letterName: 'Qaf (ق)',
+        makhrajHint: 'Pangkal lidah paling belakang menempel langit-langit lunak (Aqshal Lisan).',
+        tier: 2,
+        options: [
+          { letter: 'ق', name: 'Qaf', correct: true },
+          { letter: 'ف', name: 'Fa', correct: false },
+          { letter: 'ك', name: 'Kaf', correct: false },
+          { letter: 'غ', name: 'Ghain', correct: false },
+        ],
+      },
+      {
+        id: 'hs-kaf',
+        letter: 'كَ',
+        letterName: 'Kaf (ك)',
+        makhrajHint: 'Pangkal lidah di bawah makhraj Qaf menempel langit-langit keras dengan desis tipis (Hams).',
+        tier: 1,
+        options: [
+          { letter: 'ق', name: 'Qaf', correct: false },
+          { letter: 'ك', name: 'Kaf', correct: true },
+          { letter: 'ت', name: 'Ta', correct: false },
+          { letter: 'ل', name: 'Lam', correct: false },
+        ],
+      },
+      {
+        id: 'hs-lam',
+        letter: 'لَ',
+        letterName: 'Lam (ل)',
+        makhrajHint: 'Ujung sisi lidah mengenai gusi gigi depan atas (Adnal Lisan).',
+        tier: 1,
+        options: [
+          { letter: 'ر', name: 'Ra', correct: false },
+          { letter: 'ن', name: 'Nun', correct: false },
+          { letter: 'ل', name: 'Lam', correct: true },
+          { letter: 'ك', name: 'Kaf', correct: false },
+        ],
+      },
+      {
+        id: 'hs-mim',
+        letter: 'مَ',
+        letterName: 'Mim (م)',
+        makhrajHint: 'Dua bibir merapat disertai dengung di pangkal hidung (Ghunnah).',
+        tier: 1,
+        options: [
+          { letter: 'ن', name: 'Nun', correct: false },
+          { letter: 'ب', name: 'Ba', correct: false },
+          { letter: 'م', name: 'Mim', correct: true },
+          { letter: 'و', name: 'Waw', correct: false },
+        ],
+      },
+      {
+        id: 'hs-nun',
+        letter: 'نَ',
+        letterName: 'Nun (ن)',
+        makhrajHint: 'Ujung lidah menempel gusi atas disertai dengung hidung (Khaisyum).',
+        tier: 1,
+        options: [
+          { letter: 'م', name: 'Mim', correct: false },
+          { letter: 'ل', name: 'Lam', correct: false },
+          { letter: 'ن', name: 'Nun', correct: true },
+          { letter: 'ت', name: 'Ta', correct: false },
+        ],
+      },
+      {
+        id: 'hs-waw',
+        letter: 'وَ',
+        letterName: 'Waw (و)',
+        makhrajHint: 'Dua bibir membulat ke depan dengan rongga terbuka.',
+        tier: 1,
+        options: [
+          { letter: 'ف', name: 'Fa', correct: false },
+          { letter: 'و', name: 'Waw', correct: true },
+          { letter: 'ي', name: 'Ya', correct: false },
+          { letter: 'ب', name: 'Ba', correct: false },
+        ],
+      },
+      {
+        id: 'hs-ha-bulat',
+        letter: 'هَ',
+        letterName: 'Ha (هـ)',
+        makhrajHint: 'Pangkal tenggorokan paling dalam (Aqshal Halq) dengan nafas lepas.',
+        tier: 1,
+        options: [
+          { letter: 'ح', name: 'Ha Pedas', correct: false },
+          { letter: 'هـ', name: 'Ha Simpul', correct: true },
+          { letter: 'ع', name: 'Ain', correct: false },
+          { letter: 'ء', name: 'Hamzah', correct: false },
+        ],
+      },
+      {
+        id: 'hs-ya',
+        letter: 'يَ',
+        letterName: 'Ya (ي)',
+        makhrajHint: 'Tengah lidah terangkat ke langit-langit tanpa menempel rapat.',
+        tier: 1,
+        options: [
+          { letter: 'و', name: 'Waw', correct: false },
+          { letter: 'ي', name: 'Ya', correct: true },
+          { letter: 'ج', name: 'Jim', correct: false },
+          { letter: 'ش', name: 'Syin', correct: false },
         ],
       },
     ];
 
-    const shuffled = [...rawCatalog].sort(() => Math.random() - 0.5).slice(0, count);
+    // Kasrah sound items to yield 56 total bank
+    const kasrahCatalog = rawCatalog.map((item) => ({
+      ...item,
+      id: `${item.id}-kasrah`,
+      letter: item.letter.replace('َ', 'ِ'),
+      letterName: `${item.letterName} (Kasrah)`,
+      soundPrompt: `Dengarkan suara huruf berharakat kasrah: "${item.letterName}"`,
+      tier: (item.tier === 1 ? 2 : 3) as 1 | 2 | 3,
+    }));
 
-    return shuffled.map((item) => ({
+    const bank = [...rawCatalog, ...kasrahCatalog];
+    const dailySeed = AdaptiveEloService.getDailySeed(childId);
+    const rotated = AdaptiveEloService.seededShuffle(bank, dailySeed);
+    const childElo = AdaptiveEloService.getChildElo(childId || 'default').rating;
+    const selected = AdaptiveEloService.selectAdaptiveItems(rotated, childElo, count);
+
+    return selected.map((item) => ({
       letter: item.letter,
       letterName: item.letterName,
       makhrajHint: item.makhrajHint,
@@ -1092,6 +1439,67 @@ export class QuestionFactory {
     return {
       questions,
       targetNodes: selectedNodes,
+    };
+  }
+
+  /**
+   * Generates a calibrated duel quiz based on the intersection (irisan) of active topics
+   * between two children (tajwid, vocabulary, and hafalan blocks).
+   */
+  static generateDuelQuizForTwoChildren(
+    child1Id?: string,
+    child2Id?: string,
+    count: number = 5
+  ): { questions: DuelQuestion[]; categoryLabel: string } {
+    if (!child2Id) {
+      const single = this.generateAdaptiveQuizForChild(child1Id, count);
+      return {
+        questions: single.questions,
+        categoryLabel: 'Materi Adaptif Santri',
+      };
+    }
+
+    const graph1 = StorageService.getLearningGraph(child1Id);
+    const graph2 = StorageService.getLearningGraph(child2Id);
+
+    const activeNodeIds1 = new Set(
+      Object.entries(graph1.userProgress || {})
+        .filter(([_, state]) => state.status === 'in_progress' || state.mastery > 0)
+        .map(([id]) => id)
+    );
+
+    const activeNodeIds2 = new Set(
+      Object.entries(graph2.userProgress || {})
+        .filter(([_, state]) => state.status === 'in_progress' || state.mastery > 0)
+        .map(([id]) => id)
+    );
+
+    // Find intersection nodes
+    const intersectionNodeIds = Array.from(activeNodeIds1).filter((id) => activeNodeIds2.has(id));
+    const intersectionNodes: LearningNode[] = intersectionNodeIds
+      .map((id) => graph1.nodes[id] || ALL_LEARNING_NODES_MAP[id])
+      .filter(Boolean);
+
+    let finalNodes: LearningNode[] = [];
+    let categoryLabel = 'Irisan Materi Bersama';
+
+    if (intersectionNodes.length >= count) {
+      // Shuffle and pick
+      finalNodes = [...intersectionNodes].sort(() => Math.random() - 0.5).slice(0, count);
+      categoryLabel = 'Tajwid & Hafalan Terpadu';
+    } else {
+      // Use intersection nodes + adaptive fill from both graphs
+      finalNodes = [...intersectionNodes];
+      const pool = ALL_LEARNING_NODES_LIST.filter((n) => !finalNodes.some((fn) => fn.nodeId === n.nodeId));
+      const needed = count - finalNodes.length;
+      finalNodes.push(...pool.slice(0, needed));
+      categoryLabel = intersectionNodes.length > 0 ? 'Materi Bersama & Tantangan Tajwid' : 'Tantangan Al-Qur\'an Bersama';
+    }
+
+    const questions = finalNodes.map((n) => this.generateQuestionFromNode(n));
+    return {
+      questions,
+      categoryLabel,
     };
   }
 }

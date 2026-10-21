@@ -25,9 +25,16 @@ import { getSurahAyahs } from '../../data/quranData';
 import { RECITERS } from '../../data/recitersData';
 import { QuranAudioPlayer, PlaybackState, GlobalAudioManager } from '../../services/audioService';
 import { VoiceSttService, VoiceEvaluationResult } from '../../services/voiceSttService';
-import { RECALL_MODES, RecallMode, getDeterministicHiddenIndices } from '../../services/murojaahHiding';
+import {
+  RECALL_MODES,
+  RecallMode,
+  getDeterministicHiddenIndices,
+  LEITNER_BOXES,
+  getBoxVisiblePercent,
+  isBlockDueForReview,
+} from '../../services/murojaahHiding';
 import { StorageService } from '../../services/storageService';
-import { AyahData, MemorizationBlock, BlockState } from '../../types';
+import { AyahData, MemorizationBlock, BlockState, ChildBlockProgress } from '../../types';
 import { ArabicText } from '../common/ArabicText';
 import { Button } from '../common/Button';
 import { RewardModal } from '../common/RewardModal';
@@ -63,8 +70,27 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
   const [currentAyahIndex, setCurrentAyahIndex] = useState<number>(0);
   const [ayahs, setAyahs] = useState<AyahData[]>([]);
 
-  // Progressive Recall Mode: 100%, 90%, 80%, 70%, 50%, 30%, 0% (Default: 30% as requested)
-  const [recallMode, setRecallMode] = useState<RecallMode>('30%');
+  // Spaced Repetition (Leitner) State
+  const [blockProgressList, setBlockProgressList] = useState<ChildBlockProgress[]>(() =>
+    StorageService.getBlockProgress(childId)
+  );
+
+  const currentBlockProgress = useMemo(
+    () => blockProgressList.find((b) => b.surahNumber === selectedSurahNumber && b.blockNumber === selectedBlockNumber),
+    [blockProgressList, selectedSurahNumber, selectedBlockNumber]
+  );
+
+  const currentBox = currentBlockProgress?.box || 1;
+  const boxConfig = LEITNER_BOXES[currentBox] || LEITNER_BOXES[1];
+  const isBlockDue = isBlockDueForReview(currentBlockProgress?.nextReviewAt, currentBlockProgress?.state);
+
+  // Progressive Recall Mode: Automatic f(box) by default, optional manual override for parents/ustadz
+  const [isManualRecallMode, setIsManualRecallMode] = useState<boolean>(false);
+  const [manualRecallMode, setManualRecallMode] = useState<RecallMode>('30%');
+
+  const effectiveVisiblePercent = isManualRecallMode
+    ? (RECALL_MODES.find((m) => m.mode === manualRecallMode)?.visiblePercent ?? 50)
+    : getBoxVisiblePercent(currentBox);
 
   // Temporary hint reveals
   const [revealedWordIndices, setRevealedWordIndices] = useState<Set<number>>(new Set());
@@ -199,12 +225,11 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
   // Seeded deterministic hidden words for this attempt
   const hiddenWordIndices = useMemo(() => {
     if (!currentAyah || !currentAyah.words) return new Set<number>();
-    const modeConfig = RECALL_MODES.find((m) => m.mode === recallMode) || RECALL_MODES[0];
-    const seed = `${childId}-${selectedSurahNumber}-${currentAyah.ayahNumber}-${recallMode}`;
+    const seed = `${childId}-${selectedSurahNumber}-${currentAyah.ayahNumber}-${effectiveVisiblePercent}`;
     const calculatedHidden = getDeterministicHiddenIndices(
       seed,
       currentAyah.words.length,
-      modeConfig.visiblePercent
+      effectiveVisiblePercent
     );
 
     // Subtract words that child tapped to reveal
@@ -215,7 +240,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
       }
     });
     return remaining;
-  }, [currentAyah, recallMode, revealedWordIndices, childId, selectedSurahNumber]);
+  }, [currentAyah, effectiveVisiblePercent, revealedWordIndices, childId, selectedSurahNumber]);
 
   const handleWordHintClick = (idx: number) => {
     setRevealedWordIndices((prev) => {
@@ -284,34 +309,41 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
     // 2. Konfirmasi orang tua/ustadz (lisan tanpa mic), ATAU
     // 3. Sudah pernah berstatus MEMORIZED sebelumnya
     const isEvaluated = hasVoiceSetoranPassed || isParentConfirmed || isAlreadyMemorized;
-    const nextState: BlockState = isEvaluated ? 'MEMORIZED' : 'LEARNING';
 
-    StorageService.setBlockState(childId, selectedSurahNumber, activeBlock.blockNumber, nextState);
+    // Spaced Repetition (Leitner) update:
+    // benar -> box naik (interval 1->2->4->7->15 hari), salah/belum teruji -> box turun
+    const srResult = StorageService.recordBlockReview(
+      childId,
+      selectedSurahNumber,
+      activeBlock.blockNumber,
+      isEvaluated
+    );
+    setBlockProgressList(StorageService.getBlockProgress(childId));
     StorageService.incrementBlockRepeat(childId, selectedSurahNumber, activeBlock.blockNumber);
 
     // Calculate honest performance-gated rewards
-    const xp = isEvaluated ? 25 : 10;
-    const stars = isEvaluated ? 4 : 2;
+    const xp = isEvaluated ? 30 : 15;
+    const stars = isEvaluated ? 5 : 2;
     setEarnedXp(xp);
     setEarnedStars(stars);
 
-    const breakdown = isEvaluated
-      ? [
-          {
-            label: hasVoiceSetoranPassed
-              ? `Setoran AI (${voiceEvaluationResult?.accuracyScore || 85}%)`
-              : isParentConfirmed
-              ? 'Konfirmasi Orang Tua'
-              : 'Status Lancar Terjaga',
-            value: 'Lulus Evaluasi',
-            type: 'accuracy' as const,
-          },
-          { label: 'Tingkat Ingatan', value: recallMode, type: 'bonus' as const },
-        ]
-      : [
-          { label: 'Latihan Mandiri', value: '+1 Pengulangan', type: 'bonus' as const },
-          { label: 'Status Lancar', value: 'Perlu Uji Lisan', type: 'speed' as const },
-        ];
+    const breakdown = [
+      {
+        label: isEvaluated ? 'Evaluasi Hafalan' : 'Latihan Mandiri',
+        value: isEvaluated ? 'Lulus Evaluasi' : 'Perlu Uji Lisan',
+        type: isEvaluated ? ('accuracy' as const) : ('speed' as const),
+      },
+      {
+        label: 'Spaced Repetition',
+        value: `Box ${srResult.previousBox} ➔ Box ${srResult.newBox} (${srResult.intervalDays} hari)`,
+        type: 'bonus' as const,
+      },
+      {
+        label: 'Bantuan Teks',
+        value: `${effectiveVisiblePercent}% (${isManualRecallMode ? 'Manual' : `Otomatis Box ${currentBox}`})`,
+        type: 'speed' as const,
+      },
+    ];
     setRewardBreakdown(breakdown);
 
     const today = new Date().toISOString().split('T')[0];
@@ -338,9 +370,11 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
 
     // Record activity in Companion service for Hafiz trait and quest progression
     CompanionService.recordActivity(childId, 'murojaah', xp, stars);
+    CompanionService.updateDailyQuestProgress(childId, 'murojaah', 1);
     CompanionService.onSurahCompleted(childId, surahMeta.nameLatin);
     setCompanionPulseTrigger((prev) => prev + 1);
 
+    triggerPopConfetti();
     setRewardModalOpen(true);
   };
 
@@ -461,35 +495,80 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
         </button>
       </div>
 
-      {/* MODE 1: PROGRESSIVE TEXT MASKING */}
+      {/* MODE 1: PROGRESSIVE TEXT MASKING (SPACED REPETITION LEITNER) */}
       {murojaahTab === 'bertahap' && (
         <>
-          {/* Progressive Text Hiding Segmented Selector (Matches Screenshot!) */}
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-[#8C9BA7] uppercase tracking-wider block px-1">
-              BANTUAN TEKS DIKURANGI BERTAHAP
-            </label>
-            <div className="flex gap-1.5 p-1 bg-white border border-[#C9E1ED] rounded-2xl shadow-xs overflow-x-auto">
-              {RECALL_MODES.map((item) => (
-                <button
-                  key={item.mode}
-                  onClick={() => {
-                    setRecallMode(item.mode);
-                    setRevealedWordIndices(new Set());
-                  }}
-                  className={`flex-1 min-w-[65px] py-1.5 px-2 rounded-xl text-xs font-bold transition-all text-center whitespace-nowrap cursor-pointer ${
-                    recallMode === item.mode
-                      ? 'bg-[#08B9EF] text-white shadow-xs'
-                      : 'text-[#8C9BA7] hover:text-[#164C68]'
-                  }`}
+          {/* Spaced Repetition Leitner Box Auto-Masking Card */}
+          <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-4 shadow-xs space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className="px-3 py-1 rounded-xl text-xs font-black text-white shadow-xs"
+                  style={{ backgroundColor: boxConfig.color }}
                 >
-                  <div>{item.label}</div>
-                  <div className="text-[10px] opacity-80 font-normal">
-                    {item.visiblePercent}% kata
-                  </div>
-                </button>
-              ))}
+                  {boxConfig.badge}
+                </span>
+                {isBlockDue ? (
+                  <span className="bg-rose-100 text-rose-800 border border-rose-300 px-2.5 py-1 rounded-xl text-[11px] font-black flex items-center gap-1 animate-pulse">
+                    ⏰ Jatuh Tempo Hari Ini
+                  </span>
+                ) : (
+                  <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1">
+                    ✨ Ulangan: {boxConfig.intervalDays} Hari Lagi
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsManualRecallMode((prev) => !prev)}
+                className="text-[11px] font-bold text-[#164C68] hover:text-[#08B9EF] bg-[#EEF8FF] border border-[#C9E1ED] px-2.5 py-1 rounded-xl transition-all cursor-pointer"
+              >
+                {isManualRecallMode ? 'Kembali ke Mode Otomatis' : '⚙️ Atur Manual (Ustadz/Ortu)'}
+              </button>
             </div>
+
+            {/* Auto Masking Info */}
+            <div className="flex items-center justify-between text-xs font-bold pt-1 border-t border-slate-100">
+              <div className="flex items-center gap-1.5 text-[#164C68]">
+                <span>🎯 Masking:</span>
+                <span className="text-purple-600 font-black">{effectiveVisiblePercent}% kata tampak</span>
+                <span className="text-[10px] text-[#8C9BA7] font-medium hidden sm:inline">
+                  ({100 - effectiveVisiblePercent}% disamarkan untuk menguji ingatan mandiri)
+                </span>
+              </div>
+              <span className="text-[10px] text-[#8C9BA7]">
+                {isManualRecallMode ? 'Manual' : `f(Box ${currentBox})`}
+              </span>
+            </div>
+
+            {/* Optional Manual Segmented Selector for Adults */}
+            {isManualRecallMode && (
+              <div className="pt-2 border-t border-slate-100 animate-in fade-in space-y-1">
+                <label className="text-[10px] font-bold text-[#8C9BA7] uppercase tracking-wider block">
+                  PILIH BANTUAN TEKS MANUAL (KONTROL ORANG TUA / USTADZ)
+                </label>
+                <div className="flex gap-1 p-1 bg-[#EEF8FF] border border-[#C9E1ED] rounded-xl overflow-x-auto">
+                  {RECALL_MODES.map((item) => (
+                    <button
+                      key={item.mode}
+                      onClick={() => {
+                        setManualRecallMode(item.mode);
+                        setRevealedWordIndices(new Set());
+                      }}
+                      className={`flex-1 min-w-[55px] py-1 px-1.5 rounded-lg text-[11px] font-bold transition-all text-center whitespace-nowrap cursor-pointer ${
+                        manualRecallMode === item.mode
+                          ? 'bg-[#08B9EF] text-white shadow-xs'
+                          : 'text-[#8C9BA7] hover:text-[#164C68]'
+                      }`}
+                    >
+                      <div>{item.label}</div>
+                      <div className="text-[9px] opacity-80">{item.visiblePercent}%</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Main Quran Card with Progressive Masked Arabic Words */}
@@ -499,7 +578,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
               <span className="font-bold uppercase tracking-wider bg-[#EEF8FF] text-[#08B9EF] px-2.5 py-0.5 rounded-full">
                 AYAT {currentAyah?.ayahNumber || activeBlock.startAyah}
               </span>
-              {recallMode !== '100%' && (
+              {effectiveVisiblePercent < 100 && (
                 <span className="text-[11px] text-[#B797F6] font-bold flex items-center gap-1">
                   <Eye size={13} /> Sentuh •••• untuk intip
                 </span>
@@ -515,14 +594,14 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
                   words={currentAyah.words}
                   hiddenWordIndices={hiddenWordIndices}
                   onWordClick={handleWordHintClick}
-                  showWordMasking={recallMode !== '100%'}
+                  showWordMasking={effectiveVisiblePercent < 100}
                   fontSize="large"
                 />
               ) : (
                 <p className="text-[#8C9BA7] font-medium text-sm">Memuat ayat...</p>
               )}
 
-              {recallMode === '100%' && currentAyah?.translationId && (
+              {effectiveVisiblePercent === 100 && currentAyah?.translationId && (
                 <p className="text-xs text-[#164C68] font-medium italic border-t border-slate-100 pt-3 mt-4">
                   "{currentAyah.translationId}"
                 </p>
@@ -535,7 +614,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
                 Ayat {currentAyahIndex + 1} dari {ayahs.length || 1}
               </span>
               <span className="text-purple-600 font-bold">
-                {recallMode === '0%' ? 'Tantangan Penuh: Tanpa Teks' : `Bantuan ${recallMode}`}
+                {effectiveVisiblePercent === 0 ? 'Tantangan Penuh: Tanpa Teks' : `Bantuan ${effectiveVisiblePercent}% Teks`}
               </span>
             </div>
           </div>

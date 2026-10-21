@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Sparkles,
@@ -159,8 +159,16 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
     text: string;
   } | null>(null);
   const [dialogue, setDialogue] = useState(
-    companion.dialogueMessage || 'Assalamu\'alaikum! Senang sekali belajar Al-Qur\'an bersamamu!'
+    companion.dialogueMessage || CompanionService.getCurriculumNarratorDialogue(child.id)
   );
+
+  useEffect(() => {
+    if (companion.dialogueMessage) {
+      setDialogue(companion.dialogueMessage);
+    } else {
+      setDialogue(CompanionService.getCurriculumNarratorDialogue(child.id));
+    }
+  }, [companion.dialogueMessage, child.id]);
   const [showPetPicker, setShowPetPicker] = useState<boolean>(false);
   const [lockedPetNotice, setLockedPetNotice] = useState<string | null>(null);
   const [showGardenModal, setShowGardenModal] = useState<boolean>(false);

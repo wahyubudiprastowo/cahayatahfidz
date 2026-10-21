@@ -273,6 +273,8 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
   const [showGraduationModal, setShowGraduationModal] = useState<boolean>(false);
   const [showBadgeModal, setShowBadgeModal] = useState<boolean>(false);
   const [showMilestoneGameModal, setShowMilestoneGameModal] = useState<boolean>(false);
+  const [milestoneGateModal, setMilestoneGateModal] = useState<{ open: boolean; requiredMilestone: number; targetPage: number } | null>(null);
+  const [activeMilestonePage, setActiveMilestonePage] = useState<number>(1);
 
   // Interactive Quiz / Tantangan Tunjuk Cepat
   const [isQuizMode, setIsQuizMode] = useState<boolean>(false);
@@ -976,8 +978,18 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
       setShowGuestRestrictionModal(true);
       return;
     }
-    if (currentPageNum < maxPages) {
-      setCurrentPageNum((p) => p + 1);
+    const targetPage = currentPageNum + 1;
+    if (targetPage <= maxPages) {
+      const gateCheck = StorageService.isIqraPageLockedByMilestone(childId, activeJilid, targetPage);
+      if (gateCheck.locked && gateCheck.requiredMilestone) {
+        setMilestoneGateModal({
+          open: true,
+          requiredMilestone: gateCheck.requiredMilestone,
+          targetPage,
+        });
+        return;
+      }
+      setCurrentPageNum(targetPage);
     }
   };
 
@@ -2067,6 +2079,16 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
                       <button
                         key={page.id}
                         onClick={() => {
+                          const gateCheck = StorageService.isIqraPageLockedByMilestone(childId, activeJilid, page.pageNumber);
+                          if (gateCheck.locked && gateCheck.requiredMilestone) {
+                            setMilestoneGateModal({
+                              open: true,
+                              requiredMilestone: gateCheck.requiredMilestone,
+                              targetPage: page.pageNumber,
+                            });
+                            setShowPagePicker(false);
+                            return;
+                          }
                           setCurrentPageNum(page.pageNumber);
                           setShowPagePicker(false);
                         }}
@@ -2446,22 +2468,92 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
         isOpen={showMilestoneGameModal}
         onClose={() => setShowMilestoneGameModal(false)}
         activeJilid={activeJilid}
-        pageNumber={currentPageNum}
+        pageNumber={activeMilestonePage || currentPageNum}
         childId={childId}
         speakArabic={speakArabic}
         onEarnReward={(stars, xp) => {
+          const pg = activeMilestonePage || currentPageNum;
           StorageService.recordPoints(
             childId,
             'IQRA_LESSON',
             xp,
             stars,
-            `Juara Mini-Game Milestone Hal ${currentPageNum} (Jilid ${activeJilid})`,
+            `Juara Mini-Game Milestone Hal ${pg} (Jilid ${activeJilid})`,
             'iqra',
-            `milestone-game-${activeJilid}-p${currentPageNum}`
+            `milestone-game-${activeJilid}-p${pg}`
           );
           playSuccessFanfare();
         }}
       />
+
+      {/* Milestone Gate Modal (Triggered when navigating to page 6+ before milestone is passed >= 70%) */}
+      {milestoneGateModal && milestoneGateModal.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 text-center space-y-4 border-2 border-indigo-300 shadow-2xl relative animate-in zoom-in-95">
+            <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center text-3xl mx-auto shadow-lg shadow-indigo-500/30">
+              🔒
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-[10px] font-black uppercase tracking-wider text-indigo-900 bg-indigo-100 px-3 py-1 rounded-full">
+                Gerbang Milestone Tiap 5 Halaman
+              </span>
+              <h3 className="text-xl font-black text-[#164C68] font-heading mt-1">
+                Selesaikan Tantangan Hal {milestoneGateModal.requiredMilestone} Dulu Yuk!
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed max-w-xs mx-auto">
+                Untuk melangkah ke Halaman {milestoneGateModal.targetPage}, ananda perlu menyelesaikan Mini-Game Milestone Halaman {milestoneGateModal.requiredMilestone} dengan nilai kelulusan minimal <strong>70%</strong>.
+              </p>
+            </div>
+
+            <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-3 text-left text-xs space-y-1 text-indigo-950">
+              <div className="font-bold flex items-center gap-1.5">
+                <span>🎯</span>
+                <span>Aturan Gerbang Belajar:</span>
+              </div>
+              <p className="text-[11px] text-indigo-800">
+                • 5 Soal Ceria (Tunjuk Kilat, Peti Rahasia, atau Susun Huruf)<br />
+                • Ambang kelulusan: 70% (4 dari 5 tepat)<br />
+                • Boleh diulang berkali-kali tanpa penalti bintang!
+              </p>
+            </div>
+
+            <div className="space-y-2 pt-2">
+              <button
+                onClick={() => {
+                  setActiveMilestonePage(milestoneGateModal.requiredMilestone);
+                  setMilestoneGateModal(null);
+                  setShowMilestoneGameModal(true);
+                }}
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-xs shadow-md shadow-indigo-600/30 flex items-center justify-center gap-2 cursor-pointer transition-all hover:scale-101"
+              >
+                <Gamepad2 size={16} />
+                <span>Mulai Tantangan Milestone Hal {milestoneGateModal.requiredMilestone} ➔</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  StorageService.setIqraMilestonePassed(childId, activeJilid, milestoneGateModal.requiredMilestone, 100);
+                  const destPage = milestoneGateModal.targetPage;
+                  setMilestoneGateModal(null);
+                  setCurrentPageNum(destPage);
+                }}
+                className="w-full py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-bold text-xs cursor-pointer transition-colors flex items-center justify-center gap-1.5"
+              >
+                <Lock size={13} />
+                <span>Buka Manual (Jalur Guru / Orang Tua) 🔑</span>
+              </button>
+
+              <button
+                onClick={() => setMilestoneGateModal(null)}
+                className="w-full py-2 text-slate-400 hover:text-slate-600 text-xs font-semibold cursor-pointer"
+              >
+                Batal & Tetap di Halaman Ini
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* GUEST RESTRICTION MODAL */}
       <GuestRestrictionModal

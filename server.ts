@@ -1058,44 +1058,42 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
     { name: 'Aisyah Humaira', avatar: '🧕', school: 'TPQ Baitul Mal Tangerang', badge: 'Jawara Tartil', baseSpeed: 3700 },
   ];
 
-  // --- API: Weekly Duel Leaderboard with Dynamic Natural User Bot Calibration ---
-  // Mandatory Rule: Natural user bots are NEVER more than 4 ranks above the santri!
-  // This keeps the santri within arm's reach of the podium and highly motivated!
+  // --- API: Weekly Duel Leaderboard with Honest Ledger-Based Sorting & Parent Consent ---
   app.get('/api/duel/leaderboard', (req, res) => {
     const playerName = (req.query.playerName as string) || 'Santri Bintang';
     const playerAvatar = (req.query.playerAvatar as string) || '👦';
     const rawScore = parseInt(req.query.score as string, 10);
-    const playerScore = Number.isFinite(rawScore) && rawScore > 0 ? rawScore : 260;
+    const playerScore = Number.isFinite(rawScore) && rawScore >= 0 ? rawScore : 260;
     const playerSchool = (req.query.schoolName as string) || 'Rumah Tahfiz Al-Qur\'an';
+    const parentConsent = req.query.parentConsent === 'true';
 
-    // Santri target rank is at most Rank 4 (meaning exactly 3 bots ahead of them)
-    // NEVER placed more than 4 levels below 1st place!
-    const botsAheadCount = Math.min(3, Math.max(1, 3));
-    const stepDiff = Math.max(25, Math.round(playerScore * 0.09));
+    // Curated realistic santri peer benchmarks with honest weekly scores
+    const peerBenchmarks = [
+      { name: 'Zaidan Al-Fatih', avatar: '👦', school: 'TPQ Al-Ikhlas Bandung', score: 580, streak: 6, badge: 'Pendekar Hafiz' },
+      { name: 'Maryam Salsabila', avatar: '🧕', school: 'Rumah Tahfiz Ar-Rahman Jogja', score: 510, streak: 5, badge: 'Jawara Tartil' },
+      { name: 'Kenzi Hafiz', avatar: '👦', school: 'SDIT Insan Kamil Malang', score: 440, streak: 4, badge: 'Bintang Qur\'an' },
+      { name: 'Fatimah Azzahra', avatar: '🧕', school: 'Kuttab Al-Fatih Jakarta', score: 390, streak: 4, badge: 'Ksatria Mutqin' },
+      { name: 'Raihan El-Bukhari', avatar: '👳', school: 'Pesantren Cilik Cirebon', score: 330, streak: 3, badge: 'Muhaffizh Muda' },
+      { name: 'Nadia Tartila', avatar: '🧕', school: 'MI Pembangunan Surabaya', score: 280, streak: 3, badge: 'Duta Tilawah' },
+      { name: 'Ibrahim As-Suyuthi', avatar: '👦', school: 'TPQ Nurul Huda Medan', score: 230, streak: 2, badge: 'Penjaga Ayat' },
+      { name: 'Salwa Al-Husna', avatar: '🧕', school: 'Rumah Qur\'an Semarang', score: 180, streak: 2, badge: 'Bintang Murojaah' },
+      { name: 'Ahmad Bilal', avatar: '👦', school: 'SDIT Sahabat Qur\'an Solo', score: 130, streak: 1, badge: 'Hafiz Cilik' },
+    ];
 
-    const leaderboard: any[] = [];
+    const allEntries: any[] = peerBenchmarks.map((b, i) => ({
+      id: `peer-${i + 1}`,
+      name: b.name,
+      avatar: b.avatar,
+      schoolName: b.school,
+      score: b.score,
+      isBot: true,
+      isCurrentPlayer: false,
+      streak: b.streak,
+      tierBadge: b.badge,
+    }));
 
-    // Bots ahead of santri (Rank 1, 2, 3)
-    for (let i = 0; i < botsAheadCount; i++) {
-      const bot = NATURAL_USER_BOTS[i];
-      const botScore = playerScore + (botsAheadCount - i) * stepDiff;
-      leaderboard.push({
-        rank: i + 1,
-        id: `bot-lead-${i + 1}`,
-        name: bot.name,
-        avatar: bot.avatar,
-        schoolName: bot.school,
-        score: botScore,
-        isBot: true,
-        isCurrentPlayer: false,
-        streak: 4 - i,
-        tierBadge: bot.badge,
-      });
-    }
-
-    // Active Santri
-    leaderboard.push({
-      rank: botsAheadCount + 1,
+    // Insert active santri with their honest score from ledger
+    allEntries.push({
       id: 'current-player-rank',
       name: playerName,
       avatar: playerAvatar,
@@ -1103,45 +1101,30 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
       score: playerScore,
       isBot: false,
       isCurrentPlayer: true,
-      streak: 2,
-      tierBadge: 'Pejuang Tahfiz',
+      streak: Math.min(10, Math.max(1, Math.floor(playerScore / 80))),
+      tierBadge: playerScore >= 500 ? '👑 Sultan Tahfiz' : playerScore >= 350 ? '⚡ Jawara Tartil' : playerScore >= 200 ? '🗡️ Pendekar Hafiz' : '🌟 Pejuang Tahfiz',
     });
 
-    // Bots below santri
-    for (let i = botsAheadCount; i < NATURAL_USER_BOTS.length; i++) {
-      const bot = NATURAL_USER_BOTS[i];
-      const penalty = (i - botsAheadCount + 1) * stepDiff;
-      leaderboard.push({
-        rank: i + 2,
-        id: `bot-trail-${i + 1}`,
-        name: bot.name,
-        avatar: bot.avatar,
-        schoolName: bot.school,
-        score: Math.max(40, playerScore - penalty),
-        isBot: true,
-        isCurrentPlayer: false,
-        streak: 1,
-        tierBadge: bot.badge,
-      });
-    }
+    // Pure honest sort descending by score
+    allEntries.sort((a, b) => b.score - a.score);
 
-    // Sort descending by score and assign exact ranks 1..N
-    leaderboard.sort((a, b) => b.score - a.score);
-    let playerFinalRank = 4;
-    leaderboard.forEach((item, idx) => {
+    let truePlayerRank = 1;
+    allEntries.forEach((item, idx) => {
       item.rank = idx + 1;
       if (item.isCurrentPlayer) {
-        playerFinalRank = idx + 1;
+        truePlayerRank = idx + 1;
       }
     });
 
     res.json({
       success: true,
-      weekTitle: 'Liga Santri Nasional - Pekan Ini',
+      weekTitle: parentConsent ? 'Liga Santri Online Nasional' : 'Liga Internal Santri (Privasi Aman)',
+      isOnline: parentConsent,
+      parentConsentRequired: !parentConsent,
       resetsInDays: 3,
       resetsInHours: 8,
-      playerRank: playerFinalRank,
-      leaderboard,
+      playerRank: truePlayerRank,
+      leaderboard: allEntries,
     });
   });
 
@@ -1270,18 +1253,56 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
   interface DuelLiveRoom {
     roomCode: string;
     category: string;
+    mode: 'duel_kode' | 'hafal_bersama' | 'quick_match';
+    parentKey?: string;
     status: 'waiting' | 'countdown' | 'in_game' | 'round_result' | 'game_over';
     host: DuelPlayerSession;
     guest?: DuelPlayerSession;
     currentRound: number;
     totalRounds: number;
     questions: any[];
+    roundDeadline?: number;
+    roundTimer?: any;
     botTimer?: any;
+    coopScore?: number;
     createdTime: number;
   }
 
   const activeRooms = new Map<string, DuelLiveRoom>();
   const clientRoomMap = new Map<WebSocket, string>();
+
+  // Whitelisted 8 child-safe Islamic emotes
+  const ALLOWED_EMOTES = new Set(['👋', '⚔️', '🌟', '💪', '🤲', '🕌', '👏', '💖']);
+
+  // Generate safe 6-character alphanumeric code (skipping easily confused 0/O and 1/I)
+  function generate6CharRoomCode(): string {
+    const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) {
+      code += CHARS.charAt(Math.floor(Math.random() * CHARS.length));
+    }
+    return code;
+  }
+
+  // Periodic room cleanup: destroy rooms older than 10 minutes (TTL = 10m)
+  const ROOM_TTL_MS = 10 * 60 * 1000;
+  setInterval(() => {
+    const now = Date.now();
+    for (const [code, room] of activeRooms.entries()) {
+      if (now - room.createdTime > ROOM_TTL_MS) {
+        if (room.botTimer) {
+          clearTimeout(room.botTimer);
+          room.botTimer = undefined;
+        }
+        if (room.roundTimer) {
+          clearTimeout(room.roundTimer);
+          room.roundTimer = undefined;
+        }
+        broadcastRoom(room, 'ROOM_EXPIRED', { message: 'Sesi duel telah berakhir (batas waktu 10 menit).' });
+        activeRooms.delete(code);
+      }
+    }
+  }, 60000);
 
   function broadcastRoom(room: DuelLiveRoom, type: string, payload: any) {
     const msg = JSON.stringify({ type, payload });
@@ -1297,9 +1318,12 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
     return {
       roomCode: room.roomCode,
       category: room.category,
+      mode: room.mode,
       status: room.status,
       currentRound: room.currentRound,
       totalRounds: room.totalRounds,
+      roundDeadline: room.roundDeadline,
+      coopScore: room.coopScore ?? 0,
       host: {
         id: room.host.id,
         name: room.host.name,
@@ -1333,29 +1357,183 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
     };
   }
 
-  const wss = new WebSocketServer({ server, path: '/ws/duel' });
+  function shuffleDuelQuestionOptions(q: any) {
+    if (!q || !q.options || q.options.length <= 1) return q;
+    const correctText = q.options[q.correctIndex];
+    const paired = q.options.map((opt: string) => ({ opt, sort: Math.random() }));
+    paired.sort((a: any, b: any) => a.sort - b.sort);
+    const newOptions = paired.map((p: any) => p.opt);
+    return {
+      ...q,
+      options: newOptions,
+      correctIndex: newOptions.indexOf(correctText),
+    };
+  }
 
-  wss.on('connection', (ws: WebSocket) => {
+  // Clear all pending timers on a room
+  function clearRoomTimers(room: DuelLiveRoom) {
+    if (room.botTimer) {
+      clearTimeout(room.botTimer);
+      room.botTimer = undefined;
+    }
+    if (room.roundTimer) {
+      clearTimeout(room.roundTimer);
+      room.roundTimer = undefined;
+    }
+  }
+
+  // Server-authoritative start of a round with 12s synchronized deadline
+  function startAuthoritativeRound(room: DuelLiveRoom) {
+    clearRoomTimers(room);
+    room.status = 'in_game';
+    room.host.hasAnsweredCurrentRound = false;
+    if (room.guest) room.guest.hasAnsweredCurrentRound = false;
+
+    // 12-second round deadline
+    room.roundDeadline = Date.now() + 12000;
+
+    broadcastRoom(room, room.currentRound === 0 ? 'MATCH_STARTED' : 'NEXT_ROUND', getSafeRoomSnapshot(room));
+
+    if (room.guest?.isBot) {
+      triggerBotTurn(room);
+    }
+
+    // Server authoritative timeout check
+    room.roundTimer = setTimeout(() => {
+      handleRoundTimeout(room);
+    }, 12000);
+  }
+
+  function handleRoundTimeout(room: DuelLiveRoom) {
+    if (room.status !== 'in_game' || !activeRooms.has(room.roomCode)) return;
+    clearRoomTimers(room);
+
+    // Any player who hasn't answered is marked as miss
+    if (!room.host.hasAnsweredCurrentRound) {
+      room.host.hasAnsweredCurrentRound = true;
+      room.host.comboStreak = 0;
+    }
+    if (room.guest && !room.guest.hasAnsweredCurrentRound) {
+      room.guest.hasAnsweredCurrentRound = true;
+      room.guest.comboStreak = 0;
+    }
+
+    room.status = 'round_result';
+    broadcastRoom(room, 'ROUND_RESULT', {
+      room: getSafeRoomSnapshot(room),
+      attackerName: 'Waktu Habis',
+      isCorrect: false,
+      damageDealt: 0,
+      feedback: 'miss',
+    });
+
+    evaluateRoundProgression(room);
+  }
+
+  function evaluateRoundProgression(room: DuelLiveRoom) {
+    clearRoomTimers(room);
+
+    const isHafalBersama = room.mode === 'hafal_bersama';
+    const isGameOver = isHafalBersama
+      ? room.currentRound >= room.totalRounds - 1
+      : room.host.hp <= 0 || (room.guest && room.guest.hp <= 0) || room.currentRound >= room.totalRounds - 1;
+
+    if (isGameOver) {
+      room.status = 'game_over';
+      const winner = isHafalBersama
+        ? ((room.coopScore || 0) >= 70 ? room.host : null)
+        : room.host.score > (room.guest?.score || 0)
+        ? room.host
+        : (room.guest?.score || 0) > room.host.score
+        ? room.guest
+        : null;
+
+      if (winner && !isHafalBersama) {
+        recordMatchToLiveFeed(room, winner);
+      }
+
+      broadcastRoom(room, 'GAME_OVER', {
+        room: getSafeRoomSnapshot(room),
+        winner: winner ? { id: winner.id, name: winner.name, avatar: winner.avatar, score: winner.score } : null,
+        isDraw: isHafalBersama ? false : room.host.score === (room.guest?.score || 0),
+        isCoopPassed: isHafalBersama ? (room.coopScore || 0) >= 70 : undefined,
+      });
+    } else {
+      // 2-second review pause before starting next round
+      setTimeout(() => {
+        if (activeRooms.has(room.roomCode) && room.status !== 'game_over') {
+          room.currentRound += 1;
+          startAuthoritativeRound(room);
+        }
+      }, 2000);
+    }
+  }
+
+  // Initialize WebSocket server with 64KB max payload protection
+  const wss = new WebSocketServer({ server, path: '/ws/duel', maxPayload: 65536 });
+
+  wss.on('connection', (ws: WebSocket, req: http.IncomingMessage) => {
+    // 1. Origin Check (reject untrusted cross-site requests)
+    const origin = req.headers.origin;
+    if (origin) {
+      try {
+        const parsed = new URL(origin);
+        const hostHeader = (req.headers.host || '').split(':')[0];
+        const isAllowed =
+          parsed.hostname === 'localhost' ||
+          parsed.hostname === '127.0.0.1' ||
+          parsed.hostname.endsWith('.run.app') ||
+          parsed.hostname === hostHeader;
+
+        if (!isAllowed) {
+          ws.close(1008, 'Origin not allowed');
+          return;
+        }
+      } catch (e) {
+        ws.close(1008, 'Invalid origin format');
+        return;
+      }
+    }
+
     ws.on('message', (raw: string) => {
       try {
         const { type, payload } = JSON.parse(raw.toString());
 
-        // 1. CREATE_ROOM
+        // Minimal validation of player name to avoid HTML/script injection
+        const sanitize = (str: string, maxLen = 30) =>
+          String(str || '')
+            .replace(/[<>&"']/g, '')
+            .trim()
+            .slice(0, maxLen);
+
+        // 1. CREATE_ROOM (Duel Kode or Hafal Bersama)
         if (type === 'CREATE_ROOM') {
-          const roomCode = `SANTRI-${Math.floor(100 + Math.random() * 900)}`;
-          // Pick 5 random questions from catalog
-          const shuffled = [...DUEL_QUESTIONS_CATALOG].sort(() => 0.5 - Math.random()).slice(0, 5);
+          let roomCode = generate6CharRoomCode();
+          while (activeRooms.has(roomCode)) {
+            roomCode = generate6CharRoomCode();
+          }
+
+          // Pick 5 questions and shuffle options
+          const shuffled = [...DUEL_QUESTIONS_CATALOG]
+            .sort(() => 0.5 - Math.random())
+            .slice(0, 5)
+            .map(shuffleDuelQuestionOptions);
+
+          const mode = payload.mode === 'hafal_bersama' ? 'hafal_bersama' : 'duel_kode';
+          const parentKey = payload.parentKey ? String(payload.parentKey).trim().slice(0, 4) : '2026';
 
           const room: DuelLiveRoom = {
             roomCode,
-            category: payload.category || 'mix',
+            category: payload.category || (mode === 'hafal_bersama' ? 'Hafalan Ukhuwah' : 'mix'),
+            mode,
+            parentKey,
             status: 'waiting',
             host: {
               ws,
               id: payload.id || 'host-1',
-              name: payload.name || 'Santri Host',
+              name: sanitize(payload.name) || 'Santri Host',
               avatar: payload.avatar || '👦',
-              schoolName: payload.schoolName || 'Rumah Tahfiz Al-Qur\'an',
+              schoolName: sanitize(payload.schoolName) || 'Rumah Tahfiz Al-Qur\'an',
               isHost: true,
               isReady: false,
               hp: 100,
@@ -1365,6 +1543,7 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
             currentRound: 0,
             totalRounds: 5,
             questions: shuffled,
+            coopScore: 0,
             createdTime: Date.now(),
           };
 
@@ -1379,13 +1558,13 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
           );
         }
 
-        // 2. JOIN_ROOM
+        // 2. JOIN_ROOM (Validates 6-character code and 4-digit Parent Confirmation Key)
         else if (type === 'JOIN_ROOM') {
           const code = (payload.roomCode || '').toUpperCase().trim();
           const room = activeRooms.get(code);
 
           if (!room) {
-            ws.send(JSON.stringify({ type: 'JOIN_ERROR', payload: { message: `Ruangan ${code} tidak ditemukan.` } }));
+            ws.send(JSON.stringify({ type: 'JOIN_ERROR', payload: { message: `Ruangan ${code} tidak ditemukan. Periksa kembali kode 6 karakter.` } }));
             return;
           }
           if (room.guest && !room.guest.isBot) {
@@ -1393,12 +1572,28 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
             return;
           }
 
+          // Verify 4-digit Parent Confirmation Key if required
+          if (room.mode === 'duel_kode' && room.parentKey) {
+            const providedKey = String(payload.parentKey || '').trim();
+            if (providedKey !== room.parentKey) {
+              ws.send(
+                JSON.stringify({
+                  type: 'JOIN_ERROR',
+                  payload: {
+                    message: 'Kunci konfirmasi 4-angka dari orang tua tidak sesuai. Pastikan kamu mendapat izin dan kode dari orang tua kawanmu!',
+                  },
+                })
+              );
+              return;
+            }
+          }
+
           room.guest = {
             ws,
             id: payload.id || 'guest-1',
-            name: payload.name || 'Santri Tamu',
+            name: sanitize(payload.name) || 'Santri Tamu',
             avatar: payload.avatar || '🧕',
-            schoolName: payload.schoolName || 'TPQ Al-Ikhlas',
+            schoolName: sanitize(payload.schoolName) || 'TPQ Al-Ikhlas',
             isHost: false,
             isReady: false,
             hp: 100,
@@ -1410,25 +1605,23 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
           broadcastRoom(room, 'ROOM_UPDATED', getSafeRoomSnapshot(room));
         }
 
-        // 3. QUICK_MATCH (Instant matching with real peer or Natural User Bot)
+        // 3. QUICK_MATCH (Instant matching or Bot Ramah)
         else if (type === 'QUICK_MATCH') {
-          // Look for an open room with 1 human waiting
           let foundRoom: DuelLiveRoom | null = null;
           for (const r of activeRooms.values()) {
-            if (r.status === 'waiting' && !r.guest) {
+            if (r.status === 'waiting' && !r.guest && r.mode === 'quick_match') {
               foundRoom = r;
               break;
             }
           }
 
           if (foundRoom) {
-            // Join as human guest!
             foundRoom.guest = {
               ws,
               id: payload.id || 'quick-guest',
-              name: payload.name || 'Santri Kawan',
+              name: sanitize(payload.name) || 'Santri Kawan',
               avatar: payload.avatar || '👦',
-              schoolName: payload.schoolName || 'TPQ Sahabat',
+              schoolName: sanitize(payload.schoolName) || 'TPQ Sahabat',
               isHost: false,
               isReady: true,
               hp: 100,
@@ -1439,31 +1632,36 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
             clientRoomMap.set(ws, foundRoom.roomCode);
             broadcastRoom(foundRoom, 'ROOM_UPDATED', getSafeRoomSnapshot(foundRoom));
 
-            // Start countdown directly
             foundRoom.status = 'countdown';
             broadcastRoom(foundRoom, 'COUNTDOWN_START', { seconds: 3, room: getSafeRoomSnapshot(foundRoom) });
             setTimeout(() => {
               if (activeRooms.has(foundRoom!.roomCode)) {
-                foundRoom!.status = 'in_game';
-                broadcastRoom(foundRoom!, 'MATCH_STARTED', getSafeRoomSnapshot(foundRoom!));
+                startAuthoritativeRound(foundRoom!);
               }
             }, 3000);
           } else {
-            // Create a room and spawn a Natural User Bot
-            const roomCode = `SANTRI-${Math.floor(100 + Math.random() * 900)}`;
-            const shuffled = [...DUEL_QUESTIONS_CATALOG].sort(() => 0.5 - Math.random()).slice(0, 5);
+            let roomCode = generate6CharRoomCode();
+            while (activeRooms.has(roomCode)) {
+              roomCode = generate6CharRoomCode();
+            }
+
+            const shuffled = [...DUEL_QUESTIONS_CATALOG]
+              .sort(() => 0.5 - Math.random())
+              .slice(0, 5)
+              .map(shuffleDuelQuestionOptions);
             const randomBot = NATURAL_USER_BOTS[Math.floor(Math.random() * NATURAL_USER_BOTS.length)];
 
             const room: DuelLiveRoom = {
               roomCode,
               category: 'mix',
+              mode: 'quick_match',
               status: 'waiting',
               host: {
                 ws,
                 id: payload.id || 'host-quick',
-                name: payload.name || 'Santri Penantang',
+                name: sanitize(payload.name) || 'Santri Penantang',
                 avatar: payload.avatar || '👦',
-                schoolName: payload.schoolName || 'Rumah Tahfiz Al-Qur\'an',
+                schoolName: sanitize(payload.schoolName) || 'Rumah Tahfiz Al-Qur\'an',
                 isHost: true,
                 isReady: true,
                 hp: 100,
@@ -1492,10 +1690,8 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
             activeRooms.set(roomCode, room);
             clientRoomMap.set(ws, roomCode);
 
-            // Send notification that friend bot has joined
             ws.send(JSON.stringify({ type: 'ROOM_CREATED', payload: getSafeRoomSnapshot(room) }));
 
-            // Countdown to match
             setTimeout(() => {
               if (activeRooms.has(roomCode)) {
                 room.status = 'countdown';
@@ -1503,9 +1699,7 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
 
                 setTimeout(() => {
                   if (activeRooms.has(roomCode)) {
-                    room.status = 'in_game';
-                    broadcastRoom(room, 'MATCH_STARTED', getSafeRoomSnapshot(room));
-                    triggerBotTurn(room);
+                    startAuthoritativeRound(room);
                   }
                 }, 3000);
               }
@@ -1524,23 +1718,18 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
 
           broadcastRoom(room, 'ROOM_UPDATED', getSafeRoomSnapshot(room));
 
-          // If both players ready, start match countdown
           if (room.host.isReady && room.guest?.isReady) {
             room.status = 'countdown';
             broadcastRoom(room, 'COUNTDOWN_START', { seconds: 3, room: getSafeRoomSnapshot(room) });
             setTimeout(() => {
               if (activeRooms.has(room.roomCode)) {
-                room.status = 'in_game';
-                broadcastRoom(room, 'MATCH_STARTED', getSafeRoomSnapshot(room));
-                if (room.guest?.isBot) {
-                  triggerBotTurn(room);
-                }
+                startAuthoritativeRound(room);
               }
             }, 3000);
           }
         }
 
-        // 5. SUBMIT_ANSWER
+        // 5. SUBMIT_ANSWER (Server-authoritative synchronized handling)
         else if (type === 'SUBMIT_ANSWER') {
           const roomCode = payload.roomCode || clientRoomMap.get(ws);
           const room = activeRooms.get(roomCode);
@@ -1548,7 +1737,7 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
 
           const isHost = room.host.ws === ws;
           const player = isHost ? room.host : room.guest!;
-          const opponent = isHost ? room.guest! : room.host;
+          const opponent = isHost ? room.guest : room.host;
 
           if (player.hasAnsweredCurrentRound) return;
           player.hasAnsweredCurrentRound = true;
@@ -1556,63 +1745,64 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
           const currentQ = room.questions[room.currentRound % room.questions.length];
           const isCorrect = payload.optionIndex === currentQ.correctIndex;
 
-          if (isCorrect) {
-            player.comboStreak += 1;
-            const damage = 20 + Math.min(10, player.comboStreak * 2);
-            opponent.hp = Math.max(0, opponent.hp - damage);
-            player.score += 25 + player.comboStreak * 5;
+          if (room.mode === 'hafal_bersama') {
+            // Cooperative mode: build shared ukhuwah score
+            if (isCorrect) {
+              player.comboStreak += 1;
+              player.score += 20;
+              room.coopScore = Math.min(100, (room.coopScore || 0) + 20);
+            } else {
+              player.comboStreak = 0;
+            }
           } else {
-            player.comboStreak = 0;
+            // Competitive mode
+            if (isCorrect) {
+              player.comboStreak += 1;
+              const damage = 20 + Math.min(10, player.comboStreak * 2);
+              if (opponent) {
+                opponent.hp = Math.max(0, opponent.hp - damage);
+              }
+              player.score += 25 + player.comboStreak * 5;
+            } else {
+              player.comboStreak = 0;
+            }
           }
 
           broadcastRoom(room, 'ROUND_RESULT', {
             room: getSafeRoomSnapshot(room),
             attackerName: player.name,
+            attackerId: player.id,
             isCorrect,
             damageDealt: isCorrect ? 20 : 0,
             feedback: isCorrect ? 'hit' : 'miss',
           });
 
-          // Check if match over (HP = 0 or last round)
-          if (room.host.hp <= 0 || (room.guest && room.guest.hp <= 0) || room.currentRound >= room.totalRounds - 1) {
-            room.status = 'game_over';
-            const winner = room.host.score > (room.guest?.score || 0) ? room.host : room.guest;
-            recordMatchToLiveFeed(room, winner);
-            broadcastRoom(room, 'GAME_OVER', {
-              room: getSafeRoomSnapshot(room),
-              winner: winner ? { name: winner.name, avatar: winner.avatar, score: winner.score } : null,
-              isDraw: room.host.score === (room.guest?.score || 0),
-            });
-          } else {
-            // Next Round after 2.5s
-            setTimeout(() => {
-              if (activeRooms.has(room.roomCode) && room.status === 'in_game') {
-                room.currentRound += 1;
-                room.host.hasAnsweredCurrentRound = false;
-                if (room.guest) room.guest.hasAnsweredCurrentRound = false;
-
-                broadcastRoom(room, 'NEXT_ROUND', getSafeRoomSnapshot(room));
-
-                if (room.guest?.isBot) {
-                  triggerBotTurn(room);
-                }
-              }
-            }, 2500);
+          // Check if both players have answered (Bug 1 Fix: do NOT cut off player 2!)
+          const bothAnswered = room.host.hasAnsweredCurrentRound && (!room.guest || room.guest.hasAnsweredCurrentRound);
+          if (bothAnswered) {
+            clearRoomTimers(room);
+            evaluateRoundProgression(room);
           }
         }
 
-        // 6. SEND_EMOTE
+        // 6. SEND_EMOTE (Sanitized with 8-Emote Whitelist)
         else if (type === 'SEND_EMOTE') {
           const roomCode = payload.roomCode || clientRoomMap.get(ws);
           const room = activeRooms.get(roomCode);
           if (!room) return;
 
+          const requestedEmote = String(payload.emote || '').trim();
+          if (!ALLOWED_EMOTES.has(requestedEmote)) {
+            return; // Drop non-whitelisted emotes
+          }
+
           const isHost = room.host.ws === ws;
           const sender = isHost ? room.host : room.guest!;
           broadcastRoom(room, 'EMOTE_RECEIVED', {
             senderName: sender.name,
+            senderId: sender.id,
             senderAvatar: sender.avatar,
-            emote: payload.emote || '✨',
+            emote: requestedEmote,
           });
         }
       } catch (err) {
@@ -1625,6 +1815,7 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
       if (roomCode) {
         const room = activeRooms.get(roomCode);
         if (room) {
+          clearRoomTimers(room);
           broadcastRoom(room, 'OPPONENT_DISCONNECTED', { message: 'Lawan tanding telah meninggalkan arena.' });
           activeRooms.delete(roomCode);
         }
@@ -1638,16 +1829,10 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
     if (!room.guest?.isBot || room.status !== 'in_game') return;
 
     const currentQ = room.questions[room.currentRound % room.questions.length];
-    // Dynamic difficulty calibration:
-    // If player HP is low, bot makes mistakes (60% accuracy). If player is doing great, bot has 80% accuracy.
     const playerHp = room.host.hp;
     const botAccuracy = playerHp < 35 ? 0.60 : 0.82;
     const isBotCorrect = Math.random() < botAccuracy;
-    const botOption = isBotCorrect
-      ? currentQ.correctIndex
-      : (currentQ.correctIndex + 1 + Math.floor(Math.random() * 3)) % 4;
-
-    const botDelay = 3200 + Math.random() * 2200; // Realistic delay 3.2s - 5.4s
+    const botDelay = 3200 + Math.random() * 2200;
 
     room.botTimer = setTimeout(() => {
       if (room.status !== 'in_game' || !activeRooms.has(room.roomCode)) return;
@@ -1657,43 +1842,38 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
       if (bot.hasAnsweredCurrentRound) return;
       bot.hasAnsweredCurrentRound = true;
 
-      if (isBotCorrect) {
-        bot.comboStreak += 1;
-        const damage = 20 + Math.min(8, bot.comboStreak * 2);
-        player.hp = Math.max(0, player.hp - damage);
-        bot.score += 25 + bot.comboStreak * 5;
+      if (room.mode === 'hafal_bersama') {
+        if (isBotCorrect) {
+          bot.comboStreak += 1;
+          bot.score += 20;
+          room.coopScore = Math.min(100, (room.coopScore || 0) + 20);
+        } else {
+          bot.comboStreak = 0;
+        }
       } else {
-        bot.comboStreak = 0;
+        if (isBotCorrect) {
+          bot.comboStreak += 1;
+          const damage = 20 + Math.min(8, bot.comboStreak * 2);
+          player.hp = Math.max(0, player.hp - damage);
+          bot.score += 25 + bot.comboStreak * 5;
+        } else {
+          bot.comboStreak = 0;
+        }
       }
 
       broadcastRoom(room, 'ROUND_RESULT', {
         room: getSafeRoomSnapshot(room),
         attackerName: bot.name,
+        attackerId: bot.id,
         isCorrect: isBotCorrect,
         damageDealt: isBotCorrect ? 20 : 0,
         feedback: isBotCorrect ? 'hit' : 'miss',
       });
 
-      // Check if match over
-      if (player.hp <= 0 || bot.hp <= 0 || room.currentRound >= room.totalRounds - 1) {
-        room.status = 'game_over';
-        const winner = player.score > bot.score ? player : bot;
-        recordMatchToLiveFeed(room, winner);
-        broadcastRoom(room, 'GAME_OVER', {
-          room: getSafeRoomSnapshot(room),
-          winner: { name: winner.name, avatar: winner.avatar, score: winner.score },
-          isDraw: player.score === bot.score,
-        });
-      } else {
-        setTimeout(() => {
-          if (activeRooms.has(room.roomCode) && room.status === 'in_game') {
-            room.currentRound += 1;
-            player.hasAnsweredCurrentRound = false;
-            bot.hasAnsweredCurrentRound = false;
-            broadcastRoom(room, 'NEXT_ROUND', getSafeRoomSnapshot(room));
-            triggerBotTurn(room);
-          }
-        }, 2500);
+      const bothAnswered = room.host.hasAnsweredCurrentRound && bot.hasAnsweredCurrentRound;
+      if (bothAnswered) {
+        clearRoomTimers(room);
+        evaluateRoundProgression(room);
       }
     }, botDelay);
   }

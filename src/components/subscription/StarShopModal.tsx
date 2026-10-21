@@ -13,6 +13,8 @@ import {
   Crown,
   ChevronRight,
   Gift,
+  Lock,
+  Key,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ChildProfile } from '../../types';
@@ -114,6 +116,9 @@ export const StarShopModal: React.FC<StarShopModalProps> = ({
   const [selectedPack, setSelectedPack] = useState<StarPackage>(STAR_PACKAGES[1]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [paymentSuccess, setPaymentSuccess] = useState<string | null>(null);
+  const [showPinPrompt, setShowPinPrompt] = useState<boolean>(false);
+  const [parentPinInput, setParentPinInput] = useState<string>('');
+  const [pinError, setPinError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -136,15 +141,33 @@ export const StarShopModal: React.FC<StarShopModalProps> = ({
     }
   };
 
-  const handlePurchaseStars = () => {
+  const handleVerifyParentAndPurchase = () => {
+    const userAccount = StorageService.getUserAccount();
+    const targetPin = userAccount?.pin || '2026';
+    if (parentPinInput.trim() !== targetPin) {
+      setPinError('PIN Orang Tua salah! Masukkan PIN yang sesuai (default: 2026).');
+      return;
+    }
+    setPinError(null);
     setIsProcessing(true);
     setTimeout(() => {
       const totalStarsPurchased = selectedPack.baseStars + selectedPack.bonusStars;
-      CompanionService.topupStars(child.id, totalStarsPurchased, selectedPack.name);
+      // Record honestly into points ledger
+      StorageService.recordPoints(
+        child.id,
+        'PARENT_REWARD',
+        0,
+        totalStarsPurchased,
+        `Hadiah Bintang Ayah/Bunda: ${selectedPack.name}`,
+        'parent_gift',
+        `pack_${Date.now()}`
+      );
 
       setIsProcessing(false);
+      setShowPinPrompt(false);
+      setParentPinInput('');
       setPaymentSuccess(
-        `Alhamdulillah! Berhasil membeli ${totalStarsPurchased} ⭐ Bintang untuk ${child.name}!`
+        `Alhamdulillah! Ayah/Bunda berhasil menghadiahkan ${totalStarsPurchased} ⭐ Bintang untuk ${child.name}!`
       );
       playSound(659.25);
 
@@ -377,22 +400,75 @@ export const StarShopModal: React.FC<StarShopModalProps> = ({
                 })}
               </div>
 
-              {/* Purchase Action Button */}
-              <div className="pt-2">
-                <button
-                  onClick={handlePurchaseStars}
-                  disabled={isProcessing}
-                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-600 hover:to-yellow-600 text-amber-950 font-black text-sm shadow-md shadow-amber-500/25 cursor-pointer flex items-center justify-center gap-2 active:scale-98 transition-all disabled:opacity-60"
-                >
-                  <Star size={16} className="fill-amber-900 text-amber-950" />
-                  <span>
-                    {isProcessing
-                      ? 'Memproses Pembelian...'
-                      : `Beli Sekarang (Rp ${selectedPack.priceIdr.toLocaleString('id-ID')})`}
-                  </span>
-                </button>
+              {/* Honest Economy Note & Parent PIN Protection */}
+              <div className="pt-2 space-y-2">
+                <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-2xl text-[11px] text-amber-900 leading-relaxed">
+                  <div className="flex items-center gap-1.5 font-bold mb-1 text-amber-950">
+                    <ShieldCheck size={14} className="text-amber-600" />
+                    <span>Ekonomi Belajar Tertutup & Jujur</span>
+                  </div>
+                  <p>
+                    Bintang Kebaikan diperoleh murni dari hasil belajar santri atau dihadiahkan khusus oleh Ayah/Bunda melalui persetujuan PIN pengaman orang tua.
+                  </p>
+                </div>
 
-                <div className="flex items-center justify-center gap-3 text-[10px] text-slate-500 font-bold mt-2">
+                {!showPinPrompt ? (
+                  <button
+                    onClick={() => {
+                      setShowPinPrompt(true);
+                      setPinError(null);
+                    }}
+                    className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-600 hover:to-yellow-600 text-amber-950 font-black text-sm shadow-md shadow-amber-500/25 cursor-pointer flex items-center justify-center gap-2 active:scale-98 transition-all"
+                  >
+                    <Key size={16} className="text-amber-950" />
+                    <span>
+                      Hadiahkan Paket Ini (Izin Orang Tua 🔑)
+                    </span>
+                  </button>
+                ) : (
+                  <div className="p-3.5 bg-white border-2 border-amber-300 rounded-2xl shadow-sm space-y-2.5 animate-in fade-in">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-[#164C68] flex items-center gap-1.5">
+                        <Lock size={14} className="text-amber-500" />
+                        <span>Masukkan PIN Orang Tua:</span>
+                      </span>
+                      <button
+                        onClick={() => {
+                          setShowPinPrompt(false);
+                          setParentPinInput('');
+                          setPinError(null);
+                        }}
+                        className="text-[10px] text-slate-400 hover:text-slate-600 font-bold"
+                      >
+                        Batal
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="password"
+                        maxLength={4}
+                        placeholder="PIN (default: 2026)"
+                        value={parentPinInput}
+                        onChange={(e) => setParentPinInput(e.target.value)}
+                        className="flex-1 px-3 py-2 text-center text-sm font-black tracking-widest bg-slate-50 border border-slate-200 rounded-xl focus:outline-amber-400"
+                      />
+                      <button
+                        onClick={handleVerifyParentAndPurchase}
+                        disabled={isProcessing || parentPinInput.length < 4}
+                        className="py-2 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-amber-950 font-black text-xs cursor-pointer disabled:opacity-50"
+                      >
+                        {isProcessing ? 'Memproses...' : 'Kirim Hadiah ⭐'}
+                      </button>
+                    </div>
+
+                    {pinError && (
+                      <p className="text-[10px] text-rose-600 font-bold">{pinError}</p>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-center gap-3 text-[10px] text-slate-500 font-bold mt-1">
                   <span className="flex items-center gap-1 text-emerald-600">
                     <ShieldCheck size={12} />
                     <span>Aman & Ramah Anak</span>
@@ -400,7 +476,7 @@ export const StarShopModal: React.FC<StarShopModalProps> = ({
                   <span>•</span>
                   <span className="flex items-center gap-1 text-amber-600">
                     <Zap size={12} />
-                    <span>Masuk Instan</span>
+                    <span>Masuk ke Ledger Resmi</span>
                   </span>
                 </div>
               </div>

@@ -55,6 +55,7 @@ import { SubtleCompanionReaction } from '../companion/SubtleCompanionReaction';
 import { evaluateOfflineUstadzRubric } from '../../services/ustadzAiEvaluationEngine';
 import { EvaluationEngine } from '../../services/evaluationEngine';
 import { GuestRestrictionModal } from '../common/GuestRestrictionModal';
+import confetti from 'canvas-confetti';
 
 interface HafalanModuleProps {
   childId: string;
@@ -203,6 +204,42 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
     setStudentNote(existing?.studentNote || '');
     setLatestAiCorrection(existing?.aiCorrection || null);
   }, [currentAyahIndex, selectedSurahNumber]);
+
+  // Step 3: Mistake word indices from AI evaluation
+  const currentMistakeWordIndices = useMemo(() => {
+    if (!latestAiCorrection || latestAiCorrection.isPassed) return new Set<number>();
+    if (!currentAyah) return new Set<number>();
+    const words = currentAyah.words || [];
+    const tokenList = words.length > 0
+      ? words.map((w) => w.arabic)
+      : currentAyah.arabicText.split(/\s+/).filter(Boolean);
+    const mistakes = new Set<number>();
+
+    const missing = recordedAyahs.get(currentAyah.ayahNumber)?.scoreResult?.missingWords || [];
+    const feedbackLower = (latestAiCorrection.feedback + ' ' + (latestAiCorrection.tajwidNotes || []).join(' ')).toLowerCase();
+
+    tokenList.forEach((token, idx) => {
+      const cleanToken = token.replace(/[^\u0600-\u06FF]/g, '');
+      if (missing.some((m) => m.replace(/[^\u0600-\u06FF]/g, '').includes(cleanToken) || cleanToken.includes(m.replace(/[^\u0600-\u06FF]/g, '')))) {
+        mistakes.add(idx);
+      } else if (cleanToken.length >= 3 && feedbackLower.includes(cleanToken)) {
+        mistakes.add(idx);
+      }
+    });
+
+    if (mistakes.size === 0 && latestAiCorrection.overallScore < 70 && tokenList.length > 0) {
+      mistakes.add(Math.min(1, tokenList.length - 1));
+    }
+
+    return mistakes;
+  }, [latestAiCorrection, currentAyah, recordedAyahs]);
+
+  const handleRepeatMistakenLine = () => {
+    setAyahDisplayMode('lengkap');
+    setTemporaryPeek(false);
+    handlePlayAyah();
+    setPreviewBlobUrl(null);
+  };
 
   // Initialize Recorder & Audio Stop Listeners
   useEffect(() => {
@@ -423,6 +460,15 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
             gain.connect(ctx.destination);
             osc.start(now);
             osc.stop(now + 0.52);
+
+            try {
+              confetti({
+                particleCount: 30,
+                spread: 60,
+                origin: { y: 0.7 },
+                colors: ['#FFD83E', '#08B9EF', '#81E850', '#FF946F'],
+              });
+            } catch {}
           } else {
             // Gentle encouragement chime (G4 -> C5)
             const osc = ctx.createOscillator();
@@ -746,7 +792,19 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
     }
   };
 
+  const triggerPopConfetti = () => {
+    try {
+      confetti({
+        particleCount: 75,
+        spread: 80,
+        origin: { y: 0.6 },
+        colors: ['#FFD83E', '#08B9EF', '#81E850', '#B797F6', '#FF946F'],
+      });
+    } catch {}
+  };
+
   const handleCompleteSetoran = () => {
+    triggerPopConfetti();
     StorageService.recordPoints(
       childId,
       'HAFALAN_TEST',
@@ -1072,11 +1130,40 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
                   </div>
                 )}
                 <div className="my-2">
-                  <ArabicText arabicText={currentAyah.arabicText} fontSize="normal" />
+                  <ArabicText
+                    arabicText={currentAyah.arabicText}
+                    words={currentAyah.words}
+                    errorWordIndices={currentMistakeWordIndices}
+                    fontSize="normal"
+                  />
                 </div>
                 <p className="text-xs text-slate-600 font-medium italic">
                   "{currentAyah.translationId}"
                 </p>
+              </div>
+            )}
+
+            {/* AI Mistake Highlight Banner & Line Re-record action */}
+            {currentMistakeWordIndices.size > 0 && (
+              <div className="mt-3 p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-300 flex flex-col sm:flex-row items-center justify-between gap-3 text-left w-full animate-in slide-in-from-top-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-2xl shrink-0">⚠️</span>
+                  <div>
+                    <span className="text-[10px] font-black uppercase text-rose-900 bg-rose-200/80 px-2.5 py-0.5 rounded-full">
+                      Koreksi Ustadz AI
+                    </span>
+                    <p className="text-xs text-rose-950 font-bold mt-0.5 leading-snug">
+                      Kata berwarna merah di atas perlu diperbaiki agar hafalanmu mutqin.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={handleRepeatMistakenLine}
+                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-md cursor-pointer active:scale-95 transition-all flex items-center justify-center gap-1.5 shrink-0"
+                >
+                  <RotateCcw size={14} />
+                  <span>Ulang Baris Kata Ini Saja</span>
+                </button>
               </div>
             )}
           </div>

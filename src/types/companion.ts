@@ -53,6 +53,8 @@ export interface CompanionData {
   gardenDays: boolean[]; // 7 days of current week (Mon-Sun: [true, false, ...])
   gardenWeekId: string; // e.g. "2026-W40"
   gardenWateredToday?: boolean;
+  lastWateredDate?: string; // YYYY-MM-DD daily guard
+  lastCleanedDate?: string; // YYYY-MM-DD daily guard
   seedsCount: number; // Benih Cahaya collected
   lastActiveDate: string;
   lastPetAt?: string;
@@ -90,6 +92,7 @@ export interface StageConfig {
   badgeColor: string;
   storyQuote: string;
   unlockedAbility: string;
+  milestoneDescription?: string;
 }
 
 export type MissionActionType =

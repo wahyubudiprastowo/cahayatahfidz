@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { ScoreAnalysisResult } from '../../services/scoringEngine';
 import { getAyahAudioUrl } from '../../data/recitersData';
+import { getSurahAyahs } from '../../data/quranData';
 import { Button } from '../common/Button';
 import { CardShareButton } from '../common/CardShareButton';
 import { ShareModal } from '../common/ShareModal';
@@ -50,6 +51,7 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
   const [playingQariAyah, setPlayingQariAyah] = useState<number | null>(null);
   const audioPlayerRef = React.useRef<HTMLAudioElement | null>(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
+  const [masteredWordsList, setMasteredWordsList] = useState<string[]>([]);
 
   // Calculate Overall Average Score
   const totalScore = results.reduce((acc, r) => acc + r.scoreResult.overallScore, 0);
@@ -66,8 +68,33 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
           colors: ['#08B9EF', '#FFD83E', '#81E850', '#B797F6'],
         });
       } catch (e) {}
+
+      let isMounted = true;
+      getSurahAyahs(surahNumber).then((ayahs) => {
+        if (!isMounted) return;
+        const passedAyahNums = new Set(
+          results.filter((r) => r.scoreResult.overallScore >= 70).map((r) => r.ayahNumber)
+        );
+        const passedAyahs = ayahs.filter((a) => passedAyahNums.has(a.ayahNumber));
+        const words: string[] = [];
+        passedAyahs.forEach((a) => {
+          if (a.words && a.words.length > 0) {
+            a.words.forEach((w) => {
+              if (w.arabic && !words.includes(w.arabic)) words.push(w.arabic);
+            });
+          } else {
+            a.arabicText.split(/\s+/).forEach((w) => {
+              if (w && !words.includes(w)) words.push(w);
+            });
+          }
+        });
+        setMasteredWordsList(words);
+      });
+      return () => {
+        isMounted = false;
+      };
     }
-  }, [isOpen]);
+  }, [isOpen, surahNumber, results]);
 
   if (!isOpen) return null;
 
@@ -162,6 +189,43 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
             <span className="text-[10px] text-cyan-600 font-bold block">+30 XP</span>
           </div>
         </div>
+
+        {/* Data-Driven "Kata yang Sudah Kamu Kuasai" Section */}
+        {overallPercentage >= 70 && masteredWordsList.length > 0 && (
+          <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-100/70 border-2 border-emerald-300 rounded-3xl p-4 mb-5 space-y-2.5 text-left animate-in slide-in-from-bottom-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center font-black shadow-xs text-sm">
+                  ✨
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-emerald-950 uppercase tracking-wider">
+                    Kata yang Sudah Kamu Kuasai
+                  </h4>
+                  <p className="text-[11px] text-emerald-800 font-medium">
+                    {masteredWordsList.length} kata kunci hafalan berhasil kamu kuasai!
+                  </p>
+                </div>
+              </div>
+              <span className="text-[10px] font-black bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full">
+                Mutqin 🌟
+              </span>
+            </div>
+
+            {/* Word Chips */}
+            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1" dir="rtl">
+              {masteredWordsList.map((word, wIdx) => (
+                <span
+                  key={wIdx}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white text-emerald-950 font-quran text-base border border-emerald-200 shadow-2xs"
+                >
+                  <CheckCircle2 size={13} className="text-emerald-600 font-sans shrink-0" />
+                  <span>{word}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Ayah Breakdown List */}
         <div className="space-y-3 mb-6 max-h-[300px] overflow-y-auto pr-1">

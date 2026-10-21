@@ -34,6 +34,46 @@ interface TahfizHomeProps {
   onStartPortion?: (surahNumber: number) => void;
 }
 
+const StepProgressRing: React.FC<{ percent: number; color?: string }> = ({
+  percent,
+  color = '#08B9EF',
+}) => {
+  const radius = 17;
+  const stroke = 3;
+  const normalizedRadius = radius - stroke;
+  const circumference = normalizedRadius * 2 * Math.PI;
+  const strokeDashoffset = circumference - (percent / 100) * circumference;
+
+  return (
+    <div className="relative flex items-center justify-center shrink-0">
+      <svg height={radius * 2} width={radius * 2} className="transform -rotate-90">
+        <circle
+          stroke="#E2E8F0"
+          fill="transparent"
+          strokeWidth={stroke}
+          r={normalizedRadius}
+          cx={radius}
+          cy={radius}
+        />
+        <circle
+          stroke={color}
+          fill="transparent"
+          strokeWidth={stroke}
+          strokeDasharray={`${circumference} ${circumference}`}
+          style={{ strokeDashoffset, transition: 'stroke-dashoffset 0.4s ease' }}
+          strokeLinecap="round"
+          r={normalizedRadius}
+          cx={radius}
+          cy={radius}
+        />
+      </svg>
+      <span className="absolute text-[8px] font-black font-sans text-slate-700">
+        {percent === 100 ? '✓' : percent === 0 ? '0' : `${percent}%`}
+      </span>
+    </div>
+  );
+};
+
 export const TahfizHome: React.FC<TahfizHomeProps> = ({
   activeChild,
   lastSession,
@@ -44,12 +84,19 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
   onStartPortion,
 }) => {
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
+  const [refreshKey, setRefreshKey] = useState<number>(0);
   const activeSmartGoal = StorageService.getActiveSmartGoal(activeChild.id);
   const todayStr = new Date().toISOString().split('T')[0];
   const todayPortion =
     activeSmartGoal?.dailyPortions && Array.isArray(activeSmartGoal.dailyPortions)
       ? activeSmartGoal.dailyPortions.find((p) => p.date === todayStr) || activeSmartGoal.dailyPortions[0]
       : undefined;
+
+  const workflow = StorageService.getBlockWorkflowProgress(
+    activeChild.id,
+    lastSession.surahNumber,
+    lastSession.blockNumber
+  );
 
   return (
     <div className="space-y-4 pb-20 animate-in fade-in duration-200">
@@ -210,6 +257,38 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
         </div>
       )}
 
+      {/* Prerequisite Curriculum Graph Lock & Parental Bypass Banner */}
+      {workflow.isLocked && (
+        <div className="bg-amber-50 border-2 border-amber-300 rounded-3xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-amber-400 text-amber-950 flex items-center justify-center text-xl shrink-0">
+              🔒
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-black uppercase tracking-wider bg-amber-200 text-amber-950 px-2 py-0.5 rounded-full">
+                  Prasyarat Graph
+                </span>
+                <span className="text-xs font-bold text-amber-900">• Blok Terkunci</span>
+              </div>
+              <p className="text-xs text-amber-950 font-medium mt-0.5">
+                Prasyarat Iqra & tajwid dasar di Kurikulum Graph belum tuntas. Selesaikan modul sebelumnya atau buka via Jalur Khusus.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              StorageService.setBlockManualBypass(activeChild.id, lastSession.surahNumber, lastSession.blockNumber, true);
+              setRefreshKey((k) => k + 1);
+            }}
+            className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs shadow-xs cursor-pointer active:scale-95 transition-all shrink-0 flex items-center justify-center gap-1.5"
+            title="Buka akses manual orang tua / guru"
+          >
+            <span>Buka Kunci Jalur TNI/Khusus 🔑</span>
+          </button>
+        </div>
+      )}
+
       {/* 3 Sequential Steps Section */}
       <div className="space-y-3">
         {/* Step 1: Dengar */}
@@ -225,15 +304,25 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
               </span>
             </div>
             <div>
-              <h4 className="text-base font-extrabold text-[#164C68] font-heading group-hover:text-[#08B9EF] transition-colors">
-                Dengar
-              </h4>
+              <div className="flex items-center gap-2">
+                <h4 className="text-base font-extrabold text-[#164C68] font-heading group-hover:text-[#08B9EF] transition-colors">
+                  Dengar
+                </h4>
+                {workflow.dengarPct === 100 && (
+                  <span className="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                    ✓ Selesai
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-[#8C9BA7] font-medium mt-0.5 leading-snug">
                 Dengar murottal & ikuti bacaannya
               </p>
             </div>
           </div>
-          <ChevronRight size={20} className="text-[#8C9BA7] group-hover:text-[#08B9EF] group-hover:translate-x-1 transition-all" />
+          <div className="flex items-center gap-3 shrink-0">
+            <StepProgressRing percent={workflow.dengarPct} color="#F59E0B" />
+            <ChevronRight size={20} className="text-[#8C9BA7] group-hover:text-[#08B9EF] group-hover:translate-x-1 transition-all" />
+          </div>
         </button>
 
         {/* Step 2: Latihan */}
@@ -249,15 +338,25 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
               </span>
             </div>
             <div>
-              <h4 className="text-base font-extrabold text-[#164C68] font-heading group-hover:text-[#B797F6] transition-colors">
-                Latihan
-              </h4>
+              <div className="flex items-center gap-2">
+                <h4 className="text-base font-extrabold text-[#164C68] font-heading group-hover:text-[#B797F6] transition-colors">
+                  Latihan
+                </h4>
+                {workflow.latihanPct === 100 && (
+                  <span className="text-[10px] font-black bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full">
+                    ✓ Tuntas
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-[#8C9BA7] font-medium mt-0.5 leading-snug">
-                Baca dengan teks dibuka bertahap
+                Masking bertahap (60%→30%→0%) & tulis ingatan
               </p>
             </div>
           </div>
-          <ChevronRight size={20} className="text-[#8C9BA7] group-hover:text-[#B797F6] group-hover:translate-x-1 transition-all" />
+          <div className="flex items-center gap-3 shrink-0">
+            <StepProgressRing percent={workflow.latihanPct} color="#8B5CF6" />
+            <ChevronRight size={20} className="text-[#8C9BA7] group-hover:text-[#B797F6] group-hover:translate-x-1 transition-all" />
+          </div>
         </button>
 
         {/* Step 3: Hafalan */}
@@ -273,15 +372,25 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
               </span>
             </div>
             <div>
-              <h4 className="text-base font-extrabold text-[#164C68] font-heading group-hover:text-[#08B9EF] transition-colors">
-                Hafalan
-              </h4>
+              <div className="flex items-center gap-2">
+                <h4 className="text-base font-extrabold text-[#164C68] font-heading group-hover:text-[#08B9EF] transition-colors">
+                  Hafalan
+                </h4>
+                {workflow.hafalanPct === 100 && (
+                  <span className="text-[10px] font-black bg-cyan-100 text-cyan-800 px-2 py-0.5 rounded-full">
+                    ✓ Mutqin
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-[#8C9BA7] font-medium mt-0.5 leading-snug">
-                Uji tanpa teks, rekam & beri bintang
+                Uji tanpa teks, rekam & koreksi Ustadz AI
               </p>
             </div>
           </div>
-          <ChevronRight size={20} className="text-[#8C9BA7] group-hover:text-[#08B9EF] group-hover:translate-x-1 transition-all" />
+          <div className="flex items-center gap-3 shrink-0">
+            <StepProgressRing percent={workflow.hafalanPct} color="#08B9EF" />
+            <ChevronRight size={20} className="text-[#8C9BA7] group-hover:text-[#08B9EF] group-hover:translate-x-1 transition-all" />
+          </div>
         </button>
       </div>
 

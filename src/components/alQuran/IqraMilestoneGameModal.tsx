@@ -241,10 +241,17 @@ export const IqraMilestoneGameModal: React.FC<IqraMilestoneGameModalProps> = ({
         // Game finished!
         setIsGameFinished(true);
         const finalStars = score + (isCorrect ? 1 : 0);
-        onEarnReward(finalStars, finalStars * 10);
+        const finalPct = Math.round((finalStars / 5) * 100);
+        const isPassedMilestone = finalPct >= 70;
+
+        if (isPassedMilestone) {
+          StorageService.setIqraMilestonePassed(childId, activeJilid, pageNumber, finalPct);
+          onEarnReward(finalStars, finalStars * 10);
+        }
+
         try {
           confetti({
-            particleCount: 100,
+            particleCount: isPassedMilestone ? 100 : 40,
             spread: 90,
             origin: { y: 0.5 },
           });
@@ -289,9 +296,16 @@ export const IqraMilestoneGameModal: React.FC<IqraMilestoneGameModalProps> = ({
         } else {
           setIsGameFinished(true);
           const finalStars = score + (isCorrect ? 1 : 0);
-          onEarnReward(finalStars, finalStars * 10);
+          const finalPct = Math.round((finalStars / 5) * 100);
+          const isPassedMilestone = finalPct >= 70;
+
+          if (isPassedMilestone) {
+            StorageService.setIqraMilestonePassed(childId, activeJilid, pageNumber, finalPct);
+            onEarnReward(finalStars, finalStars * 10);
+          }
+
           try {
-            confetti({ particleCount: 100, spread: 90, origin: { y: 0.5 } });
+            confetti({ particleCount: isPassedMilestone ? 100 : 40, spread: 90, origin: { y: 0.5 } });
           } catch {}
         }
       }, 1300);
@@ -558,61 +572,86 @@ export const IqraMilestoneGameModal: React.FC<IqraMilestoneGameModalProps> = ({
                 animate={{ scale: 1, opacity: 1 }}
                 className="text-center space-y-4 py-4"
               >
-                <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-400 via-amber-500 to-orange-500 text-amber-950 mx-auto flex items-center justify-center text-4xl shadow-xl shadow-amber-400/40 animate-bounce">
-                  🏆
-                </div>
+                {(() => {
+                  const pct = Math.round((score / 5) * 100);
+                  const isPassed = pct >= 70;
 
-                <div className="space-y-1">
-                  <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs uppercase tracking-wider">
-                    🎉 Milestone Selesai!
-                  </span>
-                  <h3 className="text-2xl font-black text-[#164C68] font-heading mt-2">
-                    Luar Biasa, Ananda Berhasil!
-                  </h3>
-                  <p className="text-xs text-[#627D98] max-w-sm mx-auto">
-                    Tantangan Mini-Game Halaman {pageNumber} telah berhasil diselesaikan dengan penuh semangat!
-                  </p>
-                </div>
+                  return (
+                    <>
+                      <div className={`w-20 h-20 rounded-full mx-auto flex items-center justify-center text-4xl shadow-xl animate-bounce ${
+                        isPassed
+                          ? 'bg-gradient-to-tr from-amber-400 via-amber-500 to-orange-500 text-amber-950 shadow-amber-400/40'
+                          : 'bg-gradient-to-tr from-sky-400 to-indigo-500 text-white shadow-indigo-400/40'
+                      }`}>
+                        {isPassed ? '🏆' : '🌱'}
+                      </div>
 
-                {/* Reward Card */}
-                <div className="bg-amber-50 border-2 border-amber-200 rounded-3xl p-4 max-w-sm mx-auto text-left space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-amber-900">Skor Tantangan:</span>
-                    <span className="text-base font-black text-amber-700">
-                      {score} dari 5 Jawaban Tepat ⭐
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-amber-900">Bonus XP Santri:</span>
-                    <span className="text-base font-black text-emerald-600">
-                      +{score * 10 + 20} XP Terkumpul 🌟
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-amber-900">Lencana Keberhasilan:</span>
-                    <span className="text-xs font-black text-indigo-700">
-                      Bintang Milestone Hal {pageNumber} 🎖️
-                    </span>
-                  </div>
-                </div>
+                      <div className="space-y-1">
+                        <span className={`px-3 py-1 rounded-full font-black text-xs uppercase tracking-wider ${
+                          isPassed
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-amber-100 text-amber-900'
+                        }`}>
+                          {isPassed ? '🎉 Gerbang Milestone Terbuka!' : '💪 Sedikit Lagi Lulus!'}
+                        </span>
+                        <h3 className="text-2xl font-black text-[#164C68] font-heading mt-2">
+                          {isPassed ? 'Luar Biasa, Ananda Lulus!' : 'Semangat, Coba Lagi Yuk!'}
+                        </h3>
+                        <p className="text-xs text-[#627D98] max-w-sm mx-auto">
+                          {isPassed
+                            ? `Nilai ${pct}% (Lulus ≥70%). Halaman selanjutnya kini telah terbuka bebas untuk dijelajahi!`
+                            : `Nilai kamu ${pct}% (Ambang lulus gerbang: 70%). Tenang, kamu bisa mengulang tanpa penalti bintang!`}
+                        </p>
+                      </div>
 
-                <div className="flex gap-2 max-w-sm mx-auto pt-2">
-                  <button
-                    onClick={() => handleStartGameMode(activeMode)}
-                    className="flex-1 py-3 rounded-2xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <RotateCcw size={15} />
-                    <span>Main Lagi</span>
-                  </button>
+                      {/* Reward Card */}
+                      <div className={`border-2 rounded-3xl p-4 max-w-sm mx-auto text-left space-y-2 ${
+                        isPassed ? 'bg-amber-50 border-amber-200' : 'bg-sky-50 border-sky-200'
+                      }`}>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-700">Skor Tantangan:</span>
+                          <span className="text-base font-black text-amber-700">
+                            {score} dari 5 Benar ({pct}%)
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-700">Status Gerbang:</span>
+                          <span className={`text-xs font-black px-2 py-0.5 rounded-md ${
+                            isPassed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {isPassed ? '✓ Terbuka (≥70%)' : '🔒 Belum Terbuka (<70%)'}
+                          </span>
+                        </div>
+                        {isPassed && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-amber-900">Bonus XP Santri:</span>
+                            <span className="text-base font-black text-emerald-600">
+                              +{score * 10 + 20} XP Terkumpul 🌟
+                            </span>
+                          </div>
+                        )}
+                      </div>
 
-                  <button
-                    onClick={onClose}
-                    className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xs shadow-md shadow-emerald-500/25 flex items-center justify-center gap-1.5 cursor-pointer transition-all hover:scale-102"
-                  >
-                    <PartyPopper size={15} />
-                    <span>Lanjut Mengaji 🚀</span>
-                  </button>
-                </div>
+                      <div className="flex gap-2 max-w-sm mx-auto pt-2">
+                        <button
+                          onClick={() => handleStartGameMode(activeMode)}
+                          className="flex-1 py-3 rounded-2xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <RotateCcw size={15} />
+                          <span>{isPassed ? 'Main Lagi' : 'Ulangi (Bebas Penalti)'}</span>
+                        </button>
+
+                        <button
+                          onClick={onClose}
+                          className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xs shadow-md shadow-emerald-500/25 flex items-center justify-center gap-1.5 cursor-pointer transition-all hover:scale-102"
+                        >
+                          <PartyPopper size={15} />
+                          <span>{isPassed ? 'Lanjut Mengaji 🚀' : 'Kembali'}</span>
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()}
               </motion.div>
             )}
           </div>

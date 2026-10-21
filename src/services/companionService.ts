@@ -9,8 +9,9 @@ import {
   FeedResult,
   FeedStatus,
 } from '../types/companion';
-import { getStageForXp, COMPANION_DIALOGUES, ROOM_DECORATIONS } from '../data/companionData';
+import { getStageForXp, getStageConfig, COMPANION_DIALOGUES, ROOM_DECORATIONS } from '../data/companionData';
 import { StorageService } from './storageService';
+import { SURAHS_METADATA } from '../data/surahsMetadata';
 
 const COMPANION_KEY_PREFIX = 'cahaya_tahfiz_companion_';
 const QUESTS_KEY_PREFIX = 'cahaya_tahfiz_quests_';
@@ -55,6 +56,11 @@ export class CompanionService {
         if (data.gardenWeekId !== currentWeekId) {
           data.gardenWeekId = currentWeekId;
           data.gardenDays = [false, false, false, false, false, false, false];
+        }
+
+        const today = new Date().toISOString().split('T')[0];
+        if (data.lastWateredDate !== today) {
+          data.gardenWateredToday = false;
         }
 
         // Initialize feed tracking if missing
@@ -118,7 +124,138 @@ export class CompanionService {
   }
 
   /**
-   * Awards XP, updates traits, checks stage evolution, records garden bloom, and updates quests
+   * Evaluates Companion evolution stage based on real material milestones (anti-grinding):
+   * - Stage 0 (egg): Telur awal, belum ada aktivitas
+   * - Stage 1 (hatchling): Menetas saat sesi belajar pertama selesai (Dengar / Iqra / Ziadah)
+   * - Stage 2 (little): Tuntas 10 halaman Iqra / materi membaca dasar
+   * - Stage 3 (explorer): Tuntas menghafal 1 surah penuh dari awal sampai akhir
+   * - Stage 4 (guardian): Minimal 5 blok hafalan di Spaced Repetition Box ≥ 3
+   * - Stage 5 (master): 10 blok hafalan di SR Box ≥ 4 atau kelulusan Iqra 6 / Juz 30
+   * 
+   * Connects species tracks (hafiz/tartil/reader/scholar/explorer) into the curriculum graph.
+   */
+  static evaluateMaterialStage(childId: string, companion: CompanionData): {
+    stage: CompanionStage;
+    reason: string;
+  } {
+    const species = companion.species || 'lumi';
+    const traits = companion.traits || { hafiz: 0, tartil: 0, reader: 0, scholar: 0, explorer: 0 };
+    const totalTraits = Object.values(traits).reduce((a, b) => a + b, 0);
+
+    // Get block progress and SR box distribution
+    const blocks = StorageService.getBlockProgress(childId);
+    const memorizedBlocks = blocks.filter((b) => b.state === 'MEMORIZED');
+    const srBox3PlusBlocks = blocks.filter((b) => (b.box || 1) >= 3);
+    const srBox4PlusBlocks = blocks.filter((b) => (b.box || 1) >= 4);
+
+    // Get learning graph stats
+    const graph = StorageService.getLearningGraph(childId);
+    const iqraMastered = graph.stats?.byKind?.iqra_page?.mastered || 0;
+    const tajwidMastered = graph.stats?.byKind?.tajwid_topic?.mastered || 0;
+    const surahsCompleted = companion.surahsCompletedCount || 0;
+
+    // Check if at least 1 full surah is memorized
+    let hasFullSurah = surahsCompleted > 0;
+    if (!hasFullSurah && memorizedBlocks.length > 0) {
+      const surahIds = Array.from(new Set(memorizedBlocks.map((b) => b.surahNumber)));
+      for (const sNum of surahIds) {
+        const blocksInSurah = blocks.filter((b) => b.surahNumber === sNum);
+        if (blocksInSurah.length > 0 && blocksInSurah.every((b) => b.state === 'MEMORIZED')) {
+          hasFullSurah = true;
+          break;
+        }
+      }
+    }
+
+    // 1. Check Master (Stage 5)
+    const isMaster =
+      srBox4PlusBlocks.length >= 10 ||
+      (iqraMastered >= 30 && memorizedBlocks.length >= 15) ||
+      (species === 'buraq' && traits.hafiz >= 35) ||
+      (species === 'kibo' && srBox4PlusBlocks.length >= 8);
+
+    if (isMaster) {
+      return {
+        stage: 'master',
+        reason: '10 blok hafalan kokoh di SR Box ≥ 4 (Penjaga Kalam Bermahkota)',
+      };
+    }
+
+    // 2. Check Guardian (Stage 4)
+    const isGuardian =
+      srBox3PlusBlocks.length >= 5 ||
+      (species === 'kibo' && srBox3PlusBlocks.length >= 3 && traits.hafiz >= 10) ||
+      (species === 'buraq' && memorizedBlocks.length >= 8) ||
+      (species === 'fajr' && tajwidMastered >= 4 && traits.tartil >= 12);
+
+    if (isGuardian) {
+      return {
+        stage: 'guardian',
+        reason: '5 blok hafalan istiqomah di Spaced Repetition Box ≥ 3',
+      };
+    }
+
+    // 3. Check Explorer (Stage 3)
+    const isExplorer =
+      hasFullSurah ||
+      memorizedBlocks.length >= 3 ||
+      (species === 'dino' && traits.scholar >= 10) ||
+      (species === 'buraq' && traits.hafiz >= 8);
+
+    if (isExplorer) {
+      return {
+        stage: 'explorer',
+        reason: 'Surah pertama berhasil dituntaskan dengan tartil',
+      };
+    }
+
+    // 4. Check Little (Stage 2)
+    const isLittle =
+      iqraMastered >= 10 ||
+      traits.reader >= 10 ||
+      traits.tartil >= 8 ||
+      (species === 'fajr' && traits.tartil >= 5) ||
+      (species === 'dino' && traits.scholar >= 6);
+
+    if (isLittle) {
+      return {
+        stage: 'little',
+        reason: 'Tuntas 10 materi/halaman Iqra & bacaan tartil',
+      };
+    }
+
+    // 5. Check Hatchling (Stage 1)
+    const isHatchling =
+      totalTraits > 0 ||
+      StorageService.getLedger(childId).length > 0 ||
+      companion.xp > 0;
+
+    if (isHatchling) {
+      return {
+        stage: 'hatchling',
+        reason: 'Menetas berkat sesi belajar Al-Qur\'an pertama',
+      };
+    }
+
+    return {
+      stage: 'egg',
+      reason: 'Menyimpan cahaya hangat, menanti sesi belajar pertama',
+    };
+  }
+
+  /**
+   * Adds Benih Cahaya to companion
+   */
+  static addSeed(childId: string, count: number = 1): number {
+    const companion = this.getCompanionData(childId);
+    companion.seedsCount = (companion.seedsCount || 0) + count;
+    this.saveCompanionData(companion);
+    return companion.seedsCount;
+  }
+
+  /**
+   * Awards XP, updates traits, checks stage evolution from real material milestones,
+   * records garden bloom, and updates quests
    */
   static recordActivity(
     childId: string,
@@ -137,7 +274,7 @@ export class CompanionService {
     const prevStage = companion.stage;
     const prevLevel = companion.level;
 
-    // 1. Map activity to trait progression
+    // 1. Map activity to trait progression (5 species tracks)
     if (['dengar', 'ziadah', 'murojaah', 'hafalan'].includes(actionType)) {
       companion.traits.hafiz = (companion.traits.hafiz || 0) + 1;
     } else if (actionType === 'tajwid') {
@@ -158,10 +295,12 @@ export class CompanionService {
     }
     companion.gardenDays[dayIdx] = true;
 
-    // 3. Add XP and check stage evolution
+    // 3. Add XP and evaluate stage evolution from REAL MATERIAL MILESTONES (not grinding)
     companion.xp += xpEarned;
-    const nextStageConfig = getStageForXp(companion.xp);
-    companion.stage = nextStageConfig.id;
+    companion.level = Math.max(1, Math.floor(companion.xp / 150) + 1);
+
+    const evalStage = this.evaluateMaterialStage(childId, companion);
+    companion.stage = evalStage.stage;
 
     // 4. Random chance for Seed of Knowledge discovery (35% probability)
     let seedFound = false;
@@ -177,7 +316,15 @@ export class CompanionService {
     // 5. Update daily quests progress
     this.updateDailyQuestProgress(childId, actionType, 1);
 
+    // 6. Update contextual curriculum narrator
+    companion.dialogueMessage = this.getCurriculumNarratorDialogue(childId);
+
     this.saveCompanionData(companion);
+
+    // 7. Check and unlock achievements honestly through engine
+    try {
+      StorageService.checkAndUnlockAchievements(childId);
+    } catch {}
 
     return {
       leveledUp,
@@ -189,7 +336,7 @@ export class CompanionService {
   }
 
   /**
-   * Generates or fetches today's 3 non-punitive Daily Journey quests
+   * Generates or fetches today's dynamic Spaced Repetition & adaptive quests
    */
   static getDailyQuests(childId: string): DailyQuest[] {
     const today = new Date().toISOString().split('T')[0];
@@ -204,26 +351,94 @@ export class CompanionService {
       }
     }
 
-    // 3 non-punitive Daily Quests: Listen to Surah, Practice Tajwid, and Hafalan/Murojaah
-    const defaultQuests: DailyQuest[] = [
-      {
-        id: 'quest-dengar',
-        title: 'Dengarkan 1 Surah (Listen to 1 Surah)',
-        subtitle: 'Dengar lantunan qari merdu di Dengar / Tilawah',
-        icon: '🎧',
+    // 1. QUEST SR: Spaced Repetition Due Blocks
+    const dueBlocks = StorageService.getDueBlocksForChild(childId);
+    let srQuest: DailyQuest;
+
+    if (dueBlocks.length > 0) {
+      const targetCount = Math.min(2, dueBlocks.length);
+      const firstDue = dueBlocks[0];
+      const boxLabel = firstDue.box ? `Box ${firstDue.box}` : 'Box 1';
+      srQuest = {
+        id: 'quest-sr-murojaah',
+        title: `Ulangi ${targetCount} Blok Jatuh Tempo`,
+        subtitle: `Muroja'ah ${targetCount} blok hafalan ${boxLabel} sesuai jadwal Spaced Repetition`,
+        icon: '⏰',
+        current: 0,
+        target: targetCount,
+        unit: 'blok',
+        completed: false,
+        xpReward: 35,
+        starReward: 5,
+        happinessReward: 20,
+        actionType: 'murojaah',
+      };
+    } else {
+      srQuest = {
+        id: 'quest-sr-murojaah',
+        title: 'Penjaga Ingatan Murojaah',
+        subtitle: 'Latih dan pertahankan kelancaran hafalan blok Al-Qur\'an',
+        icon: '🌙',
         current: 0,
         target: 1,
-        unit: 'surah',
+        unit: 'sesi',
         completed: false,
-        xpReward: 20,
-        starReward: 3,
+        xpReward: 30,
+        starReward: 4,
         happinessReward: 15,
-        actionType: 'dengar',
-      },
-      {
-        id: 'quest-tajwid',
-        title: 'Latihan Tajwid (Practice Tajwid)',
-        subtitle: 'Pelajari hukum tajwid atau kuis makhraj huruf',
+        actionType: 'murojaah',
+      };
+    }
+
+    // 2. QUEST TITIK TERLEMAH: Adaptive weakest topic from Learning Graph
+    let weakQuest: DailyQuest;
+    try {
+      const graph = StorageService.getLearningGraph(childId);
+      const practicedEntries = Object.entries(graph.userProgress || {}).filter(
+        ([, p]) => (p.timesPracticed || 0) > 0 && p.mastery < 85
+      );
+      practicedEntries.sort((a, b) => a[1].mastery - b[1].mastery);
+
+      if (practicedEntries.length > 0) {
+        const [weakNodeId, weakProgress] = practicedEntries[0];
+        const node = graph.nodes[weakNodeId];
+        const nodeTitle = node?.title || 'Topik Akurasi Rendah';
+        const nodeKind = node?.kind || 'tajwid_topic';
+        weakQuest = {
+          id: 'quest-weak-spot',
+          title: `Kuatkan: ${nodeTitle.slice(0, 26)}`,
+          subtitle: `Akurasi saat ini ${Math.round(weakProgress.mastery)}%. Asah kembali agar mutqin!`,
+          icon: '🎯',
+          current: 0,
+          target: 1,
+          unit: 'latihan',
+          completed: false,
+          xpReward: 30,
+          starReward: 5,
+          happinessReward: 20,
+          actionType: nodeKind === 'tajwid_topic' ? 'tajwid' : (nodeKind === 'iqra_page' || nodeKind === 'iqra_letter') ? 'iqra' : nodeKind === 'vocab_word' ? 'vocab' : 'tajwid',
+        };
+      } else {
+        weakQuest = {
+          id: 'quest-weak-spot',
+          title: 'Kuis Tajwid & Makhraj Huruf',
+          subtitle: 'Pelajari hukum tajwid dan kuatkan makhraj huruf',
+          icon: '🔤',
+          current: 0,
+          target: 1,
+          unit: 'materi',
+          completed: false,
+          xpReward: 25,
+          starReward: 4,
+          happinessReward: 15,
+          actionType: 'tajwid',
+        };
+      }
+    } catch {
+      weakQuest = {
+        id: 'quest-weak-spot',
+        title: 'Kuis Tajwid & Makhraj Huruf',
+        subtitle: 'Pelajari hukum tajwid dan kuatkan makhraj huruf',
         icon: '🔤',
         current: 0,
         target: 1,
@@ -233,29 +448,74 @@ export class CompanionService {
         starReward: 4,
         happinessReward: 15,
         actionType: 'tajwid',
-      },
-      {
-        id: 'quest-latihan',
-        title: 'Penjaga Ingatan (Memory Keeper)',
-        subtitle: 'Latih hafalan di Ziadah atau Murojaah',
-        icon: '🌙',
+      };
+    }
+
+    // 3. QUEST EKSPLORASI: Unvisited content in Learning Graph or Tilawah
+    let exploreQuest: DailyQuest;
+    try {
+      const graph = StorageService.getLearningGraph(childId);
+      const unvisited = Object.values(graph.nodes).find((n) => {
+        const prog = graph.userProgress[n.nodeId];
+        return (!prog || prog.timesPracticed === 0) && prog?.status === 'available';
+      });
+
+      if (unvisited) {
+        exploreQuest = {
+          id: 'quest-exploration',
+          title: `Jelajahi: ${unvisited.title.slice(0, 24)}`,
+          subtitle: 'Buka materi baru yang belum pernah kamu sentuh!',
+          icon: '🧭',
+          current: 0,
+          target: 1,
+          unit: 'eksplorasi',
+          completed: false,
+          xpReward: 25,
+          starReward: 4,
+          happinessReward: 15,
+          actionType: unvisited.kind === 'tajwid_topic' ? 'tajwid' : (unvisited.kind === 'iqra_page' || unvisited.kind === 'iqra_letter') ? 'iqra' : unvisited.kind === 'vocab_word' ? 'vocab' : 'dengar',
+        };
+      } else {
+        exploreQuest = {
+          id: 'quest-exploration',
+          title: 'Dengarkan 1 Surah Penuh',
+          subtitle: 'Dengar lantunan qari merdu di menu Dengar / Tilawah',
+          icon: '🎧',
+          current: 0,
+          target: 1,
+          unit: 'surah',
+          completed: false,
+          xpReward: 20,
+          starReward: 3,
+          happinessReward: 15,
+          actionType: 'dengar',
+        };
+      }
+    } catch {
+      exploreQuest = {
+        id: 'quest-exploration',
+        title: 'Dengarkan 1 Surah Penuh',
+        subtitle: 'Dengar lantunan qari merdu di menu Dengar / Tilawah',
+        icon: '🎧',
         current: 0,
         target: 1,
-        unit: 'sesi',
+        unit: 'surah',
         completed: false,
-        xpReward: 30,
-        starReward: 5,
-        happinessReward: 20,
-        actionType: 'murojaah',
-      },
-    ];
+        xpReward: 20,
+        starReward: 3,
+        happinessReward: 15,
+        actionType: 'dengar',
+      };
+    }
 
-    localStorage.setItem(key, JSON.stringify(defaultQuests));
-    return defaultQuests;
+    const dailyQuests: DailyQuest[] = [srQuest, weakQuest, exploreQuest];
+
+    localStorage.setItem(key, JSON.stringify(dailyQuests));
+    return dailyQuests;
   }
 
   /**
-   * Increments progress on matching daily quest
+   * Increments progress on matching daily quest and advances streak on completion
    */
   static updateDailyQuestProgress(
     childId: string,
@@ -267,19 +527,22 @@ export class CompanionService {
     const quests = this.getDailyQuests(childId);
 
     let changed = false;
+    let anyNewlyCompleted = false;
+
     quests.forEach((q) => {
       // Map related actions
       const isMatch =
         q.actionType === actionType ||
-        (q.id === 'quest-tajwid' && ['tajwid', 'iqra', 'vocab', 'asbab_nuzul'].includes(actionType)) ||
-        (q.id === 'quest-latihan' && ['ziadah', 'murojaah', 'hafalan'].includes(actionType)) ||
-        (q.id === 'quest-dengar' && ['dengar'].includes(actionType));
+        (q.actionType === 'murojaah' && ['murojaah', 'ziadah', 'hafalan'].includes(actionType)) ||
+        (q.actionType === 'tajwid' && ['tajwid', 'iqra', 'vocab', 'asbab_nuzul'].includes(actionType)) ||
+        (q.actionType === 'dengar' && ['dengar'].includes(actionType));
 
       if (isMatch && !q.completed) {
         q.current = Math.min(q.target, q.current + amount);
         if (q.current >= q.target) {
           q.completed = true;
-          const today = new Date().toISOString().split('T')[0];
+          anyNewlyCompleted = true;
+          const todayStr = new Date().toISOString().split('T')[0];
           // Award quest bonus to child points with dedup
           StorageService.recordPoints(
             childId,
@@ -288,7 +551,7 @@ export class CompanionService {
             q.starReward,
             `Menyelesaikan Misi Harian: ${q.title}`,
             'daily_quest',
-            `${childId}_${today}_${q.id}`
+            `${childId}_${todayStr}_${q.id}`
           );
 
           // Maintain pet's happiness and growth state directly
@@ -304,6 +567,11 @@ export class CompanionService {
         changed = true;
       }
     });
+
+    if (anyNewlyCompleted) {
+      // Non-punitive streak increment when >= 1 quest is completed
+      StorageService.incrementStreakIfEligible(childId);
+    }
 
     if (changed) {
       localStorage.setItem(key, JSON.stringify(quests));
@@ -585,18 +853,27 @@ export class CompanionService {
   }
 
   /**
-   * Tamagotchi: Clean companion with water & light
+   * Tamagotchi: Clean companion with water & light (Daily Guard: Once per day)
    */
   static cleanCompanion(childId: string): { success: boolean; message: string } {
     const companion = this.getCompanionData(childId);
+    const today = new Date().toISOString().split('T')[0];
+
+    if (companion.lastCleanedDate === today) {
+      return {
+        success: false,
+        message: `${companion.name} sudah bersih, suci, dan harum hari ini! Rawat dan bersihkan kembali besok ya ✨`,
+      };
+    }
+
     companion.cleanliness = 100;
+    companion.lastCleanedDate = today;
     companion.happiness = Math.min(100, (companion.happiness ?? 80) + 20);
     const message = `Alhamdulillah! Segar sekali disiram embun suci air wudhu. ${companion.name} kini bersih dan wangi!`;
     companion.dialogueMessage = message;
     companion.mood = this.computeMood(companion);
     this.saveCompanionData(companion);
 
-    const today = new Date().toISOString().split('T')[0];
     StorageService.recordPoints(
       childId,
       'PRACTICE_AYAH',
@@ -638,8 +915,58 @@ export class CompanionService {
   }
 
   /**
+   * Spaced Repetition (SR) & Curriculum Contextual Narrator
+   * Companion speaks directly about due blocks, next milestones, and learning priorities
+   */
+  static getCurriculumNarratorDialogue(childId: string): string {
+    const companion = this.getCompanionData(childId);
+    const dueBlocks = StorageService.getDueBlocksForChild(childId);
+
+    if (dueBlocks.length > 0) {
+      const b = dueBlocks[0];
+      const surahMeta = SURAHS_METADATA.find((s) => s.number === b.surahNumber);
+      const surahName = surahMeta?.nameLatin || `Surah ${b.surahNumber}`;
+      return `Ayo ulangi ${surahName} blok ${b.blockNumber}, hari ini jadwal Spaced Repetition Box ${b.box || 1}! Biar hafalan makin mutqin! ⏰✨`;
+    }
+
+    // Check if any block is due tomorrow
+    const allBlocks = StorageService.getBlockProgress(childId);
+    const today = new Date().toISOString().split('T')[0];
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    const tomorrowDue = allBlocks.find(
+      (b) => b.nextReviewAt && b.nextReviewAt.startsWith(tomorrow) && b.state !== 'NOT_STARTED'
+    );
+
+    if (tomorrowDue) {
+      const surahMeta = SURAHS_METADATA.find((s) => s.number === tomorrowDue.surahNumber);
+      const surahName = surahMeta?.nameLatin || `Surah ${tomorrowDue.surahNumber}`;
+      return `Ayo ulangi ${surahName} blok ${tomorrowDue.blockNumber}, besok jadwal Spaced Repetition-nya! Siapkan tartil terbaikmu! 🌟`;
+    }
+
+    // Check learning graph for weak nodes
+    try {
+      const graph = StorageService.getLearningGraph(childId);
+      const progressEntries = Object.entries(graph.userProgress || {});
+      const weak = progressEntries.find(([_, state]) => state.mastery > 0 && state.mastery < 65);
+      if (weak) {
+        const nodeId = weak[0];
+        const label = nodeId.replace(/^(iqra-letter-|tajwid-|hafalan-block-)/, '').replace(/-/g, ' ');
+        return `Ayo asah materi "${label}", sedikit lagi kamu akan menguasainya dengan lancar! 📖💪`;
+      }
+    } catch {}
+
+    // If completely clear of due reviews
+    const compliments = [
+      `MasyaAllah! Semua hafalan dan tilawahmu tertib terjaga. Siap tambah hafalan baru atau bertualang hari ini? 🚀✨`,
+      `Alhamdulillah, hati ${companion.name} berseri-seri mendengar keistiqomahanmu! Yuk lanjutkan petualangan ayat hari ini! 🌸`,
+      `Lantunan tartilmu menyejukkan hati dan menerangi kebun belajar kita. Semangat selalu santri cerdas! 🌟`,
+    ];
+    return compliments[Math.floor(Math.random() * compliments.length)];
+  }
+
+  /**
    * Stateful reaction: Called on child daily login
-   * Decreases hunger naturally with time, wakes up sleeping pet, gives warm morning greeting
+   * Non-punitive: hunger and happiness only soften based on days without learning.
    */
   static onChildDailyLogin(childId: string): { isNewDay: boolean; companion: CompanionData } {
     const companion = this.getCompanionData(childId);
@@ -648,17 +975,31 @@ export class CompanionService {
 
     if (isNewDay) {
       companion.lastLoginDate = today;
-      // Natural overnight decay (non-punitive, encourages breakfast kurma)
-      companion.hunger = Math.max(45, (companion.hunger ?? 85) - 25);
-      companion.energy = Math.max(60, (companion.energy ?? 80) - 15);
-      companion.happiness = Math.min(100, (companion.happiness ?? 80) + 10); // Happy that child returned!
+
+      // Non-punitive vitals:
+      // Hunger & happiness ONLY soften if there were days without learning (minimum floor 50%, no starvation/punishment)
+      const lastActive = companion.lastActiveDate ? companion.lastActiveDate.split('T')[0] : today;
+      const msDiff = Math.abs(new Date(today).getTime() - new Date(lastActive).getTime());
+      const daysWithoutLearning = Math.floor(msDiff / (1000 * 60 * 60 * 24));
+
+      if (daysWithoutLearning > 0) {
+        companion.hunger = Math.max(50, (companion.hunger ?? 85) - daysWithoutLearning * 10);
+        companion.happiness = Math.max(50, (companion.happiness ?? 85) - daysWithoutLearning * 10);
+      } else {
+        // Child learned recently: companion is happy and well-nourished!
+        companion.happiness = Math.min(100, (companion.happiness ?? 80) + 10);
+        companion.hunger = Math.max(70, companion.hunger ?? 80);
+      }
+
+      companion.energy = Math.max(65, companion.energy ?? 80);
 
       // Wake up if was sleeping
       if (companion.isSleeping) {
         companion.isSleeping = false;
       }
 
-      companion.dialogueMessage = `Assalamu'alaikum! Senang sekali kamu kembali hari ini. Perut ${companion.name} agak lapar, yuk sarapan kurma dan mulai tartil! ☀️`;
+      // Contextual curriculum narrator dialogue
+      companion.dialogueMessage = this.getCurriculumNarratorDialogue(childId);
       companion.mood = this.computeMood(companion);
       this.saveCompanionData(companion);
     }
@@ -700,21 +1041,30 @@ export class CompanionService {
   }
 
   /**
-   * Weekly Garden: Water today's plant to bloom
+   * Weekly Garden: Water today's plant to bloom (Daily Guard: Once per day)
    */
   static waterGarden(childId: string): { success: boolean; message: string; bloomed: boolean } {
     const companion = this.getCompanionData(childId);
+    const today = new Date().toISOString().split('T')[0];
     const dayIdx = getTodayDayIndex();
-    const alreadyBloomed = companion.gardenDays[dayIdx];
 
+    if (companion.lastWateredDate === today || companion.gardenWateredToday) {
+      return {
+        success: false,
+        bloomed: false,
+        message: 'Kebun belajar sudah disiram air doa hari ini! Datang lagi besok ya agar tanaman tetap mekar berkah 🌱',
+      };
+    }
+
+    const alreadyBloomed = companion.gardenDays[dayIdx];
     companion.gardenDays[dayIdx] = true;
     companion.gardenWateredToday = true;
+    companion.lastWateredDate = today;
     companion.seedsCount = (companion.seedsCount || 0) + 1;
     companion.happiness = Math.min(100, (companion.happiness ?? 80) + 15);
     companion.mood = this.computeMood(companion);
     this.saveCompanionData(companion);
 
-    const today = new Date().toISOString().split('T')[0];
     StorageService.recordPoints(
       childId,
       'PRACTICE_AYAH',
