@@ -882,7 +882,7 @@ Catatan Reviewer: ${f.notes || '-'}
           initial={{ opacity: 0, scale: 0.95, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 16 }}
-          className="relative w-full max-w-5xl bg-[#FFFDF7] border-2 border-[#D8C7A5] rounded-3xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
+          className="relative w-full max-w-5xl bg-[#FFFDF7] border-2 border-[#D8C7A5] rounded-3xl shadow-2xl flex flex-col max-h-[92dvh] overflow-hidden my-3"
         >
           {/* Top Header */}
           <div className="relative bg-gradient-to-r from-[#164C68] via-[#103a50] to-[#0c2e3f] text-white p-5 border-b border-cyan-800/60 flex items-center justify-between gap-4">
@@ -917,7 +917,8 @@ Catatan Reviewer: ${f.notes || '-'}
 
               <button
                 onClick={onClose}
-                className="w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Tutup audit audio"
+                className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-2xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X size={20} />
               </button>

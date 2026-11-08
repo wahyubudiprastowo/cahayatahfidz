@@ -339,14 +339,14 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
         <button
           onClick={onClose}
           aria-label={isFullPage ? 'Kembali' : 'Tutup'}
-          className="absolute top-4 right-4 z-20 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+          className="absolute top-4 right-4 z-20 min-h-[36px] min-w-[36px] px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
         >
           {isFullPage ? <span>← Kembali</span> : <X size={16} />}
         </button>
       )}
 
         {/* TOP HEADER */}
-        <div className="pt-7 pb-5 px-6 bg-gradient-to-b from-sky-50 via-cyan-50/40 to-white border-b border-slate-100 space-y-3">
+        <div className="pt-7 pb-5 px-4 sm:px-6 bg-gradient-to-b from-sky-50 via-cyan-50/40 to-white border-b border-slate-100 space-y-3">
           <div className="flex items-center gap-3">
             <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-[#08B9EF] to-teal-400 text-white flex items-center justify-center text-2xl shadow-md ring-4 ring-cyan-100 shrink-0">
               🕌
@@ -367,7 +367,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
           </div>
 
           {/* TAB NAVIGATION */}
-          <div className="flex items-center gap-1.5 pt-1 border-t border-slate-100 overflow-x-auto pb-1">
+          <div className="flex items-center gap-1.5 pt-1 border-t border-slate-100 overflow-x-auto no-scrollbar pb-1">
             <button
               type="button"
               onClick={() => setActiveTab('jadwal')}
@@ -1004,7 +1004,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
         initial={{ opacity: 0, scale: 0.96, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 15 }}
-        className="max-w-2xl w-full my-4 relative font-sans text-left"
+        className="max-w-2xl w-full max-h-[90dvh] overflow-y-auto my-4 relative font-sans text-left"
       >
         {innerContent}
       </motion.div>

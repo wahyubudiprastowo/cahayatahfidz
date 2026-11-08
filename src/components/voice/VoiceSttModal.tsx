@@ -195,12 +195,12 @@ export const VoiceSttModal: React.FC<VoiceSttModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200 overflow-y-auto">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200 overflow-y-auto">
         <motion.div
           initial={{ opacity: 0, scale: 0.9, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.9, y: 20 }}
-          className="bg-white border-2 border-cyan-300 rounded-3xl max-w-lg w-full shadow-2xl p-5 sm:p-6 space-y-4 my-8 relative overflow-hidden text-left font-sans"
+          className="bg-white border-2 border-cyan-300 rounded-3xl max-w-lg w-full max-h-[90dvh] overflow-y-auto shadow-2xl p-5 sm:p-6 space-y-4 my-4 relative text-left font-sans"
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -235,7 +235,7 @@ export const VoiceSttModal: React.FC<VoiceSttModalProps> = ({
               <label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">
                 Pilih Contoh Ayat Latihan:
               </label>
-              <div className="flex gap-1.5 overflow-x-auto pb-1 text-xs">
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 text-xs">
                 {SAMPLE_AYAHS.map((s, idx) => (
                   <button
                     key={idx}
