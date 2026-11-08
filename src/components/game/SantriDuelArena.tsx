@@ -439,7 +439,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
   // --- RENDER 1: LOBBY SELECTOR (Quick, Create, Join, Leaderboard) ---
   if (screen === 'lobby_select') {
     return (
-      <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+      <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
         {/* Top Header */}
         <div className="flex items-center justify-between">
           <button
@@ -708,7 +708,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
   // --- RENDER 2: ROOM LOBBY (Waiting for friend / countdown) ---
   if (screen === 'room_lobby') {
     return (
-      <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+      <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
         {/* Room Header & Code Bar */}
         <div className="flex items-center justify-between">
           <button
@@ -814,7 +814,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
           <span className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">
             Kirim Salam & Emote:
           </span>
-          <div className="flex gap-1.5 overflow-x-auto pb-1 text-xs">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 text-xs">
             {CHAT_EMOTES.map((em, idx) => (
               <button
                 key={idx}
@@ -860,7 +860,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
   // --- RENDER 3: LIVE PLAYING ARENA ---
   if (screen === 'playing') {
     return (
-      <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+      <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
         {/* Top Match Bar: Exit & Timer */}
         <div className="flex items-center justify-between">
           <button
@@ -1052,7 +1052,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
 
   // --- RENDER 4: GAME OVER MODAL / SCREEN ---
   return (
-    <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       <div className="bg-white border-2 border-amber-300 rounded-3xl p-6 shadow-xl text-center space-y-4 max-w-md mx-auto">
         <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-300 flex items-center justify-center text-4xl mx-auto shadow-md border-2 border-white animate-bounce">
           🏆

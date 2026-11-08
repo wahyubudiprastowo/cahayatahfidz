@@ -250,7 +250,7 @@ export const AsbabNuzulModule: React.FC<AsbabNuzulModuleProps> = ({ childId, onB
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-bold">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 text-xs font-bold">
           <button
             onClick={() => setFilterType('all')}
             className={`px-3 py-1.5 rounded-xl cursor-pointer shrink-0 transition-all ${

@@ -237,7 +237,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
             </button>
           </div>
 
-          <div className="flex gap-2.5 overflow-x-auto pb-1">
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
             {childrenList.map((c) => {
               const isSelected = c.id === activeChild.id;
 
