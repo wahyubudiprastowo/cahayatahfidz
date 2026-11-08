@@ -115,7 +115,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
     : 0;
 
   return (
-    <div className="pb-24 animate-in fade-in duration-200">
+    <div className="pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {!isGuestWorkspace && (
         <section className="mb-5 overflow-hidden rounded-[2rem] border border-cyan-100 bg-gradient-to-r from-white via-cyan-50/80 to-amber-50/80 p-4 shadow-sm sm:p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">

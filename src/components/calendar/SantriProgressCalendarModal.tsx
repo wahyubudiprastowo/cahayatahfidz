@@ -812,7 +812,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
         initial={{ opacity: 0, scale: 0.96, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 15 }}
-        className="relative w-full max-w-6xl max-h-[94vh] bg-white rounded-3xl sm:rounded-[36px] shadow-2xl overflow-hidden border border-slate-100 flex flex-col"
+        className="relative w-full max-w-6xl max-h-[94dvh] bg-white rounded-3xl sm:rounded-[36px] shadow-2xl overflow-hidden border border-slate-100 flex flex-col"
       >
         {/* HEADER TOP BAR */}
         <div className="bg-gradient-to-r from-[#164C68] via-[#1D5E80] to-[#0E354A] p-4 sm:p-6 text-white shrink-0 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-teal-500/20">
@@ -869,7 +869,8 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
             {/* Close Button */}
             <button
               onClick={onClose}
-              className="w-9 h-9 rounded-2xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all cursor-pointer"
+              aria-label="Tutup kalender progres"
+              className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-2xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -2581,7 +2582,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
                 initial={{ opacity: 0, scale: 0.95, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                className="w-full max-w-2xl bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-amber-200 space-y-4 my-8 max-h-[90vh] overflow-y-auto"
+                className="w-full max-w-2xl bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-amber-200 space-y-4 my-8 max-h-[90dvh] overflow-y-auto"
               >
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2.5">

@@ -2244,7 +2244,7 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
 
   // --- Render 2: 114 Surah Browser View ---
   return (
-    <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       <section aria-label="Bacaan tersimpan" className="rounded-3xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-white p-5 space-y-3">
         <p className="text-xs font-bold uppercase tracking-wider text-cyan-700">Perjalanan tilawahmu</p>
         <h2 className="text-lg font-black text-[#164C68]">Lanjutkan dari ayat terakhir</h2>

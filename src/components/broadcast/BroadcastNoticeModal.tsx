@@ -77,9 +77,10 @@ export const BroadcastNoticeModal: React.FC<BroadcastNoticeModalProps> = ({
           {/* CLOSE BUTTON */}
           <button
             onClick={onClose}
-            className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-slate-900/60 hover:bg-slate-900 text-white flex items-center justify-center transition-all cursor-pointer shadow-md"
+            aria-label="Tutup pengumuman"
+            className="absolute top-3 right-3 z-10 w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-slate-900/60 hover:bg-slate-900 text-white flex items-center justify-center transition-all cursor-pointer shadow-md"
           >
-            <X size={16} />
+            <X size={18} />
           </button>
 
           {/* BODY */}

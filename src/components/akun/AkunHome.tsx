@@ -171,7 +171,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
   const levelInfo = getLevelForXp(activeChild.totalXp);
 
   return (
-    <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Title & Introduction */}
       <div className="pt-1 pb-1">
         <h1 className="text-xl sm:text-2xl font-black font-heading text-[#164C68] tracking-tight">

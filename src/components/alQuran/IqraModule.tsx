@@ -979,7 +979,7 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
   const isCurrentPageMastered = activePage ? completedIds.includes(activePage.id) : false;
 
   return (
-    <div className="space-y-4 pb-28 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(7rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Top Header & Back Button */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <button

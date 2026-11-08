@@ -537,7 +537,7 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
   }, [masteredVocabIds, kamusFilter, kamusSearchQuery]);
 
   return (
-    <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Top Header & Back Navigation */}
       <div className="flex items-center justify-between">
         <button

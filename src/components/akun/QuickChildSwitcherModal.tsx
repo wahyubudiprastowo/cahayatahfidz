@@ -70,7 +70,8 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-slate-200 transition-colors cursor-pointer"
+          aria-label="Tutup jendela ganti santri"
+          className="absolute top-4 right-4 w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-slate-200 transition-colors cursor-pointer"
         >
           <X size={18} />
         </button>

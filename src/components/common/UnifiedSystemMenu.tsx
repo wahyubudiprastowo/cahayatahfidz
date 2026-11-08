@@ -74,10 +74,10 @@ export const UnifiedSystemMenu: React.FC<UnifiedSystemMenuProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200 transition-colors cursor-pointer"
+            className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200 transition-colors cursor-pointer"
             aria-label="Tutup Menu"
           >
-            <X size={16} />
+            <X size={18} />
           </button>
         </div>
 

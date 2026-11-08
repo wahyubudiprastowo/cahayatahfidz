@@ -50,7 +50,7 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-4 sm:p-6 max-w-xl w-full shadow-2xl relative my-6 max-h-[92vh] flex flex-col animate-in zoom-in-95 duration-200">
+      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-4 sm:p-6 max-w-xl w-full shadow-2xl relative my-6 max-h-[92dvh] flex flex-col animate-in zoom-in-95 duration-200">
         {/* Header Bar */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -74,7 +74,8 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
 
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-slate-200 transition-colors cursor-pointer"
+            aria-label="Tutup rapor mingguan"
+            className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-slate-200 transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>

@@ -27,7 +27,7 @@ export const AlQuranHub: React.FC<AlQuranHubProps> = ({
     { key: 'asbab' as const, title: 'Asbab Nuzul', subtitle: 'waktu kejadian', level: 'Lanjutan', icon: <ScrollText size={54} />, stat: `${storiesCount} kisah`, panel: 'from-[#effdf9] to-[#e2f8f2]', iconBg: 'bg-[#ccefe4]', iconColor: 'text-[#2d9b8b]', border: 'border-[#c9eee4]', accent: 'text-[#2d9b8b]' },
   ];
   return (
-    <div className="space-y-4 pb-24 animate-in fade-in duration-200 sm:space-y-5">
+    <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200 sm:space-y-5">
       <div className="relative overflow-hidden rounded-3xl border border-cyan-100 bg-gradient-to-br from-[#e9fbff] via-white to-[#eef5ff] p-4 shadow-sm sm:rounded-[2rem] sm:p-5">
         <div className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-cyan-200/30 blur-2xl" />
         <div className="relative flex items-center justify-between gap-4">

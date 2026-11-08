@@ -296,7 +296,7 @@ export const ZiadahPlayer: React.FC<ZiadahPlayerProps> = ({
   const currentAyahNum = currentAyahIndex + 1;
 
   return (
-    <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Top Breadcrumb & Live Progress Bar */}
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs font-bold text-[#8C9BA7]">

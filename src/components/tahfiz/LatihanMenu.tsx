@@ -25,7 +25,7 @@ export const LatihanMenu: React.FC<LatihanMenuProps> = ({
   onResumeLastPractice,
 }) => {
   return (
-    <div className="space-y-4 pb-20 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Friendly Motivation Banner */}
       <div className="bg-[#FFF5EB] border border-orange-200 rounded-3xl p-5 shadow-xs flex items-center gap-3.5">
         <div className="w-12 h-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center text-2xl shrink-0">

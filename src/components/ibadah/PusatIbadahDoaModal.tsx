@@ -992,7 +992,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
 
   if (isFullPage) {
     return (
-      <div className="max-w-3xl mx-auto pb-20 font-sans text-left animate-in fade-in duration-200">
+      <div className="max-w-3xl mx-auto pb-[calc(6rem+env(safe-area-inset-bottom))] font-sans text-left animate-in fade-in duration-200">
         {innerContent}
       </div>
     );

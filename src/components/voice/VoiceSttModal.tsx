@@ -222,9 +222,10 @@ export const VoiceSttModal: React.FC<VoiceSttModalProps> = ({
                 stopRecording();
                 onClose();
               }}
-              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer transition-colors"
+              aria-label="Tutup modal suara"
+              className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer transition-colors"
             >
-              <X size={16} />
+              <X size={18} />
             </button>
           </div>
 

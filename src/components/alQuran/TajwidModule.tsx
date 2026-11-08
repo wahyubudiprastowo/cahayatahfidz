@@ -111,7 +111,7 @@ export const TajwidModule: React.FC<TajwidModuleProps> = ({ childId, onBack, acc
   };
 
   return (
-    <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Category Pills Header */}
       <div className="flex gap-1.5 p-1 bg-white border border-[#C9E1ED] rounded-2xl shadow-xs overflow-x-auto">
         {availableTopics.map((topic) => {

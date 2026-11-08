@@ -56,7 +56,7 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
       : undefined;
 
   return (
-    <div className="space-y-4 pb-20 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Hero Banner Card */}
       <div className="bg-gradient-to-r from-[#08B9EF] to-[#0496c4] text-white rounded-3xl p-5 shadow-[0_6px_20px_rgba(8,185,239,0.25)] relative overflow-hidden">
         <div className="absolute top-0 right-0 w-36 h-36 bg-white/10 rounded-full -mr-10 -mt-10 blur-xl pointer-events-none" />

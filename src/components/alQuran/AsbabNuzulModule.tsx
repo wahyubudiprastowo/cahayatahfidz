@@ -82,7 +82,7 @@ export const AsbabNuzulModule: React.FC<AsbabNuzulModuleProps> = ({ childId, onB
     const isCompleted = completedStoryIds.includes(selectedStory.id);
 
     return (
-      <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+      <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
         <div className="flex items-center justify-between">
           <button
             onClick={() => {
@@ -199,7 +199,7 @@ export const AsbabNuzulModule: React.FC<AsbabNuzulModuleProps> = ({ childId, onB
 
   // --- Render 2: 18 Stories Library List with Search & Visual Cartoon Badges ---
   return (
-    <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-teal-500 via-cyan-600 to-teal-700 text-white rounded-3xl p-5 shadow-sm flex items-center justify-between">
         <div>

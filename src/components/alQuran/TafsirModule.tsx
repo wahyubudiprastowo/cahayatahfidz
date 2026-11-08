@@ -197,7 +197,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
     const totalAyahs = currentSurahTafsir?.ayahTafsirs.length || selectedSurahMeta.ayahCount;
 
     return (
-      <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+      <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
         {/* Top Navigation */}
         <div className="flex items-center justify-between">
           <button
@@ -428,7 +428,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
 
   // --- RENDER 2: 114 SURAHS DIRECTORY ---
   return (
-    <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Banner */}
       <div className="bg-gradient-to-r from-yellow-50 via-amber-50 to-orange-50 border-2 border-yellow-200 rounded-3xl p-5 shadow-xs flex items-center justify-between">
         <div>

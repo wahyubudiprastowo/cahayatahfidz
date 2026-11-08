@@ -1163,7 +1163,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 </div>
                 <button
                   onClick={() => setSelectedLand(null)}
-                  className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
+                  aria-label="Tutup detail pulau"
+                  className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
                 >
                   <X size={18} />
                 </button>

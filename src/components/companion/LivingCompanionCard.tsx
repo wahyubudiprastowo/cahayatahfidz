@@ -1114,9 +1114,10 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
                 </div>
                 <button
                   onClick={() => setShowPetPicker(false)}
-                  className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
+                  aria-label="Tutup pemilih karakter"
+                  className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
                 >
-                  <X size={16} />
+                  <X size={18} />
                 </button>
               </div>
 
@@ -1232,9 +1233,10 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
                 </div>
                 <button
                   onClick={() => setShowGardenModal(false)}
-                  className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
+                  aria-label="Tutup panduan kebun belajar"
+                  className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
                 >
-                  <X size={16} />
+                  <X size={18} />
                 </button>
               </div>
 
