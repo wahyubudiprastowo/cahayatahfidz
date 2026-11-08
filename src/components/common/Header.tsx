@@ -89,7 +89,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-30 bg-[#EEF8FF]/95 backdrop-blur-md px-3 sm:px-5 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 border-b border-[#C9E1ED]/60 flex flex-wrap xl:flex-nowrap items-center justify-between gap-y-1.5 min-h-[58px] min-w-0">
+      <header className="sticky top-0 z-30 bg-[#EEF8FF]/95 backdrop-blur-md px-3 sm:px-5 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 border-b border-[#C9E1ED]/60 flex flex-wrap md:flex-nowrap items-center justify-between gap-y-1.5 min-h-[58px] min-w-0">
         {/* Zone 1: Left Brand or Back Button */}
         <div className="flex items-center gap-2.5 shrink-0">
           {onBack ? (
@@ -166,7 +166,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Zone 3: Right Unified Stats & Clearly Separated Child vs Parent Triggers */}
-        <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-1.5 xl:w-auto xl:shrink-0 xl:flex-nowrap xl:gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-1.5 md:w-auto md:shrink-0 md:flex-nowrap xl:gap-2">
           {import.meta.env.VITE_CLERK_PUBLISHABLE_KEY && <ClerkAuthControls />}
           {rightAction ? (
             rightAction
