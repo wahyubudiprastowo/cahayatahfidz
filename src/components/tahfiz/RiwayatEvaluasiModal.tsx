@@ -351,30 +351,30 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 animate-in fade-in duration-150">
-      <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-[#C9E1ED]">
+      <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden border border-[#C9E1ED]">
         {/* Header */}
         <div className="p-4 bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 border-b border-[#C9E1ED] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-xs shrink-0">
               <Award size={22} />
             </div>
-            <div>
-              <h3 className="font-heading font-black text-sm text-[#164C68] flex items-center gap-1.5">
+            <div className="min-w-0">
+              <h3 className="font-heading font-black text-sm text-[#164C68] flex items-center gap-1.5 truncate">
                 <span>Riwayat Rekaman & Penilaian Wali</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
                   {filteredRecordings.length} Rekaman
                 </span>
               </h3>
-              <p className="text-xs text-[#8C9BA7] font-semibold">
+              <p className="text-xs text-[#8C9BA7] font-semibold truncate">
                 {childName} • {scopeFilter === 'surah' ? `Surah ${surahName}` : 'Semua Surat'} • {storageStats.estimatedSizeFormatted} di memori lokal
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               onClick={() => setShowSettingsDrawer((prev) => !prev)}
-              className={`p-2 rounded-2xl border transition-colors cursor-pointer text-xs font-bold flex items-center gap-1 ${
+              className={`min-h-10 px-2.5 py-2 rounded-2xl border transition-colors cursor-pointer text-xs font-bold flex items-center gap-1 ${
                 showSettingsDrawer
                   ? 'bg-[#164C68] text-white border-[#164C68]'
                   : 'bg-white border-[#C9E1ED] text-[#164C68] hover:bg-slate-100'
@@ -398,7 +398,8 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                 }
                 onClose();
               }}
-              className="w-9 h-9 rounded-2xl bg-white border border-[#C9E1ED] hover:bg-slate-100 flex items-center justify-center text-[#8C9BA7] hover:text-[#164C68] transition-colors cursor-pointer"
+              aria-label="Tutup riwayat rekaman dan penilaian"
+              className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-2xl bg-white border border-[#C9E1ED] hover:bg-slate-100 flex items-center justify-center text-[#8C9BA7] hover:text-[#164C68] transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>

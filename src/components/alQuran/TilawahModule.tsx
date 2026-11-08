@@ -1243,10 +1243,10 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
   // --- Render 1: Mushaf Reader View ---
   if (activeSurah) {
     return (
-      <div className="space-y-4 pb-32 animate-in fade-in duration-200">
+      <div className="space-y-4 pb-[calc(8rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
         <p role="status" aria-live="polite" className="text-sm font-semibold text-cyan-800">{bookmarkNotice}</p>
         {/* Top Navigation & Settings Bar */}
-        <div className="bg-white border border-[#C9E1ED] rounded-3xl p-3.5 shadow-xs flex items-center justify-between">
+        <div className="bg-white border border-[#C9E1ED] rounded-3xl p-3 sm:p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
           <button
             onClick={() => {
               if (practiceState === 'RECORDING') return;
@@ -1438,7 +1438,7 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
                 <button type="button" aria-pressed={practiceScope === 'ayah'} disabled={practiceState === 'RECORDING' || sessionBusy} onClick={() => { setPracticeScope('ayah'); setLiveMarker(null); }} className={`min-h-11 rounded-lg px-3 py-2 text-sm font-bold disabled:opacity-50 ${practiceScope === 'ayah' ? 'bg-cyan-600 text-white' : 'text-[#164C68]'}`}>Satu ayat</button>
                 <button type="button" aria-pressed={practiceScope === 'surah'} disabled={practiceState === 'RECORDING' || sessionBusy} onClick={() => { setPracticeScope('surah'); setPracticeAyahNumber(1); setLiveMarker(null); }} className={`min-h-11 rounded-lg px-3 py-2 text-sm font-bold disabled:opacity-50 ${practiceScope === 'surah' ? 'bg-cyan-600 text-white' : 'text-[#164C68]'}`}>Satu surah</button>
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-cyan-100 bg-white p-2" role="group" aria-label="Mode Coach Tilawah">
+              <div className="mt-2 w-full flex flex-wrap items-center gap-2 rounded-xl border border-cyan-100 bg-white p-2" role="group" aria-label="Mode Coach Tilawah">
                 <span className="text-xs font-black text-[#164C68]">Cara Coach:</span>
                 {([
                   ['follow_along', 'Ikuti bacaan'],
@@ -1462,7 +1462,7 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
                   {coachMode === 'search' ? 'Mencari posisi jika bacaan dimulai dari bagian lain.' : coachMode === 'detection' ? 'Mencari posisi bacaan dengan penanda minimal; cocok untuk mulai dari tengah.' : coachMode === 'correction' ? 'Mengulang ayat yang memiliki kata atau urutan yang perlu diperiksa.' : coachMode === 'test' ? 'Fokus hafalan; hasil tetap observasi, bukan nilai resmi.' : 'Mengikuti posisi dari ayat yang dipilih.'}
                 </span>
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 p-2.5" role="group" aria-label="Mode tampilan hafalan Tilawah">
+              <div className="mt-2 w-full flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 p-2.5" role="group" aria-label="Mode tampilan hafalan Tilawah">
                 <span className="text-xs font-black text-indigo-900">Mode teks:</span>
                 {([
                   ['visible', '📖 Teks Lengkap', 'Teks ayat terbuka penuh di Mushaf'],
@@ -2081,29 +2081,29 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 onClick={handlePrevAyah}
-                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
+                className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-white cursor-pointer"
                 title="Ayat Sebelumnya"
                 aria-label="Putar ayat sebelumnya"
               >
-                <SkipBack size={14} />
+                <SkipBack size={15} />
               </button>
               <button
                 onClick={() => handlePlayAyah(currentPlayingAyah)}
                 aria-label="Jeda audio"
-                className="w-9 h-9 rounded-full bg-[#08B9EF] hover:bg-[#07a6d7] flex items-center justify-center text-white cursor-pointer shadow-sm"
+                className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-[#08B9EF] hover:bg-[#07a6d7] active:scale-95 flex items-center justify-center text-white cursor-pointer shadow-sm"
               >
-                <Pause size={16} />
+                <Pause size={18} />
               </button>
               <button
                 onClick={handleNextAyah}
-                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
+                className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 flex items-center justify-center text-white cursor-pointer"
                 title="Ayat Berikutnya"
                 aria-label="Putar ayat berikutnya"
               >
-                <SkipForward size={14} />
+                <SkipForward size={15} />
               </button>
             </div>
           </div>

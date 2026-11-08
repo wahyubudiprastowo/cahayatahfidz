@@ -161,9 +161,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+          aria-label="Tutup jendela masuk"
+          className="absolute top-4 right-4 z-20 w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer"
         >
-          <X size={16} />
+          <X size={18} />
         </button>
 
         <div className="grid grid-cols-1 md:grid-cols-12 min-h-[500px]">

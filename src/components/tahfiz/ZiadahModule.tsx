@@ -151,7 +151,7 @@ export const ZiadahModule: React.FC<ZiadahModuleProps> = ({
     const selectedBlocksCount = selectedBlockIds.length;
 
     return (
-      <div className="space-y-4 pb-28 animate-in fade-in duration-200">
+      <div className="space-y-4 pb-[calc(7rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
         {/* Top Header */}
         <div className="flex items-center justify-between">
           <button
@@ -373,7 +373,7 @@ export const ZiadahModule: React.FC<ZiadahModuleProps> = ({
 
   // --- Render 2: Surah List View ---
   return (
-    <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(7rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-cyan-50 to-blue-50 border border-[#C9E1ED] rounded-3xl p-4.5 shadow-xs">
         <h2 className="text-lg font-black text-[#164C68] font-heading">

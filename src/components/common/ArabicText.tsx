@@ -77,7 +77,7 @@ export const ArabicText: React.FC<ArabicTextProps> = ({
                 onKeyDown={(event) => {
                   if (onWordClick && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onWordClick(idx); }
                 }}
-                className="inline-block mx-1.5 px-3 py-0.5 rounded-xl border-2 border-dashed border-[#B797F6] bg-[#B797F6]/15 text-[#B797F6] cursor-pointer select-none transition-all hover:bg-[#B797F6]/25 align-middle"
+                className="inline-flex items-center justify-center min-h-[36px] mx-1 px-3 py-0.5 rounded-xl border-2 border-dashed border-[#B797F6] bg-[#B797F6]/15 text-[#B797F6] cursor-pointer select-none transition-all hover:bg-[#B797F6]/25 align-middle"
                 title="Sentuh untuk bantuan"
               >
                 ••••

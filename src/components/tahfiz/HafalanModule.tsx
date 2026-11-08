@@ -1645,10 +1645,10 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
     : null, [hafalanCoachWordCounts, tilawahCoachFeedback]);
 
   return (
-    <div className="space-y-4 pb-28 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(7rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Top Header Card with Quick Surah Switcher */}
-      <div className="bg-white border border-[#C9E1ED] rounded-3xl p-4 shadow-xs flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="bg-white border border-[#C9E1ED] rounded-3xl p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={() => {
               if (recordingState !== 'RECORDING') onBack();
@@ -1660,9 +1660,9 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
             <ChevronLeft size={20} />
           </button>
 
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-xl font-black text-[#164C68] font-heading">
+              <h2 className="text-xl font-black text-[#164C68] font-heading truncate">
                 {surahMeta.nameLatin}
               </h2>
               <span className="font-quran text-lg text-[#08B9EF]">
@@ -1672,20 +1672,20 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
                 Surat ke-{surahMeta.number}
               </span>
             </div>
-            <p className="text-xs text-[#8C9BA7] font-semibold mt-0.5">
+            <p className="text-xs text-[#8C9BA7] font-semibold mt-0.5 truncate">
               Hafalan Mandiri • {surahMeta.translation} ({totalCount} ayat)
             </p>
           </div>
         </div>
 
         {/* Action Buttons: Choose Surah & View Parent Review History */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center justify-end gap-2 w-full sm:w-auto shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
           <button
             onClick={() => {
               if (recordingState !== 'RECORDING') setIsSurahPickerOpen(true);
             }}
             disabled={recordingState === 'RECORDING'}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#08B9EF] hover:bg-[#07a6d7] active:scale-95 text-white rounded-2xl text-xs font-bold transition-all cursor-pointer shadow-xs disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 min-h-10 px-3.5 py-2 bg-[#08B9EF] hover:bg-[#07a6d7] active:scale-95 text-white rounded-2xl text-xs font-bold transition-all cursor-pointer shadow-xs disabled:cursor-not-allowed disabled:opacity-40"
             title="Pilih dan ganti surat Al-Qur'an"
           >
             <BookOpen size={15} />
@@ -1696,13 +1696,13 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
           <button
             onClick={() => setShowHistoryModal(true)}
             disabled={recordingState === 'RECORDING'}
-            className="flex items-center gap-1.5 px-3 py-2 bg-[#EEF8FF] hover:bg-[#d8eefc] border border-[#C9E1ED] text-[#164C68] rounded-2xl text-xs font-bold transition-all cursor-pointer shadow-2xs disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 min-h-10 px-3 py-2 bg-[#EEF8FF] hover:bg-[#d8eefc] border border-[#C9E1ED] text-[#164C68] rounded-2xl text-xs font-bold transition-all cursor-pointer shadow-2xs disabled:cursor-not-allowed disabled:opacity-40"
             title="Lihat riwayat rekaman dan catatan penilaian wali"
           >
             <History size={15} className="text-amber-500" />
             <span className="hidden sm:inline">Histori Wali</span>
-            <span className="sm:hidden">({totalSavedCount})</span>
-            <span className="hidden sm:inline font-black text-amber-600">({totalSavedCount})</span>
+            <span className="sm:hidden">Histori</span>
+            <span className="font-black text-amber-600">({totalSavedCount})</span>
           </button>
         </div>
       </div>
@@ -1835,7 +1835,7 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
                   setAyahDisplayMode('awalan');
                   setTemporaryPeek(false);
                 }}
-                className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${
                   ayahDisplayMode === 'awalan'
                     ? 'bg-[#08B9EF] text-white shadow-xs'
                     : 'bg-[#EEF8FF] text-[#164C68] hover:bg-[#d8eefc]'
@@ -1850,7 +1850,7 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
                   setAyahDisplayMode('sebagian');
                   setTemporaryPeek(false);
                 }}
-                className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${
                   ayahDisplayMode === 'sebagian'
                     ? 'bg-purple-600 text-white shadow-xs'
                     : 'bg-[#EEF8FF] text-[#164C68] hover:bg-[#d8eefc]'
@@ -1865,7 +1865,7 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
                   setAyahDisplayMode('tertutup');
                   setTemporaryPeek(false);
                 }}
-                className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${
                   ayahDisplayMode === 'tertutup'
                     ? 'bg-slate-700 text-white shadow-xs'
                     : 'bg-[#EEF8FF] text-[#164C68] hover:bg-[#d8eefc]'
@@ -1880,7 +1880,7 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
                   setAyahDisplayMode('menghilang');
                   setTemporaryPeek(false);
                 }}
-                className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${
                   ayahDisplayMode === 'menghilang'
                     ? 'bg-amber-600 text-white shadow-xs'
                     : 'bg-[#EEF8FF] text-[#164C68] hover:bg-[#d8eefc]'
@@ -1895,7 +1895,7 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
                   setAyahDisplayMode('lengkap');
                   setTemporaryPeek(false);
                 }}
-                className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${
                   ayahDisplayMode === 'lengkap'
                     ? 'bg-emerald-600 text-white shadow-xs'
                     : 'bg-[#EEF8FF] text-[#164C68] hover:bg-[#d8eefc]'
@@ -2677,44 +2677,49 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
               </div>
             )}
 
-            <div className="flex gap-2 pt-2 items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  const rec = StorageService.getRecordingByAyah(childId, selectedSurahNumber, currentAyah.ayahNumber);
-                  if (rec) {
-                    setDeleteConfirmRec(rec);
-                  } else {
-                    setPreviewBlobUrl(null);
-                    setLatestAiCorrection(null);
-                  }
-                }}
-                className="px-3.5 py-2.5 rounded-2xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs transition-colors shrink-0"
-                title="Hapus rekaman ayat ini"
-              >
-                <Trash2 size={16} />
-                <span className="hidden sm:inline">Hapus</span>
-              </button>
+            <div className="flex flex-col sm:flex-row gap-2 pt-2 items-stretch sm:items-center">
+              <div className="flex gap-2 items-center flex-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rec = StorageService.getRecordingByAyah(childId, selectedSurahNumber, currentAyah.ayahNumber);
+                    if (rec) {
+                      setDeleteConfirmRec(rec);
+                    } else {
+                      setPreviewBlobUrl(null);
+                      setLatestAiCorrection(null);
+                    }
+                  }}
+                  className="min-h-11 px-3.5 py-2.5 rounded-2xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs transition-colors shrink-0"
+                  title="Hapus rekaman ayat ini"
+                >
+                  <Trash2 size={16} />
+                  <span className="sm:hidden text-xs">Hapus</span>
+                  <span className="hidden sm:inline">Hapus</span>
+                </button>
 
-              <Button
-                variant="outline"
-                size="md"
-                fullWidth
-                onClick={() => handleStartRecording(false)}
-                icon={<RotateCcw size={16} />}
-              >
-                Rekam Ulang
-              </Button>
+                <Button
+                  variant="outline"
+                  size="md"
+                  fullWidth
+                  onClick={() => handleStartRecording(false)}
+                  icon={<RotateCcw size={16} />}
+                >
+                  Rekam Ulang
+                </Button>
+              </div>
 
-              <Button
-                variant="green"
-                size="md"
-                fullWidth
-                onClick={handleNextAyah}
-                icon={<ArrowRight size={18} />}
-              >
-                {currentAyahIndex < ayahs.length - 1 ? 'Ayat Berikutnya' : 'Lihat Hasil Setoran'}
-              </Button>
+              <div className="flex-1">
+                <Button
+                  variant="green"
+                  size="md"
+                  fullWidth
+                  onClick={handleNextAyah}
+                  icon={<ArrowRight size={18} />}
+                >
+                  {currentAyahIndex < ayahs.length - 1 ? 'Ayat Berikutnya' : 'Lihat Hasil Setoran'}
+                </Button>
+              </div>
             </div>
 
             {/* Early finish action when santri has recorded ayahs and wants to see result now */}
@@ -2773,8 +2778,8 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
 
       {/* SURAH PICKER MODAL (Full 114 Surahs, Juz 30, and Popular Short Surahs) */}
       {isSurahPickerOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl w-full max-w-lg max-h-[85vh] flex flex-col shadow-2xl overflow-hidden border border-[#C9E1ED]">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl w-full max-w-lg max-h-[85dvh] flex flex-col shadow-2xl overflow-hidden border border-[#C9E1ED]">
             {/* Modal Header */}
             <div className="p-4 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2793,9 +2798,10 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
 
               <button
                 onClick={() => setIsSurahPickerOpen(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Tutup pilihan surat"
+                className="min-w-[40px] min-h-[40px] rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
               >
-                <X size={16} />
+                <X size={18} />
               </button>
             </div>
 

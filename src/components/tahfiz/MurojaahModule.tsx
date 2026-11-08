@@ -365,7 +365,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
   };
 
   return (
-    <div className="space-y-4 pb-24 animate-in fade-in duration-200">
+    <div className="space-y-4 pb-[calc(7rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Top Header & Surah Selector */}
       <div className="bg-white border border-[#C9E1ED] rounded-3xl p-3.5 shadow-xs flex flex-wrap gap-2 items-center justify-between">
         <div className="flex items-center gap-2">
