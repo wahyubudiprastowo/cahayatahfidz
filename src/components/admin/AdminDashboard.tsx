@@ -1543,17 +1543,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   if (isDashboardVisible && adminAuthStatus !== 'ready') {
     return (
-      <div className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div className="w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl p-8 text-center">
+      <div className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div className="w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 sm:p-8 text-center max-h-[90dvh] overflow-y-auto my-4">
           <div className="mx-auto mb-4 w-16 h-16 rounded-3xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-cyan-700">
             {adminAuthStatus === 'checking' ? <RefreshCw size={30} className="animate-spin" /> : <ShieldAlert size={30} />}
           </div>
           <h2 className="text-xl font-black text-slate-900">{adminAuthStatus === 'checking' ? 'Memverifikasi akses admin…' : 'Akses admin ditolak'}</h2>
           <p className="mt-2 text-sm text-slate-600">{adminAuthStatus === 'checking' ? 'Memeriksa sesi Clerk dan role admin di Neon.' : (authError || 'Masuk dengan akun Clerk yang memiliki role admin atau super_admin.')}</p>
-          <div className="mt-6 flex items-center justify-center gap-2">
-            {!isSignedIn && <button onClick={() => openSignIn?.({})} className="px-5 py-2.5 rounded-2xl bg-[#08B9EF] text-white font-bold">Masuk Admin</button>}
-            <button onClick={() => setAdminAuthAttempt((value) => value + 1)} className="px-5 py-2.5 rounded-2xl border border-[#C9E1ED] text-[#164C68] font-bold">Coba Lagi</button>
-            <button onClick={handleClose} className="px-5 py-2.5 rounded-2xl bg-[#164C68] text-white font-bold">Tutup</button>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            {!isSignedIn && <button onClick={() => openSignIn?.({})} className="min-h-11 px-5 py-2.5 rounded-2xl bg-[#08B9EF] text-white font-bold cursor-pointer">Masuk Admin</button>}
+            <button onClick={() => setAdminAuthAttempt((value) => value + 1)} className="min-h-11 px-5 py-2.5 rounded-2xl border border-[#C9E1ED] text-[#164C68] font-bold cursor-pointer">Coba Lagi</button>
+            <button onClick={handleClose} className="min-h-11 px-5 py-2.5 rounded-2xl bg-[#164C68] text-white font-bold cursor-pointer">Tutup</button>
           </div>
         </div>
       </div>
@@ -4752,8 +4752,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* ================================================================ */}
       <AnimatePresence>
         {detailUser && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white border-2 border-slate-700 rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in overflow-y-auto">
+            <div className="bg-white border-2 border-slate-700 rounded-3xl w-full max-w-2xl max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden my-4">
               <div className="p-5 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex items-center justify-between border-b border-slate-800">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold">
@@ -4881,8 +4881,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* ================================================================ */}
       <AnimatePresence>
         {passwordModalUser && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white border-2 border-indigo-700 rounded-3xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in overflow-y-auto">
+            <div className="bg-white border-2 border-indigo-700 rounded-3xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden my-4">
               <div className="p-5 bg-gradient-to-r from-indigo-900 to-slate-900 text-white flex items-center justify-between border-b border-indigo-800">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold">
@@ -4975,8 +4975,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* ================================================================ */}
       <AnimatePresence>
         {suspendTargetUser && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white border-2 border-rose-600 rounded-3xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in overflow-y-auto">
+            <div className="bg-white border-2 border-rose-600 rounded-3xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden my-4">
               <div className="p-5 bg-gradient-to-r from-rose-900 to-slate-900 text-white flex items-center justify-between border-b border-rose-800">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-300 flex items-center justify-center font-bold">
@@ -5048,8 +5048,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* ================================================================ */}
       <AnimatePresence>
         {inspectingPayment && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white border-2 border-slate-700 rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in overflow-y-auto">
+            <div className="bg-white border-2 border-slate-700 rounded-3xl w-full max-w-3xl max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden my-4">
               <div className="p-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
                 <div>
                   <h4 className="font-black text-sm">
@@ -5188,8 +5188,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* ================================================================ */}
       <AnimatePresence>
         {rejectPromptPayment && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white border-2 border-rose-600 rounded-3xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in overflow-y-auto">
+            <div className="bg-white border-2 border-rose-600 rounded-3xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden my-4">
               <div className="p-4 bg-rose-900 text-white flex items-center justify-between border-b border-rose-800">
                 <h4 className="font-black text-sm">
                   Tolak Pembayaran ({rejectPromptPayment.invoiceNumber})
@@ -5241,8 +5241,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* ================================================================ */}
       <AnimatePresence>
         {showManualAssignModal && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white border-2 border-amber-500 rounded-3xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in overflow-y-auto">
+            <div className="bg-white border-2 border-amber-500 rounded-3xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden my-4">
               <div className="p-4 bg-gradient-to-r from-amber-600 to-amber-700 text-slate-950 flex items-center justify-between border-b border-amber-500">
                 <div className="flex items-center gap-2">
                   <Crown size={20} />
@@ -5351,8 +5351,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* ================================================================ */}
       <AnimatePresence>
         {editingAffiliateUser && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white border-2 border-purple-600 rounded-3xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
+          <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in overflow-y-auto">
+            <div className="bg-white border-2 border-purple-600 rounded-3xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden my-4">
               <div className="p-4 bg-gradient-to-r from-purple-800 to-indigo-900 text-white flex items-center justify-between border-b border-purple-700">
                 <h4 className="font-black text-sm">
                   Kustomisasi Tautan Mitra: {editingAffiliateUser.parentName}

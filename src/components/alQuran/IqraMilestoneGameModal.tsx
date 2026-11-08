@@ -336,14 +336,15 @@ export const IqraMilestoneGameModal: React.FC<IqraMilestoneGameModalProps> = ({
             </div>
             <button
               onClick={onClose}
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+              aria-label="Tutup zona game"
+              className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>
           </div>
 
           {/* Game Modes Selector Tabs */}
-          <div className="p-2 bg-indigo-50/70 border-b border-indigo-100 flex gap-1.5 overflow-x-auto shrink-0">
+          <div className="p-2 bg-indigo-50/70 border-b border-indigo-100 flex gap-1.5 overflow-x-auto no-scrollbar shrink-0">
             {[
               { id: 'flash', label: '⚡ Tunjuk Kilat', icon: Zap },
               { id: 'mystery', label: '🕵️ Peti Misteri', icon: HelpCircle },
@@ -596,10 +597,10 @@ export const IqraMilestoneGameModal: React.FC<IqraMilestoneGameModalProps> = ({
                   </div>
                 </div>
 
-                <div className="flex gap-2 max-w-sm mx-auto pt-2">
+                <div className="flex flex-col sm:flex-row gap-2 max-w-sm mx-auto pt-2">
                   <button
                     onClick={() => handleStartGameMode(activeMode)}
-                    className="flex-1 py-3 rounded-2xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    className="flex-1 min-h-11 py-3 px-4 rounded-2xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <RotateCcw size={15} />
                     <span>Main Lagi</span>
@@ -607,7 +608,7 @@ export const IqraMilestoneGameModal: React.FC<IqraMilestoneGameModalProps> = ({
 
                   <button
                     onClick={onClose}
-                    className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xs shadow-md shadow-emerald-500/25 flex items-center justify-center gap-1.5 cursor-pointer transition-all hover:scale-102"
+                    className="flex-1 min-h-11 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xs shadow-md shadow-emerald-500/25 flex items-center justify-center gap-1.5 cursor-pointer transition-all hover:scale-102"
                   >
                     <PartyPopper size={15} />
                     <span>Lanjut Mengaji 🚀</span>
