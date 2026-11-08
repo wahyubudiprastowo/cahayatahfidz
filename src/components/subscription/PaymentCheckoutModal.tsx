@@ -27,6 +27,50 @@ import confetti from 'canvas-confetti';
 import { UserAccount, PaymentTransaction } from '../../types';
 import { StorageService } from '../../services/storageService';
 import { useAppAuth } from '../auth/ClerkAuthContext';
+import { SUBSCRIPTION_PLANS } from '../../config/pricing';
+import { usePublishedSubscriptionPlans } from '../../services/subscriptionPricing';
+
+declare global {
+  interface Window {
+    snap?: {
+      pay: (
+        token: string,
+        options?: {
+          onSuccess?: (result: unknown) => void;
+          onPending?: (result: unknown) => void;
+          onError?: (result: unknown) => void;
+          onClose?: () => void;
+        }
+      ) => void;
+    };
+  }
+}
+
+export async function loadMidtransSnap(clientKey: string, production: boolean): Promise<NonNullable<Window['snap']>> {
+  if (window.snap) return window.snap;
+  if (!clientKey) throw new Error('Client Key Midtrans belum dikonfigurasi.');
+
+  const existing = document.getElementById('midtrans-snap-script') as HTMLScriptElement | null;
+  if (existing) {
+    await new Promise<void>((resolve, reject) => {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('SDK Midtrans gagal dimuat.')), { once: true });
+    });
+  } else {
+    await new Promise<void>((resolve, reject) => {
+      const script = document.createElement('script');
+      script.id = 'midtrans-snap-script';
+      script.src = `${production ? 'https://app.midtrans.com' : 'https://app.sandbox.midtrans.com'}/snap/snap.js`;
+      script.setAttribute('data-client-key', clientKey);
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('SDK Midtrans gagal dimuat.'));
+      document.head.appendChild(script);
+    });
+  }
+  if (!window.snap) throw new Error('Snap Midtrans belum siap. Silakan coba lagi.');
+  return window.snap;
+}
 
 export interface PlanPricingItem {
   id: string;
@@ -42,54 +86,7 @@ export interface PlanPricingItem {
   isPopular?: boolean;
 }
 
-export const CHECKOUT_PLANS: PlanPricingItem[] = [
-  {
-    id: '1_month',
-    name: 'Cahaya Tahfiz Premium 1 Bulan',
-    durationMonths: 1,
-    priceUsd: 3.49,
-    priceIdr: 49000,
-    monthlyEquivalentUsd: '$3.49',
-    monthlyEquivalentIdr: 'Rp 49.000',
-  },
-  {
-    id: '3_months',
-    name: 'Cahaya Tahfiz Premium 3 Bulan',
-    durationMonths: 3,
-    priceUsd: 6.99,
-    priceIdr: 99000,
-    originalPriceUsd: 10.47,
-    originalPriceIdr: 147000,
-    discountPercent: 33,
-    monthlyEquivalentUsd: '$2.33',
-    monthlyEquivalentIdr: 'Rp 33.000',
-  },
-  {
-    id: '1_year',
-    name: 'Cahaya Tahfiz Premium 1 Tahun',
-    durationMonths: 12,
-    priceUsd: 19.99,
-    priceIdr: 299000,
-    originalPriceUsd: 41.88,
-    originalPriceIdr: 588000,
-    discountPercent: 52,
-    monthlyEquivalentUsd: '$1.67',
-    monthlyEquivalentIdr: 'Rp 24.900',
-    isPopular: true,
-  },
-  {
-    id: 'lifetime',
-    name: 'Cahaya Tahfiz Premium Seumur Hidup',
-    durationMonths: 999,
-    priceUsd: 80.0,
-    priceIdr: 1199000,
-    originalPriceUsd: 114.0,
-    originalPriceIdr: 1700000,
-    discountPercent: 30,
-    monthlyEquivalentUsd: 'Sekali bayar',
-    monthlyEquivalentIdr: 'Sekali bayar',
-  },
-];
+export const CHECKOUT_PLANS: PlanPricingItem[] = Object.values(SUBSCRIPTION_PLANS);
 
 interface PaymentCheckoutModalProps {
   isOpen: boolean;
@@ -107,6 +104,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
   onSuccess,
 }) => {
   const { getToken, isSignedIn } = useAppAuth();
+  const { plans, status: pricingStatus } = usePublishedSubscriptionPlans(isOpen);
   const [currentPlanId, setCurrentPlanId] = useState<string>(selectedPlanId);
   const [currency, setCurrency] = useState<'USD' | 'IDR'>('IDR');
   
@@ -120,12 +118,6 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<'qris' | 'bank_va' | 'ewallet' | 'card' | 'paypal'>('qris');
   const [selectedBank, setSelectedBank] = useState<'bca' | 'mandiri' | 'bri' | 'bni'>('bca');
   const [selectedEwallet, setSelectedEwallet] = useState<'gopay' | 'shopeepay' | 'ovo' | 'dana'>('gopay');
-
-  // Card fields
-  const [cardName, setCardName] = useState<string>(payerName);
-  const [cardNumber, setCardNumber] = useState<string>('4242 •••• •••• 4242');
-  const [cardExpiry, setCardExpiry] = useState<string>('12/28');
-  const [cardCvv, setCardCvv] = useState<string>('888');
 
   // Referral discount
   const [referralCode, setReferralCode] = useState<string>(() => userAccount.referredByCode || '');
@@ -167,24 +159,40 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
 
   if (!isOpen) return null;
 
-  const plan = CHECKOUT_PLANS.find((p) => p.id === currentPlanId) || CHECKOUT_PLANS[2];
+  const plan = plans.find((p) => p.id === currentPlanId) || plans[2];
   const basePriceUsd = plan.priceUsd;
   const basePriceIdr = plan.priceIdr;
   const finalPriceUsd = Math.max(0, Number((basePriceUsd * (1 - appliedDiscount / 100)).toFixed(2)));
   const finalPriceIdr = Math.max(0, Math.round(basePriceIdr * (1 - appliedDiscount / 100)));
+  const estimatedTransactionFee = paymentMethod === 'qris'
+    ? Math.round(finalPriceIdr * 0.007)
+    : paymentMethod === 'bank_va'
+      ? 4000
+      : paymentMethod === 'card'
+        ? Math.round(finalPriceIdr * 0.029) + 2000
+        : paymentMethod === 'ewallet'
+          ? Math.round(finalPriceIdr * ((selectedEwallet === 'dana' || selectedEwallet === 'ovo') ? 0.015 : 0.02))
+          : 0;
+  const estimatedTotalIdr = finalPriceIdr + estimatedTransactionFee;
 
-  const handleApplyReferral = () => {
+  const handleApplyReferral = async () => {
     const code = referralCode.trim().toUpperCase();
     if (!code) return;
-    if (code === 'BERKAH50' || code === 'TAHFIZ50') {
-      setAppliedDiscount(50);
-      setReferralFeedback('Diskon referral 50% berhasil diterapkan! 🎉');
-    } else if (code === 'RAMADHAN' || code === 'TAHFIZ2026' || code === 'PRO20') {
-      setAppliedDiscount(20);
-      setReferralFeedback('Diskon khusus 20% berhasil diterapkan! ✨');
-    } else {
-      setAppliedDiscount(10);
-      setReferralFeedback('Kode afiliasi valid! Diskon 10% berhasil dipotong.');
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Sesi login belum aktif.');
+      const response = await fetch('/api/discount-codes/validate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ code, planKey: plan.id }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Kode tidak valid untuk paket ini.');
+      setAppliedDiscount(Number(payload.discountPercent || 0));
+      setReferralFeedback(payload.kind === 'affiliate' ? 'Kode affiliate valid! Diskon 10% diterapkan.' : `Diskon ${payload.discountPercent}% berhasil diterapkan.`);
+    } catch (error: any) {
+      setAppliedDiscount(0);
+      setReferralFeedback(error.message || 'Kode promo tidak valid.');
     }
   };
 
@@ -210,7 +218,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
     setTimeout(() => setCopiedVa(false), 2000);
   };
 
-  const executePaymentSuccessLegacy = () => {
+  const finalizeSuccessfulPayment = (invoiceNumber: string, chargedAmountIdr = estimatedTotalIdr) => {
     setIsProcessing(true);
     setProcessingStep('Menghubungi Payment Gateway Midtrans...');
 
@@ -224,7 +232,9 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
 
     setTimeout(() => {
       setIsProcessing(false);
-      const invoiceNo = `INV-CT-${Date.now().toString().slice(-6)}`;
+      // Keep the exact Midtrans order ID so local history, Neon, webhook, and
+      // admin tracing all refer to the same invoice.
+      const invoiceNo = invoiceNumber;
       
       let methodDetails = 'QRIS Dinamis (GoPay / ShopeePay / BCA)';
       if (paymentMethod === 'bank_va') {
@@ -232,7 +242,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
       } else if (paymentMethod === 'ewallet') {
         methodDetails = `${selectedEwallet.toUpperCase()} Instant Direct`;
       } else if (paymentMethod === 'card') {
-        methodDetails = `Kartu Kredit / Debit Visa •••• ${cardNumber.replace(/\s/g, '').slice(-4) || '4242'}`;
+        methodDetails = 'Kartu Kredit / Debit melalui Snap Midtrans';
       } else if (paymentMethod === 'paypal') {
         methodDetails = 'PayPal Express Checkout';
       }
@@ -246,9 +256,9 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
         planId: plan.id,
         planName: plan.name,
         amountUsd: finalPriceUsd,
-        amountIdr: finalPriceIdr,
+        amountIdr: chargedAmountIdr,
         paymentMethod,
-        paymentMethodDetails: methodDetails,
+        paymentMethodDetails: `${methodDetails} • Biaya transaksi termasuk`,
         status: 'success',
         invoiceNumber: invoiceNo,
         createdAt: new Date().toISOString(),
@@ -259,18 +269,12 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
       StorageService.recordPayment(newTx);
       setCompletedTx(newTx);
 
-      // Record 10% affiliate commission for referral code owner (Initial signup or Renewal)
+      // Affiliate commissions are created exactly once by the server payment
+      // webhook. Do not write a second localStorage commission here: that made
+      // the legacy dashboard disagree with Neon and could double-count a sale.
       const effectiveReferralCode = (referralCode.trim() || userAccount.referredByCode || '').toUpperCase();
-      const isRenewalPayment = userAccount.planTier === 'pro';
 
       if (effectiveReferralCode) {
-        StorageService.recordReferralCommission(
-          effectiveReferralCode,
-          plan.name,
-          finalPriceIdr,
-          payerName || userAccount.parentName || 'Santri Baru',
-          isRenewalPayment
-        );
         // Persist referrer to current user account for continuous renewal commissions
         StorageService.updateUserAccount({
           referredByCode: effectiveReferralCode,
@@ -295,12 +299,52 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
         });
       } catch {}
 
-      const updated = StorageService.getUserAccount();
-      onSuccess(updated);
+      // Payment history is local presentation only. Read the authoritative
+      // entitlement after the server has confirmed the Midtrans payment.
+      void getToken().then(async (token) => {
+        if (token) {
+          const entitlementResponse = await fetch('/api/me/entitlements', { headers: { Authorization: `Bearer ${token}` } });
+          const entitlements = await entitlementResponse.json().catch(() => ({}));
+          if (entitlementResponse.ok && (entitlements.tier === 'pro' || entitlements.tier === 'free')) {
+            onSuccess(StorageService.setServerAccountTier(entitlements.tier));
+            return;
+          }
+        }
+        onSuccess(StorageService.getUserAccount());
+      }).catch(() => onSuccess(StorageService.getUserAccount()));
     }, 2000);
   };
 
+  const confirmPaymentAndFinalize = async (orderId: string, chargedAmountIdr: number) => {
+    const token = await getToken();
+    if (!token) throw new Error('Sesi login tidak tersedia. Silakan masuk ulang.');
+    const delays = [0, 1000, 2000, 4000, 7000];
+    for (const delay of delays) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      const response = await fetch(`/api/payments/midtrans/status?orderId=${encodeURIComponent(orderId)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Status pembayaran belum dapat dibaca.');
+      const status = String(payload.payment?.status || '');
+      if (status === 'paid') {
+        setReferralFeedback('Pembayaran berhasil dikonfirmasi server. PRO sedang diaktifkan.');
+        finalizeSuccessfulPayment(orderId, chargedAmountIdr || estimatedTotalIdr);
+        return;
+      }
+      if (['failed', 'expired', 'refunded'].includes(status)) {
+        setReferralFeedback(`Pembayaran berstatus ${status}. Silakan ulangi dengan metode lain.`);
+        return;
+      }
+    }
+    setReferralFeedback('Pembayaran diterima Midtrans, tetapi webhook belum masuk. PRO akan aktif otomatis setelah konfirmasi server. Silakan cek kembali beberapa detik lagi.');
+  };
+
   const executePaymentSuccess = async () => {
+    if (pricingStatus !== 'ready') {
+      setReferralFeedback('Harga paket belum siap. Tutup dan buka ulang pembayaran.');
+      return;
+    }
     if (!isSignedIn) {
       setReferralFeedback('Silakan masuk dengan Clerk sebelum melakukan pembayaran PRO.');
       return;
@@ -316,6 +360,8 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           planId: plan.id,
+          expectedPriceIdr: plan.priceIdr,
+          expectedDiscountPercent: appliedDiscount,
           referralCode: referralCode.trim() || userAccount.referredByCode || undefined,
           paymentMethod,
           selectedBank,
@@ -326,8 +372,28 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
       if (!response.ok) throw new Error(payload.error || 'Gagal membuat checkout Midtrans.');
       setIsProcessing(false);
       setProcessingStep('');
-      setReferralFeedback(`Invoice ${payload.orderId} siap. Halaman pembayaran Midtrans dibuka di tab baru.`);
-      if (payload.redirectUrl) window.open(payload.redirectUrl, '_blank', 'noopener,noreferrer');
+      if (payload.reused && payload.existingPaymentMethod) {
+        setPaymentMethod(payload.existingPaymentMethod as 'qris' | 'bank_va' | 'ewallet' | 'card' | 'paypal');
+        setReferralFeedback('Invoice pending yang sama digunakan kembali agar tidak membuat duplikasi. Metode checkout mengikuti invoice yang sudah dibuat.');
+      }
+      const snap = await loadMidtransSnap(payload.snapClientKey, Boolean(payload.midtransIsProduction));
+      setReferralFeedback('Checkout Midtrans siap. Pilih QRIS, VA, e-wallet, atau kartu pada jendela pembayaran.');
+      snap.pay(payload.snapToken, {
+        onSuccess: () => {
+          void confirmPaymentAndFinalize(payload.orderId, Number(payload.grossAmount || estimatedTotalIdr)).catch((error: any) => {
+            setReferralFeedback(error.message || 'Status pembayaran belum dapat dikonfirmasi.');
+          });
+        },
+        onPending: () => {
+          setReferralFeedback('Pembayaran menunggu penyelesaian. Status PRO akan aktif setelah Midtrans mengonfirmasi.');
+        },
+        onError: () => {
+          setReferralFeedback('Pembayaran gagal. Silakan pilih metode lain atau coba kembali.');
+        },
+        onClose: () => {
+          setReferralFeedback('Checkout ditutup. Invoice tetap tersimpan dan dapat dibayar kembali.');
+        },
+      });
     } catch (error: any) {
       setIsProcessing(false);
       setProcessingStep('');
@@ -375,7 +441,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Currency switch */}
+            {/* Midtrans charges in IDR; avoid presenting a second payable currency. */}
             <div className="bg-white/10 rounded-xl p-0.5 flex text-[10px] font-black">
               <button
                 onClick={() => setCurrency('IDR')}
@@ -384,14 +450,6 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                 }`}
               >
                 IDR (Rp)
-              </button>
-              <button
-                onClick={() => setCurrency('USD')}
-                className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                  currency === 'USD' ? 'bg-[#08B9EF] text-white shadow-xs' : 'text-slate-200 hover:text-white'
-                }`}
-              >
-                USD ($)
               </button>
             </div>
 
@@ -499,7 +557,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
 
               {/* Plan Picker Cards */}
               <div className="space-y-2">
-                {CHECKOUT_PLANS.map((p) => {
+                {plans.map((p) => {
                   const isSel = p.id === currentPlanId;
                   return (
                     <div
@@ -533,8 +591,9 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                           </span>
                         </div>
                       </div>
-                      <span className="font-mono text-xs font-black text-[#164C68]">
-                        {currency === 'IDR' ? `Rp ${(p.priceIdr / 1000).toFixed(0)}k` : `$${p.priceUsd}`}
+                      <span className="text-right">
+                        <strong className="block font-mono text-xs text-[#164C68]">Rp {p.priceIdr.toLocaleString('id-ID')}</strong>
+                        {p.originalPriceIdr && <s className="text-[10px] text-slate-500">Rp {p.originalPriceIdr.toLocaleString('id-ID')}</s>}
                       </span>
                     </div>
                   );
@@ -559,6 +618,12 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                     <span>-{appliedDiscount}%</span>
                   </div>
                 )}
+                {estimatedTransactionFee > 0 && (
+                  <div className="flex justify-between text-amber-700 font-bold">
+                    <span>Biaya transaksi gateway</span>
+                    <span>{currency === 'IDR' ? `Rp ${estimatedTransactionFee.toLocaleString('id-ID')}` : 'Sesuai kanal'}</span>
+                  </div>
+                )}
               </div>
 
               {/* Total Row */}
@@ -570,7 +635,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                   </p>
                 </div>
                 <span className="text-2xl font-black text-[#164C68] font-heading font-mono">
-                  {currency === 'IDR' ? `Rp ${finalPriceIdr.toLocaleString('id-ID')}` : `$${finalPriceUsd}`}
+                  {currency === 'IDR' ? `Rp ${estimatedTotalIdr.toLocaleString('id-ID')}` : `$${finalPriceUsd}`}
                 </span>
               </div>
 
@@ -713,17 +778,10 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
               {/* METHOD 1: QRIS DINAMIS */}
               {paymentMethod === 'qris' && (
                 <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl text-center space-y-3">
-                  <div className="flex items-center justify-between text-xs text-emerald-900 border-b border-emerald-200 pb-2">
-                    <span className="font-bold">QRIS Standar Bank Indonesia</span>
-                    <span className="font-mono font-black text-emerald-700 bg-white px-2 py-0.5 rounded-md border border-emerald-200">
-                      NMID: ID1020268819001
-                    </span>
-                  </div>
-
-                  {/* QR Image Simulation */}
-                  <div className="w-36 h-36 mx-auto bg-white p-2.5 rounded-2xl border-2 border-slate-300 flex flex-col items-center justify-center shadow-xs">
-                    <QrCode size={110} className="text-slate-900" />
-                    <span className="text-[9px] font-black text-slate-600 tracking-wider">CAHAYA TAHFIZ</span>
+                  <div className="mx-auto max-w-sm rounded-2xl border border-emerald-200 bg-white px-4 py-5">
+                    <QrCode size={42} className="mx-auto text-emerald-600" />
+                    <p className="mt-2 text-sm font-black text-emerald-950">QRIS dinamis Midtrans</p>
+                    <p className="mt-1 text-[11px] text-emerald-800">QR resmi dengan nominal invoice akan muncul langsung di Snap setelah tombol pembayaran ditekan.</p>
                   </div>
 
                   <div className="space-y-1">
@@ -735,7 +793,6 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                     </p>
                   </div>
 
-                  {/* Actual Midtrans checkout */}
                   <div className="pt-1">
                     <button
                       type="button"
@@ -775,25 +832,16 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                     ))}
                   </div>
 
-                  {/* VA display box */}
-                  <div className="bg-white p-3 rounded-2xl border border-sky-200 flex items-center justify-between">
+                  {/* VA is generated by Midtrans after the Snap checkout opens. */}
+                  <div className="bg-white p-3 rounded-2xl border border-sky-200">
                     <div>
                       <span className="text-[10px] text-[#8C9BA7] font-bold block uppercase">
                         Nomor Virtual Account {selectedBank.toUpperCase()}
                       </span>
-                        <span className="font-mono text-sm font-black text-[#164C68] tracking-wider">
+                      <span className="font-mono text-sm font-black text-[#164C68] tracking-wider">
                         Nomor VA dibuat oleh Midtrans
                       </span>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={executePaymentSuccess}
-                      className="px-3 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                    >
-                      <ArrowRight size={13} />
-                      <span>Buka Checkout</span>
-                    </button>
                   </div>
 
                   <p className="text-[10px] text-slate-500 leading-relaxed">
@@ -866,57 +914,10 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
 
               {/* METHOD 4: KARTU KREDIT / DEBIT */}
               {paymentMethod === 'card' && (
-                <div className="space-y-2.5 pt-1">
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                      Nama Pemegang Kartu
-                    </label>
-                    <input
-                      type="text"
-                      value={cardName}
-                      onChange={(e) => setCardName(e.target.value)}
-                      placeholder="Cardholder name"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#08B9EF]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                      Detail Kartu Visa / Mastercard / GPN
-                    </label>
-                    <div className="border border-slate-300 rounded-xl overflow-hidden divide-y divide-slate-200 bg-white">
-                      <div className="flex items-center px-3 py-2">
-                        <input
-                          type="text"
-                          value={cardNumber}
-                          onChange={(e) => setCardNumber(e.target.value)}
-                          placeholder="XXXX XXXX XXXX XXXX"
-                          className="flex-1 text-xs text-slate-800 focus:outline-none"
-                        />
-                        <div className="flex items-center gap-1 text-[10px] text-slate-400 font-bold">
-                          <span>VISA</span>
-                          <span>MC</span>
-                          <span>GPN</span>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 divide-x divide-slate-200">
-                        <input
-                          type="text"
-                          value={cardExpiry}
-                          onChange={(e) => setCardExpiry(e.target.value)}
-                          placeholder="MM / YY"
-                          className="px-3 py-1.5 text-xs text-slate-800 focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          value={cardCvv}
-                          onChange={(e) => setCardCvv(e.target.value)}
-                          placeholder="CVV"
-                          className="px-3 py-1.5 text-xs text-slate-800 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </div>
+                <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 text-center">
+                  <CreditCard size={34} className="mx-auto text-sky-700" />
+                  <p className="mt-2 text-sm font-black text-[#164C68]">Data kartu diisi aman di Snap Midtrans</p>
+                  <p className="mt-1 text-[11px] text-slate-600">Jangan masukkan nomor kartu di formulir aplikasi. Klik tombol bayar untuk membuka form resmi Midtrans.</p>
                 </div>
               )}
 
@@ -961,10 +962,11 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
 
               {/* Big Pay Button */}
               <div>
+                {pricingStatus !== 'ready' && <p role="status" className="mb-2 text-xs font-bold text-amber-800">{pricingStatus === 'error' ? 'Harga paket belum dapat dimuat. Tutup dan buka ulang pembayaran.' : 'Memuat harga paket terbaru…'}</p>}
                 <button
                   type="button"
                   onClick={executePaymentSuccess}
-                  disabled={isProcessing}
+                  disabled={isProcessing || pricingStatus !== 'ready'}
                   className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#164C68] to-[#08B9EF] hover:from-[#08B9EF] hover:to-[#0496C3] text-white font-black text-sm shadow-md transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98 disabled:opacity-75"
                 >
                   {isProcessing ? (
@@ -976,7 +978,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                     <>
                       <Lock size={15} />
                       <span>
-                        Bayar Sekarang {currency === 'IDR' ? `Rp ${finalPriceIdr.toLocaleString('id-ID')}` : `$${finalPriceUsd}`}
+                        Bayar Sekarang {currency === 'IDR' ? `Rp ${estimatedTotalIdr.toLocaleString('id-ID')}` : `$${finalPriceUsd}`}
                       </span>
                     </>
                   )}

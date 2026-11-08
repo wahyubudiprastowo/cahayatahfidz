@@ -35,6 +35,7 @@ import {
 import { CompanionService } from '../../services/companionService';
 import { ACHIEVEMENTS_CATALOG } from '../../data/levelsAndAchievements';
 import { StorageService } from '../../services/storageService';
+import { PLAN_LIMITS } from '../../data/planFeatures';
 import { AdventureTrailMap } from './AdventureTrailMap';
 import { CompanionSprite } from './CompanionSprite';
 import {
@@ -452,7 +453,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 >
                   {isPro
                     ? '👑 Status: PRO AKTIF (Semua 8 Game Terbuka)'
-                    : 'Status: Paket FREE (4 Terbuka • 4 Khusus PRO)'}
+                    : `Status: Paket FREE (${PLAN_LIMITS.FREE_GAMES} Terbuka • ${PLAN_LIMITS.PRO_GAMES - PLAN_LIMITS.FREE_GAMES} Khusus PRO)`}
                 </span>
 
                 {!isPro && onOpenUpgradeModal && (
@@ -1244,7 +1245,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-emerald-600 font-bold">✓</span>
-                  <span>Akses 30 Juz Mushaf & Analisis Suara AI Tartil</span>
+                  <span>Akses 30 Juz Mushaf & Observasi Teks/Tempo AI</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-emerald-600 font-bold">✓</span>

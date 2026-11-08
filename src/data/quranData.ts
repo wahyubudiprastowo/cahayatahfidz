@@ -1,7 +1,16 @@
 import { AyahData, WordToken } from '../types';
-import coreQuranJson from './verifiedJuz30AndCore.json';
 
-const WAQF_MARKS = new Set(['ۚ', 'ۛ', 'ۙ', 'ۗ', 'ۖ', 'ࣖ', 'ۜ', 'ۘ', 'ەۙ', '۞', '۩']);
+/**
+ * Canonical Quran source for the application.
+ *
+ * `public/data/quran.json` is the only runtime source. The service worker
+ * caches that same verified asset for offline use, so a second 1 MB Quran
+ * copy no longer needs to be embedded in every JavaScript build.
+ */
+export const CANONICAL_QURAN_SOURCE = '/data/quran.json' as const;
+export const CANONICAL_QURAN_VERSION = 'quran-json-v1' as const;
+
+const isStandaloneQuranMark = (text: string) => !/[\u0621-\u063A\u0641-\u064A]/.test(text.normalize('NFKC'));
 
 /**
  * Converts Western digits to beautiful Arabic-Indic numerals for Mushaf ayah markers (١, ٢, ٣...)
@@ -20,40 +29,24 @@ export function toArabicNumeral(n: number): string {
  * so they are never rendered as standalone blank masks or floating pills.
  */
 export function sanitizeWords(words?: WordToken[], rawArabicText?: string): WordToken[] {
-  if (!words || words.length === 0) {
-    if (!rawArabicText) return [];
-    // Generate clean word tokens from arabic text
-    const rawTokens = rawArabicText.split(' ').filter(Boolean);
-    const cleaned: WordToken[] = [];
-    let idx = 0;
-    for (const token of rawTokens) {
-      if (WAQF_MARKS.has(token) && cleaned.length > 0) {
-        cleaned[cleaned.length - 1].arabic += ` ${token}`;
-      } else {
-        cleaned.push({
-          index: idx,
-          arabic: token,
-          transliteration: '',
-          translation: '',
-          startMs: idx * 600,
-          endMs: (idx + 1) * 600,
-        });
-        idx++;
-      }
-    }
-    return cleaned;
-  }
-
+  const source = words?.length ? words : (rawArabicText || '').split(' ').filter(Boolean).map((arabic, index) => ({
+    index, arabic, transliteration: '', translation: '', startMs: index * 600, endMs: (index + 1) * 600,
+  }));
   const result: WordToken[] = [];
-  for (const w of words) {
+  let leadingMarks = '';
+  for (const w of source) {
     const text = (w.arabic || '').trim();
-    if (WAQF_MARKS.has(text) && result.length > 0) {
-      result[result.length - 1].arabic += ` ${text}`;
+    if (!text) continue;
+    if (isStandaloneQuranMark(text)) {
+      if (result.length > 0) result[result.length - 1].arabic += ` ${text}`;
+      else leadingMarks = [leadingMarks, text].filter(Boolean).join(' ');
     } else {
       result.push({
         ...w,
         index: result.length,
+        arabic: leadingMarks ? `${leadingMarks} ${text}` : text,
       });
+      leadingMarks = '';
     }
   }
   return result;
@@ -80,85 +73,97 @@ function normalizeAyahs(ayahs: any[], surahNumber: number): AyahData[] {
   });
 }
 
-/**
- * Synchronous core dataset for Al-Fatihah, Al-Kahf, Al-Mulk, and Juz 30.
- */
+/** Synchronous game cache, hydrated from the canonical Quran asset. */
 export const VERIFIED_QURAN_DATA: Record<number, AyahData[]> = {};
 
 // Initialize core cache
 const FULL_QURAN_CACHE = new Map<number, AyahData[]>();
 
-Object.entries(coreQuranJson as Record<string, any[]>).forEach(([k, v]) => {
-  const sNum = Number(k);
-  const normalized = normalizeAyahs(v, sNum);
-  VERIFIED_QURAN_DATA[sNum] = normalized;
-  FULL_QURAN_CACHE.set(sNum, normalized);
-});
+let canonicalQuranLoad: Promise<void> | null = null;
+let canonicalQuranLoaded = false;
 
-let isFullQuranLoaded = false;
+function isValidSurahNumber(value: number): boolean {
+  return Number.isInteger(value) && value >= 1 && value <= 114;
+}
+
+function validateCanonicalDataset(value: unknown): value is Record<string, any[]> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const dataset = value as Record<string, unknown>;
+  const surahNumbers = Object.keys(dataset)
+    .map(Number)
+    .filter(isValidSurahNumber);
+
+  // A canonical source must contain every surah. Returning a partial dataset
+  // would silently create inconsistent content across modules.
+  if (surahNumbers.length !== 114) return false;
+  return surahNumbers.every((surahNumber) => {
+    const ayahs = dataset[String(surahNumber)];
+    return Array.isArray(ayahs) && ayahs.length > 0;
+  });
+}
+
+async function loadCanonicalQuran(): Promise<void> {
+  if (canonicalQuranLoaded) return;
+  if (canonicalQuranLoad) return canonicalQuranLoad;
+
+  canonicalQuranLoad = fetch(CANONICAL_QURAN_SOURCE, { headers: { Accept: 'application/json' } })
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`Canonical Quran source returned HTTP ${res.status}`);
+      const dataset: unknown = await res.json();
+      if (!validateCanonicalDataset(dataset)) {
+        throw new Error('Canonical Quran source is incomplete or invalid');
+      }
+
+      Object.entries(dataset).forEach(([key, value]) => {
+        const surahNumber = Number(key);
+        FULL_QURAN_CACHE.set(surahNumber, normalizeAyahs(value, surahNumber));
+      });
+      canonicalQuranLoaded = true;
+    })
+    .finally(() => {
+      canonicalQuranLoad = null;
+    });
+
+  return canonicalQuranLoad;
+}
 
 /**
  * Loads authentic ayahs for any of the 114 surahs.
  * Fast, reliable, never falls back to wrong surah.
  */
 export async function getSurahAyahs(surahNumber: number): Promise<AyahData[]> {
-  // 1. Check in-memory cache first
-  if (FULL_QURAN_CACHE.has(surahNumber)) {
-    return FULL_QURAN_CACHE.get(surahNumber)!;
-  }
+  if (!isValidSurahNumber(surahNumber)) return [];
 
-  // 2. Fetch specific surah file (fast, ~5KB - 50KB)
+  // Normal reads always come from one canonical dataset. We intentionally do
+  // not fall through to per-surah files or a third-party API: doing so can
+  // produce different Arabic text, word boundaries, translations, and page
+  // metadata for the same ayah.
   try {
-    const res = await fetch(`/data/surahs/${surahNumber}.json`);
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        const normalized = normalizeAyahs(data, surahNumber);
-        FULL_QURAN_CACHE.set(surahNumber, normalized);
-        return normalized;
-      }
-    }
+    await loadCanonicalQuran();
+    return FULL_QURAN_CACHE.get(surahNumber) || [];
   } catch (err) {
-    console.warn(`Could not load /data/surahs/${surahNumber}.json, falling back:`, err);
+    // The PWA service worker caches the exact same canonical asset. Returning
+    // an empty result is safer than silently substituting another Quran copy.
+    console.warn(`[QuranData] Canonical source unavailable for surah ${surahNumber}`, err);
   }
 
-  // 3. Fallback: try loading from full bundled /data/quran.json
-  if (!isFullQuranLoaded) {
-    try {
-      const res = await fetch('/data/quran.json');
-      if (res.ok) {
-        const fullData = await res.json();
-        Object.entries(fullData).forEach(([k, v]) => {
-          const sNum = Number(k);
-          if (!FULL_QURAN_CACHE.has(sNum)) {
-            FULL_QURAN_CACHE.set(sNum, normalizeAyahs(v as any[], sNum));
-          }
-        });
-        isFullQuranLoaded = true;
-        if (FULL_QURAN_CACHE.has(surahNumber)) {
-          return FULL_QURAN_CACHE.get(surahNumber)!;
-        }
-      }
-    } catch (e) {
-      console.warn('Could not load /data/quran.json, falling back to equran API:', e);
-    }
-  }
+  return [];
+}
 
-  // 4. Dynamic fetch from official equran.id API as cloud fallback
-  try {
-    const res = await fetch(`https://equran.id/api/v2/surat/${surahNumber}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data?.data?.ayat) {
-        const normalized = normalizeAyahs(data.data.ayat, surahNumber);
-        FULL_QURAN_CACHE.set(surahNumber, normalized);
-        return normalized;
-      }
-    }
-  } catch (err) {
-    console.error(`Failed to fetch surah ${surahNumber}:`, err);
-  }
+/** Loads and validates all 114 surahs for alignment/indexing work. */
+export async function getCanonicalQuranData(): Promise<Record<number, AyahData[]>> {
+  await loadCanonicalQuran();
+  return Object.fromEntries(FULL_QURAN_CACHE.entries());
+}
 
-  // 5. Fallback to core if exists, otherwise empty array
-  return VERIFIED_QURAN_DATA[surahNumber] || [];
+/**
+ * Hydrates the legacy synchronous game catalog from the canonical source.
+ * This keeps existing game APIs synchronous while ensuring they use the same
+ * Quran dataset after the initial async load completes.
+ */
+export async function hydrateCanonicalQuranData(): Promise<void> {
+  const data = await getCanonicalQuranData();
+  Object.entries(data).forEach(([key, ayahs]) => {
+    VERIFIED_QURAN_DATA[Number(key)] = ayahs;
+  });
 }

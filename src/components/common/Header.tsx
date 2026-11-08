@@ -12,6 +12,7 @@ import {
   Moon,
   ChevronDown,
   Calendar,
+  GraduationCap,
   ShieldCheck,
 } from 'lucide-react';
 import { ChildProfile, NavigationTab, UserAccount } from '../../types';
@@ -33,6 +34,7 @@ interface HeaderProps {
   onOpenAuth?: (mode: 'login' | 'register' | 'switch') => void;
   onOpenPlanModal?: () => void;
   onOpenParentDashboard?: () => void;
+  onOpenTeacherDashboard?: () => void;
   onOpenAiTokens?: () => void;
   activeTab?: NavigationTab;
   onTabChange?: (tab: NavigationTab) => void;
@@ -57,6 +59,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAuth,
   onOpenPlanModal,
   onOpenParentDashboard,
+  onOpenTeacherDashboard,
   onOpenAiTokens,
   activeTab,
   onTabChange,
@@ -68,6 +71,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [showChildMenu, setShowChildMenu] = useState<boolean>(false);
   const [showParentMenu, setShowParentMenu] = useState<boolean>(false);
+  const registeredChildren = childrenList.filter((child) => child.id !== 'guest-child');
 
   // 5 Clean Core Learning Navigation Tabs on Desktop (Anti-clutter)
   const desktopTabs = [
@@ -85,14 +89,14 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-30 bg-[#EEF8FF]/95 backdrop-blur-md px-3 sm:px-5 py-2.5 border-b border-[#C9E1ED]/60 flex items-center justify-between min-h-[58px]">
+      <header className="sticky top-0 z-30 bg-[#EEF8FF]/95 backdrop-blur-md px-3 sm:px-5 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 border-b border-[#C9E1ED]/60 flex flex-wrap xl:flex-nowrap items-center justify-between gap-y-1.5 min-h-[58px] min-w-0">
         {/* Zone 1: Left Brand or Back Button */}
         <div className="flex items-center gap-2.5 shrink-0">
           {onBack ? (
             <button
               onClick={onBack}
               aria-label="Kembali"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#C9E1ED] text-[#164C68] hover:bg-[#EEF8FF] active:scale-95 transition-all shadow-xs cursor-pointer text-xs font-bold"
+              className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#C9E1ED] text-[#164C68] hover:bg-[#EEF8FF] active:scale-95 transition-all shadow-xs cursor-pointer text-xs font-bold"
             >
               <ArrowLeft size={16} strokeWidth={2.5} />
               <span className="hidden sm:inline">Kembali</span>
@@ -121,7 +125,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Zone 2: Center Primary Navigation (Desktop) or Title (Mobile) */}
         <div className="flex-1 px-2 flex justify-center min-w-0">
           {activeTab && onTabChange ? (
-            <div className="hidden md:flex items-center gap-1 bg-white/90 border border-[#C9E1ED] p-1 rounded-2xl shadow-xs">
+            <div className="hidden xl:flex items-center gap-1 bg-white/90 border border-[#C9E1ED] p-1 rounded-2xl shadow-xs">
               {desktopTabs.map((t) => {
                 const Icon = t.icon;
                 const isActive = activeTab === t.id;
@@ -129,7 +133,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <button
                     key={t.id}
                     onClick={() => onTabChange(t.id)}
-                    className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer relative whitespace-nowrap ${
+                    className={`flex min-h-11 items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer relative whitespace-nowrap ${
                       isActive
                         ? 'bg-[#08B9EF] text-white shadow-xs'
                         : 'text-[#8C9BA7] hover:text-[#164C68] hover:bg-slate-100/70'
@@ -138,8 +142,8 @@ export const Header: React.FC<HeaderProps> = ({
                     <Icon size={14} strokeWidth={isActive ? 2.5 : 2} />
                     <span>{t.label}</span>
                     {t.badge ? (
-                      <span className="bg-[#FF946F] text-white text-[9px] font-black px-1.5 py-0.2 rounded-full border border-white">
-                        {t.badge}
+                      <span title={`${t.badge} ayat ditandai untuk diulang; bukan kuota AI atau nilai bacaan`} className="bg-[#FF946F] text-white text-[9px] font-black px-1.5 py-0.2 rounded-full border border-white">
+                        {t.badge} ulang
                       </span>
                     ) : null}
                   </button>
@@ -149,7 +153,7 @@ export const Header: React.FC<HeaderProps> = ({
           ) : null}
 
           {/* Mobile Center Title */}
-          <div className={`${activeTab && onTabChange ? 'md:hidden' : ''} text-center overflow-hidden px-1`}>
+          <div className={`${activeTab && onTabChange ? 'xl:hidden' : ''} text-center overflow-hidden px-1`}>
             <h1 className="text-xs sm:text-sm font-bold text-[#164C68] truncate font-heading tracking-tight">
               {title || 'Cahaya Tahfiz'}
             </h1>
@@ -162,7 +166,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Zone 3: Right Unified Stats & Clearly Separated Child vs Parent Triggers */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-1.5 xl:w-auto xl:shrink-0 xl:flex-nowrap xl:gap-2">
           {import.meta.env.VITE_CLERK_PUBLISHABLE_KEY && <ClerkAuthControls />}
           {rightAction ? (
             rightAction
@@ -191,7 +195,7 @@ export const Header: React.FC<HeaderProps> = ({
                   type="button"
                   onClick={onOpenCalendar}
                   aria-label="Buka Kalender & Evaluasi Santri"
-                    className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 active:scale-95 transition-all shadow-2xs cursor-pointer group whitespace-nowrap"
+                    className="flex min-h-11 min-w-11 items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 active:scale-95 transition-all shadow-2xs cursor-pointer group whitespace-nowrap"
                   title="Kalender Progres Santri (Daily Task Adab, Rekap Kronologis & Ujian Hafalan)"
                 >
                   <Calendar size={13} className="text-teal-700 shrink-0" />
@@ -206,7 +210,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => setShowChildMenu(true)}
                 aria-label={`Profil Santri: ${activeChild.name}`}
-                className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-white border border-[#C9E1ED] hover:border-[#08B9EF] active:scale-95 transition-all shadow-xs cursor-pointer group whitespace-nowrap"
+                className="flex min-h-11 min-w-11 items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-white border border-[#C9E1ED] hover:border-[#08B9EF] active:scale-95 transition-all shadow-xs cursor-pointer group whitespace-nowrap"
                 title={`Profil Santri: ${activeChild.name} (Klik untuk Capaian, Bintang & Ganti Santri)`}
               >
                 <span className="text-base sm:text-lg leading-none shrink-0" role="img" aria-label="Avatar Santri">
@@ -220,12 +224,25 @@ export const Header: React.FC<HeaderProps> = ({
                 <ChevronDown size={12} className="text-[#8C9BA7] group-hover:text-[#164C68] transition-colors shrink-0" />
               </button>
 
-              {/* 2. TOMBOL MENU ORANG TUA (Parent Dashboard, Jenjang Akses & Akun) */}
+              {/* 2. TOMBOL RUANG GURU */}
+              {userAccount?.role === 'guru' && onOpenTeacherDashboard && (
+                <button
+                  type="button"
+                  onClick={onOpenTeacherDashboard}
+                  className="flex items-center gap-1 rounded-2xl border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-black text-indigo-800 shadow-xs transition-all hover:border-indigo-400 active:scale-95"
+                  title="Buka Ruang Guru"
+                >
+                  <GraduationCap size={15} />
+                  <span className="hidden sm:inline">Guru</span>
+                </button>
+              )}
+
+              {/* 3. TOMBOL MENU ORANG TUA (Parent Dashboard, Jenjang Akses & Akun) */}
               <button
                 type="button"
                 onClick={() => setShowParentMenu(true)}
                 aria-label="Menu Orang Tua & Dasbor Wali"
-                className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-gradient-to-r from-slate-50 to-cyan-50/80 border border-[#C9E1ED] hover:border-[#164C68] active:scale-95 transition-all shadow-xs cursor-pointer group whitespace-nowrap"
+                className="flex min-h-11 min-w-11 items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-gradient-to-r from-slate-50 to-cyan-50/80 border border-[#C9E1ED] hover:border-[#164C68] active:scale-95 transition-all shadow-xs cursor-pointer group whitespace-nowrap"
                 title={`Menu Orang Tua (${StorageService.getAccountTier(userAccount).toUpperCase()}) - Dasbor Wali, Jenjang & Pengaturan`}
               >
                 <ShieldCheck size={17} className="shrink-0 text-[#164C68]" aria-hidden="true" />
@@ -238,7 +255,7 @@ export const Header: React.FC<HeaderProps> = ({
                   const tier = StorageService.getAccountTier(userAccount);
                   return (
                     <span
-                      className={`text-[9px] font-black px-1.5 py-0.2 rounded-md uppercase shrink-0 ${
+                      className={`hidden sm:inline text-[9px] font-black px-1.5 py-0.2 rounded-md uppercase shrink-0 ${
                         tier === 'pro'
                           ? 'bg-amber-400 text-amber-950 font-bold shadow-2xs'
                           : tier === 'free'
@@ -264,7 +281,7 @@ export const Header: React.FC<HeaderProps> = ({
           isOpen={showChildMenu}
           onClose={() => setShowChildMenu(false)}
           activeChild={activeChild}
-          childrenList={childrenList.length > 0 ? childrenList : [activeChild]}
+          childrenList={registeredChildren.length > 0 ? registeredChildren : [activeChild]}
           userAccount={userAccount}
           onSwitchChild={(childId) => {
             if (onSwitchChild) onSwitchChild(childId);
@@ -286,7 +303,7 @@ export const Header: React.FC<HeaderProps> = ({
           onClose={() => setShowParentMenu(false)}
           userAccount={userAccount}
           activeChild={activeChild}
-          childrenList={childrenList.length > 0 ? childrenList : [activeChild]}
+          childrenList={registeredChildren.length > 0 ? registeredChildren : [activeChild]}
           onOpenAuth={(mode) => {
             if (onOpenAuth) onOpenAuth(mode);
           }}

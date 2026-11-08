@@ -7,3 +7,5 @@ coverage/
 .env*
 !.env.example
 .neon
+# Local benchmark audio and result files can contain sensitive recordings.
+tmp/

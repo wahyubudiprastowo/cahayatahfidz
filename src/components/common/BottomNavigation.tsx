@@ -24,7 +24,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   return (
     <nav
       aria-label="Navigasi Utama"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#C9E1ED] shadow-[0_-4px_16px_rgba(22,76,104,0.06)]"
+      className="xl:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#C9E1ED] shadow-[0_-4px_16px_rgba(22,76,104,0.06)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="max-w-md md:max-w-3xl lg:max-w-5xl mx-auto grid grid-cols-5 h-16 items-center px-2">
         {tabs.map((tab) => {
@@ -35,6 +35,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
             <button
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
+              aria-label={tab.id === 'tahfiz' && tab.badge ? `Tahfiz: ${tab.badge} ayat untuk diulang. Buka daftar latihan.` : tab.label}
               className={`flex flex-col items-center justify-center min-h-[48px] min-w-[48px] py-1 transition-all duration-150 relative rounded-2xl ${
                 isActive ? 'text-[#08B9EF]' : 'text-[#8C9BA7] hover:text-[#164C68]'
               }`}
@@ -46,7 +47,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
                   className={`transition-transform duration-150 ${isActive ? 'scale-110' : ''}`}
                 />
                 {tab.badge ? (
-                  <span className="absolute -top-1.5 -right-2.5 bg-[#FF946F] text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full border-2 border-white shadow-xs">
+                  <span aria-hidden="true" title={`${tab.badge} ayat ditandai untuk diulang; bukan kuota AI atau nilai bacaan`} className="absolute -top-1.5 -right-2.5 bg-[#FF946F] text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full border-2 border-white shadow-xs">
                     {tab.badge}
                   </span>
                 ) : null}

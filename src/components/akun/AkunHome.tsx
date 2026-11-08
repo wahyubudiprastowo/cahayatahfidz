@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useClerk, useUser } from '@clerk/react';
 import {
   User,
   Shield,
@@ -45,34 +46,93 @@ import { PaymentCheckoutModal } from '../subscription/PaymentCheckoutModal';
 import { AiTokenTopupModal } from '../subscription/AiTokenTopupModal';
 import { AffiliateDashboardModal } from '../affiliate/AffiliateDashboardModal';
 import { AuthModal } from '../auth/AuthModal';
-import { TwoFactorAuthModal } from '../auth/TwoFactorAuthModal';
+import { useAppAuth } from '../auth/ClerkAuthContext';
+import { NotificationService } from '../../services/notificationService';
+
+type ActiveSubscription = { plan_key: string; provider: string; starts_at: string | null; ends_at: string | null; status: string; is_current: boolean };
+const subscriptionDate = (value: string | null) => value ? new Date(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) : 'Tanpa batas waktu';
 
 interface AkunHomeProps {
+  parentDashboardRequest?: number;
+  onParentDashboardOpened?: () => void;
   userAccount: UserAccount;
   activeChild: ChildProfile;
   childrenList: ChildProfile[];
   onSwitchChild: (childId: string) => void;
   onRefreshData: () => void;
   onOpenCalendar?: () => void;
+  onOpenTilawahAyah?: (surahNumber: number, ayahNumber: number) => void;
 }
 
 export const AkunHome: React.FC<AkunHomeProps> = ({
+  parentDashboardRequest = 0,
+  onParentDashboardOpened,
   userAccount,
   activeChild,
   childrenList,
   onSwitchChild,
   onRefreshData,
   onOpenCalendar,
+  onOpenTilawahAyah,
 }) => {
+  const clerk = useClerk();
+  const { user: clerkUser, isLoaded: clerkUserLoaded } = useUser();
+  const { getToken } = useAppAuth();
+  const [activeSubscription, setActiveSubscription] = useState<ActiveSubscription | null>(null);
+  const [subscriptionLoading, setSubscriptionLoading] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMessage, setPushMessage] = useState('');
+  useEffect(() => { void NotificationService.hasServerSubscription().then(setPushEnabled).catch(() => setPushEnabled(false)); }, [clerkUser?.id]);
+  const toggleWebPush = async () => {
+    setPushBusy(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Masuk dengan akun Clerk terlebih dahulu.');
+      if (!pushEnabled && !(await NotificationService.requestPermission())) throw new Error('Izin notifikasi belum diberikan di browser.');
+      const success = pushEnabled ? await NotificationService.unregisterServerSubscription(token) : await NotificationService.registerServerSubscription(token);
+      if (!success) throw new Error('Perangkat belum berhasil dihubungkan. Coba lagi setelah memastikan notifikasi diizinkan.');
+      setPushEnabled(!pushEnabled);
+      setPushMessage(pushEnabled ? 'Notifikasi perangkat dimatikan.' : 'Notifikasi perangkat aktif untuk pengumuman yang Anda pilih.');
+    } catch (error: any) { setPushMessage(error.message || 'Pengaturan notifikasi gagal.'); }
+    finally { setPushBusy(false); }
+  };
+  useEffect(() => {
+    if (!clerkUser) { setActiveSubscription(null); return; }
+    let cancelled = false;
+    setSubscriptionLoading(true);
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+        const response = await fetch('/api/me/entitlements', { headers: { Authorization: `Bearer ${token}` } });
+        if (!response.ok) throw new Error('Status langganan belum dapat dimuat.');
+        const payload = await response.json();
+        if (!cancelled) setActiveSubscription(payload.subscription || null);
+      } catch { if (!cancelled) setActiveSubscription(null); }
+      finally { if (!cancelled) setSubscriptionLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [clerkUser?.id, userAccount.serverTier, getToken]);
+  const twoFactorEnabled = clerkUser?.twoFactorEnabled === true;
+  const openSecuritySettings = () => {
+    if (clerkUser) clerk.openUserProfile();
+    else setShowAuthModal(true);
+  };
+  const realChildrenCount = childrenList.filter((child) => child.id !== 'guest-child').length;
   const [showParentModal, setShowParentModal] = useState<boolean>(false);
+  useEffect(() => {
+    if (parentDashboardRequest > 0) {
+      setShowParentModal(true);
+      onParentDashboardOpened?.();
+    }
+  }, [parentDashboardRequest]);
   const [showAddChildModal, setShowAddChildModal] = useState<boolean>(false);
   const [showWeeklyReportModal, setShowWeeklyReportModal] = useState<boolean>(false);
   const [showPlanModal, setShowPlanModal] = useState<boolean>(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState<boolean>(false);
   const [showAiTokenModal, setShowAiTokenModal] = useState<boolean>(false);
   const [showAffiliateModal, setShowAffiliateModal] = useState<boolean>(false);
-  const [show2FaModal, setShow2FaModal] = useState<boolean>(false);
-  const [twoFaModalMode, setTwoFaModalMode] = useState<'setup' | 'manage'>('setup');
   const [checkoutPlanId, setCheckoutPlanId] = useState<string>('1_year');
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
   const [copiedAffiliate, setCopiedAffiliate] = useState<boolean>(false);
@@ -93,14 +153,14 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
   const handleShareAffiliateWhatsApp = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     const shareUrl = `https://cahayatahfiz.id/daftar?ref=${affiliateCode}`;
-    const text = `Assalamu'alaikum! Yuk temani anak belajar & menghafal Al-Qur'an dengan aplikasi cerdas Cahaya Tahfiz. Belajar jadi seru dengan Guru AI, arena game interaktif, dan laporan tajwid lengkap! Dapatkan akses khusus dengan kode rujukan saya: *${affiliateCode}* di link ini: ${shareUrl}`;
+    const text = `Assalamu'alaikum! Yuk temani anak belajar & menghafal Al-Qur'an dengan aplikasi cerdas Cahaya Tahfiz. Belajar jadi seru dengan Coach bacaan, arena game interaktif, dan laporan progres belajar! Dapatkan akses khusus dengan kode rujukan saya: *${affiliateCode}* di link ini: ${shareUrl}`;
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
   };
 
   const handleShareAffiliateTelegram = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     const shareUrl = `https://cahayatahfiz.id/daftar?ref=${affiliateCode}`;
-    const text = `Assalamu'alaikum! Yuk temani anak belajar & menghafal Al-Qur'an dengan aplikasi cerdas Cahaya Tahfiz. Belajar jadi seru dengan Guru AI, arena game interaktif, dan laporan tajwid lengkap! Dapatkan akses khusus dengan kode rujukan saya: *${affiliateCode}* di link ini: ${shareUrl}`;
+    const text = `Assalamu'alaikum! Yuk temani anak belajar & menghafal Al-Qur'an dengan aplikasi cerdas Cahaya Tahfiz. Belajar jadi seru dengan Coach bacaan, arena game interaktif, dan laporan progres belajar! Dapatkan akses khusus dengan kode rujukan saya: *${affiliateCode}* di link ini: ${shareUrl}`;
     window.open(`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(text)}`, '_blank');
   };
 
@@ -155,22 +215,22 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
 
         {/* Switch Child Profile Horizontal Bar */}
         <div className="bg-white border border-[#C9E1ED] rounded-3xl p-4 shadow-xs space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-bold text-[#8C9BA7]">
-            <span className="uppercase tracking-wider">BERALIH KE PROFIL ANAK LAIN</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-[#647585]">
+            <span className="uppercase tracking-wider">Profil anak</span>
             <button
               onClick={() => {
-                const isPro = userAccount.planTier === 'pro' || userAccount.entitlement === 'active' || userAccount.entitlement === 'trial';
-                if (!isPro && childrenList.length >= 1) {
+                const isPro = StorageService.isProAccount(userAccount);
+                if (!isPro && realChildrenCount >= 1) {
                   setShowPlanModal(true);
                   return;
                 }
                 setShowAddChildModal(true);
               }}
-              className="text-[#08B9EF] hover:underline flex items-center gap-1 cursor-pointer font-bold"
+              className="min-h-11 rounded-xl px-2 text-[#08779c] hover:underline flex items-center gap-1 cursor-pointer font-bold"
             >
               <PlusCircle size={14} />
               <span>
-                {userAccount.planTier === 'pro' || childrenList.length < 1
+                {StorageService.isProAccount(userAccount) || realChildrenCount < 1
                   ? 'Tambah Anak'
                   : 'Tambah Anak (PRO 👑)'}
               </span>
@@ -185,7 +245,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
                 <button
                   key={c.id}
                   onClick={() => onSwitchChild(c.id)}
-                  className={`flex items-center gap-2 py-2 px-3.5 rounded-2xl border-2 transition-all cursor-pointer whitespace-nowrap ${
+                  className={`min-h-11 flex items-center gap-2 py-2 px-3.5 rounded-2xl border-2 transition-all cursor-pointer whitespace-nowrap ${
                     isSelected
                       ? 'border-[#08B9EF] bg-cyan-50/40 shadow-xs'
                       : 'border-[#C9E1ED] hover:border-slate-300'
@@ -229,7 +289,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
                       : 'Mode Tamu · Coba Langsung'}
                   </h3>
                   <span
-                    className={`text-[9px] font-black px-2 py-0.5 rounded-full uppercase ${
+                    className={`text-xs font-black px-2 py-1 rounded-full uppercase ${
                       StorageService.getAccountTier(userAccount) === 'pro'
                         ? 'bg-amber-400 text-amber-950'
                         : StorageService.getAccountTier(userAccount) === 'free'
@@ -240,9 +300,9 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
                     {StorageService.getAccountTier(userAccount).toUpperCase()}
                   </span>
                 </div>
-                <p className="text-xs text-[#8C9BA7] font-medium mt-0.5">
+                <p className="text-sm text-[#647585] font-medium mt-0.5">
                   {StorageService.getAccountTier(userAccount) === 'pro'
-                    ? 'Akses 30 Juz penuh, deteksi suara AI tanpa batas, & Rapor PDF'
+                    ? 'Akses 30 Juz penuh, 20 observasi bacaan AI/hari, & Rapor Progres Detail'
                     : StorageService.getAccountTier(userAccount) === 'free'
                     ? (userAccount.email || 'Cloud Aktif • 22 Surah Juz 30 & Iqra 1 Penuh')
                     : 'Fitur terbatas (3 surah & uji suara). Progres belum tersimpan di cloud.'}
@@ -250,51 +310,6 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
               </div>
             </div>
 
-            {/* Quick 3-Tier Switcher */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl self-start sm:self-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  StorageService.setAccountTier('guest');
-                  onRefreshData();
-                }}
-                className={`px-2.5 py-1 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                  StorageService.getAccountTier(userAccount) === 'guest'
-                    ? 'bg-white text-[#164C68] shadow-xs font-black'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Tamu
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  StorageService.setAccountTier('free');
-                  onRefreshData();
-                }}
-                className={`px-2.5 py-1 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                  StorageService.getAccountTier(userAccount) === 'free'
-                    ? 'bg-emerald-500 text-white shadow-xs font-black'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                      Akun Free
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  StorageService.setAccountTier('pro');
-                  onRefreshData();
-                }}
-                className={`px-2.5 py-1 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                  StorageService.getAccountTier(userAccount) === 'pro'
-                    ? 'bg-amber-400 text-amber-950 shadow-xs font-black'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                      Akun Pro 👑
-              </button>
-            </div>
           </div>
 
           {/* If Guest: Guidance & Direct Registration CTAs */}
@@ -313,14 +328,14 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                 <button
                   onClick={() => setShowAuthModal(true)}
-                  className="p-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-98"
+                  className="min-h-11 p-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-98"
                 >
                   <span className="font-bold text-red-500">G</span>
                   <span>Daftar Cepat via Google (Gmail)</span>
                 </button>
                 <button
                   onClick={() => setShowAuthModal(true)}
-                  className="p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-98"
+                  className="min-h-11 p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-98"
                 >
                   <span>💬</span>
                   <span>Daftar via WhatsApp (OTP)</span>
@@ -333,7 +348,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
           {StorageService.getAccountTier(userAccount) === 'free' && (
             <div className="flex items-center justify-between pt-1">
               <span className="text-xs text-slate-500 font-medium">
-                Ingin membuka 30 Juz penuh & AI Guru tanpa batas?
+                Ingin membuka 30 Juz penuh & kuota observasi bacaan AI lebih besar?
               </span>
               <button
                 onClick={() => setShowPlanModal(true)}
@@ -353,7 +368,8 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
           03. LAYANAN & LANGGANAN PRO
         </span>
 
-        {/* Klasifikasi Fitur PRO vs FREE Card */}
+        {/* Subscription expiry comes from the signed-in account, not the sales comparison. */}
+        {!StorageService.isProAccount(userAccount) && (
         <div
           onClick={() => setShowPlanModal(true)}
           className="bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0F172A] text-white rounded-3xl p-5 shadow-lg shadow-slate-950/20 border border-slate-700/80 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all group"
@@ -369,22 +385,30 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
                 </h3>
                 <span
                   className={`text-[10px] font-black px-2 py-0.2 rounded-full border ${
-                    userAccount.planTier === 'pro'
+                    StorageService.isProAccount(userAccount)
                       ? 'bg-amber-400 text-amber-950 border-amber-300'
                       : 'bg-[#22C55E]/20 text-[#22C55E] border-[#22C55E]/40'
                   }`}
                 >
-                  {userAccount.planTier === 'pro' ? 'PRO AKTIF' : 'PAKET FREE'}
+                  {StorageService.isProAccount(userAccount) ? 'PRO AKTIF' : 'PAKET FREE'}
                 </span>
               </div>
               <p className="text-xs text-slate-300 font-medium mt-0.5">
-                    Bandingkan hak akses 30 Juz, 20x AI Guru/hari, 8 arena game, & 5 karakter Sahabat Belajar
+                    Bandingkan hak akses 30 Juz, 20x observasi bacaan/hari, 8 arena game, & 5 karakter Sahabat Belajar
               </p>
             </div>
           </div>
 
           <ChevronRight size={22} className="text-amber-400 group-hover:translate-x-1 transition-transform" />
         </div>
+        )}
+        {StorageService.isProAccount(userAccount) && (
+          <div className="rounded-3xl border border-amber-200 bg-amber-50 p-5 text-[#164C68]">
+            <div className="flex items-center gap-2 font-black"><Crown size={20} className="text-amber-600" /> Langganan keluarga aktif</div>
+            <p className="mt-2 text-sm">{subscriptionLoading ? 'Memeriksa masa aktif…' : activeSubscription?.is_current ? `Aktif sampai ${subscriptionDate(activeSubscription.ends_at)}.` : activeSubscription ? `Paket terakhir berakhir ${subscriptionDate(activeSubscription.ends_at)}. Hubungi bantuan bila akses PRO masih aktif.` : 'Masa aktif belum tercatat di riwayat langganan server.'}</p>
+            {activeSubscription && <p className="mt-1 text-xs text-slate-600">Paket: {activeSubscription.plan_key.replaceAll('_', ' ')}.</p>}
+          </div>
+        )}
 
         {/* Top-Up Token AI Guru Card */}
         <div
@@ -405,7 +429,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-600 font-medium mt-0.5">
-                Beli kuota koreksi makhraj & tajwid tambahan fleksibel tanpa langganan penuh
+                Beli kuota observasi kecocokan bacaan tambahan tanpa langganan penuh
               </p>
             </div>
           </div>
@@ -421,32 +445,33 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
         </span>
 
         {/* Dasbor Wali Card */}
-        <div
+        <button
+          type="button"
           onClick={() => setShowParentModal(true)}
-          className="bg-gradient-to-r from-[#164C68] via-[#11405a] to-[#0f3447] text-white rounded-3xl p-5 shadow-lg shadow-slate-950/20 border border-cyan-800/60 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all group"
+          className="w-full text-left bg-gradient-to-r from-[#164C68] via-[#11405a] to-[#0f3447] text-white rounded-3xl p-5 shadow-lg shadow-slate-950/20 border border-cyan-800/60 flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] transition-all group"
         >
-          <div className="flex items-center gap-3.5">
+          <div className="flex min-w-0 items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center text-cyan-300 shrink-0 shadow-inner">
               <ShieldCheck size={26} />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-black font-heading">
                   Dasbor Wali & Laporan Progres Anak
                 </h3>
                 <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-cyan-400/20 text-cyan-200 border border-cyan-300/30 flex items-center gap-1">
                   <Lock size={10} />
-                  <span>PIN Terlindungi</span>
+                  <span>PIN Perangkat</span>
                 </span>
               </div>
               <p className="text-xs text-cyan-100 font-medium mt-0.5">
-                Grafik mingguan lengkap, audit rekaman suara anak, evaluasi tajwid, & atur PIN keamanan
+                Grafik mingguan lengkap, audit rekaman suara anak, catatan review, & atur PIN keamanan
               </p>
             </div>
           </div>
 
-          <ChevronRight size={22} className="text-cyan-200 group-hover:translate-x-1 transition-transform" />
-        </div>
+          <ChevronRight size={22} className="shrink-0 text-cyan-200 group-hover:translate-x-1 transition-transform" />
+        </button>
       </div>
 
       {/* 04A. KALENDER & EVALUASI KRONOLOGIS SANTRI */}
@@ -455,9 +480,10 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
           04A. KALENDER & EVALUASI KRONOLOGIS SANTRI (DAILY ADAB & UJIAN)
         </span>
 
-        <div
+        <button
+          type="button"
           onClick={onOpenCalendar}
-          className="bg-gradient-to-r from-teal-800 via-[#164C68] to-slate-900 text-white rounded-3xl p-5 shadow-lg shadow-teal-950/20 border border-teal-600/50 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all group hover:border-amber-400"
+          className="w-full text-left bg-gradient-to-r from-teal-800 via-[#164C68] to-slate-900 text-white rounded-3xl p-5 shadow-lg shadow-teal-950/20 border border-teal-600/50 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all group hover:border-amber-400"
         >
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-300 text-2xl shrink-0 shadow-inner">
@@ -479,7 +505,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
           </div>
 
           <ChevronRight size={22} className="text-amber-300 group-hover:translate-x-1 transition-transform" />
-        </div>
+        </button>
       </div>
 
       {/* 04B. KEAMANAN AKUN & 2FA (OTENTIKASI DUA FAKTOR TOTP) */}
@@ -492,11 +518,11 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3.5">
               <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl shrink-0 shadow-inner ${
-                userAccount.twoFactorEnabled
+                twoFactorEnabled
                   ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
                   : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
               }`}>
-                {userAccount.twoFactorEnabled ? <ShieldCheck size={26} /> : <Smartphone size={24} />}
+                {twoFactorEnabled ? <ShieldCheck size={26} /> : <Smartphone size={24} />}
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -504,15 +530,15 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
                     Otentikasi 2 Langkah (2FA TOTP)
                   </h3>
                   <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${
-                    userAccount.twoFactorEnabled
+                    twoFactorEnabled
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
                       : 'bg-amber-400/20 text-amber-300 border-amber-400/40'
                   }`}>
-                    {userAccount.twoFactorEnabled ? '🟢 AKTIF (TERLINDUNGI)' : '⚪ BELUM AKTIF (DIREKOMENDASIKAN)'}
+                    {!clerkUserLoaded ? 'MEMERIKSA AKUN…' : twoFactorEnabled ? 'AKTIF DI CLERK' : 'BELUM AKTIF'}
                   </span>
                 </div>
                 <p className="text-xs text-indigo-200/90 font-medium mt-1">
-                  Proteksi profil santri & akun wali dengan kode 6-digit Time-based One-Time Password (Google Authenticator / Microsoft Authenticator).
+                  Pengaturan 2FA dikelola oleh Clerk dan berlaku saat masuk akun. Buka profil keamanan untuk memasang aplikasi authenticator dan kode pemulihan.
                 </p>
               </div>
             </div>
@@ -523,47 +549,39 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
               <div className="flex items-center gap-2">
                 <span className="font-bold text-white">Metode Terpasang:</span>
                 <span className="text-indigo-200">
-                  {userAccount.twoFactorMethod === 'email' ? 'Kode Verifikasi Email' : 'Aplikasi Authenticator TOTP (Google/Microsoft)'}
+                  {twoFactorEnabled ? 'Metode terdaftar di akun Clerk' : 'Belum dipasang'}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-[11px] text-indigo-300/80">
                 <span>Kode Cadangan Darurat:</span>
-                <span className="font-mono text-emerald-300 font-bold">5 Kode Pemulihan Tersedia</span>
+                <span className="font-mono text-emerald-300 font-bold">{twoFactorEnabled ? 'Lihat di pengaturan keamanan Clerk' : 'Belum dibuat'}</span>
               </div>
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              {userAccount.twoFactorEnabled ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTwoFaModalMode('manage');
-                    setShow2FaModal(true);
-                  }}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs cursor-pointer shadow-xs transition-all active:scale-95 flex items-center justify-center gap-1.5"
-                >
-                  <KeyRound size={14} />
-                  <span>Kelola 2FA / Cadangan</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTwoFaModalMode('setup');
-                    setShow2FaModal(true);
-                  }}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-black text-xs cursor-pointer shadow-md transition-all active:scale-95 flex items-center justify-center gap-1.5"
-                >
-                  <ShieldCheck size={14} />
-                  <span>Aktifkan 2FA (TOTP) Sekarang 🛡️</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={openSecuritySettings}
+                disabled={!clerkUserLoaded}
+                className="min-h-11 w-full sm:w-auto px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer shadow-xs disabled:opacity-50 flex items-center justify-center gap-1.5"
+              >
+                <ShieldCheck size={14} />
+                <span>{twoFactorEnabled ? 'Kelola 2FA di Profil' : 'Buka Pengaturan 2FA'}</span>
+              </button>
             </div>
           </div>
         </div>
       </div>
 
       {/* 05. PROGRAM SAHABAT SYIAR & AFILIASI */}
+      <section className="rounded-3xl border border-sky-200 bg-sky-50 p-5 space-y-3">
+        <h3 className="font-black text-sky-950">Notifikasi perangkat</h3>
+        <p className="text-sm text-sky-800">Terima pengumuman dan penyemangat saat aplikasi tertutup. Anda dapat mematikannya kapan saja.</p>
+        <button type="button" onClick={() => void toggleWebPush()} disabled={pushBusy || !clerkUser} className="min-h-11 rounded-xl bg-sky-700 px-4 py-2 font-bold text-white disabled:opacity-50">
+          {pushBusy ? 'Menyimpan…' : pushEnabled ? 'Matikan notifikasi' : 'Aktifkan notifikasi'}
+        </button>
+        {pushMessage && <p role="status" className="text-sm text-sky-900">{pushMessage}</p>}
+      </section>
       <div className="space-y-2.5">
         <span className="text-xs font-black text-[#8C9BA7] uppercase tracking-wider block px-1">
           05. PROGRAM SAHABAT SYIAR (AFILIASI 10%)
@@ -619,7 +637,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
               <button
                 type="button"
                 onClick={handleCopyAffiliateCode}
-                className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-[#164C68] font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
+                className="min-h-11 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-[#164C68] font-bold text-sm shadow-xs cursor-pointer flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
               >
                 {copiedAffiliate ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
                 <span>{copiedAffiliate ? 'Tersalin!' : 'Salin Kode'}</span>
@@ -630,7 +648,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
               <button
                 type="button"
                 onClick={handleShareAffiliateWhatsApp}
-                className="flex-1 min-w-[100px] py-1.5 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
+                className="flex-1 min-h-11 min-w-[100px] py-1.5 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
               >
                 <MessageCircle size={14} />
                 <span>Bagi ke WA</span>
@@ -639,7 +657,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
               <button
                 type="button"
                 onClick={handleShareAffiliateTelegram}
-                className="flex-1 min-w-[100px] py-1.5 px-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
+                className="flex-1 min-h-11 min-w-[100px] py-1.5 px-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
               >
                 <Send size={13} />
                 <span>Telegram</span>
@@ -648,7 +666,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAffiliateModal(true)}
-                className="w-full sm:w-auto py-1.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-xs cursor-pointer shadow-xs transition-all active:scale-95 text-center"
+                className="min-h-11 w-full sm:w-auto py-1.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-sm cursor-pointer shadow-xs transition-all active:scale-95 text-center"
               >
                 Dasbor & Tarik Dana →
               </button>
@@ -849,6 +867,11 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
         isOpen={showParentModal}
         onClose={() => setShowParentModal(false)}
         userAccount={userAccount}
+        activeSubscription={activeSubscription}
+        subscriptionLoading={subscriptionLoading}
+        isPro={StorageService.isProAccount(userAccount)}
+        onOpenUpgrade={() => setShowPlanModal(true)}
+        onOpenTilawahAyah={onOpenTilawahAyah}
         activeChild={activeChild}
         childrenList={childrenList}
         onSwitchChild={(id) => {
@@ -865,8 +888,8 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
       <ChildProfileModal
         isOpen={showAddChildModal}
         onClose={() => setShowAddChildModal(false)}
-        isPro={userAccount.planTier === 'pro' || userAccount.entitlement === 'active' || userAccount.entitlement === 'trial'}
-        existingChildrenCount={childrenList.length}
+        isPro={StorageService.isProAccount(userAccount)}
+        existingChildrenCount={realChildrenCount}
         onOpenUpgradeModal={() => setShowPlanModal(true)}
         onChildCreated={(newChild) => {
           onSwitchChild(newChild.id);
@@ -934,18 +957,6 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
         />
       )}
 
-      {/* Two-Factor Authentication (2FA TOTP) Modal */}
-      {show2FaModal && (
-        <TwoFactorAuthModal
-          isOpen={show2FaModal}
-          onClose={() => setShow2FaModal(false)}
-          mode={twoFaModalMode}
-          userAccount={userAccount}
-          onUpdated={() => {
-            onRefreshData();
-          }}
-        />
-      )}
 
       {/* ================================================================ */}
       {/* MODAL PIAGAM PENGHARGAAN MEDALI DIGITAL SANTRI                   */}

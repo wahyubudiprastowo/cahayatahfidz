@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { USTADZ_AI_SCORING_ENABLED, USTADZ_AI_NOTICE } from '../../config/recitationAvailability';
 import {
   Sparkles,
   Volume2,
@@ -10,7 +11,6 @@ import {
   AlertTriangle,
   BookOpen,
   HelpCircle,
-  Activity,
   Award,
   ChevronDown,
   ChevronUp,
@@ -28,8 +28,6 @@ interface InstantAiFeedbackCardProps {
   onRetryRecording: () => void;
   onNextAyah?: () => void;
   isLastAyah?: boolean;
-  onToggleD3?: () => void;
-  isD3Open?: boolean;
 }
 
 export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
@@ -43,46 +41,55 @@ export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
   onRetryRecording,
   onNextAyah,
   isLastAyah = false,
-  onToggleD3,
-  isD3Open = false,
 }) => {
   const [showDetailedTips, setShowDetailedTips] = useState<boolean>(true);
   const [showRubricStandard, setShowRubricStandard] = useState<boolean>(false);
+  if (!USTADZ_AI_SCORING_ENABLED) return <div role="status" className="rounded-2xl bg-cyan-50 p-4"><b>Ustadz AI · Segera hadir</b><p>{USTADZ_AI_NOTICE}</p></div>;
 
-  const isPassed = !!correction.isPassed && correction.overallScore >= 70;
-  const isMumtaz = correction.grade === 'mumtaz' || correction.overallScore >= 85;
-  const isJayyid = !isMumtaz && (correction.grade === 'jayyid' || correction.overallScore >= 70);
+  // Old records did not carry an explicit scoring status. Treating their
+  // cached numeric values as verified would recreate the misleading 20/25%
+  // result, so legacy entries remain visibly unscored.
+  const hasEvaluationMetadata = Boolean(correction.scoreStatus || correction.scoringStatus);
+  const scoreAvailable = hasEvaluationMetadata
+    && correction.scoreStatus !== 'not_scored'
+    && correction.scoreStatus !== 'audio_not_observable'
+    && correction.scoringStatus !== 'not_scored';
+  const audioNotObservable = correction.scoreStatus === 'audio_not_observable';
+  const isPassed = scoreAvailable && !!correction.isPassed && correction.overallScore >= 70;
+  const isMumtaz = isPassed && (correction.grade === 'mumtaz' || correction.overallScore >= 85);
+  const isJayyid = isPassed && !isMumtaz && (correction.grade === 'jayyid' || correction.overallScore >= 70);
 
   // Dynamic Encouragement Emoji
   const emoji = correction.encouragementEmoji || (isMumtaz ? '🌟' : isJayyid ? '👍' : '💪');
 
   // Title & cheer messages
-  const titleText = isMumtaz
+  const titleText = !scoreAvailable
+    ? audioNotObservable ? 'Audio belum cukup jelas untuk dinilai 🎙️' : 'Belum dapat dinilai otomatis 📝'
+    : isMumtaz
     ? 'Masya Allah, Mumtaz Sempurna! 🎉'
     : isJayyid
     ? 'Alhamdulillah, Lulus Baik (Jayyid)! 👏'
-    : 'Tetap Semangat Ananda! 🤲';
+    : 'Observasi bacaan tersedia 📝';
 
-  const subtitleText = isMumtaz
-    ? `Hafalan Ayat ${ayahNumber} sangat fasih, tartil, dan memenuhi kaidah tajwid!`
+  const subtitleText = !scoreAvailable
+    ? audioNotObservable
+      ? 'Belum ada skor pelafalan. Pastikan mikrofon menangkap suara, lalu kirim ulang untuk analisis.'
+      : 'Belum ada transkrip/observasi yang cukup untuk memberi skor pelafalan. Coba lagi atau minta review guru.'
+    : isMumtaz
+    ? `Hafalan Ayat ${ayahNumber} terbaca lengkap dan ritmenya terdengar stabil.`
     : isJayyid
-    ? `Hafalan Ayat ${ayahNumber} sudah lancar dengan perbaikan minor pada tajwid.`
-    : `Sedikit lagi mutqin! Yuk perhatikan tips makhraj & tajwid dari Ustadz AI berikut:`;
+    ? `Hafalan Ayat ${ayahNumber} sudah lancar dengan beberapa bagian yang perlu diulang.`
+    : 'Hasil ini menunjukkan kecocokan teks, bukan nilai pelafalan atau kelulusan. Tunggu review guru.';
 
   // Star Rating (5 for Mumtaz, 4 for Jayyid, 2-3 for Perlu Ulang)
-  const starCount = isMumtaz ? 5 : isJayyid ? 4 : correction.overallScore >= 40 ? 3 : 2;
+  const starCount = !scoreAvailable ? 0 : isMumtaz ? 5 : isJayyid ? 4 : correction.overallScore >= 40 ? 3 : 2;
 
-  // Fallback makhraj tips if not provided by backend
+  // These are study prompts derived from the text, never audio scores.
   const makhrajTips = correction.makhrajTips && correction.makhrajTips.length > 0
     ? correction.makhrajTips
-    : isPassed
-    ? [
-        'Pertahankan kejelasan makhraj huruf halq (tenggorokan) dan lisan (lidah).',
-        'Jaga konsistensi ketukan mad thabi\'i (2 harakat) dan ghunnah saat menyambung ayat.',
-      ]
     : [
-        'Keluarkan suara lantang dari rongga mulut (Jauf) agar makharijul huruf terdengar tegas.',
-        'Dengarkan contoh qari dan perhatikan ketukan mad serta tasydid sebelum menyetor ulang.',
+        'Tajwid dan makhraj belum dinilai otomatis dari rekaman ini.',
+        'Minta guru atau orang tua meninjau pelafalan secara langsung bila diperlukan.',
       ];
 
   return (
@@ -134,7 +141,7 @@ export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
                     : 'bg-amber-100 text-amber-900 border-amber-300'
                 }`}
               >
-                {isMumtaz ? '🌟 Mumtaz' : isJayyid ? '👍 Jayyid' : '⚠️ Perlu Latihan'}
+                {!scoreAvailable ? 'Belum dinilai' : isMumtaz ? '🌟 Mumtaz' : isJayyid ? '👍 Jayyid' : 'Menunggu review'}
               </span>
             </div>
 
@@ -157,7 +164,7 @@ export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
                 </span>
               ))}
               <span className="text-[11px] font-bold text-slate-600 ml-1">
-                ({isPassed ? `${correction.overallScore}% Lulus Mutqin` : `${correction.overallScore}% Belum Lulus`})
+                ({!scoreAvailable ? 'Belum dinilai' : isPassed ? `${correction.overallScore}% Lulus Mutqin` : `${correction.overallScore}% observasi · menunggu review`})
               </span>
             </div>
           </div>
@@ -175,37 +182,37 @@ export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
             Skor Total
           </span>
           <span className="text-xl md:text-2xl font-black font-mono leading-none">
-            {correction.overallScore}%
+            {scoreAvailable ? `${correction.overallScore}%` : '—'}
           </span>
         </div>
       </div>
 
-      {/* 2. Four Metric Score Pills: Akurasi, Tajwid, Makhraj, Kelancaran */}
+      {/* 2. Machine-observable metrics only; phonetic tajwid/makhraj stays not_scored. */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
         <div className="bg-white/90 p-2.5 rounded-2xl border border-slate-200/90 text-center shadow-2xs">
           <span className="text-[10px] font-bold text-slate-500 uppercase block">
-            Akurasi Lafal
+            Kecocokan Teks
           </span>
           <span className="text-base font-black text-emerald-600">
-            {correction.accuracyScore}%
+            {scoreAvailable ? `${correction.accuracyScore}%` : '—'}
           </span>
         </div>
 
         <div className="bg-white/90 p-2.5 rounded-2xl border border-slate-200/90 text-center shadow-2xs">
           <span className="text-[10px] font-bold text-slate-500 uppercase block">
-            Nilai Tajwid
+            Tajwid
           </span>
           <span className="text-base font-black text-purple-600">
-            {correction.tajwidScore}%
+            not_scored
           </span>
         </div>
 
         <div className="bg-white/90 p-2.5 rounded-2xl border border-slate-200/90 text-center shadow-2xs">
           <span className="text-[10px] font-bold text-slate-500 uppercase block">
-            Nilai Makhraj
+            Makhraj
           </span>
           <span className="text-base font-black text-amber-600">
-            {correction.makhrajScore ?? Math.round(correction.tajwidScore * 0.98)}%
+            not_scored
           </span>
         </div>
 
@@ -214,13 +221,13 @@ export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
             Kelancaran
           </span>
           <span className="text-base font-black text-sky-600">
-            {correction.fluencyScore}%
+            {scoreAvailable ? `${correction.fluencyScore}%` : '—'}
           </span>
         </div>
       </div>
 
       {/* Baseline Consistency Bar */}
-      {correction.baselineComparison && (
+      {correction.baselineComparison && correction.baselineComparison.overallConsistency != null && (
         <div className="mt-2.5 p-3 bg-white/95 rounded-2xl border border-cyan-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-sm shrink-0">
@@ -231,7 +238,7 @@ export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
                 Konsistensi vs Baseline Santri
               </span>
               <span className="font-black text-[#164C68]">
-                Tajwid: {correction.baselineComparison.tajwidConsistency}% · Makhraj: {correction.baselineComparison.makhrajConsistency}%
+                Konsistensi observasi bacaan: {correction.baselineComparison.overallConsistency}%
               </span>
             </div>
           </div>
@@ -263,7 +270,7 @@ export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
       <div className="mt-3 bg-white/95 p-3 rounded-2xl border border-slate-200/90 text-xs text-slate-800 leading-relaxed shadow-2xs">
         <div className="flex items-center gap-1.5 font-bold text-[#164C68] mb-1">
           <Award size={14} className="text-[#08B9EF]" />
-          <span>Koreksi Dewan Penguji Ustadz AI:</span>
+          <span>Observasi AI · kecocokan teks & kelancaran:</span>
         </div>
         <p className="italic text-slate-700">
           "{correction.feedback}"
@@ -288,7 +295,7 @@ export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
         >
           <span className="flex items-center gap-1.5">
             <BookOpen size={14} className="text-amber-500" />
-            <span>Tips Makhraj & Panduan Tajwid Spesifik ({makhrajTips.length + (correction.tajwidNotes?.length || 0)} Catatan)</span>
+            <span>Panduan Membaca & Catatan ({makhrajTips.length + (correction.tajwidNotes?.length || 0)} Catatan)</span>
           </span>
           {showDetailedTips ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
@@ -298,7 +305,7 @@ export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
             {/* Makhraj Tips Box */}
             <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-3 space-y-1.5 shadow-2xs">
               <span className="text-[11px] font-black text-amber-900 flex items-center gap-1.5">
-                <span>🗣️ Tips Makharijul Huruf (Tempat Keluarnya Huruf):</span>
+                <span>🗣️ Panduan pelafalan dari teks ayat (bukan hasil deteksi audio):</span>
               </span>
               <ul className="text-xs text-amber-950 space-y-1 list-disc list-inside">
                 {makhrajTips.map((tip, idx) => (
@@ -313,7 +320,7 @@ export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
             {correction.tajwidNotes && correction.tajwidNotes.length > 0 && (
               <div className="bg-purple-50/90 border border-purple-200/90 rounded-2xl p-3 space-y-1.5 shadow-2xs">
                 <span className="text-[11px] font-black text-purple-900 flex items-center gap-1.5">
-                  <span>〰️ Catatan Kaidah Tajwid:</span>
+                  <span>〰️ Catatan belajar (bukan skor otomatis):</span>
                 </span>
                 <ul className="text-xs text-purple-950 space-y-1 list-disc list-inside">
                   {correction.tajwidNotes.map((note, idx) => (
@@ -350,44 +357,44 @@ export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
             <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
               <span className="font-black text-[#164C68] text-[11px] uppercase tracking-wider flex items-center gap-1">
                 <span>⚖️</span>
-                <span>Panduan Terstandar Dewan Penguji:</span>
+                <span>Panduan Observasi AI:</span>
               </span>
               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                Ambang Lulus: ≥ 70% Mutqin
+                Bukan nilai resmi
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px]">
               <div className="p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200">
                 <span className="font-black text-emerald-900 block text-[10px] uppercase">
-                  Akurasi Lafal (40%)
+                  Kecocokan Teks
                 </span>
                 <span className="text-slate-600 text-[10px] leading-tight block mt-0.5">
-                  Memastikan seluruh huruf dan kata ayat target terbaca tuntas tanpa terlewat.
+                  Mengamati kecocokan kata, bagian yang terlewat, dan urutan dari transkrip.
                 </span>
               </div>
 
               <div className="p-2.5 rounded-xl bg-purple-50/80 border border-purple-200">
                 <span className="font-black text-purple-900 block text-[10px] uppercase">
-                  Tajwid & Makhraj (35%)
+                  Tajwid & Makhraj
                 </span>
                 <span className="text-slate-600 text-[10px] leading-tight block mt-0.5">
-                  Memvalidasi makhraj (Halq, Lisan, Syafatain), mad 2 harakat, dengung ghunnah, dan qolqolah.
+                  Belum dinilai otomatis; perlu review guru atau engine fonetik tervalidasi.
                 </span>
               </div>
 
               <div className="p-2.5 rounded-xl bg-sky-50/80 border border-sky-200">
                 <span className="font-black text-sky-900 block text-[10px] uppercase">
-                  Kelancaran & Ritme (25%)
+                  Kelancaran & Ritme
                 </span>
                 <span className="text-slate-600 text-[10px] leading-tight block mt-0.5">
-                  Ritme membaca tartil teratur disesuaikan dengan usia anak (4–7 thn tempo perlahan, 8–11 thn sedang).
+                  Indikasi tempo umum berdasarkan durasi dan transkrip.
                 </span>
               </div>
             </div>
 
             <div className="p-2 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-950 text-[10px] leading-relaxed">
-              <strong>Anti-Ngaco & Suara Hening:</strong> Skor kelulusan mutqin minimal 70% (Jayyid 70–84%, Mumtaz 85–100%). Rekaman tanpa suara ayat target (hening, noise, atau obrolan santai) otomatis diberi skor rendah (15–35) dan tidak dapat lulus.
+              <strong>Batasan:</strong> Observasi AI tidak otomatis meluluskan hafalan, mastery, atau reward. Rekaman hening/obrolan akan ditandai perlu diulang dan hasil resmi tetap memerlukan guru/wali.
             </div>
           </div>
         )}
@@ -452,21 +459,6 @@ export const InstantAiFeedbackCard: React.FC<InstantAiFeedbackCardProps> = ({
         )}
       </div>
 
-      {/* 6. D3 Accuracy Visualizer Button */}
-      {onToggleD3 && (
-        <button
-          type="button"
-          onClick={onToggleD3}
-          className={`w-full mt-3 py-2 px-3 rounded-2xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs transition-all ${
-            isD3Open
-              ? 'bg-purple-900 text-white border-purple-950 shadow-sm'
-              : 'bg-white/80 border-purple-200 hover:bg-purple-50 text-purple-900'
-          }`}
-        >
-          <Activity size={13} className={isD3Open ? 'text-white' : 'text-purple-600'} />
-          <span>{isD3Open ? 'Tutup Visualisasi D3 Tartil' : 'Lihat Analisis Gelombang & Akurasi D3.js vs Mualim ⭐'}</span>
-        </button>
-      )}
     </div>
   );
 };

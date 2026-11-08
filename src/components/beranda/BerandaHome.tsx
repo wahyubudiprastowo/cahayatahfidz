@@ -93,8 +93,10 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
 
   const adabTasks = AdabService.getDailyTasks(child.id);
   const completedAdabCount = AdabService.getCompletedCount(adabTasks);
-  const isPro = userAccount?.planTier === 'pro' || userAccount?.entitlement === 'active' || userAccount?.entitlement === 'trial';
-  const isGuestWorkspace = !userAccount?.isRegistered || child.id === 'guest-child';
+  const isPro = StorageService.isProAccount(userAccount);
+  // A signed-in Free account may still be using the temporary guest child
+  // before completing profile setup. It must retain Free entitlements.
+  const isGuestWorkspace = !userAccount?.isRegistered;
 
   useEffect(() => {
     if (!isGuestWorkspace || !showAcademySlide) return;
@@ -114,7 +116,26 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
 
   return (
     <div className="pb-24 animate-in fade-in duration-200">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4.5 items-start">
+      {!isGuestWorkspace && (
+        <section className="mb-5 overflow-hidden rounded-[2rem] border border-cyan-100 bg-gradient-to-r from-white via-cyan-50/80 to-amber-50/80 p-4 shadow-sm sm:p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cyan-500 text-2xl shadow-sm">☀️</div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-black uppercase tracking-[0.14em] text-cyan-700">Assalamu’alaikum, {userAccount?.parentName || 'Ananda'}</p>
+                <h1 className="mt-0.5 truncate font-heading text-xl font-black tracking-tight text-[#164C68] sm:text-2xl">Lanjutkan perjalanan hafalanmu</h1>
+                <p className="mt-1 text-xs font-medium text-slate-500">Profil belajar aktif: <strong className="text-[#164C68]">{child.name}</strong> · ditemani {companion.name || 'Lumi'}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 sm:min-w-[330px]">
+              <div className="rounded-2xl border border-amber-100 bg-white/85 px-3 py-2 text-center shadow-xs"><span className="block text-lg font-black text-amber-500">{child.level}</span><span className="text-[10px] font-bold text-slate-500">Level</span></div>
+              <div className="rounded-2xl border border-cyan-100 bg-white/85 px-3 py-2 text-center shadow-xs"><span className="block text-lg font-black text-cyan-600">{child.totalXp.toLocaleString('id-ID')}</span><span className="text-[10px] font-bold text-slate-500">XP</span></div>
+              <div className="rounded-2xl border border-rose-100 bg-white/85 px-3 py-2 text-center shadow-xs"><span className="block text-lg font-black text-rose-500">{child.streakDays}</span><span className="text-[10px] font-bold text-slate-500">Hari streak</span></div>
+            </div>
+          </div>
+        </section>
+      )}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         {/* === COLUMN 1 (LEFT / MAIN STAGE: Sahabat Belajar & Learning Report) === */}
         <div className="lg:col-span-7 space-y-4">
           {isGuestWorkspace && (
@@ -126,7 +147,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                   <h2 className="mt-1 text-xl font-black text-[#164C68] font-heading">Mulai perjalanan hafalanmu</h2>
                   <p className="mt-1 text-sm font-medium leading-relaxed text-slate-600">Data belajar masih kosong karena kamu sedang memakai Mode Tamu. Buat profil santri agar progres, bintang, dan hafalan tersimpan di akunmu.</p>
                   {onOpenAuth && (
-                    <button onClick={() => onOpenAuth('register')} className="mt-3 rounded-2xl bg-[#164C68] px-4 py-2.5 text-xs font-black text-white shadow-sm transition hover:bg-cyan-700">
+                    <button onClick={() => onOpenAuth('register')} className="mt-3 min-h-11 rounded-2xl bg-[#164C68] px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-cyan-700">
                       Daftar Gratis & Mulai Belajar <ChevronRight size={14} className="ml-1 inline" />
                     </button>
                   )}
@@ -136,7 +157,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
           )}
           {isGuestWorkspace && (
             showAcademySlide && <div className="paper-cut-panel relative overflow-hidden rounded-3xl border border-[#D9C7A7] bg-gradient-to-br from-[#FFF9ED] via-[#F7F0E2] to-[#E8F4F8] p-4 shadow-sm sm:p-5">
-              <button aria-label="Tutup informasi" onClick={() => { setShowAcademySlide(false); try { sessionStorage.setItem('cahaya_academy_slide_dismissed', '1'); } catch {} }} className="absolute right-3 top-3 z-10 rounded-full bg-white/70 px-2.5 py-1 text-xs font-black text-[#8A6A38] hover:bg-white">Tutup</button>
+              <button aria-label="Tutup informasi" onClick={() => { setShowAcademySlide(false); try { sessionStorage.setItem('cahaya_academy_slide_dismissed', '1'); } catch {} }} className="absolute right-3 top-3 z-10 min-h-11 rounded-full bg-white/70 px-2.5 py-1 text-xs font-black text-[#8A6A38] hover:bg-white">Tutup</button>
               <div className="flex min-h-[170px] items-center gap-4 pr-12">
                 <div className="paper-poster-scene hidden h-36 w-32 shrink-0 overflow-hidden rounded-2xl sm:block" aria-hidden="true">
                   <div className="paper-poster-sun" />
@@ -166,7 +187,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                 </div>
               </div>
               <div className="mt-3 flex items-center justify-center gap-1.5" aria-label="Slide informasi">
-                {[0, 1, 2].map((slide) => <button key={slide} onClick={() => setAcademySlide(slide)} aria-label={`Slide ${slide + 1}`} className={`h-1.5 rounded-full transition-all ${academySlide === slide ? 'w-7 bg-[#164C68]' : 'w-2 bg-[#CDBB9C]'}`} />)}
+                {[0, 1, 2].map((slide) => <button key={slide} type="button" onClick={() => setAcademySlide(slide)} aria-label={`Slide ${slide + 1}`} aria-current={academySlide === slide ? 'true' : undefined} className="flex min-h-11 min-w-11 items-center justify-center rounded-full"><span className={`h-1.5 rounded-full transition-all ${academySlide === slide ? 'w-7 bg-[#164C68]' : 'w-2 bg-[#CDBB9C]'}`} /></button>)}
               </div>
             </div>
           )}
@@ -210,7 +231,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                 {onOpenCalendar && (
                   <button
                     onClick={onOpenCalendar}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition-all cursor-pointer shadow-2xs backdrop-blur-xs whitespace-nowrap"
+                    className="flex min-h-11 items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-bold transition-all cursor-pointer shadow-2xs backdrop-blur-xs whitespace-nowrap"
                     title="Buka Kalender Hafalan"
                   >
                     <CalendarIcon size={14} />
@@ -220,7 +241,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                 {onOpenSmartGoalWizard && (
                   <button
                     onClick={onOpenSmartGoalWizard}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white text-orange-950 hover:bg-amber-50 text-xs font-black transition-all cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
+                    className="flex min-h-11 items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white text-orange-950 hover:bg-amber-50 text-sm font-black transition-all cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
                   >
                     <span>{activeSmartGoal ? 'Ganti Target ⚙️' : 'Pasang Target 🎯'}</span>
                   </button>
@@ -281,11 +302,11 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                         {todayPortion.type !== 'istirahat' && (
                           <button
                             onClick={() => onNavigateToModule('ziadah')}
-                            className="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+                            className="min-h-11 px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all whitespace-nowrap"
                           >
                             <BookOpen size={13} />
                             <span>Hafal Porsi Ini ➔</span>
@@ -294,7 +315,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                         {onOpenCalendar && (
                           <button
                             onClick={onOpenCalendar}
-                            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-all whitespace-nowrap"
+                            className="min-h-11 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-all whitespace-nowrap"
                           >
                             Jadwal Pekanan 📅
                           </button>
@@ -337,7 +358,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
               </span>
               <button
                 onClick={() => setShowWeeklyModal(true)}
-                className="text-xs font-bold text-[#08B9EF] hover:underline flex items-center gap-1 cursor-pointer"
+                className="min-h-11 rounded-xl px-2 text-sm font-bold text-[#08779c] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <BarChart3 size={13} />
                 <span>Rapor Mingguan</span>
@@ -390,7 +411,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
         </div>
 
         {/* === COLUMN 2 (RIGHT / ACTIONS & CURRICULUM SHORTCUTS) === */}
-        <div className="lg:col-span-5 space-y-4">
+        <div className="space-y-4 lg:col-span-5">
           {/* Conversion card: Guest -> Free -> Pro */}
           {!isPro && !isGuestWorkspace && (
             <div className="relative overflow-hidden bg-gradient-to-br from-[#164C68] via-[#0F354A] to-[#1E293B] text-white rounded-3xl p-5 shadow-xl border-2 border-amber-300/80 space-y-3.5 animate-in fade-in duration-300">
@@ -573,7 +594,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
 
             <button
               onClick={() => onNavigateToModule('leaderboard')}
-              className="w-full py-2.5 px-4 rounded-2xl bg-[#164C68] hover:bg-[#08B9EF] text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+              className="w-full min-h-11 py-2.5 px-4 rounded-2xl bg-[#164C68] hover:bg-[#08B9EF] text-white text-sm font-black flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
             >
               <Trophy size={14} />
               <span>Buka Papan Peringkat Lengkap & Live Feed</span>
@@ -697,18 +718,16 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
             </div>
           </div>
 
-        </div>
-
-        {/* Weekly learning rhythm: full-width so the chart never leaves a blank side column. */}
-        <div className="lg:col-span-12">
+          {/* Weekly rhythm stays in the right column; the parent grid remains in normal flow so it cannot overlap the full-width worship panel. */}
           <DailyDurationBarChart
             report={weeklyReport}
             onOpenReport={() => setShowWeeklyModal(true)}
             title="Ritme Belajar Sepekan"
             subtitle="Waktu latihan dan murojaah Al-Qur’an anak selama tujuh hari terakhir"
             showSummaryCards={true}
-            compact={false}
+            compact={true}
           />
+
         </div>
 
         {/* 8. Pusat Ibadah, Adab & Doa Santri — full-width below both dashboard columns */}

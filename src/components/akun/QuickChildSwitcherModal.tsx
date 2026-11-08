@@ -39,12 +39,18 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
 }) => {
   const [childToDelete, setChildToDelete] = useState<ChildProfile | null>(null);
   const [showProLimitAlert, setShowProLimitAlert] = useState<boolean>(false);
+  const realChildrenCount = childrenList.filter((child) => child.id !== 'guest-child').length;
+  const proLimitReached = isPro && realChildrenCount >= 5;
 
   if (!isOpen) return null;
 
   const handleAttemptAddChild = () => {
     // Free limit: 1 child maximum. 2 or more children require PRO!
-    if (!isPro && childrenList.length >= 1) {
+    if (!isPro && realChildrenCount >= 1) {
+      setShowProLimitAlert(true);
+      return;
+    }
+    if (isPro && realChildrenCount >= 5) {
       setShowProLimitAlert(true);
       return;
     }
@@ -97,7 +103,7 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
         <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
           {childrenList.map((c) => {
             const isSelected = c.id === activeChildId;
-            const canDelete = childrenList.length > 1;
+            const canDelete = realChildrenCount > 1;
 
             return (
               <div
@@ -215,14 +221,14 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
             fullWidth
             onClick={handleAttemptAddChild}
             icon={
-              !isPro && childrenList.length >= 1 ? (
+              !isPro && realChildrenCount >= 1 ? (
                 <Crown size={16} className="text-amber-500" />
               ) : (
                 <PlusCircle size={16} />
               )
             }
           >
-            {!isPro && childrenList.length >= 1
+            {!isPro && realChildrenCount >= 1
               ? 'Tambah Anak Kedua (Fitur PRO 👑)'
               : 'Tambah Profil Anak Baru'}
           </Button>
@@ -270,14 +276,15 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
                 👑
               </div>
               <h4 className="font-heading font-black text-[#164C68] text-sm">
-                Multi-Profil Santri (Fitur PRO)
+                {proLimitReached ? 'Batas Profil PRO Tercapai' : 'Multi-Profil Santri (Fitur PRO)'}
               </h4>
               <p className="text-xs text-slate-600 font-medium leading-relaxed">
-                Paket Free dibatasi hanya <strong>1 anak</strong>. Pengelolaan 2 anak atau lebih
-                dalam satu akun keluarga merupakan fitur khusus <strong>Cahaya Tahfiz PRO</strong>!
+                {proLimitReached
+                  ? <>Paket PRO mendukung maksimal <strong>5 profil anak</strong>. Hapus profil lama bila ingin menggantinya.</>
+                  : <>Paket Free dibatasi hanya <strong>1 anak</strong>. Pengelolaan hingga 5 anak dalam satu akun keluarga tersedia di <strong>Cahaya Tahfiz PRO</strong>.</>}
               </p>
               <div className="space-y-2 pt-1">
-                <button
+                {!proLimitReached && <button
                   type="button"
                   onClick={() => {
                     setShowProLimitAlert(false);
@@ -288,7 +295,7 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
                 >
                   <Crown size={14} />
                   <span>Upgrade ke PRO Sekarang 👑</span>
-                </button>
+                </button>}
                 <button
                   type="button"
                   onClick={() => setShowProLimitAlert(false)}

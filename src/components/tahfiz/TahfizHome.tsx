@@ -11,7 +11,7 @@ import {
   Calendar as CalendarIcon,
   Check,
 } from 'lucide-react';
-import { ChildProfile } from '../../types';
+import { ChildProfile, ChildAyahProgress } from '../../types';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
 import { StorageService } from '../../services/storageService';
 import { CardShareButton } from '../common/CardShareButton';
@@ -32,6 +32,8 @@ interface TahfizHomeProps {
   onOpenCalendar?: () => void;
   onOpenSmartGoalWizard?: () => void;
   onStartPortion?: (surahNumber: number) => void;
+  reviewAyahs?: ChildAyahProgress[];
+  onOpenReview?: (ayah: ChildAyahProgress) => void;
 }
 
 export const TahfizHome: React.FC<TahfizHomeProps> = ({
@@ -42,6 +44,8 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
   onOpenCalendar,
   onOpenSmartGoalWizard,
   onStartPortion,
+  reviewAyahs = [],
+  onOpenReview,
 }) => {
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
   const activeSmartGoal = StorageService.getActiveSmartGoal(activeChild.id);
@@ -68,6 +72,32 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
           </div>
         </div>
       </div>
+
+      {reviewAyahs.length > 0 && (
+        <section aria-label="Ayat untuk diulang" className="rounded-3xl border-2 border-violet-200 bg-white p-4 shadow-sm">
+          <h3 className="text-base font-black text-[#164C68]">{reviewAyahs.length} ayat untuk diulang</h3>
+          <p className="mt-1 text-sm text-slate-600">Angka pada menu Tahfiz menunjukkan penanda latihan di profil anak ini. Ini bukan jumlah rekaman atau nilai Coach.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {reviewAyahs.slice(0, 3).map((item) => (
+              <button key={`${item.surahNumber}:${item.ayahNumber}`} type="button" onClick={() => onOpenReview?.(item)} className="min-h-11 rounded-xl bg-violet-600 px-4 py-2 text-left text-sm font-bold text-white hover:bg-violet-700">
+                Latih {SURAHS_METADATA.find((surah) => surah.number === item.surahNumber)?.nameLatin || `Surah ${item.surahNumber}`} · ayat {item.ayahNumber}
+              </button>
+            ))}
+          </div>
+          {reviewAyahs.length > 3 && (
+            <details className="mt-2 rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">
+              <summary className="cursor-pointer font-bold">Lihat {reviewAyahs.length - 3} ayat lainnya</summary>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {reviewAyahs.slice(3).map((item) => (
+                  <button key={`${item.surahNumber}:${item.ayahNumber}`} type="button" onClick={() => onOpenReview?.(item)} className="min-h-11 rounded-xl border border-violet-200 bg-white px-3 py-2 text-left font-semibold hover:bg-violet-100">
+                    Latih {SURAHS_METADATA.find((surah) => surah.number === item.surahNumber)?.nameLatin || `Surah ${item.surahNumber}`} · ayat {item.ayahNumber}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+        </section>
+      )}
 
       {/* Continue Last Session Card (Matches Screenshot Al-Kahf) */}
       <div className="bg-gradient-to-r from-[#FF7A50] to-[#FF946F] text-white rounded-3xl p-5 shadow-[0_6px_18px_rgba(255,122,80,0.25)] relative overflow-hidden flex items-center justify-between group">

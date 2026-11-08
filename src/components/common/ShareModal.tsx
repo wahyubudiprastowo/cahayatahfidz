@@ -127,12 +127,15 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-4 sm:pt-[calc(1rem+env(safe-area-inset-top))] sm:pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-900/60 backdrop-blur-xs">
         <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Bagikan halaman"
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="bg-white rounded-3xl border border-[#C9E1ED] shadow-2xl max-w-md w-full overflow-hidden relative"
+          className="bg-white rounded-3xl border border-[#C9E1ED] shadow-2xl max-w-md w-full max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto relative"
         >
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-sky-50/80 to-cyan-50/80">
@@ -152,7 +155,8 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-white hover:bg-slate-100 text-[#8C9BA7] hover:text-[#164C68] flex items-center justify-center transition-colors cursor-pointer border border-slate-200"
+              aria-label="Tutup menu berbagi"
+              className="min-w-11 min-h-11 rounded-full bg-white hover:bg-slate-100 text-[#8C9BA7] hover:text-[#164C68] flex items-center justify-center transition-colors cursor-pointer border border-slate-200"
             >
               <X size={16} />
             </button>
@@ -228,7 +232,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
               <button
                 onClick={handleNativeShare}
-                className="w-full py-2.5 px-4 bg-gradient-to-r from-[#08B9EF] to-[#0598C7] hover:from-[#0598C7] hover:to-[#0482AB] text-white rounded-2xl text-xs font-black flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                className="min-h-11 w-full py-2.5 px-4 bg-gradient-to-r from-[#08B9EF] to-[#0598C7] hover:from-[#0598C7] hover:to-[#0482AB] text-white rounded-2xl text-sm font-black flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
               >
                 <Share2 size={16} />
                 <span>Buka Menu Berbagi Bawaan HP</span>
@@ -242,7 +246,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               </span>
               <button
                 onClick={handleCopyLink}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-xs ${
+                className={`min-h-11 px-3 py-1.5 rounded-xl text-sm font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-xs ${
                   copied
                     ? 'bg-emerald-500 text-white'
                     : 'bg-[#164C68] hover:bg-[#08B9EF] text-white'

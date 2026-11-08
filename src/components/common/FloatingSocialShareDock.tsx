@@ -111,7 +111,7 @@ export const FloatingSocialShareDock: React.FC<FloatingSocialShareDockProps> = (
 
   return (
     <div
-      className="fixed right-2 sm:right-4 bottom-20 sm:bottom-24 z-30 flex items-center select-none pointer-events-auto"
+      className="hidden xl:flex fixed right-4 bottom-24 z-30 items-center select-none pointer-events-auto"
     >
       <AnimatePresence mode="wait">
         {!isCollapsed ? (

@@ -12,11 +12,12 @@ import {
   Play,
   Square,
   Sparkles,
-  Search,
   CheckCircle2,
 } from 'lucide-react';
 import { TafsirSurahEntry } from '../../data/tafsirData';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
+import { matchesSurahSearch } from '../../services/surahSearch';
+import { SurahSearchField } from '../common/SurahSearchField';
 import { ArabicText } from '../common/ArabicText';
 import { GlobalAudioManager } from '../../services/audioService';
 import { SoundEffects } from '../../services/soundEffects';
@@ -171,10 +172,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
   // Filter surahs directory
   const filteredSurahs = useMemo(() => {
     return SURAHS_METADATA.filter((s) => {
-      const matchQuery =
-        s.nameLatin.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.translation.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.number.toString() === searchQuery.trim();
+      const matchQuery = matchesSurahSearch(s, searchQuery);
 
       let matchCategory = true;
       if (categoryFilter === 'juz30') {
@@ -447,19 +445,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
       </div>
 
       {/* Search Input */}
-      <div className="relative">
-        <Search
-          size={16}
-          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8C9BA7]"
-        />
-        <input
-          type="text"
-          placeholder="Cari surah... (cth: Al-Kahf, An-Nas, Al-Baqarah, 18)"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full pl-9 pr-4 py-2.5 rounded-2xl border-2 border-[#C9E1ED] bg-white text-xs font-semibold text-[#164C68] focus:border-[#08B9EF] focus:outline-none shadow-xs"
-        />
-      </div>
+      <SurahSearchField value={searchQuery} onChange={setSearchQuery} />
 
       {/* Category Filter Chips */}
       <div className="flex items-center justify-between text-xs font-bold text-[#8C9BA7] gap-2 flex-wrap">

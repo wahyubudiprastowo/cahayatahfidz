@@ -30,10 +30,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'login' | 'register' | 'switch'>(initialMode);
   const [authChannel, setAuthChannel] = useState<'google' | 'email'>('google');
-  const { openSignIn, openSignUp, signInWithGoogle, signUpWithGoogle } = useAppAuth();
+  const { signInWithGoogle, signUpWithGoogle, signInWithEmail, verifyEmailSecondFactor, signUpWithEmail, verifyEmailSignup, openSignIn } = useAppAuth();
 
   // Input states
   const [emailInput, setEmailInput] = useState<string>('');
+  const [passwordInput, setPasswordInput] = useState<string>('');
+  const [verificationCode, setVerificationCode] = useState<string>('');
+  const [emailVerificationPending, setEmailVerificationPending] = useState(false);
+  const [emailMfaPending, setEmailMfaPending] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
   const [whatsappInput, setWhatsappInput] = useState<string>('');
   const [parentNameInput, setParentNameInput] = useState<string>('');
 
@@ -77,7 +82,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     void clerkAction().catch((error: any) => setErrorMessage(error?.errors?.[0]?.message || 'Google login gagal dimulai.'));
   };
 
-  // Standard Email Login or Register
+  // Email remains powered by Clerk, but uses this app form so users do not see a second Clerk modal.
   const handleEmailSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -88,17 +93,42 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    const clerkAction = activeTab === 'register' ? openSignUp : openSignIn;
+    if (passwordInput.length < 8) {
+      setErrorMessage('Kata sandi minimal 8 karakter.');
+      return;
+    }
+    const clerkAction = activeTab === 'register' ? signUpWithEmail : signInWithEmail;
     if (!clerkAction) {
       setErrorMessage('Autentikasi email belum aktif. Konfigurasikan Clerk terlebih dahulu.');
       return;
     }
     if (activeTab === 'register' && !savePendingRegistrationProfile()) return;
-    void clerkAction({
-      initialValues: activeTab === 'register'
-        ? { emailAddress: cleanEmail }
-        : { identifier: cleanEmail },
-    });
+    if (activeTab === 'register') {
+      void (clerkAction as NonNullable<typeof signUpWithEmail>)(cleanEmail, passwordInput)
+        .then(({ verificationRequired }) => setEmailVerificationPending(verificationRequired))
+        .catch((error: any) => setErrorMessage(error?.errors?.[0]?.message || error?.message || 'Pendaftaran email gagal.'));
+    } else {
+      void (clerkAction as NonNullable<typeof signInWithEmail>)(cleanEmail, passwordInput)
+        .then(({ secondFactorRequired }) => setEmailMfaPending(secondFactorRequired))
+        .catch((error: any) => setErrorMessage(error?.errors?.[0]?.message || error?.message || 'Login email gagal.'));
+    }
+  };
+
+  const handleEmailVerification = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    if (!verifyEmailSignup) return setErrorMessage('Verifikasi email belum siap.');
+    void verifyEmailSignup(verificationCode.trim())
+      .then(() => setEmailVerificationPending(false))
+      .catch((error: any) => setErrorMessage(error?.errors?.[0]?.message || error?.message || 'Kode verifikasi email tidak valid.'));
+  };
+  const handleMfaVerification = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    if (!verifyEmailSecondFactor) return setErrorMessage('Verifikasi 2FA belum siap.');
+    void verifyEmailSecondFactor(mfaCode.trim())
+      .then(() => { setEmailMfaPending(false); setMfaCode(''); })
+      .catch((error: any) => setErrorMessage(error?.errors?.[0]?.message || error?.message || 'Kode authenticator tidak sesuai.'));
   };
 
   // Switch between existing registered users on device
@@ -395,6 +425,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                   {/* 2. EMAIL SIGN-IN */}
                   {authChannel === 'email' && (
+                    emailMfaPending ? (
+                      <form onSubmit={handleMfaVerification} className="space-y-3 rounded-2xl border border-cyan-200 bg-cyan-50 p-4">
+                        <p className="text-xs font-bold text-cyan-900">Masukkan kode dari aplikasi authenticator untuk menyelesaikan login Clerk.</p>
+                        <input inputMode="numeric" autoComplete="one-time-code" value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="Kode 6 digit" className="w-full rounded-xl border border-cyan-300 bg-white px-3 py-2 text-center text-sm font-bold text-slate-800" />
+                        <button type="submit" disabled={mfaCode.length !== 6} className="w-full rounded-xl bg-cyan-700 py-2.5 text-xs font-bold text-white disabled:opacity-50">Verifikasi dan masuk</button>
+                        <button type="button" onClick={() => { setEmailMfaPending(false); openSignIn?.({}); }} className="w-full text-xs font-semibold text-cyan-800 underline">Gunakan metode pemulihan lain di Clerk</button>
+                      </form>
+                    ) : emailVerificationPending ? (
+                      <form onSubmit={handleEmailVerification} className="space-y-3 p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                        <p className="text-xs font-bold text-emerald-900">Kode verifikasi telah dikirim ke email Anda.</p>
+                        <input
+                          inputMode="numeric"
+                          value={verificationCode}
+                          onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          placeholder="Masukkan kode 6 digit"
+                          className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-xl text-center tracking-[0.35em] text-sm font-black text-slate-800 focus:outline-none focus:border-emerald-500"
+                        />
+                        <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer">Verifikasi Email</button>
+                      </form>
+                    ) : (
                     <form onSubmit={handleEmailSubmit} className="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
                       <div>
                         <label className="text-xs font-bold text-slate-700 block mb-1">
@@ -408,6 +458,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#08B9EF]"
                         />
                       </div>
+                      <div>
+                        <label className="text-xs font-bold text-slate-700 block mb-1">Kata Sandi</label>
+                        <input
+                          type="password"
+                          value={passwordInput}
+                          onChange={(e) => setPasswordInput(e.target.value)}
+                          placeholder="Minimal 8 karakter"
+                          autoComplete={activeTab === 'register' ? 'new-password' : 'current-password'}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#08B9EF]"
+                        />
+                      </div>
 
                       <button
                         type="submit"
@@ -417,6 +478,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         <ArrowRight size={14} />
                       </button>
                     </form>
+                    )
                   )}
                 </div>
               )}

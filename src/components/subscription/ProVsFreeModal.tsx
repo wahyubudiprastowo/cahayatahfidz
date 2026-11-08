@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { USTADZ_AI_SCORING_ENABLED } from '../../config/recitationAvailability';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
@@ -13,7 +14,9 @@ import {
 } from 'lucide-react';
 import { UserAccount, PlanTier } from '../../types';
 import { StorageService } from '../../services/storageService';
-import { CHECKOUT_PLANS } from './PaymentCheckoutModal';
+import { usePublishedSubscriptionPlans } from '../../services/subscriptionPricing';
+import { useAppAuth } from '../auth/ClerkAuthContext';
+import { PLAN_FEATURES } from '../../data/planFeatures';
 
 interface ProVsFreeModalProps {
   isOpen: boolean;
@@ -33,19 +36,39 @@ export const ProVsFreeModal: React.FC<ProVsFreeModalProps> = ({
   onOpenAiTokenTopup,
 }) => {
   const [selectedPlanId, setSelectedPlanId] = useState<string>('1_year');
-  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+  const [promoCode, setPromoCode] = useState('');
+  const [promoMessage, setPromoMessage] = useState('');
+  const { getToken } = useAppAuth();
+  const { plans, status: pricingStatus } = usePublishedSubscriptionPlans(isOpen);
 
   if (!isOpen) return null;
 
   const handleOpenPayment = () => {
+    if (pricingStatus !== 'ready') return;
     onClose();
     onOpenCheckout(selectedPlanId);
   };
 
-  const handleDowngradeToFree = () => {
-    const updated = StorageService.setPlanTier('free');
-    onPlanChanged(updated);
-    onClose();
+  const handleRedeemPromo = async () => {
+    setPromoMessage('Memeriksa kode…');
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Silakan masuk terlebih dahulu.');
+      const response = await fetch('/api/promo-codes/redeem', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ code: promoCode }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Kode voucher tidak dapat digunakan.');
+      // Re-read Neon entitlement; a local voucher action must not grant PRO.
+      const entitlementResponse = await fetch('/api/me/entitlements', { headers: { Authorization: `Bearer ${token}` } });
+      const entitlements = await entitlementResponse.json().catch(() => ({}));
+      if (!entitlementResponse.ok || !['free', 'pro'].includes(entitlements.tier)) {
+        throw new Error('Voucher tercatat, tetapi status akun belum tersinkron. Muat ulang sebentar lagi.');
+      }
+      const updated = StorageService.setServerAccountTier(entitlements.tier);
+      onPlanChanged(updated);
+      setPromoMessage(`Trial PRO aktif selama ${payload.durationDays} hari.`);
+    } catch (error: any) {
+      setPromoMessage(error.message || 'Kode voucher tidak valid.');
+    }
   };
 
   return (
@@ -93,9 +116,14 @@ export const ProVsFreeModal: React.FC<ProVsFreeModalProps> = ({
 
         {/* MAIN BODY: 2 Columns matching Screenshot 2 */}
         <div className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 border-t border-slate-100">
+          <div className="md:col-span-12 rounded-2xl border border-indigo-100 bg-indigo-50 p-4">
+            <div className="mb-2 text-sm font-black text-indigo-950">Punya kode trial / voucher?</div>
+            <div className="flex gap-2"><input value={promoCode} onChange={(e) => setPromoCode(e.target.value.toUpperCase())} placeholder="Masukkan kode voucher" className="min-w-0 flex-1 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm" /><button type="button" onClick={() => void handleRedeemPromo()} disabled={!promoCode.trim()} className="rounded-xl bg-indigo-700 px-4 py-2 text-sm font-black text-white disabled:opacity-40">Gunakan</button></div>
+            {promoMessage && <p className="mt-2 text-xs font-bold text-indigo-800">{promoMessage}</p>}
+          </div>
           {/* LEFT COLUMN: 4 Plan Options Radio Cards */}
           <div className="md:col-span-6 space-y-2.5">
-            {CHECKOUT_PLANS.map((plan) => {
+            {plans.map((plan) => {
               const isSelected = selectedPlanId === plan.id;
               return (
                 <div
@@ -155,8 +183,10 @@ export const ProVsFreeModal: React.FC<ProVsFreeModalProps> = ({
 
             {/* Big Action Button */}
             <div className="pt-2">
+              {pricingStatus !== 'ready' && <p role="status" className="mb-2 text-xs font-bold text-amber-800">{pricingStatus === 'error' ? 'Harga paket belum dapat dimuat. Tutup dan buka ulang halaman ini.' : 'Memuat harga paket terbaru…'}</p>}
               <button
                 onClick={handleOpenPayment}
+                disabled={pricingStatus !== 'ready'}
                 className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-black text-sm shadow-md shadow-indigo-500/25 cursor-pointer flex items-center justify-center gap-2 hover:scale-102 active:scale-98 transition-all"
               >
                 <span>👑 Buka sekarang</span>
@@ -175,7 +205,7 @@ export const ProVsFreeModal: React.FC<ProVsFreeModalProps> = ({
               </div>
 
               {/* Alternative: Token top-up without subscription */}
-              {onOpenAiTokenTopup && (
+              {USTADZ_AI_SCORING_ENABLED && onOpenAiTokenTopup && (
                 <div className="pt-2 text-center">
                   <button
                     type="button"
@@ -201,24 +231,17 @@ export const ProVsFreeModal: React.FC<ProVsFreeModalProps> = ({
               </h3>
 
               <div className="space-y-2.5 text-xs text-slate-700">
-                {[
-                  'Multi-profil santri tanpa batas (2 anak atau lebih dalam 1 akun keluarga; Free maks. 1 anak)',
-                  'Bebas ganti seluruh karakter sahabat petualang (Lumi, Qamar, Buraq, Rayyan, Najm)',
-                  'Akses tak terbatas ke 8 arena game & seluruh fitur Al-Qur\'an',
-                  '20x evaluasi tajwid AI / hari (Fair Usage Policy) + opsi top-up token & bintang',
-                  'Pantau progres belajar & analitik tajwid anak di Dasbor Wali',
-                  'Buka semua level mini game & mode PVP cerdas',
-                  'Buka fitur voice record setoran tanpa batas di memori lokal',
-                  'Mahkota khusus & dekorasi eksklusif Sahabat Lumi',
-                  'Dukungan prioritas & bebas iklan komersial',
-                ].map((item, idx) => (
-                  <div key={idx} className="flex items-start gap-2">
+                {PLAN_FEATURES.filter((feature) => feature.isProHighlight).map((feature) => (
+                  <div key={feature.id} className="flex items-start gap-2">
                     <div className="w-4 h-4 rounded-full bg-amber-400 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
                       <Check size={11} strokeWidth={3} />
                     </div>
-                    <span className="font-medium text-slate-700 leading-snug">{item}</span>
+                    <span className="font-medium text-slate-700 leading-snug"><strong>{feature.name}:</strong> {feature.proValue}</span>
                   </div>
                 ))}
+                <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] leading-snug text-sky-900">
+                  Ustadz AI: segera hadir. Penilaian otomatis sedang divalidasi dan bukan manfaat PRO aktif. Rekam dan putar ulang setoran tetap tersedia untuk ditinjau guru.
+                </div>
               </div>
             </div>
 
@@ -236,15 +259,10 @@ export const ProVsFreeModal: React.FC<ProVsFreeModalProps> = ({
               </div>
             </div>
 
-            {/* Status switch back to Free (if user is currently PRO) */}
-            {userAccount.planTier === 'pro' && (
-              <div className="pt-1 text-center">
-                <button
-                  onClick={handleDowngradeToFree}
-                  className="text-[11px] text-slate-400 hover:text-rose-500 font-bold underline cursor-pointer"
-                >
-                  Kembalikan akun ke paket Free dasar
-                </button>
+            {/* Subscription changes must be server-backed; do not fake a local downgrade. */}
+            {StorageService.isProAccount(userAccount) && (
+              <div className="pt-1 text-center text-[11px] text-slate-400 font-medium">
+                Perubahan atau pembatalan paket diproses dari status subscription server.
               </div>
             )}
           </div>

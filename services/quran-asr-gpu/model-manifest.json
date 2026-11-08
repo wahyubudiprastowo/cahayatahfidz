@@ -1,0 +1,35 @@
+{
+  "checkpoint": "Abdou/quran-asr-small",
+  "revision": "5d36fbd",
+  "artifact": "model.int8.onnx",
+  "license": "MIT",
+  "task": "quran_recitation_asr",
+  "publicEvaluation": {
+    "benchmark": "Quran-Lab",
+    "clips": 600,
+    "wer": 0.0449,
+    "cer": 0.0217,
+    "source": "model_card_self_reported"
+  },
+  "localValidation": {
+    "status": "not_run",
+    "dataset": "project_owned_labeled_audio",
+    "wer": null,
+    "cer": null,
+    "latencyP50Ms": null,
+    "latencyP95Ms": null
+  },
+  "productionGate": {
+    "status": "blocked_until_local_validation",
+    "requiredConditions": [
+      "child_voice",
+      "noise",
+      "accent",
+      "slow_tempo",
+      "long_waqaf",
+      "repetition_and_skips",
+      "authenticated_e2e",
+      "teacher_review"
+    ]
+  }
+}

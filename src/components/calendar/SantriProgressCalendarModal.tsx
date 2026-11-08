@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Calendar as CalendarIcon,
@@ -51,6 +51,15 @@ import { StorageService } from '../../services/storageService';
 import { NotificationService } from '../../services/notificationService';
 import { SoundEffects } from '../../services/soundEffects';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
+import { useAppAuth } from '../auth/ClerkAuthContext';
+
+interface CloudCalendarDocument {
+  adabTasks: DailyAdabTask[];
+  adabLogs: Record<string, DailyAdabLog>;
+  customTargets: CustomLearningTarget[];
+  examSchedules: TahfizExamSchedule[];
+  smartGoal: SmartWeeklyGoal | null;
+}
 
 interface SantriProgressCalendarModalProps {
   isOpen: boolean;
@@ -62,6 +71,8 @@ interface SantriProgressCalendarModalProps {
   onNavigateToZiadah?: (surahNumber?: number) => void;
   initialTab?: 'smart_goal' | 'rekap' | 'adab' | 'target' | 'ujian' | 'learning_graph';
   initialOpenWizard?: boolean;
+  isPro?: boolean;
+  onOpenUpgrade?: () => void;
 }
 
 const INDONESIAN_MONTHS = [
@@ -91,7 +102,18 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
   onNavigateToZiadah,
   initialTab,
   initialOpenWizard,
+  isPro = false,
+  onOpenUpgrade,
 }) => {
+  const { getToken, isSignedIn } = useAppAuth();
+  const [calendarCloudReady, setCalendarCloudReady] = useState(false);
+  const [calendarCloudVersion, setCalendarCloudVersion] = useState(0);
+  const [cloudAdabLogs, setCloudAdabLogs] = useState<Record<string, DailyAdabLog>>({});
+  const cloudAdabLogsRef = useRef<Record<string, DailyAdabLog>>({});
+  const calendarCloudVersionRef = useRef(0);
+  const calendarHydratingRef = useRef(false);
+  const [calendarSyncError, setCalendarSyncError] = useState<string | null>(null);
+  const isCloudCalendar = isSignedIn && calendarCloudReady;
   // Calendar Navigation
   const today = useMemo(() => new Date(), []);
   const [currentYear, setCurrentYear] = useState<number>(today.getFullYear());
@@ -113,6 +135,9 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
   useEffect(() => {
     if (activeChild?.id) {
       setLearningGraph(StorageService.getLearningGraph(activeChild.id));
+      if (isSignedIn) {
+        void StorageService.hydrateLearningGraphFromCloud(activeChild.id).then(setLearningGraph);
+      }
     }
     const handleGraphUpdate = () => {
       if (activeChild?.id) {
@@ -121,7 +146,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
     };
     window.addEventListener('cahaya_tahfiz_graph_updated', handleGraphUpdate);
     return () => window.removeEventListener('cahaya_tahfiz_graph_updated', handleGraphUpdate);
-  }, [activeChild?.id]);
+  }, [activeChild?.id, isSignedIn]);
 
   // Live Data State
   const [smartGoal, setSmartGoal] = useState<SmartWeeklyGoal | null>(() =>
@@ -149,6 +174,127 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
   const [monthOverview, setMonthOverview] = useState<Record<string, any>>(() =>
     activeChild?.id ? StorageService.getMonthCalendarOverview(activeChild.id, currentYear, currentMonth) : {}
   );
+
+  const emptyAdabLog = (date: string): DailyAdabLog => ({
+    childId: activeChild?.id || '',
+    date,
+    completedTaskIds: [],
+  });
+
+  const rebuildCloudMonthOverview = (document: CloudCalendarDocument, year: number, month: number) => {
+    const result: Record<string, any> = {};
+    const days = new Date(year, month, 0).getDate();
+    for (let day = 1; day <= days; day += 1) {
+      const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const log = document.adabLogs[date];
+      result[date] = {
+        adabCompleted: log?.completedTaskIds?.length || 0,
+        adabTotal: document.adabTasks.length,
+        adabPercentage: document.adabTasks.length ? Math.round(((log?.completedTaskIds?.length || 0) / document.adabTasks.length) * 100) : 0,
+        smartGoalPortion: document.smartGoal?.dailyPortions?.find((portion) => portion.date === date) || null,
+        exams: document.examSchedules.filter((exam) => exam.date === date),
+      };
+    }
+    return result;
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadCloudCalendar = async () => {
+      if (!activeChild?.id || !isSignedIn) {
+        setCalendarCloudReady(false);
+        return;
+      }
+      const token = await getToken();
+      if (!token || cancelled) return;
+      calendarHydratingRef.current = true;
+      try {
+        const response = await fetch(`/api/calendar?childId=${encodeURIComponent(activeChild.id)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error(`Kalender gagal dimuat (${response.status})`);
+        const payload = await response.json() as { state: CloudCalendarDocument | null; version: number };
+        const document: CloudCalendarDocument = payload.state || {
+          // Static default tasks are safe to initialize locally; user-created
+          // targets/exams/goals start empty until explicitly saved to Neon.
+          adabTasks: StorageService.getAdabTasks(activeChild.id).filter((task) => !task.isCustom),
+          adabLogs: {},
+          customTargets: [],
+          examSchedules: [],
+          smartGoal: null,
+        };
+        if (cancelled) return;
+        setAdabTasks(document.adabTasks || []);
+        setCloudAdabLogs(document.adabLogs || {});
+        cloudAdabLogsRef.current = document.adabLogs || {};
+        setDailyAdabLog(document.adabLogs?.[selectedDate] || emptyAdabLog(selectedDate));
+        setCustomTargets(document.customTargets || []);
+        setExamSchedules(document.examSchedules || []);
+        setSmartGoal(document.smartGoal || null);
+        setChronologicalActivities([]);
+        setMonthOverview(rebuildCloudMonthOverview(document, currentYear, currentMonth));
+        setCalendarCloudVersion(Number(payload.version || 0));
+        calendarCloudVersionRef.current = Number(payload.version || 0);
+        setCalendarSyncError(null);
+        setCalendarCloudReady(true);
+      } catch (error) {
+        if (!cancelled) setCalendarSyncError(error instanceof Error ? error.message : 'Kalender cloud gagal dimuat');
+      } finally {
+        calendarHydratingRef.current = false;
+      }
+    };
+    void loadCloudCalendar();
+    return () => { cancelled = true; };
+  }, [activeChild?.id, isSignedIn, getToken]);
+
+  useEffect(() => {
+    if (!calendarCloudReady || calendarHydratingRef.current || !isSignedIn || !activeChild?.id) return;
+    const timer = window.setTimeout(async () => {
+      const token = await getToken();
+      if (!token) return;
+      const document: CloudCalendarDocument = {
+        adabTasks,
+          adabLogs: { ...cloudAdabLogsRef.current, [selectedDate]: dailyAdabLog },
+        customTargets,
+        examSchedules,
+        smartGoal,
+      };
+      try {
+        const response = await fetch('/api/calendar', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ childId: activeChild.id, version: calendarCloudVersionRef.current, state: document }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (response.status === 409) {
+          setCalendarSyncError('Kalender berubah di perangkat lain. Muat ulang modal untuk mengambil versi terbaru.');
+          return;
+        }
+        if (!response.ok) throw new Error(payload.error || 'Kalender gagal disimpan');
+        const nextVersion = Number(payload.version || calendarCloudVersionRef.current);
+        calendarCloudVersionRef.current = nextVersion;
+        setCalendarCloudVersion(nextVersion);
+        cloudAdabLogsRef.current = document.adabLogs;
+        setCalendarSyncError(null);
+      } catch (error) {
+        setCalendarSyncError(error instanceof Error ? error.message : 'Kalender gagal disimpan');
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [calendarCloudReady, isSignedIn, activeChild?.id, getToken, adabTasks, selectedDate, dailyAdabLog, customTargets, examSchedules, smartGoal]);
+
+  useEffect(() => {
+    if (!calendarCloudReady) return;
+    const nextLog = cloudAdabLogsRef.current[selectedDate] || emptyAdabLog(selectedDate);
+    setDailyAdabLog(nextLog);
+    setMonthOverview(rebuildCloudMonthOverview({ adabTasks, adabLogs: cloudAdabLogsRef.current, customTargets, examSchedules, smartGoal }, currentYear, currentMonth));
+    setChronologicalActivities([]);
+  }, [calendarCloudReady, selectedDate, currentYear, currentMonth, adabTasks, customTargets, examSchedules, smartGoal]);
+
+  useEffect(() => {
+    if (!calendarCloudReady || calendarHydratingRef.current || !dailyAdabLog?.date) return;
+    cloudAdabLogsRef.current = { ...cloudAdabLogsRef.current, [dailyAdabLog.date]: dailyAdabLog };
+  }, [calendarCloudReady, dailyAdabLog]);
 
   // Smart Goal Wizard Form State
   const [showSmartGoalWizard, setShowSmartGoalWizard] = useState<boolean>(false);
@@ -255,7 +401,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
         setActiveTab('smart_goal');
       }
     }
-    if (activeChild?.id) {
+    if (activeChild?.id && (!isSignedIn || !calendarCloudReady)) {
       setSmartGoal(StorageService.getActiveSmartGoal(activeChild.id));
       setAdabTasks(StorageService.getAdabTasks(activeChild.id));
       setDailyAdabLog(StorageService.getDailyAdabLog(activeChild.id, selectedDate));
@@ -268,7 +414,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
         StorageService.getMonthCalendarOverview(activeChild.id, currentYear, currentMonth) || {}
       );
     }
-  }, [isOpen, initialTab, initialOpenWizard, activeChild?.id, selectedDate, currentYear, currentMonth]);
+  }, [isOpen, initialTab, initialOpenWizard, activeChild?.id, selectedDate, currentYear, currentMonth, isSignedIn, calendarCloudReady]);
 
   // Month navigation helpers
   const handlePrevMonth = () => {
@@ -358,7 +504,17 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
   // Handle toggle daily adab task
   const handleToggleAdabTask = (taskId: string) => {
     NotificationService.playChimeSound();
-    const updatedLog = StorageService.toggleAdabTask(activeChild.id, selectedDate, taskId);
+    const task = adabTasks.find((item) => item.id === taskId);
+    const isCompleted = dailyAdabLog.completedTaskIds.includes(taskId);
+    const updatedLog = isCloudCalendar
+      ? {
+          ...dailyAdabLog,
+          completedTaskIds: isCompleted
+            ? dailyAdabLog.completedTaskIds.filter((id) => id !== taskId)
+            : [...dailyAdabLog.completedTaskIds, taskId],
+          earnedStars: Math.max(0, (dailyAdabLog.earnedStars || 0) + (isCompleted ? -(task?.starsReward || 0) : (task?.starsReward || 0))),
+        }
+      : StorageService.toggleAdabTask(activeChild.id, selectedDate, taskId);
     setDailyAdabLog({ ...updatedLog });
     setMonthOverview(
       StorageService.getMonthCalendarOverview(activeChild.id, currentYear, currentMonth)
@@ -367,7 +523,6 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
       StorageService.getDailyChronologicalRecap(activeChild.id, selectedDate)
     );
 
-    const task = adabTasks.find((t) => t.id === taskId);
     if (updatedLog.completedTaskIds.includes(taskId)) {
       setFeedbackToast(`Alhamdulillah! +${task?.starsReward || 5} Bintang untuk ${task?.title}`);
       setTimeout(() => setFeedbackToast(null), 3500);
@@ -376,12 +531,10 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
 
   // Handle parent verification
   const handleVerifyAdabLog = (verified: boolean) => {
-    const updated = StorageService.verifyAdabLogByParent(
-      activeChild.id,
-      selectedDate,
-      verified,
-      'Diverifikasi penuh oleh Orang Tua dengan penuh kasih sayang ❤️'
-    );
+    const notes = 'Diverifikasi penuh oleh Orang Tua dengan penuh kasih sayang ❤️';
+    const updated = isCloudCalendar
+      ? { ...dailyAdabLog, parentVerified: verified, parentNotes: notes }
+      : StorageService.verifyAdabLogByParent(activeChild.id, selectedDate, verified, notes);
     setDailyAdabLog({ ...updated });
     setFeedbackToast('Catatan adab harian berhasil diverifikasi oleh Ayah/Bunda! ✅');
     setTimeout(() => setFeedbackToast(null), 3000);
@@ -390,17 +543,43 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
   // Save new Smart Weekly Goal
   const handleSaveSmartGoal = (e: React.FormEvent) => {
     e.preventDefault();
-    const newGoal = StorageService.saveSmartWeeklyGoal(activeChild.id, {
-      surahNumber: wizardSurahNum,
-      surahName: currentSurahMeta.nameLatin,
-      startAyah: wizardStartAyah,
-      endAyah: wizardEndAyah,
-      activeDaysPerWeek: wizardActiveDays,
-      restDay: wizardRestDay,
-      intensityLevel: wizardIntensity,
-      startDate: wizardStartDate,
-      rewardDescription: wizardReward,
-    });
+    const newGoal = isCloudCalendar
+      ? (() => {
+          const totalAyat = Math.max(1, wizardEndAyah - wizardStartAyah + 1);
+          const endDate = new Date(new Date(wizardStartDate).getTime() + 6 * 86400000).toISOString().split('T')[0];
+          return {
+            id: `smart-goal-${Date.now()}`,
+            childId: activeChild.id,
+            title: `Target 1 Pekan: Surah ${currentSurahMeta.nameLatin} (Ayat ${wizardStartAyah}-${wizardEndAyah})`,
+            surahNumber: wizardSurahNum,
+            surahName: currentSurahMeta.nameLatin,
+            startAyah: wizardStartAyah,
+            endAyah: wizardEndAyah,
+            totalAyat,
+            activeDaysPerWeek: wizardActiveDays,
+            restDay: wizardRestDay,
+            intensityLevel: wizardIntensity,
+            startDate: wizardStartDate,
+            endDate,
+            rewardDescription: wizardReward,
+            status: 'active' as const,
+            dailyPortions: wizardPreviewPortions,
+            totalStarsReward: 150,
+            completedAyatCount: 0,
+            createdAt: new Date().toISOString(),
+          };
+        })()
+      : StorageService.saveSmartWeeklyGoal(activeChild.id, {
+          surahNumber: wizardSurahNum,
+          surahName: currentSurahMeta.nameLatin,
+          startAyah: wizardStartAyah,
+          endAyah: wizardEndAyah,
+          activeDaysPerWeek: wizardActiveDays,
+          restDay: wizardRestDay,
+          intensityLevel: wizardIntensity,
+          startDate: wizardStartDate,
+          rewardDescription: wizardReward,
+        });
 
     setSmartGoal(newGoal);
     setMonthOverview(
@@ -419,7 +598,20 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
   // Toggle Daily Portion Completed
   const handleTogglePortion = (portionId: string) => {
     SoundEffects.playClickSound();
-    const res = StorageService.toggleDailyPortionCompleted(activeChild.id, portionId);
+    let res: { goal: SmartWeeklyGoal; portion: DailyBreakdownPortion } | null = null;
+    if (isCloudCalendar && smartGoal) {
+      const goal = JSON.parse(JSON.stringify(smartGoal)) as SmartWeeklyGoal;
+      const portion = goal.dailyPortions.find((item) => item.id === portionId);
+      if (portion) {
+        portion.isCompleted = !portion.isCompleted;
+        portion.completedAt = portion.isCompleted ? new Date().toISOString() : undefined;
+        goal.completedAyatCount = Math.min(goal.totalAyat, goal.dailyPortions.filter((item) => item.isCompleted && item.type === 'ziadah').reduce((sum, item) => sum + item.targetAyatCount, 0));
+        goal.status = goal.dailyPortions.every((item) => item.isCompleted || item.type === 'istirahat') ? 'completed' : 'active';
+        res = { goal, portion };
+      }
+    } else {
+      res = StorageService.toggleDailyPortionCompleted(activeChild.id, portionId);
+    }
     if (!res) return;
 
     setSmartGoal({ ...res.goal });
@@ -458,10 +650,14 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
   // Add custom adab task
   const handleCreateCustomTask = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isPro) {
+      setFeedbackToast('Tugas custom keluarga adalah fitur PRO.');
+      onOpenUpgrade?.();
+      return;
+    }
     if (!customTaskTitle.trim()) return;
 
-    StorageService.addCustomAdabTask(
-      {
+    const taskInput = {
         title: customTaskTitle,
         description: customTaskDesc || 'Tugas pembiasaan adab dari orang tua',
         category: customTaskCategory,
@@ -469,11 +665,13 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
         starsReward: customTaskReward,
         xpReward: customTaskReward * 5,
         timeRecommendation: 'Harian',
-      },
-      activeChild.id
-    );
-
-    setAdabTasks(StorageService.getAdabTasks(activeChild.id));
+      };
+    if (isCloudCalendar) {
+      setAdabTasks((current) => [...current, { ...taskInput, id: `task-custom-${Date.now()}`, isCustom: true, childId: activeChild.id }]);
+    } else {
+      StorageService.addCustomAdabTask(taskInput, activeChild.id);
+      setAdabTasks(StorageService.getAdabTasks(activeChild.id));
+    }
     setShowAddTaskModal(false);
     setCustomTaskTitle('');
     setCustomTaskDesc('');
@@ -484,18 +682,35 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
   // Add custom target
   const handleCreateTarget = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isPro) {
+      setFeedbackToast('Target custom keluarga adalah fitur PRO.');
+      onOpenUpgrade?.();
+      return;
+    }
     if (!targetTitle.trim()) return;
 
-    StorageService.saveCustomTarget(activeChild.id, {
+    const targetInput = {
       title: targetTitle,
       category: targetCategory,
       targetQuantity: Number(targetQty),
       unit: targetUnit,
       deadlineDate: targetDeadline,
       rewardDescription: targetReward,
-    });
-
-    setCustomTargets(StorageService.getCustomTargets(activeChild.id));
+    };
+    if (isCloudCalendar) {
+      setCustomTargets((current) => [...current, {
+        ...targetInput,
+        id: `target-${activeChild.id}-${Date.now()}`,
+        childId: activeChild.id,
+        currentProgress: 0,
+        startDate: new Date().toISOString().split('T')[0],
+        isAchieved: false,
+        createdAt: new Date().toISOString(),
+      }]);
+    } else {
+      StorageService.saveCustomTarget(activeChild.id, targetInput);
+      setCustomTargets(StorageService.getCustomTargets(activeChild.id));
+    }
     setShowAddTargetModal(false);
     setTargetTitle('');
     setFeedbackToast('Target baru berhasil dibuat! Bismillah semangat mencapainya 🎯');
@@ -505,19 +720,28 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
   // Add exam schedule
   const handleCreateExam = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isPro) {
+      setFeedbackToast('Jadwal ujian custom adalah fitur PRO.');
+      onOpenUpgrade?.();
+      return;
+    }
     if (!examTitle.trim()) return;
 
-    StorageService.saveExamSchedule(activeChild.id, {
+    const examInput = {
       title: examTitle,
       date: examDate,
       time: examTime,
       surahRange: examSurahRange,
       evaluatorName: examEvaluator,
       evaluatorType: examEvaluatorType,
-      status: 'scheduled',
-    });
-
-    setExamSchedules(StorageService.getExamSchedules(activeChild.id));
+      status: 'scheduled' as const,
+    };
+    if (isCloudCalendar) {
+      setExamSchedules((current) => [{ ...examInput, id: `exam-${activeChild.id}-${Date.now()}`, childId: activeChild.id, remindBeforeHours: 24 }, ...current]);
+    } else {
+      StorageService.saveExamSchedule(activeChild.id, examInput);
+      setExamSchedules(StorageService.getExamSchedules(activeChild.id));
+    }
     setMonthOverview(
       StorageService.getMonthCalendarOverview(activeChild.id, currentYear, currentMonth)
     );
@@ -530,16 +754,13 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
   // Submit grading for exam
   const handleSaveExamGrading = () => {
     if (!gradingExam) return;
-
-    StorageService.saveExamSchedule(activeChild.id, {
-      id: gradingExam.id,
-      status: 'passed',
-      score: gradeScore,
-      grade: gradeLabel,
-      tajwidNotes: gradeTajwidNote,
-    });
-
-    setExamSchedules(StorageService.getExamSchedules(activeChild.id));
+    const gradedExam = { ...gradingExam, status: 'passed' as const, score: gradeScore, grade: gradeLabel, tajwidNotes: gradeTajwidNote };
+    if (isCloudCalendar) {
+      setExamSchedules((current) => current.map((exam) => exam.id === gradingExam.id ? gradedExam : exam));
+    } else {
+      StorageService.saveExamSchedule(activeChild.id, { id: gradingExam.id, status: 'passed', score: gradeScore, grade: gradeLabel, tajwidNotes: gradeTajwidNote });
+      setExamSchedules(StorageService.getExamSchedules(activeChild.id));
+    }
     setGradingExam(null);
     setMonthOverview(
       StorageService.getMonthCalendarOverview(activeChild.id, currentYear, currentMonth)
@@ -617,7 +838,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
           {/* RIGHT ACTION: CHILD PICKER & ANDROID PUSH STATUS */}
           <div className="flex items-center gap-2 flex-wrap">
             {/* Child Profile Switcher */}
-            {childrenList.length > 1 && onSwitchChild && (
+            {childrenList.filter((child) => child.id !== 'guest-child').length > 1 && onSwitchChild && (
               <div className="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-2xl border border-white/20">
                 <span className="text-xs font-medium text-teal-200">Santri:</span>
                 <select
@@ -625,7 +846,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
                   onChange={(e) => onSwitchChild(e.target.value)}
                   className="bg-transparent text-white font-black text-xs cursor-pointer focus:outline-hidden"
                 >
-                  {childrenList.map((c) => (
+                  {childrenList.filter((child) => child.id !== 'guest-child').map((c) => (
                     <option key={c.id} value={c.id} className="text-slate-900 font-bold">
                       {c.name}
                     </option>
@@ -654,6 +875,12 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
             </button>
           </div>
         </div>
+
+        {calendarSyncError && (
+          <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800">
+            {calendarSyncError}
+          </div>
+        )}
 
         {/* FEEDBACK TOAST */}
         <AnimatePresence>

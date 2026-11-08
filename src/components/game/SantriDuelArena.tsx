@@ -36,7 +36,9 @@ import { CompanionService } from '../../services/companionService';
 import { globalDuelSocket, DuelPlayer } from '../../services/duelWebSocketService';
 import { DUEL_QUESTIONS_CATALOG, DuelQuestion } from '../../data/duelQuestionsData';
 import { QuestionFactory } from '../../services/questionFactory';
+import { hydrateCanonicalQuranData } from '../../data/quranData';
 import { Button } from '../common/Button';
+import { useAppAuth } from '../auth/ClerkAuthContext';
 
 interface SantriDuelArenaProps {
   childId: string;
@@ -71,6 +73,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
   onBack,
   onFinish,
 }) => {
+  const { getToken, isSignedIn } = useAppAuth();
   const activeChild = StorageService.getActiveChild();
   const [screen, setScreen] = useState<'lobby_select' | 'room_lobby' | 'playing' | 'gameover'>('lobby_select');
   const [lobbySubTab, setLobbySubTab] = useState<'quick' | 'create' | 'join' | 'leaderboard'>('quick');
@@ -100,6 +103,20 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
     const adaptive = QuestionFactory.generateAdaptiveQuizForChild(childId, 5);
     return adaptive.questions[0] || DUEL_QUESTIONS_CATALOG[0];
   });
+
+  useEffect(() => {
+    let active = true;
+    void hydrateCanonicalQuranData()
+      .then(() => {
+        if (!active) return;
+        const adaptive = QuestionFactory.generateAdaptiveQuizForChild(childId, 5);
+        const questions = adaptive.questions.length > 0 ? adaptive.questions : DUEL_QUESTIONS_CATALOG.slice(0, 5);
+        setQuestionsList(questions);
+        setCurrentQuestion(questions[0] || DUEL_QUESTIONS_CATALOG[0]);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [childId]);
   const [timeLeft, setTimeLeft] = useState<number>(10);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [roundFeedback, setRoundFeedback] = useState<'hit' | 'miss' | null>(null);
@@ -194,6 +211,16 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
         const opponentSchool = opponent?.schoolName || 'Kuttab Al-Fatih';
         const gainedPoints = isWinner ? 50 : 15;
 
+        void recordServerMatch({
+          won: Boolean(isWinner),
+          draw: Boolean(data.isDraw),
+          opponentName,
+          selfScore: Number(isWinner ? data.winner?.score || 90 : data.loser?.score || 60),
+          opponentScore: Number(isWinner ? data.loser?.score || 60 : data.winner?.score || 90),
+          pointsAwarded: gainedPoints,
+          category: currentQuestion?.category || 'Sambung Ayat',
+        });
+
         StorageService.recordDuelMatch(childId, {
           won: isWinner,
           pointsGained: gainedPoints,
@@ -254,7 +281,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
       unsubscribe();
       clearInterval(roundTimerRef.current);
     };
-  }, [childId, activeChild?.name]);
+  }, [childId, activeChild?.name, isSignedIn, getToken]);
 
   // Handle countdown animation
   useEffect(() => {
@@ -291,25 +318,51 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
   const fetchLeaderboard = async () => {
     setLeaderboardLoading(true);
     try {
-      const childPoints = activeChild?.totalXp || 320;
-      const childName = activeChild?.name || 'Santri Bintang';
-      const childAvatar = activeChild?.avatar || '👦';
-
-      const res = await fetch(
-        `/api/duel/leaderboard?playerName=${encodeURIComponent(childName)}&playerAvatar=${encodeURIComponent(
-          childAvatar
-        )}&score=${childPoints}`
-      );
+      if (!isSignedIn) {
+        setLeaderboardList([]);
+        return;
+      }
+      const token = await getToken();
+      if (!token) return;
+      const res = await fetch(`/api/leaderboard?childId=${encodeURIComponent(childId)}`, { headers: { Authorization: `Bearer ${token}` } });
       if (res.ok) {
         const data = await res.json();
-        setLeaderboardList(data.leaderboard || []);
-        setPlayerRank(data.playerRank || 4);
+        const mapped = (data.leaderboard || []).map((item: any) => ({
+          rank: Number(item.rank), id: item.id, name: item.name, avatar: '🌟', schoolName: 'Cahaya Tahfiz',
+          score: Number(item.total_xp || 0), isBot: false, isCurrentPlayer: Boolean(item.is_current_player),
+          streak: Number(item.streak_days || 0), tierBadge: 'Santri Cahaya',
+        }));
+        setLeaderboardList(mapped);
+        setPlayerRank(mapped.find((item: LeaderboardItem) => item.isCurrentPlayer)?.rank || 0);
       }
     } catch (e) {
       console.warn('[Leaderboard Fetch Error]', e);
     } finally {
       setLeaderboardLoading(false);
     }
+  };
+
+  const recordServerMatch = async (input: { won: boolean; draw: boolean; opponentName: string; selfScore: number; opponentScore: number; pointsAwarded: number; category: string }) => {
+    if (!isSignedIn) return;
+    const token = await getToken();
+    if (!token) return;
+    const response = await fetch('/api/duel/matches', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        childId,
+        clientEventKey: `duel:${roomCode}:${Date.now()}`,
+        outcome: input.draw ? 'draw' : input.won ? 'win' : 'loss',
+        opponentName: input.opponentName,
+        roomCode,
+        category: input.category,
+        selfScore: input.selfScore,
+        opponentScore: input.opponentScore,
+        pointsAwarded: input.pointsAwarded,
+        source: 'duel_client_audit',
+      }),
+    });
+    if (!response.ok) console.warn('[Duel Match Audit Error]', await response.text());
   };
 
   // --- LOBBY ACTIONS ---

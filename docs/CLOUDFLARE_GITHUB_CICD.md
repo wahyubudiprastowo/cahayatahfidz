@@ -5,10 +5,23 @@
 Remote yang sedang dipakai:
 
 ```text
-https://github.com/wahyubudiprastowo/Qur-an-Learning-Adventure-Platform.git
+git@github.com:wahyubudiprastowo/cahayatahfidz.git
 ```
 
 Belum ada remote repository baru dan belum ada project Cloudflare yang terhubung.
+
+## Model branch yang aman
+
+`tarteelimp` dan `main` deploy ke Worker yang berbeda:
+
+```text
+tarteelimp ──> cahayatahfidz-dev ──> Neon development branch + sandbox credentials
+main    ──> cahayatahfidz     ──> Neon production + production credentials
+```
+
+Pull request hanya menjalankan validasi. Production menerima perubahan melalui pull request ke `main` setelah validasi di `tarteelimp` lulus. Worker dev memakai `wrangler.dev.jsonc`, sehingga deploy developer tidak menimpa Worker production.
+
+Secret aplikasi harus terpisah pada kedua Worker: `DATABASE_URL`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `RESEND_API_KEY`, dan `MIDTRANS_*`. Worker dev tidak boleh menunjuk ke database production.
 
 ## Arsitektur yang disarankan
 
@@ -60,14 +73,14 @@ Opsi B lebih mudah untuk migrasi bertahap dari Express dan cocok untuk Durable O
 
 1. Cloudflare Dashboard → Workers & Pages → Create application → Pages → Connect to Git.
 2. Authorize GitHub.
-3. Pilih repository `Qur-an-Learning-Adventure-Platform` atau repository baru yang sudah dibuat.
+3. Pilih repository `cahayatahfidz`.
 4. Production branch: `main`.
 5. Build command: `npm run build`.
 6. Output directory: `dist`.
 7. Masukkan environment variable frontend di Settings → Environment variables.
 8. Deploy.
 
-Setiap push ke `main` akan membuat build production baru. Branch lain dapat menghasilkan preview deployment.
+Setiap push ke `main` membuat build production baru. Push ke `tarteelimp` memakai workflow development dan Worker terisolasi; pull request hanya memvalidasi kode.
 
 ## Menghubungkan Worker backend ke GitHub
 
@@ -84,6 +97,10 @@ CLOUDFLARE_API_TOKEN
 ```
 
 Secret aplikasi production seperti `DATABASE_URL`, `CLERK_SECRET_KEY`, dan `MIDTRANS_SERVER_KEY` disimpan sebagai secret/environment variable Cloudflare, bukan di GitHub source code.
+
+Buat GitHub Environments `development` dan `production`. Isi `CLOUDFLARE_ACCOUNT_ID` dan token deploy pada masing-masing environment; token production sebaiknya hanya memiliki izin deploy Worker dan environment `production` diberi required reviewer. Aktifkan branch protection `main`: pull request wajib, status check `Validate / validate` wajib, dan direct push dibatasi.
+
+Migrasi database production tidak dijalankan otomatis oleh workflow deploy. Jalankan migration secara manual setelah review menggunakan `DATABASE_URL_UNPOOLED` production. Database development harus memakai branch Neon terpisah dan migrasinya boleh diuji dari `tarteelimp`.
 
 ## Jika ingin memakai repository baru
 

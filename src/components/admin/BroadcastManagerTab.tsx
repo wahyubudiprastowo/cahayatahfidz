@@ -34,8 +34,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { BroadcastAnnouncement, DailyEncouragementQuote, DailyPushSettings } from '../../types';
-import { StorageService } from '../../services/storageService';
-import { NotificationService } from '../../services/notificationService';
+import { useAppAuth } from '../auth/ClerkAuthContext';
 
 interface BroadcastManagerTabProps {
   onNotify?: (message: string) => void;
@@ -90,13 +89,14 @@ const PRESET_VIDEO_TEMPLATES = [
 ];
 
 export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNotify }) => {
+  const { getToken } = useAppAuth();
   // Navigation within tab: 'broadcast_list' | 'create_broadcast' | 'daily_encouragement'
   const [subTab, setSubTab] = useState<'broadcasts' | 'daily_encouragement'>('broadcasts');
 
   // Broadcast List State
-  const [broadcasts, setBroadcasts] = useState<BroadcastAnnouncement[]>(() =>
-    StorageService.getBroadcastAnnouncements()
-  );
+  const [broadcasts, setBroadcasts] = useState<BroadcastAnnouncement[]>([]);
+  const [nextBroadcastOffset, setNextBroadcastOffset] = useState<number | null>(null);
+  const [loadingMoreBroadcasts, setLoadingMoreBroadcasts] = useState(false);
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [filterAudience, setFilterAudience] = useState<string>('all');
 
@@ -114,19 +114,15 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
   const [hasActionBtn, setHasActionBtn] = useState<boolean>(true);
   const [actionLabel, setActionLabel] = useState<string>('Jelajahi Sekarang');
   const [actionTarget, setActionTarget] = useState<string>('mufrodat');
-  const [sendAsPush, setSendAsPush] = useState<boolean>(true);
+  const [sendAsPush, setSendAsPush] = useState<boolean>(false);
 
   // Daily Encouragement State
-  const [dailyQuotes, setDailyQuotes] = useState<DailyEncouragementQuote[]>(() =>
-    StorageService.getDailyEncouragements()
-  );
+  const [dailyQuotes, setDailyQuotes] = useState<DailyEncouragementQuote[]>([]);
   const [selectedQuoteId, setSelectedQuoteId] = useState<string>(dailyQuotes[0]?.id || 'quote-subuh-01');
   const [quoteCategoryFilter, setQuoteCategoryFilter] = useState<string>('all');
   const [customQuoteText, setCustomQuoteText] = useState<string>('');
   const [targetAudiencePush, setTargetAudiencePush] = useState<string>('all');
-  const [pushSettings, setPushSettings] = useState<DailyPushSettings>(() =>
-    StorageService.getDailyPushSettings()
-  );
+  const [pushSettings, setPushSettings] = useState<DailyPushSettings>({ autoPushEnabled: false, scheduledSlots: [], totalNotificationsSent: 0 });
   const [pushSuccessToast, setPushSuccessToast] = useState<string | null>(null);
   const [isSendingPush, setIsSendingPush] = useState<boolean>(false);
 
@@ -137,6 +133,71 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
 
   // Selected Quote Details
   const activeQuote = dailyQuotes.find((q) => q.id === selectedQuoteId) || dailyQuotes[0];
+
+  const mapBroadcast = (item: any): BroadcastAnnouncement => ({
+    id: item.id,
+    title: item.title,
+    category: item.category,
+    audience: item.audience,
+    content: item.content,
+    badge: item.badge || undefined,
+    priority: item.priority || 'normal',
+    mediaType: item.media_type || 'none',
+    mediaUrl: item.media_url || undefined,
+    mediaCaption: item.media_caption || undefined,
+    actionLabel: item.action_label || undefined,
+    actionTarget: item.action_target || undefined,
+    isPushNotification: Boolean(item.is_push_notification),
+    createdAt: item.created_at,
+    sentAt: item.sent_at || undefined,
+    status: item.status,
+    impressionsCount: 0,
+    clicksCount: 0,
+    authorAdmin: item.author_admin || 'Admin',
+  });
+
+  const loadBroadcasts = async () => {
+    const token = await getToken();
+    if (!token) return;
+    const response = await fetch('/api/admin/broadcasts', { headers: { Authorization: `Bearer ${token}` } });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || 'Gagal memuat broadcast dari server.');
+    setBroadcasts((payload.broadcasts || []).map(mapBroadcast));
+    setNextBroadcastOffset(payload.page?.nextOffset ?? null);
+  };
+
+  const loadMoreBroadcasts = async () => {
+    if (nextBroadcastOffset == null || loadingMoreBroadcasts) return;
+    setLoadingMoreBroadcasts(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Sesi admin belum aktif.');
+      const response = await fetch(`/api/admin/broadcasts?offset=${nextBroadcastOffset}&limit=100`, { headers: { Authorization: `Bearer ${token}` } });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Halaman berikutnya gagal dimuat.');
+      setBroadcasts((current) => [...current, ...(payload.broadcasts || []).map(mapBroadcast)]);
+      setNextBroadcastOffset(payload.page?.nextOffset ?? null);
+    } catch (error: any) { onNotify?.(error.message || 'Halaman berikutnya gagal dimuat.'); }
+    finally { setLoadingMoreBroadcasts(false); }
+  };
+
+  useEffect(() => {
+    void loadBroadcasts().catch((error: any) => onNotify?.(error.message || 'Gagal memuat broadcast.'));
+  }, [getToken]);
+
+  useEffect(() => {
+    void (async () => {
+      const token = await getToken();
+      if (!token) return;
+      const response = await fetch('/api/admin/daily-encouragements', { headers: { Authorization: `Bearer ${token}` } });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Gagal memuat penyemangat dari server.');
+      const mappedQuotes = (payload.quotes || []).map((q: any) => ({ id: q.quote_key || q.id, source: q.source || '', arabicText: q.arabic_text || undefined, translationIndo: q.translation_indo, encouragementMessage: q.encouragement_message, category: q.category, recommendedTime: q.recommended_time, tagLabel: q.tag_label }));
+      setDailyQuotes(mappedQuotes);
+      if (mappedQuotes[0]) setSelectedQuoteId(mappedQuotes[0].id);
+      if (payload.settings) setPushSettings(payload.settings);
+    })().catch((error: any) => onNotify?.(error.message || 'Gagal memuat konfigurasi penyemangat.'));
+  }, [getToken]);
 
   useEffect(() => {
     if (activeQuote) {
@@ -151,7 +212,7 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
         const res = await Notification.requestPermission();
         setNotificationPermission(res);
         if (res === 'granted') {
-          onNotify?.('Izin Web Push Notification berhasil diaktifkan!');
+          onNotify?.('Izin notifikasi browser admin diberikan. Pengiriman ke pengguna belum aktif.');
         }
       } catch (e) {
         console.warn('Failed to request notification permission', e);
@@ -160,97 +221,74 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
   };
 
   // Submit Broadcast Announcement
-  const handleSaveBroadcast = (e: React.FormEvent) => {
+  const handleSaveBroadcast = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !content.trim()) {
       if (onNotify) onNotify('Mohon isi judul dan isi pesan broadcast!');
       return;
     }
 
-    const newBroadcast = StorageService.saveBroadcastAnnouncement({
-      title,
-      category,
-      audience,
-      content,
-      badge: badge.trim() || undefined,
-      priority,
-      mediaType,
-      mediaUrl: mediaType !== 'none' ? mediaUrl : undefined,
-      mediaCaption: mediaType !== 'none' ? mediaCaption : undefined,
-      actionLabel: hasActionBtn ? actionLabel : undefined,
-      actionTarget: hasActionBtn ? actionTarget : undefined,
-      isPushNotification: sendAsPush,
-      status: 'published',
-      authorAdmin: 'Admin Syiar Pusat',
-    });
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Sesi Clerk admin belum tersedia.');
+      const response = await fetch('/api/admin/broadcasts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ title, category, audience, content, badge: badge.trim(), priority, mediaType, mediaUrl: mediaType !== 'none' ? mediaUrl : '', mediaCaption: mediaType !== 'none' ? mediaCaption : '', actionLabel: hasActionBtn ? actionLabel : '', actionTarget: hasActionBtn ? actionTarget : '', isPushNotification: sendAsPush, status: 'published' }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Broadcast gagal disimpan.');
+      const newBroadcast = mapBroadcast(payload.broadcast);
 
-    // If push notification is checked, also trigger chime & notification
-    if (sendAsPush) {
-      NotificationService.playChimeSound();
-      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-        try {
-          new Notification(title, {
-            body: content.slice(0, 120) + (content.length > 120 ? '...' : ''),
-            icon: '/favicon.ico',
-          });
-        } catch {
-          // Ignore
-        }
-      }
-    }
-
-    setBroadcasts(StorageService.getBroadcastAnnouncements());
+    await loadBroadcasts();
     setIsCreating(false);
     // Reset form
     setTitle('');
     setContent('');
-    onNotify?.(`Broadcast "${newBroadcast.title}" berhasil dipublikasikan ke seluruh santri & wali! 📢`);
+    onNotify?.(`Pengumuman "${newBroadcast.title}" tersimpan.${sendAsPush ? ` ${Number(payload.queuedPush || 0)} perangkat masuk antrean Web Push.` : ''}`);
+    } catch (error: any) {
+      onNotify?.(error.message || 'Broadcast gagal disimpan.');
+    }
   };
 
   // Delete Broadcast
-  const handleDeleteBroadcast = (id: string, titleName: string) => {
+  const handleDeleteBroadcast = async (id: string, titleName: string) => {
     if (window.confirm(`Yakin ingin menghapus broadcast "${titleName}"?`)) {
-      StorageService.deleteBroadcastAnnouncement(id);
-      setBroadcasts(StorageService.getBroadcastAnnouncements());
-      onNotify?.('Broadcast telah dihapus dari sistem.');
-    }
-  };
-
-  // Resend / Push Broadcast
-  const handleResendBroadcastPush = (broadcast: BroadcastAnnouncement) => {
-    NotificationService.playChimeSound();
-    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       try {
-        new Notification(`📢 ${broadcast.title}`, {
-          body: broadcast.content.slice(0, 130),
-          icon: '/favicon.ico',
-        });
-      } catch {
-        // Ignore
+        const token = await getToken();
+        const response = await fetch(`/api/admin/broadcasts/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token || ''}` } });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || 'Broadcast gagal diarsipkan.');
+        await loadBroadcasts();
+        onNotify?.('Broadcast telah diarsipkan di server.');
+      } catch (error: any) {
+        onNotify?.(error.message || 'Broadcast gagal diarsipkan.');
       }
     }
-    onNotify?.(`Push Notification untuk "${broadcast.title}" berhasil dikirimkan ulang! 🚀`);
   };
 
   // Send Daily Encouragement Push
-  const handleSendDailyPush = () => {
+  const handleSendDailyPush = async () => {
     setIsSendingPush(true);
-    NotificationService.playChimeSound();
-
-    const res = StorageService.sendDailyPushEncouragement(
-      selectedQuoteId,
-      customQuoteText,
-      targetAudiencePush
-    );
-
-    setTimeout(() => {
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Sesi Clerk admin belum tersedia.');
+      const quote = activeQuote;
+      const response = await fetch('/api/admin/daily-encouragements/send', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ title: quote ? `✨ ${quote.tagLabel}` : 'Penyemangat Harian Cahaya Tahfiz', content: customQuoteText.trim(), audience: targetAudiencePush }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Gagal mengirim penyemangat.');
+      const settingsResponse = await fetch('/api/admin/daily-encouragements', { headers: { Authorization: `Bearer ${token}` } });
+      const settingsPayload = await settingsResponse.json().catch(() => ({}));
+      if (settingsPayload.settings) setPushSettings(settingsPayload.settings);
       setIsSendingPush(false);
-      setPushSettings(StorageService.getDailyPushSettings());
-      setBroadcasts(StorageService.getBroadcastAnnouncements());
-      setPushSuccessToast(`Push Notification Terkirim! "${res.notificationTitle}"`);
-      onNotify?.(`Kalimat penyemangat harian berhasil di-push ke ${targetAudiencePush === 'all' ? 'seluruh santri & wali' : targetAudiencePush}! ✨`);
+      void loadBroadcasts();
+      setPushSuccessToast('Penyemangat tersimpan sebagai pengumuman. Notifikasi perangkat belum aktif.');
+      onNotify?.('Penyemangat tersimpan sebagai pengumuman server.');
       setTimeout(() => setPushSuccessToast(null), 4000);
-    }, 600);
+    } catch (error: any) {
+      setIsSendingPush(false);
+      onNotify?.(error.message || 'Gagal mengirim penyemangat.');
+    }
   };
 
   // Filtered broadcasts
@@ -316,15 +354,15 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
             <span className="text-xl font-black text-white">{broadcasts.length} Rilis</span>
           </div>
           <div className="bg-white/5 backdrop-blur-xs rounded-2xl p-3 border border-white/10">
-            <span className="text-xs text-teal-200/80 font-medium block">Push Notification Terkirim</span>
-            <span className="text-xl font-black text-amber-300">{pushSettings.totalNotificationsSent}x</span>
+            <span className="text-xs text-teal-200/80 font-medium block">Distribusi Web Push</span>
+            <span className="text-sm font-black text-amber-300">Belum aktif</span>
           </div>
           <div className="bg-white/5 backdrop-blur-xs rounded-2xl p-3 border border-white/10">
-            <span className="text-xs text-teal-200/80 font-medium block">Status Web Push Browser</span>
+            <span className="text-xs text-teal-200/80 font-medium block">Izin notifikasi browser admin</span>
             <span className="text-sm font-black flex items-center gap-1.5 mt-1">
               {notificationPermission === 'granted' ? (
                 <span className="text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 size={14} /> Aktif & Siap
+                  <CheckCircle2 size={14} /> Izin diberikan
                 </span>
               ) : notificationPermission === 'denied' ? (
                 <span className="text-rose-400 flex items-center gap-1">
@@ -780,17 +818,17 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
                   </div>
                   <div>
                     <span className="text-xs font-black text-amber-950 block">
-                      Kirim Sebagai Push Notification Perangkat
+                      Kirim Web Push ke perangkat yang mengaktifkan notifikasi
                     </span>
                     <span className="text-[11px] text-amber-800/80 font-medium">
-                      Memunculkan notifikasi banner di ponsel/browser santri & wali santri
+                      Pengiriman berlangsung lewat antrean; jumlah perangkat aktif dapat berubah.
                     </span>
                   </div>
                 </div>
                 <input
                   type="checkbox"
                   checked={sendAsPush}
-                  onChange={(e) => setSendAsPush(e.target.checked)}
+                  onChange={(event) => setSendAsPush(event.target.checked)}
                   className="w-5 h-5 rounded-md text-amber-600 cursor-pointer"
                 />
               </div>
@@ -959,8 +997,9 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
 
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500 font-medium">
-                Menampilkan <strong className="text-slate-900">{filteredBroadcasts.length}</strong> broadcast
+                Menampilkan <strong className="text-slate-900">{filteredBroadcasts.length}</strong> broadcast dari data yang sudah dimuat
               </span>
+              {nextBroadcastOffset != null && <button type="button" onClick={() => void loadMoreBroadcasts()} disabled={loadingMoreBroadcasts} className="min-h-11 rounded-xl bg-sky-700 px-3 text-xs font-bold text-white disabled:opacity-50">{loadingMoreBroadcasts ? 'Memuat…' : 'Muat berikutnya'}</button>}
               <button
                 onClick={() => setIsCreating(true)}
                 className="px-3.5 py-1.5 rounded-xl bg-[#164C68] hover:bg-[#1E5D7B] text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
@@ -1050,14 +1089,7 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
                     </div>
 
                     <div className="flex items-center gap-2 pt-1">
-                      <button
-                        onClick={() => handleResendBroadcastPush(item)}
-                        title="Kirim Ulang Push Notification"
-                        className="flex-1 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs"
-                      >
-                        <Bell size={13} />
-                        <span>Push Ulang</span>
-                      </button>
+                      <span className="flex-1 py-2 text-center text-xs text-slate-500">Web Push belum tersedia</span>
 
                       <button
                         onClick={() => handleDeleteBroadcast(item.id, item.title)}
@@ -1095,7 +1127,7 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
                   </div>
                   <div>
                     <h3 className="text-base font-black text-slate-900">
-                      Kirim Push Notifikasi Penyemangat Santri & Wali
+                      Publikasikan Penyemangat untuk Santri & Wali
                     </h3>
                     <p className="text-xs text-slate-500">
                       Kirimkan kalimat mutiara Al-Qur'an dan hadits nabawi penguat niat istiqomah
@@ -1187,12 +1219,12 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
                   {isSendingPush ? (
                     <>
                       <RefreshCw size={16} className="animate-spin" />
-                      <span>Mengirimkan Push...</span>
+                      <span>Menyimpan pengumuman...</span>
                     </>
                   ) : (
                     <>
                       <Send size={16} />
-                      <span>Kirim Push Notification Sekarang 🚀</span>
+                      <span>Publikasikan penyemangat</span>
                     </>
                   )}
                 </button>

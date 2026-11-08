@@ -21,6 +21,8 @@ import { ROOM_DECORATIONS } from '../../data/companionData';
 import { CompanionService } from '../../services/companionService';
 import { StorageService } from '../../services/storageService';
 import { CompanionSprite } from '../companion/CompanionSprite';
+import { useAppAuth } from '../auth/ClerkAuthContext';
+import { loadMidtransSnap } from './PaymentCheckoutModal';
 import {
   PrayerRugVisual,
   BloomingTreeVisual,
@@ -115,6 +117,7 @@ export const StarShopModal: React.FC<StarShopModalProps> = ({
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [paymentSuccess, setPaymentSuccess] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const { getToken } = useAppAuth();
 
   if (!isOpen) return null;
 
@@ -136,34 +139,38 @@ export const StarShopModal: React.FC<StarShopModalProps> = ({
     }
   };
 
-  const handlePurchaseStars = () => {
+  const handlePurchaseStars = async () => {
     setIsProcessing(true);
-    setTimeout(() => {
-      const totalStarsPurchased = selectedPack.baseStars + selectedPack.bonusStars;
-      CompanionService.topupStars(child.id, totalStarsPurchased, selectedPack.name);
-
+    setActionNotice(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Silakan masuk terlebih dahulu untuk membeli bintang.');
+      const response = await fetch('/api/payments/midtrans/create', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ starPackId: selectedPack.id, childId: child.id, paymentMethod: 'qris' }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Gagal membuat pembayaran bintang.');
+      const snap = await loadMidtransSnap(payload.snapClientKey, Boolean(payload.midtransIsProduction));
       setIsProcessing(false);
-      setPaymentSuccess(
-        `Alhamdulillah! Berhasil membeli ${totalStarsPurchased} ⭐ Bintang untuk ${child.name}!`
-      );
-      playSound(659.25);
-
-      try {
-        confetti({
-          particleCount: 50,
-          spread: 70,
-          origin: { y: 0.6 },
-          colors: ['#FFD83E', '#08B9EF', '#81E850', '#FF946F'],
-        });
-      } catch {
-        // Ignore
-      }
-
-      onStarsUpdated();
-      setTimeout(() => {
-        setPaymentSuccess(null);
-      }, 3500);
-    }, 600);
+      snap.pay(payload.snapToken, {
+        onSuccess: () => {
+          const totalStarsPurchased = selectedPack.baseStars + selectedPack.bonusStars;
+          setPaymentSuccess(`Pembayaran berhasil. ${totalStarsPurchased} ⭐ akan masuk setelah webhook Midtrans terkonfirmasi.`);
+          playSound(659.25);
+          try { confetti({ particleCount: 50, spread: 70, origin: { y: 0.6 }, colors: ['#FFD83E', '#08B9EF', '#81E850', '#FF946F'] }); } catch {}
+          onStarsUpdated();
+          setTimeout(() => setPaymentSuccess(null), 5000);
+        },
+        onPending: () => setActionNotice('Pembayaran menunggu penyelesaian. Bintang masuk otomatis setelah pembayaran dikonfirmasi.'),
+        onError: () => setActionNotice('Pembayaran bintang gagal. Silakan coba metode lain.'),
+        onClose: () => setActionNotice('Checkout ditutup. Pembayaran belum dianggap berhasil.'),
+      });
+    } catch (error: any) {
+      setActionNotice(error.message || 'Gagal membuat pembayaran bintang.');
+      setIsProcessing(false);
+    }
   };
 
   const handleBuyFoodTreats = (count: number, costStars: number) => {

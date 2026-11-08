@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { USTADZ_AI_SCORING_ENABLED } from '../../config/recitationAvailability';
 import {
   X,
   Play,
@@ -21,15 +22,14 @@ import {
   Layers,
   Settings2,
   Info,
-  Activity,
   Star,
 } from 'lucide-react';
-import { AyahRecording, TeacherEvaluation, EvaluationGrade, AudioRetentionDays } from '../../types';
+import { AyahRecording, TeacherEvaluation, EvaluationGrade } from '../../types';
 import { StorageService } from '../../services/storageService';
 import { AudioDatabaseService } from '../../services/audioDatabaseService';
 import { getAyahAudioUrl } from '../../data/recitersData';
-import { D3AudioAccuracyEvaluation } from './D3AudioAccuracyEvaluation';
 import { EvaluationEngine } from '../../services/evaluationEngine';
+import { GlobalAudioManager } from '../../services/audioService';
 
 interface RiwayatEvaluasiModalProps {
   isOpen: boolean;
@@ -39,6 +39,7 @@ interface RiwayatEvaluasiModalProps {
   surahNumber: number;
   surahName: string;
   onRefreshParent?: () => void;
+  onPracticeAyah?: (surahNumber: number, ayahNumber: number) => void;
 }
 
 export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
@@ -49,6 +50,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
   surahNumber,
   surahName,
   onRefreshParent,
+  onPracticeAyah,
 }) => {
   // Filter & scope state
   const [scopeFilter, setScopeFilter] = useState<'surah' | 'all'>('surah');
@@ -74,11 +76,10 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
   // Evaluation Form State
   const [activeEvalRecId, setActiveEvalRecId] = useState<string | null>(null);
   const [evalGrade, setEvalGrade] = useState<EvaluationGrade>('mumtaz');
-  const [evalRole, setEvalRole] = useState<'parent' | 'teacher'>('teacher');
-  const [evaluatorName, setEvaluatorName] = useState<string>('Ustadz Pembimbing');
+  const [evalRole, setEvalRole] = useState<'parent' | 'teacher'>('parent');
+  const [evaluatorName, setEvaluatorName] = useState<string>('Orang Tua / Wali');
   const [evalNotes, setEvalNotes] = useState<string>('');
   const [saveSuccessId, setSaveSuccessId] = useState<string | null>(null);
-  const [d3VisualizingRecId, setD3VisualizingRecId] = useState<string | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState<
     | { type: 'single'; rec: AyahRecording }
     | { type: 'surah'; surahNum: number; surahName: string; count: number }
@@ -106,12 +107,50 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
       loadRecordings();
     } else {
       if (audioRef.current) {
-        audioRef.current.pause();
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
+        GlobalAudioManager.unregisterRawAudio(audioRef.current);
+        try {
+          audioRef.current.pause();
+        } catch (e) {}
+        audioRef.current = null;
       }
       setPlayingRecId(null);
       setPlayingQariAyah(null);
     }
   }, [isOpen, childId, surahNumber]);
+
+  useEffect(() => {
+    const unsubStop = GlobalAudioManager.addStopListener((source) => {
+      if (source && audioRef.current && source === audioRef.current) {
+        return;
+      }
+      if (audioRef.current) {
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
+        GlobalAudioManager.unregisterRawAudio(audioRef.current);
+        try {
+          audioRef.current.pause();
+        } catch (e) {}
+        audioRef.current = null;
+      }
+      setPlayingRecId(null);
+      setPlayingQariAyah(null);
+    });
+
+    return () => {
+      unsubStop();
+      if (audioRef.current) {
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
+        GlobalAudioManager.unregisterRawAudio(audioRef.current);
+        try {
+          audioRef.current.pause();
+        } catch (e) {}
+        audioRef.current = null;
+      }
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -135,7 +174,11 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
 
   const handlePlayRecording = async (rec: AyahRecording) => {
     if (audioRef.current) {
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
+      GlobalAudioManager.unregisterRawAudio(audioRef.current);
       audioRef.current.pause();
+      audioRef.current = null;
     }
 
     if (playingRecId === rec.id) {
@@ -152,17 +195,29 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
 
     const audio = new Audio(audioUrl);
     audioRef.current = audio;
+    GlobalAudioManager.registerRawAudio(audio);
+    GlobalAudioManager.notifyPlayStarted(audio);
     setPlayingRecId(rec.id);
     setPlayingQariAyah(null);
 
     audio.play().catch(() => {});
-    audio.onended = () => setPlayingRecId(null);
-    audio.onerror = () => setPlayingRecId(null);
+    audio.onended = () => {
+      GlobalAudioManager.unregisterRawAudio(audio);
+      setPlayingRecId(null);
+    };
+    audio.onerror = () => {
+      GlobalAudioManager.unregisterRawAudio(audio);
+      setPlayingRecId(null);
+    };
   };
 
   const handlePlayQari = (recSurahNum: number, ayahNum: number) => {
     if (audioRef.current) {
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
+      GlobalAudioManager.unregisterRawAudio(audioRef.current);
       audioRef.current.pause();
+      audioRef.current = null;
     }
 
     if (playingQariAyah?.surah === recSurahNum && playingQariAyah?.ayah === ayahNum) {
@@ -173,12 +228,20 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
     const url = getAyahAudioUrl('alafasy', recSurahNum, ayahNum);
     const audio = new Audio(url);
     audioRef.current = audio;
+    GlobalAudioManager.registerRawAudio(audio);
+    GlobalAudioManager.notifyPlayStarted(audio);
     setPlayingQariAyah({ surah: recSurahNum, ayah: ayahNum });
     setPlayingRecId(null);
 
     audio.play().catch(() => {});
-    audio.onended = () => setPlayingQariAyah(null);
-    audio.onerror = () => setPlayingQariAyah(null);
+    audio.onended = () => {
+      GlobalAudioManager.unregisterRawAudio(audio);
+      setPlayingQariAyah(null);
+    };
+    audio.onerror = () => {
+      GlobalAudioManager.unregisterRawAudio(audio);
+      setPlayingQariAyah(null);
+    };
   };
 
   const handleDownloadToDevice = async (rec: AyahRecording) => {
@@ -245,26 +308,18 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
     setTimeout(() => setCleanupNotice(null), 3500);
   };
 
-  const handleUpdateRetention = (days: AudioRetentionDays) => {
-    const updated = StorageService.updateAudioStorageSettings({ retentionDays: days, autoCleanupEnabled: days > 0 });
-    setStorageSettings(updated);
-    loadRecordings();
-    setCleanupNotice(`Durasi simpan diubah menjadi: ${days === 0 ? 'Disimpan Selamanya' : `${days} Hari`}`);
-    setTimeout(() => setCleanupNotice(null), 3000);
-  };
-
   const handleOpenEvalForm = (rec: AyahRecording) => {
     setActiveEvalRecId(rec.id === activeEvalRecId ? null : rec.id);
     if (rec.evaluation) {
       setEvalGrade(rec.evaluation.grade || 'mumtaz');
-      setEvalRole(rec.evaluation.evaluatorRole || 'teacher');
-      setEvaluatorName(rec.evaluation.evaluatorName || 'Ustadz Pembimbing');
+      setEvalRole(rec.evaluation.evaluatorRole || 'parent');
+      setEvaluatorName(rec.evaluation.evaluatorName || 'Orang Tua / Wali');
       setEvalNotes(rec.evaluation.notes || '');
     } else {
       setEvalGrade(rec.aiCorrection?.grade || 'mumtaz');
-      setEvalRole('teacher');
-      setEvaluatorName('Ustadz Pembimbing');
-      setEvalNotes(rec.aiCorrection?.feedback || 'Makhraj dan tajwid sudah sangat baik, alhamdulillah.');
+      setEvalRole('parent');
+      setEvaluatorName('Orang Tua / Wali');
+      setEvalNotes(rec.aiCorrection?.feedback || 'Tuliskan catatan kelancaran, hafalan, dan latihan berikutnya.');
     }
   };
 
@@ -305,7 +360,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
             </div>
             <div>
               <h3 className="font-heading font-black text-sm text-[#164C68] flex items-center gap-1.5">
-                <span>Rekaman & Evaluasi Guru</span>
+                <span>Riwayat Rekaman & Penilaian Wali</span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
                   {filteredRecordings.length} Rekaman
                 </span>
@@ -332,7 +387,15 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
 
             <button
               onClick={() => {
-                if (audioRef.current) audioRef.current.pause();
+                if (audioRef.current) {
+                  audioRef.current.onended = null;
+                  audioRef.current.onerror = null;
+                  GlobalAudioManager.unregisterRawAudio(audioRef.current);
+                  try {
+                    audioRef.current.pause();
+                  } catch (e) {}
+                  audioRef.current = null;
+                }
                 onClose();
               }}
               className="w-9 h-9 rounded-2xl bg-white border border-[#C9E1ED] hover:bg-slate-100 flex items-center justify-center text-[#8C9BA7] hover:text-[#164C68] transition-colors cursor-pointer"
@@ -378,28 +441,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
               <label className="font-bold text-[#164C68] block text-[11px]">
                 Durasi Hapus Otomatis (Mencegah Database/Memori Penuh):
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                {[
-                  { days: 7, label: '7 Hari (1 Minggu)' },
-                  { days: 14, label: '14 Hari' },
-                  { days: 30, label: '30 Hari (Default)' },
-                  { days: 60, label: '60 Hari' },
-                  { days: 0, label: 'Simpan Selamanya' },
-                ].map((opt) => (
-                  <button
-                    key={opt.days}
-                    type="button"
-                    onClick={() => handleUpdateRetention(opt.days as AudioRetentionDays)}
-                    className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all cursor-pointer text-center ${
-                      storageSettings.retentionDays === opt.days
-                        ? 'bg-[#08B9EF] text-white border-[#08B9EF] shadow-2xs'
-                        : 'bg-[#F8FCFE] hover:bg-slate-100 text-[#164C68] border-[#C9E1ED]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+              <p className="text-xs font-bold text-[#164C68]">3 hari · otomatis</p>
               <p className="text-[10px] text-[#8C9BA7] italic">
                 * Rekaman yang lebih lama dari batas waktu di atas akan otomatis dibersihkan saat aplikasi dibuka.
               </p>
@@ -459,7 +501,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                 <div>
                   <div className="flex items-center gap-1.5">
                     <span className="font-black text-[#164C68] text-xs">
-                      Evaluasi Konsistensi AI: {evalPerf.overallConsistencyScore}%
+                      Histori Observasi AI: kecocokan teks {evalPerf.averageAccuracy}%
                     </span>
                     <span className="text-[10px] font-bold px-2 py-0.2 rounded-full bg-teal-100 text-teal-800 border border-teal-200">
                       {evalPerf.consistencyTrend === 'improving'
@@ -470,7 +512,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                     </span>
                   </div>
                   <span className="text-[10px] text-slate-500 font-medium">
-                    Baseline Tajwid: {evalPerf.baseline.baselineTajwid}% (Rata: {evalPerf.averageTajwid}%) · Makhraj: {evalPerf.baseline.baselineMakhraj}% (Rata: {evalPerf.averageMakhraj}%)
+                    Tajwid/makhraj belum dinilai otomatis · {evalPerf.totalEvaluatedAyahs} ayat diamati
                   </span>
                 </div>
               </div>
@@ -703,51 +745,28 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                     </button>
                   </div>
 
-                  {/* D3.js Tartil Accuracy Visualization Button */}
-                  <button
-                    type="button"
-                    onClick={() => setD3VisualizingRecId(d3VisualizingRecId === rec.id ? null : rec.id)}
-                    className={`w-full py-2.5 px-3.5 rounded-2xl text-xs font-bold transition-all cursor-pointer border flex items-center justify-between shadow-2xs ${
-                      d3VisualizingRecId === rec.id
-                        ? 'bg-gradient-to-r from-purple-700 to-indigo-800 text-white border-purple-900 shadow-md'
-                        : 'bg-gradient-to-r from-purple-50 via-indigo-50 to-sky-50 text-purple-950 border-purple-200 hover:border-purple-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <div className={`w-6 h-6 rounded-lg flex items-center justify-center ${d3VisualizingRecId === rec.id ? 'bg-white/20 text-white' : 'bg-purple-200 text-purple-800'}`}>
-                        <Activity size={14} />
-                      </div>
-                      <div className="text-left">
-                        <span className="block font-black text-xs">
-                          {d3VisualizingRecId === rec.id ? 'Tutup Visualisasi D3 Tartil' : 'Visualisasi Akurasi D3.js vs Mualim'}
-                        </span>
-                        <span className={`text-[10px] block ${d3VisualizingRecId === rec.id ? 'text-purple-200' : 'text-purple-700'}`}>
-                          Akurasi per detik, radar 5 dimensi & skor bintang
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 font-black text-xs">
-                      <span>⭐ Skor Bintang</span>
-                      <ChevronDown size={14} className={`transition-transform duration-200 ${d3VisualizingRecId === rec.id ? 'rotate-180' : ''}`} />
-                    </div>
-                  </button>
-
-                  {/* D3 Visualization Interactive Module */}
-                  {d3VisualizingRecId === rec.id && (
-                    <div className="pt-1 animate-in fade-in duration-200">
-                      <D3AudioAccuracyEvaluation
-                        recording={rec}
-                        surahNumber={rec.surahNumber}
-                        surahName={rec.surahName}
-                        ayahNumber={rec.ayahNumber}
-                        childName={childName}
-                        onClose={() => setD3VisualizingRecId(null)}
-                      />
-                    </div>
+                  {/* Practice Ayah Again Action */}
+                  {onPracticeAyah && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (audioRef.current) {
+                          audioRef.current.pause();
+                        }
+                        setPlayingRecId(null);
+                        setPlayingQariAyah(null);
+                        onPracticeAyah(rec.surahNumber, rec.ayahNumber);
+                      }}
+                      className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 shadow-2xs"
+                    >
+                      <RotateCcw size={13} />
+                      <span>Latih & Perbaiki Ayat Ini Lagi</span>
+                    </button>
                   )}
 
                   {/* AI Correction Result Display if available */}
-                  {rec.aiCorrection && (
+                  {rec.aiCorrection && !USTADZ_AI_SCORING_ENABLED && <p className="text-sm text-slate-600">Skor AI lama tidak ditampilkan karena belum tervalidasi. Rekaman tetap tersedia untuk review manusia.</p>}
+                  {USTADZ_AI_SCORING_ENABLED && rec.aiCorrection && (
                     <div className="p-3 bg-gradient-to-r from-sky-50 to-blue-50 border border-sky-200 rounded-2xl space-y-1.5 text-xs text-left">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5 font-black text-[#164C68] text-[11px]">
@@ -755,7 +774,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                           <span>Analisis Koreksi Otomatis AI</span>
                         </div>
                         <span className="font-mono font-black text-xs text-[#08B9EF]">
-                          Skor: {rec.aiCorrection.overallScore}%
+                          Skor: {rec.aiCorrection.scoreStatus === 'not_scored' || rec.aiCorrection.scoreStatus === 'audio_not_observable' || rec.aiCorrection.scoringStatus === 'not_scored' || !rec.aiCorrection.scoringStatus ? 'Belum dinilai' : `${rec.aiCorrection.overallScore}%`}
                         </span>
                       </div>
 
@@ -802,7 +821,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                       onClick={() => handleOpenEvalForm(rec)}
                       className="text-xs font-bold text-[#08B9EF] hover:text-[#0693be] flex items-center gap-1 cursor-pointer"
                     >
-                      <span>{isEvaluated ? 'Ubah Evaluasi / Catatan Guru' : 'Beri Nilai & Evaluasi Guru/Orang Tua ✍️'}</span>
+                      <span>{isEvaluated ? 'Ubah Catatan Penilaian' : 'Beri Catatan Penilaian Wali ✍️'}</span>
                       {isFormOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                     </button>
 
@@ -818,17 +837,10 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                     <div className="bg-white border border-[#C9E1ED] rounded-2xl p-3 space-y-3 pt-3 animate-in fade-in duration-150 text-left">
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div>
-                          <label className="text-[10px] font-bold text-[#8C9BA7] block mb-1">
-                            Peran Penilai:
-                          </label>
-                          <select
-                            value={evalRole}
-                            onChange={(e) => setEvalRole(e.target.value as 'parent' | 'teacher')}
-                            className="w-full bg-[#EEF8FF] border border-[#C9E1ED] rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#164C68] focus:outline-none focus:border-[#08B9EF]"
-                          >
-                            <option value="teacher">Ustadz / Guru Tahfiz</option>
-                            <option value="parent">Orang Tua / Wali</option>
-                          </select>
+                          <label className="text-[10px] font-bold text-[#8C9BA7] block mb-1">Jalur penilaian:</label>
+                          <div className="w-full rounded-xl border border-[#C9E1ED] bg-[#EEF8FF] px-2.5 py-1.5 text-xs font-semibold text-[#164C68]">
+                            {evalRole === 'teacher' ? 'Review guru privat yang sudah tersimpan' : 'Catatan Orang Tua / Wali'}
+                          </div>
                         </div>
 
                         <div>
@@ -839,7 +851,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                             type="text"
                             value={evaluatorName}
                             onChange={(e) => setEvaluatorName(e.target.value)}
-                            placeholder="Ustadz / Bunda"
+                            placeholder="Nama Orang Tua / Wali"
                             className="w-full bg-[#EEF8FF] border border-[#C9E1ED] rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#164C68] focus:outline-none focus:border-[#08B9EF]"
                           />
                         </div>
@@ -889,9 +901,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
 
                       {/* Notes & Quick Chips */}
                       <div>
-                        <label className="text-[10px] font-bold text-[#8C9BA7] block mb-1">
-                          Catatan Masukan / Evaluasi Tajwid:
-                        </label>
+                          <label className="text-[10px] font-bold text-[#8C9BA7] block mb-1">Catatan hafalan dan latihan berikutnya:</label>
                         <div className="flex flex-wrap gap-1 mb-1.5">
                           {quickNotesTemplates.map((t, i) => (
                             <button
@@ -908,7 +918,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                           rows={2}
                           value={evalNotes}
                           onChange={(e) => setEvalNotes(e.target.value)}
-                          placeholder="Tuliskan catatan tajwid, makharijul huruf, atau motivasi..."
+                          placeholder="Tuliskan catatan hafalan, bagian yang perlu diulang, atau motivasi..."
                           className="w-full bg-[#EEF8FF] border border-[#C9E1ED] rounded-xl p-2 text-xs font-semibold text-[#164C68] focus:outline-none focus:border-[#08B9EF]"
                         />
                       </div>
@@ -1067,7 +1077,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
           </div>
 
           <span className="font-mono font-bold text-[#164C68]">
-            Retensi: {storageSettings.retentionDays === 0 ? 'Selamanya' : `${storageSettings.retentionDays} Hari`}
+            Retensi: 3 Hari
           </span>
         </div>
       </div>

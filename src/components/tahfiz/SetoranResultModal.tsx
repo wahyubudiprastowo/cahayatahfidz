@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { ScoreAnalysisResult } from '../../services/scoringEngine';
 import { getAyahAudioUrl } from '../../data/recitersData';
+import { GlobalAudioManager } from '../../services/audioService';
 import { Button } from '../common/Button';
 import { CardShareButton } from '../common/CardShareButton';
 import { ShareModal } from '../common/ShareModal';
@@ -52,12 +53,18 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
 
   // Calculate Overall Average Score
-  const totalScore = results.reduce((acc, r) => acc + r.scoreResult.overallScore, 0);
-  const overallPercentage = results.length > 0 ? Math.round(totalScore / results.length) : 0;
-  const weakAyahs = results.filter((r) => r.scoreResult.needsReview);
+  const scoredResults = results.filter((r) => r.scoreResult.scoreStatus === 'observed');
+  const totalScore = scoredResults.reduce((acc, r) => acc + r.scoreResult.overallScore, 0);
+  const overallPercentage = scoredResults.length > 0 ? Math.round(totalScore / scoredResults.length) : null;
+  const weakAyahs = results.filter((r) =>
+    r.scoreResult.scoreStatus === 'observed'
+      ? r.scoreResult.needsReview || r.scoreResult.overallScore < 70
+      : (r.scoreResult.missingWords && r.scoreResult.missingWords.length > 0) ||
+        (r.scoreResult.extraWords && r.scoreResult.extraWords.length > 0)
+  );
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && scoredResults.length > 0) {
       try {
         confetti({
           particleCount: 90,
@@ -69,12 +76,31 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
     }
   }, [isOpen]);
 
+  const stopAllAudio = () => {
+    if (audioPlayerRef.current) {
+      GlobalAudioManager.unregisterRawAudio(audioPlayerRef.current);
+      audioPlayerRef.current.pause();
+      audioPlayerRef.current = null;
+    }
+    setPlayingChildAyah(null);
+    setPlayingQariAyah(null);
+  };
+
+  useEffect(() => {
+    const unsub = GlobalAudioManager.addStopListener((source) => {
+      if (source && audioPlayerRef.current && source === audioPlayerRef.current) return;
+      stopAllAudio();
+    });
+    return () => {
+      unsub();
+      stopAllAudio();
+    };
+  }, []);
+
   if (!isOpen) return null;
 
   const playAudio = (url: string, isChild: boolean, ayahNum: number) => {
-    if (audioPlayerRef.current) {
-      audioPlayerRef.current.pause();
-    }
+    stopAllAudio();
     const audio = new Audio(url);
     audioPlayerRef.current = audio;
 
@@ -86,23 +112,20 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
       setPlayingChildAyah(null);
     }
 
+    GlobalAudioManager.registerRawAudio(audio);
+    GlobalAudioManager.notifyPlayStarted(audio);
+
     audio.play().catch(() => {});
     audio.onended = () => {
+      GlobalAudioManager.unregisterRawAudio(audio);
       setPlayingChildAyah(null);
       setPlayingQariAyah(null);
     };
     audio.onerror = () => {
+      GlobalAudioManager.unregisterRawAudio(audio);
       setPlayingChildAyah(null);
       setPlayingQariAyah(null);
     };
-  };
-
-  const stopAllAudio = () => {
-    if (audioPlayerRef.current) {
-      audioPlayerRef.current.pause();
-    }
-    setPlayingChildAyah(null);
-    setPlayingQariAyah(null);
   };
 
   return (
@@ -137,19 +160,19 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
             {surahName}
           </h2>
           <p className="text-xs text-[#8C9BA7] font-medium">
-            Alhamdulillah! Rekaman hafalanmu telah dievaluasi.
+            {overallPercentage == null ? 'Rekaman tersimpan. Hasil observasi Coach dapat dilihat di sesi dan Histori Wali.' : 'Alhamdulillah! Rekaman hafalanmu sudah memiliki hasil observasi.'}
           </p>
         </div>
 
         {/* Overall Score Circle Card */}
         <div className="bg-gradient-to-r from-cyan-50 to-blue-50 border-2 border-[#C9E1ED] rounded-3xl p-5 mb-5 flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold text-[#8C9BA7] uppercase">Skor Kelancaran</span>
+            <span className="text-xs font-bold text-[#8C9BA7] uppercase">Hasil bacaan</span>
             <div className="text-4xl font-black text-[#08B9EF] font-heading mt-1">
-              {overallPercentage}%
+              {overallPercentage == null ? '—' : `${overallPercentage}%`}
             </div>
             <p className="text-xs font-bold text-emerald-600 mt-1">
-              {overallPercentage >= 80 ? 'Masya Allah, Sangat Baik!' : 'Bagus! Perlu Sedikit Murojaah'}
+              {overallPercentage == null ? 'Belum dinilai otomatis' : overallPercentage >= 80 ? 'Masya Allah, Sangat Baik!' : 'Bagus! Perlu Sedikit Murojaah'}
             </p>
           </div>
 
@@ -157,9 +180,9 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
             <span className="text-[11px] font-bold text-amber-600 block">Reward</span>
             <div className="flex items-center gap-1 text-lg font-black text-amber-700 font-heading">
               <Star size={18} className="fill-yellow-400 text-yellow-500" />
-              <span>+10</span>
+              <span>Tidak otomatis</span>
             </div>
-            <span className="text-[10px] text-cyan-600 font-bold block">+30 XP</span>
+            <span className="text-[10px] text-cyan-600 font-bold block">Review diperlukan</span>
           </div>
         </div>
 
@@ -202,7 +225,7 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
                           : 'bg-amber-100 text-amber-800'
                       }`}
                     >
-                      {score}%
+                      {item.scoreResult.scoreStatus === 'observed' ? `${score}%` : '—'}
                     </span>
                   </div>
                 </div>
@@ -236,7 +259,7 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
 
                 {item.scoreResult.needsReview && (
                   <p className="text-[11px] text-amber-700 font-semibold mt-2 flex items-center gap-1">
-                    <AlertTriangle size={12} /> Disarankan untuk murojaah lagi ayat ini
+                    <AlertTriangle size={12} /> {item.scoreResult.scoreStatus === 'not_scored' ? 'Belum ada skor otomatis. Orang Tua dapat menambahkan catatan latihan dari Histori Wali.' : 'Disarankan untuk murojaah lagi ayat ini'}
                   </p>
                 )}
               </div>
@@ -257,7 +280,7 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
               }}
               icon={<RotateCcw size={18} />}
             >
-              Murojaah {weakAyahs.length} Ayat Lemah
+              Murojaah {weakAyahs.length} Ayat yang Perlu Dilatih
             </Button>
           )}
 

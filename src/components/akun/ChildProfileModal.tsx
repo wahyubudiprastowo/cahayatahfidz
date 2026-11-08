@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { User, X, CheckCircle2, Sparkles, Heart, Crown, Lock } from 'lucide-react';
 import { LearningLevel, ChildProfile } from '../../types';
 import { CompanionSpecies } from '../../types/companion';
@@ -16,6 +16,7 @@ interface ChildProfileModalProps {
   isPro?: boolean;
   existingChildrenCount?: number;
   onOpenUpgradeModal?: () => void;
+  isRequired?: boolean;
 }
 
 export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
@@ -25,6 +26,7 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
   isPro = false,
   existingChildrenCount = 0,
   onOpenUpgradeModal,
+  isRequired = false,
 }) => {
   const [name, setName] = useState<string>('');
   const [avatar, setAvatar] = useState<string>('👧');
@@ -34,11 +36,15 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
   const [level, setLevel] = useState<LearningLevel>('pemula');
   const [birthYear, setBirthYear] = useState<string>('2018');
   const [petUpgradeNotice, setPetUpgradeNotice] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const { getToken } = useAppAuth();
 
   if (!isOpen) return null;
 
   const isExceededFreeLimit = !isPro && existingChildrenCount >= 1;
+  const isExceededProLimit = isPro && existingChildrenCount >= 5;
   const avatarsList = ['👧', '👦', '🧒', '🧕', '👳', '🌟', '🌱', '🌸', '🦁', '🐬'];
 
   const handleSelectPet = (speciesId: CompanionSpecies) => {
@@ -55,49 +61,79 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isExceededFreeLimit) {
+    setFormError(null);
+    if (isExceededFreeLimit || isExceededProLimit) {
       onOpenUpgradeModal?.();
       return;
     }
 
-    if (!name.trim()) return;
+    // Browser autofill may update the native input without firing React's
+    // onChange event. Read the DOM value as a fallback so a visible name is
+    // never treated as an empty form.
+    const enteredName = nameInputRef.current?.value?.trim() || name.trim();
+    if (!enteredName) {
+      setFormError('Nama profil wajib diisi.');
+      nameInputRef.current?.focus();
+      return;
+    }
 
-    const token = await getToken();
-    if (token) {
+    setIsSubmitting(true);
+    try {
+      const token = await getToken();
+      if (!token) {
+        setFormError('Sesi login belum siap. Silakan tunggu sebentar lalu coba lagi.');
+        return;
+      }
+
       const response = await fetch('/api/children', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim(), learningLevel: level, birthYear: birthYear ? parseInt(birthYear, 10) : null }),
+        body: JSON.stringify({ name: enteredName, learningLevel: level, birthYear: birthYear ? parseInt(birthYear, 10) : null }),
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
-        setPetUpgradeNotice(payload.error || 'Profil belum tersimpan di cloud. Silakan coba lagi.');
+        setFormError(payload.error || 'Profil belum tersimpan di cloud. Silakan coba lagi.');
         return;
       }
+      const payload = await response.json().catch(() => ({}));
+      const cloudChildId = typeof payload.child?.id === 'string' ? payload.child.id : undefined;
+      if (!cloudChildId) {
+        setFormError('Profil berhasil diproses tetapi ID cloud tidak ditemukan. Silakan coba lagi.');
+        return;
+      }
+
+      const newChild = StorageService.createChild(
+        enteredName,
+        avatar,
+        level,
+        birthYear ? parseInt(birthYear, 10) : undefined,
+        114,
+        'An-Nas',
+        cloudChildId
+      );
+      // Initialize chosen Sahabat Belajar companion
+      CompanionService.setCompanionSpecies(newChild.id, petSpecies);
+
+      onChildCreated(newChild);
+      onClose();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Profil belum tersimpan. Silakan coba lagi.');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const newChild = StorageService.createChild(
-      name.trim(),
-      avatar,
-      level,
-      birthYear ? parseInt(birthYear, 10) : undefined
-    );
-    // Initialize chosen Sahabat Belajar companion
-    CompanionService.setCompanionSpecies(newChild.id, petSpecies);
-
-    onChildCreated(newChild);
-    onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
       <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-6 max-w-sm w-full shadow-2xl relative animate-in zoom-in-95 duration-200">
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-slate-200 transition-colors"
-        >
-          <X size={18} />
-        </button>
+        {!isRequired && (
+          <button
+            onClick={onClose}
+            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-slate-200 transition-colors"
+          >
+            <X size={18} />
+          </button>
+        )}
 
         <div className="text-center mb-5">
           <div className="w-14 h-14 rounded-2xl bg-cyan-50 border border-cyan-200 text-3xl flex items-center justify-center mx-auto mb-2 shadow-xs">
@@ -131,6 +167,14 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
             >
               Upgrade ke PRO Sekarang
             </button>
+          </div>
+        )}
+
+        {isExceededProLimit && (
+          <div className="p-3 mb-4 bg-slate-50 border border-slate-300 rounded-2xl text-center space-y-2">
+            <span className="text-xl block">👨‍👩‍👧‍👦</span>
+            <h4 className="text-xs font-black text-slate-800">Batas Profil PRO Tercapai</h4>
+            <p className="text-[11px] text-slate-600 leading-snug">Paket PRO mendukung maksimal 5 profil anak. Hapus profil lama bila ingin menggantinya.</p>
           </div>
         )}
 
@@ -258,14 +302,22 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
               {learnerType === 'child' ? 'Nama Panggilan Anak' : 'Nama Orang Tua / Wali'}
             </label>
             <input
+              ref={nameInputRef}
               type="text"
               required
               disabled={isExceededFreeLimit}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.currentTarget.value);
+                setFormError(null);
+              }}
+              onInput={(e) => setName(e.currentTarget.value)}
+              autoComplete="off"
+              autoCapitalize="words"
               placeholder={learnerType === 'child' ? 'Contoh: Fatimah / Yusuf' : 'Contoh: Ayah / Bunda'}
               className="w-full bg-[#EEF8FF] border border-[#C9E1ED] focus:border-[#08B9EF] rounded-2xl py-2.5 px-3.5 text-xs font-bold text-[#164C68] focus:outline-none disabled:opacity-50"
             />
+            {formError && <p className="text-[11px] text-rose-600 font-bold mt-1.5">{formError}</p>}
           </div>
 
           {/* Learning Level */}
@@ -299,9 +351,10 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
               size="lg"
               fullWidth
               type="submit"
+              disabled={isSubmitting}
               icon={<CheckCircle2 size={18} />}
             >
-              {isExceededFreeLimit ? 'Buka Kunci PRO untuk Tambah Anak' : 'Simpan Profil Baru'}
+              {isSubmitting ? 'Menyimpan...' : isExceededFreeLimit ? 'Buka Kunci PRO untuk Tambah Anak' : 'Simpan Profil Baru'}
             </Button>
           </div>
         </form>

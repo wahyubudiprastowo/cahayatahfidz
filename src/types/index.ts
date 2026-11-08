@@ -17,6 +17,8 @@ export interface ChildProfile {
   targetSurahName?: string;
   lastPracticedAyah?: number;
   dailyTargetAyahs?: number;
+  /** Optional PRO parental daily study-time budget, in minutes. */
+  maxDailyMinutes?: number;
   lastActiveDate: string;
   completedFullSessionsCount?: number;
   earnedBadges?: AchievementBadge[];
@@ -59,6 +61,8 @@ export interface PaymentTransaction {
   rejectionReason?: string;
   adminNotes?: string;
   assignedByAdmin?: boolean;
+  receiptReviewedAt?: string;
+  transferProofHash?: string;
 }
 
 export interface FraudAnalysisResult {
@@ -110,16 +114,21 @@ export interface AdminAuditLog {
     | 'update_user'
     | 'payout_commission'
     | 'change_password'
-    | 'change_admin_pin'
     | 'flag_fake_transfer'
     | 'suspend_user'
     | 'reactivate_user'
-    | 'admin_login_2fa'
     | 'dismiss_suspicious_alert'
     | 'resolve_suspicious_alert'
     | 'create_broadcast'
     | 'send_push_notification'
-    | 'delete_broadcast';
+    | 'delete_broadcast'
+    | 'user_reset_password'
+    | 'user_suspend'
+    | 'user_reactivate'
+    | 'payment_verify'
+    | 'revoke_pro'
+    | 'user_role_change'
+    | 'subscription_plan_price_changed';
   targetUserId?: string;
   targetUserName?: string;
   targetUserEmail?: string;
@@ -237,11 +246,15 @@ export interface UserAccount {
   affiliateCustomSlug?: string;
   entitlement: 'trial' | 'active' | 'lifetime' | 'free' | 'pro' | 'guest';
   planTier: PlanTier;
+  /** Server-authoritative tier mirrored from Neon after Clerk sync. */
+  serverTier?: PlanTier;
+  serverEntitlementSyncedAt?: string;
+  serverEntitlementUserId?: string;
   entitlementExpiry: string;
   createdAt: string;
   isRegistered?: boolean;
   authProvider?: 'email' | 'whatsapp' | 'google' | 'apple';
-  role?: 'admin' | 'user' | 'affiliate';
+  role?: 'admin' | 'user' | 'affiliate' | 'guru' | 'finance' | 'super_admin';
   aiTokensBalance?: number;
   dailyAiQuota?: number;
   customGeminiApiKey?: string;
@@ -317,6 +330,7 @@ export interface ChildAyahProgress {
   ayahNumber: number;
   memorized: boolean;
   score: number;
+  scoreStatus?: 'observed' | 'not_scored' | 'audio_not_observable';
   lastTestedAt: string;
   needsReview: boolean;
 }
@@ -383,13 +397,13 @@ export interface TeacherEvaluation {
 }
 
 export interface BaselineComparison {
-  baselineTajwid: number;
-  baselineMakhraj: number;
-  deltaTajwid: number;
-  deltaMakhraj: number;
-  tajwidConsistency: number; // 0-100%
-  makhrajConsistency: number; // 0-100%
-  overallConsistency: number; // 0-100%
+  baselineTajwid: number | null;
+  baselineMakhraj: number | null;
+  deltaTajwid: number | null;
+  deltaMakhraj: number | null;
+  tajwidConsistency: number | null; // 0-100%, hanya jika ada engine fonetik
+  makhrajConsistency: number | null; // 0-100%, hanya jika ada engine fonetik
+  overallConsistency: number | null; // 0-100%
   trend: 'improving' | 'stable' | 'needs_practice';
 }
 
@@ -401,10 +415,10 @@ export interface HistoricalEvaluationRecord {
   ayahNumber: number;
   overallScore: number;
   accuracyScore: number;
-  tajwidScore: number;
-  makhrajScore: number;
+  tajwidScore: number | null;
+  makhrajScore: number | null;
   fluencyScore: number;
-  consistencyScore: number;
+  consistencyScore: number | null;
   grade: EvaluationGrade;
   isPassed: boolean;
   timestamp: string;
@@ -414,11 +428,11 @@ export interface HistoricalEvaluationRecord {
 export interface ProfileEvaluationBaseline {
   childId: string;
   totalEvaluations: number;
-  baselineTajwid: number;
-  baselineMakhraj: number;
+  baselineTajwid: number | null;
+  baselineMakhraj: number | null;
   baselineAccuracy: number;
   baselineFluency: number;
-  baselineOverall: number;
+  baselineOverall: number | null;
   rollingConsistencyScore: number;
   historyCount: number;
   lastUpdatedAt: string;
@@ -429,7 +443,7 @@ export interface AiCorrectionResult {
   overallScore: number;
   grade: EvaluationGrade;
   accuracyScore: number;
-  tajwidScore: number;
+  tajwidScore: number | null;
   fluencyScore: number;
   feedback: string;
   tajwidNotes: string[];
@@ -439,15 +453,18 @@ export interface AiCorrectionResult {
   isPassed: boolean;
   evaluatedAt: string;
   modelUsed?: string;
-  makhrajScore?: number;
-  consistencyScore?: number;
-  tajwidConsistency?: number;
-  makhrajConsistency?: number;
+  makhrajScore?: number | null;
+  scoringStatus?: 'not_scored' | 'text_alignment_only' | 'phonetic_audio_model';
+  scoreStatus?: 'observed' | 'not_scored' | 'audio_not_observable';
+  consistencyScore?: number | null;
+  tajwidConsistency?: number | null;
+  makhrajConsistency?: number | null;
   baselineComparison?: BaselineComparison;
 }
 
 export interface AyahRecording {
   id: string;
+  sessionId?: string;
   childId: string;
   surahNumber: number;
   surahName?: string;
@@ -465,12 +482,13 @@ export interface AyahRecording {
   assistanceUsed: ('play_ayah' | 'lihat_ayah' | 'play_awalan' | 'lihat_awalan')[];
   createdAt: string;
   needsReview: boolean;
+  scoreStatus?: 'observed' | 'not_scored' | 'audio_not_observable';
   studentNote?: string;
   evaluation?: TeacherEvaluation;
   aiCorrection?: AiCorrectionResult;
 }
 
-export type AudioRetentionDays = 7 | 14 | 30 | 60 | 0; // 0 = simpan selamanya (manual)
+export type AudioRetentionDays = 3;
 
 export interface AudioStorageSettings {
   retentionDays: AudioRetentionDays;

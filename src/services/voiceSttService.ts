@@ -1,5 +1,5 @@
 /**
- * Voice AI STT Service - Guided Arabic & Child Tajwid Speech Recognition
+ * Voice AI STT Service - Guided Arabic text alignment for child recitation
  * Provides speech-to-text, real-time Arabic phonetic alignment, and recitation evaluation.
  */
 
@@ -22,6 +22,8 @@ export interface VoiceEvaluationResult {
   wordEvaluations: AyahWordEvaluation[];
   spokenTranscript: string;
   makhrajTips: string[];
+  /** This service is text alignment only; it does not inspect audio phonemes. */
+  pronunciationAssessment: 'not_available_text_alignment_only';
 }
 
 // Remove Arabic diacritics / harakat and normalize letter variants
@@ -100,27 +102,43 @@ export class VoiceSttService {
     const recognition = new SpeechRecognitionClass();
     recognition.continuous = true;
     recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
     recognition.lang = lang; // Arabic (Saudi Arabia) for Quranic phonetics
+
+    // Browser SpeechRecognition is legacy text observation only. Keep a
+    // committed transcript locally so resultIndex updates do not discard
+    // words that arrived in earlier browser events.
+    let committedTranscript = '';
 
     recognition.onresult = (event: any) => {
       let interimTranscript = '';
-      let finalTranscript = '';
+      let receivedFinal = false;
 
       for (let i = event.resultIndex; i < event.results.length; ++i) {
         if (event.results[i].isFinal) {
-          finalTranscript += event.results[i][0].transcript + ' ';
+          committedTranscript += `${event.results[i][0].transcript} `;
+          receivedFinal = true;
         } else {
-          interimTranscript += event.results[i][0].transcript;
+          interimTranscript += `${event.results[i][0].transcript} `;
         }
       }
 
-      const combined = (finalTranscript + interimTranscript).trim();
-      onResult(combined, !!finalTranscript);
+      const combined = `${committedTranscript} ${interimTranscript}`.trim().replace(/\s+/g, ' ');
+      onResult(combined, receivedFinal);
     };
 
     recognition.onerror = (event: any) => {
       console.warn('[Voice STT Error]', event.error);
-      onError(event.error || 'Terjadi kendala perekaman suara');
+      const messages: Record<string, string> = {
+        'not-allowed': 'Izin mikrofon ditolak.',
+        'service-not-allowed': 'Layanan Speech Recognition tidak diizinkan browser.',
+        'audio-capture': 'Mikrofon tidak tersedia.',
+        network: 'Koneksi Speech Recognition browser bermasalah.',
+        'no-speech': 'Belum ada suara yang terdeteksi.',
+        aborted: 'Speech Recognition dihentikan.',
+      };
+      // An intentional stop is not a user-facing error.
+      if (event.error !== 'aborted') onError(messages[event.error] || 'Terjadi kendala perekaman suara.');
     };
 
     recognition.onend = () => {
@@ -130,9 +148,21 @@ export class VoiceSttService {
     return recognition;
   }
 
+  /** Stop legacy browser recognition without throwing when it already ended. */
+  static stopRecognition(recognition: any | null | undefined): void {
+    if (!recognition) return;
+    try {
+      recognition.stop();
+    } catch {
+      // Browser implementations throw InvalidStateError after an automatic end.
+    }
+  }
+
   /**
    * Evaluates spoken transcript against the authentic Quranic target ayah.
-   * Performs word-by-word token analysis with fuzzy makhraj alignment.
+   * Performs word-by-word token analysis only. It must not be described as
+   * phonetic, tajwid, or makhraj scoring because browser STT provides text,
+   * not an audio phoneme alignment.
    */
   static evaluateRecitation(
     targetAyahText: string,
@@ -218,19 +248,19 @@ export class VoiceSttService {
 
     if (accuracyScore >= 90) {
       grade = 'mumtaz';
-      gradeTitle = 'Mumtaz (Istimewa)';
+      gradeTitle = 'Kecocokan Teks Sangat Baik';
       gradeBadge = '🌟';
-      encouragement = 'MasyaAllah, bacaanmu sangat fasih, tartil, dan mutqin!';
+      encouragement = 'MasyaAllah, kecocokan teks bacaanmu terlihat sangat baik! Tajwid dan makhraj tetap perlu ditinjau guru.';
     } else if (accuracyScore >= 80) {
       grade = 'jayyid_jiddan';
-      gradeTitle = 'Jayyid Jiddan (Sangat Baik)';
+      gradeTitle = 'Kecocokan Teks Baik Sekali';
       gradeBadge = '✨';
-      encouragement = 'Alhamdulillah! Sebagian besar ayat sudah dibaca dengan sangat baik.';
+      encouragement = 'Alhamdulillah! Sebagian besar kata ayat sudah terdeteksi dengan baik.';
     } else if (accuracyScore >= 70) {
       grade = 'jayyid';
-      gradeTitle = 'Jayyid (Baik)';
+      gradeTitle = 'Kecocokan Teks Baik';
       gradeBadge = '👍';
-      encouragement = 'Bagus! Perhatikan sedikit ketukan mad dan makhraj huruf yang terlewat.';
+      encouragement = 'Bagus! Ada beberapa kata yang perlu diulang dan ditinjau kembali.';
     }
 
     const makhrajTips: string[] = [];
@@ -248,8 +278,8 @@ export class VoiceSttService {
       );
     }
     if (makhrajTips.length === 0) {
-      makhrajTips.push('Makharijul huruf dan sifatul huruf sudah tepat dan terdengar jelas.');
-      makhrajTips.push('Pertahankan ketenangan saat waqaf dan washal.');
+      makhrajTips.push('Belum ada penilaian audio untuk tajwid dan makhraj. Gunakan hasil ini hanya sebagai panduan kecocokan teks.');
+      makhrajTips.push('Untuk evaluasi makhraj, bacaan perlu ditinjau guru atau engine fonetik audio khusus.');
     }
 
     return {
@@ -263,6 +293,7 @@ export class VoiceSttService {
       wordEvaluations,
       spokenTranscript,
       makhrajTips,
+      pronunciationAssessment: 'not_available_text_alignment_only',
     };
   }
 }

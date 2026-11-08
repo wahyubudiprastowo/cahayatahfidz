@@ -1,4 +1,5 @@
 import { AyahData } from '../types';
+import { VoiceSttService } from './voiceSttService';
 
 export interface ScoreAnalysisResult {
   overallScore: number;
@@ -11,6 +12,7 @@ export interface ScoreAnalysisResult {
   referenceDurationSeconds: number;
   needsReview: boolean;
   scoreLabel: string;
+  scoreStatus: 'observed' | 'not_scored' | 'audio_not_observable';
 }
 
 export interface AudioScoringContext {
@@ -39,32 +41,35 @@ export function analyzeAyahRecitation(
   // 1. Strict Simulation Check (Mic was not active)
   if (audioInfo?.isSimulated) {
     return {
-      overallScore: 35,
-      wordCoverageScore: 30,
-      timingScore: 35,
-      fluencyScore: 35,
+      overallScore: 0,
+      wordCoverageScore: 0,
+      timingScore: 0,
+      fluencyScore: 0,
       missingWords: [],
       extraWords: [],
       durationSeconds: childDurationSeconds,
       referenceDurationSeconds,
       needsReview: true,
-      scoreLabel: 'Mode Simulasi (Gunakan Mikrofon Asli)',
+      scoreLabel: 'Belum dapat dinilai: mode simulasi tidak menggunakan mikrofon asli',
+      scoreStatus: 'not_scored',
     };
   }
 
-  // 2. Strict Silence & Audio Signal Check (peak volume < 12 means empty/no speech)
+  // 2. Audio quality gate. Lack of a usable signal is not a pronunciation
+  // score; it must never be shown as accuracy=20 or overall=25.
   if (audioInfo?.peakVolume !== undefined && audioInfo.peakVolume < 12) {
     return {
-      overallScore: 25,
-      wordCoverageScore: 20,
-      timingScore: 25,
-      fluencyScore: 25,
+      overallScore: 0,
+      wordCoverageScore: 0,
+      timingScore: 0,
+      fluencyScore: 0,
       missingWords: words.map((w) => w.arabic || ''),
       extraWords: [],
       durationSeconds: childDurationSeconds,
       referenceDurationSeconds,
       needsReview: true,
-      scoreLabel: 'Suara Tidak Terdengar (Mikrofon Hening)',
+      scoreLabel: 'Belum dapat dinilai: suara tidak tertangkap jelas',
+      scoreStatus: 'audio_not_observable',
     };
   }
 
@@ -74,16 +79,17 @@ export function analyzeAyahRecitation(
     const hasArabic = /[\u0600-\u06FF]/.test(transcript);
     if (!hasArabic) {
       return {
-        overallScore: 25,
-        wordCoverageScore: 20,
-        timingScore: 25,
-        fluencyScore: 25,
-        missingWords: words.map((w) => w.arabic || ''),
+        overallScore: 0,
+        wordCoverageScore: 0,
+        timingScore: 0,
+        fluencyScore: 0,
+        missingWords: [],
         extraWords: [],
         durationSeconds: childDurationSeconds,
         referenceDurationSeconds,
         needsReview: true,
-        scoreLabel: 'Lafal Bukan Ayat Al-Qur\'an',
+        scoreLabel: 'Belum dapat dinilai: pengenal suara belum menghasilkan transkrip Arab',
+        scoreStatus: 'not_scored',
       };
     }
   }
@@ -91,16 +97,17 @@ export function analyzeAyahRecitation(
   // 4. Strict Too-Short Duration Check (e.g. 1 second click on a long ayah)
   if (childDurationSeconds < 1.8 && wordCount >= 3) {
     return {
-      overallScore: 28,
-      wordCoverageScore: 25,
-      timingScore: 25,
-      fluencyScore: 30,
-      missingWords: [words[words.length - 1]?.arabic || 'kata akhir'],
+      overallScore: 0,
+      wordCoverageScore: 0,
+      timingScore: 0,
+      fluencyScore: 0,
+      missingWords: [],
       extraWords: [],
       durationSeconds: childDurationSeconds,
       referenceDurationSeconds,
       needsReview: true,
-      scoreLabel: 'Durasi Terlalu Singkat (Belum Tuntas)',
+      scoreLabel: 'Belum dapat dinilai: rekaman terlalu singkat, coba rekam ulang',
+      scoreStatus: 'not_scored',
     };
   }
 
@@ -115,9 +122,49 @@ export function analyzeAyahRecitation(
     timingScore = Math.min(75, timingScore + 8);
   }
 
-  // Word coverage estimation
+  // Word coverage estimation. When browser STT is available, compare the
+  // actual Arabic transcript with the target ayah. The previous implementation
+  // always started at 65, so correct and incorrect recitations looked alike.
   let wordCoverageScore = 65;
-  const missingWords: string[] = [];
+  let missingWords: string[] = [];
+  let extraWords: string[] = [];
+
+  const transcript = audioInfo?.spokenTranscript?.trim() || '';
+  // Without transcript evidence, local browser heuristics cannot judge the
+  // words. Let the server ASR or a teacher provide the actual observation.
+  if (transcript.length <= 3) {
+    return {
+      overallScore: 0,
+      wordCoverageScore: 0,
+      timingScore,
+      fluencyScore: 0,
+      missingWords: [],
+      extraWords: [],
+      durationSeconds: childDurationSeconds,
+      referenceDurationSeconds,
+      needsReview: true,
+      scoreLabel: 'Belum dapat dinilai: transkrip bacaan belum tersedia',
+      scoreStatus: 'not_scored',
+    };
+  }
+  if (transcript.length > 3 && /[\u0600-\u06FF]/.test(transcript)) {
+    const evaluation = VoiceSttService.evaluateRecitation(ayah.arabicText, transcript);
+    wordCoverageScore = evaluation.accuracyScore;
+    missingWords = evaluation.wordEvaluations
+      .filter((word) => word.status === 'missing')
+      .map((word) => word.targetWord);
+    const normalizedTarget = ayah.arabicText
+      .split(/\s+/)
+      .map((word) => word.trim())
+      .filter(Boolean)
+      .map((word) => word.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, ''));
+    const normalizedSpoken = transcript
+      .split(/\s+/)
+      .map((word) => word.trim())
+      .filter(Boolean)
+      .map((word) => word.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, ''));
+    extraWords = normalizedSpoken.filter((word) => !normalizedTarget.includes(word)).slice(0, 8);
+  }
 
   if (assistanceUsed.includes('lihat_ayah')) {
     wordCoverageScore -= 18;
@@ -133,15 +180,19 @@ export function analyzeAyahRecitation(
     Math.max(35, Math.round(timingScore * 0.5 + wordCoverageScore * 0.5))
   );
 
-  // Initial provisional score awaiting AI verification (CANNOT be marked as passed prematurely!)
+  // Initial provisional score awaiting AI verification. A real transcript can
+  // distinguish a likely-correct reading, but it is still provisional until
+  // the server/AI or a teacher verifies it.
   const overallScore = Math.min(
-    55,
-    Math.max(30, Math.round(wordCoverageScore * 0.4 + timingScore * 0.3 + fluencyScore * 0.3))
+    transcript.length > 3 ? 85 : 55,
+    Math.max(20, Math.round(wordCoverageScore * 0.5 + timingScore * 0.25 + fluencyScore * 0.25))
   );
 
   // ALWAYS needsReview until verified by AI or Teacher/Parent
   const needsReview = true;
-  const scoreLabel = 'Sedang Menganalisis dengan AI Tartil...';
+  const scoreLabel = transcript.length > 3
+    ? (wordCoverageScore >= 70 ? 'Bacaan terdeteksi, menunggu verifikasi AI...' : 'Ada kata yang perlu dilatih kembali...')
+    : 'Sedang Menganalisis dengan AI Tartil...';
 
   return {
     overallScore,
@@ -149,10 +200,11 @@ export function analyzeAyahRecitation(
     timingScore,
     fluencyScore,
     missingWords,
-    extraWords: [],
+    extraWords,
     durationSeconds: childDurationSeconds,
     referenceDurationSeconds,
     needsReview,
     scoreLabel,
+    scoreStatus: 'observed',
   };
 }

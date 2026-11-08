@@ -59,6 +59,7 @@ import {
   getPrerequisiteNodes,
   getDependentNodes,
 } from '../data/learningGraphData';
+import { AI_DAILY_QUOTAS } from '../config/pricing';
 
 const STORAGE_KEYS = {
   USER_ACCOUNT: 'cahaya_tahfiz_user_account',
@@ -70,6 +71,7 @@ const STORAGE_KEYS = {
   ACTIVE_CHILD_ID: 'cahaya_tahfiz_active_child_id',
   LAST_SESSION: 'cahaya_tahfiz_last_session_',
   TILAWAH_HISTORY_PREFIX: 'cahaya_tahfiz_tilawah_history_',
+  TILAWAH_BOOKMARKS_PREFIX: 'cahaya_tahfiz_tilawah_bookmarks_',
   BLOCKS_PREFIX: 'cahaya_tahfiz_blocks_',
   AYAHS_PREFIX: 'cahaya_tahfiz_ayahs_',
   LEDGER_PREFIX: 'cahaya_tahfiz_ledger_',
@@ -87,10 +89,6 @@ const STORAGE_KEYS = {
   AFFILIATE_REFERRALS: 'cahaya_tahfiz_affiliate_referrals',
   PENDING_REFERRAL: 'cahaya_tahfiz_pending_referral',
   ADMIN_AUDIT_LOGS: 'cahaya_tahfiz_admin_audit_logs',
-  ADMIN_MASTER_PIN: 'cahaya_tahfiz_admin_master_pin',
-  ADMIN_MASTER_PASSWORD: 'cahaya_tahfiz_admin_master_password',
-  ADMIN_2FA_ENABLED: 'cahaya_tahfiz_admin_2fa_enabled',
-  ADMIN_2FA_PENDING_CODE: 'cahaya_tahfiz_admin_2fa_pending_code',
   ADMIN_SESSION_TOKEN: 'cahaya_tahfiz_admin_session_token',
   BANK_MUTATIONS: 'cahaya_tahfiz_bank_mutations',
   SUSPICIOUS_ALERTS: 'cahaya_tahfiz_suspicious_alerts',
@@ -500,6 +498,113 @@ const DEFAULT_CHILDREN: ChildProfile[] = [
 ];
 
 export class StorageService {
+  private static cloudTokenProvider: (() => Promise<string | null>) | null = null;
+
+  /** Configure the authenticated cloud projection. Local storage remains a
+   * compatibility cache, while Neon owns balances and mastery for signed-in users. */
+  static configureCloudTokenProvider(provider: (() => Promise<string | null>) | null): void {
+    this.cloudTokenProvider = provider;
+  }
+
+  /** Read the current Clerk token for services that call protected Worker APIs. */
+  static async getCloudToken(): Promise<string | null> {
+    return this.cloudTokenProvider ? this.cloudTokenProvider() : null;
+  }
+
+  private static syncRewardToCloud(input: {
+    childId: string;
+    eventType: string;
+    description: string;
+    points: number;
+    stars: number;
+    referenceType?: string;
+    referenceId?: string;
+  }): void {
+    if (!this.cloudTokenProvider || !input.childId) return;
+    void this.cloudTokenProvider().then((token) => {
+      if (!token) return;
+      const referenceKey = input.referenceId || crypto.randomUUID();
+      const eventType = input.eventType === 'PRACTICE_AYAH' ? 'ayah_completed' : input.eventType === 'GAME' ? 'game_session' : 'practice_session';
+      const eventKey = `reward:${input.childId}:${input.referenceType || 'event'}:${referenceKey}`;
+      return fetch('/api/learning-events', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          childId: input.childId,
+          eventType,
+          featureKey: input.referenceType || input.eventType,
+          resourceKey: referenceKey,
+          valueNumeric: input.points,
+          eventKey,
+          metadata: { description: input.description, requestedStars: input.stars },
+        }),
+      }).then(async (eventResponse) => {
+        if (!eventResponse.ok) return;
+        const eventPayload = await eventResponse.json().catch(() => ({}));
+        const eventId = eventPayload?.event?.id;
+        if (!eventId) return;
+        return fetch('/api/rewards/claim', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            childId: input.childId,
+            eventType: input.eventType,
+            description: input.description,
+            referenceType: 'learning_event',
+            referenceId: eventId,
+            requestedXp: input.points,
+            requestedStars: input.stars,
+          }),
+        });
+      });
+    }).catch(() => {
+      // Offline/local guests keep the compatibility ledger; authenticated
+      // cloud balances are reconciled when the next event is submitted.
+    });
+  }
+
+  private static syncMasteryToCloud(input: { childId: string; nodeId: string; params: Record<string, unknown> }): void {
+    // Mastery is server-authoritative. Browser graph mutations remain a
+    // compatibility cache until a server-verified evaluation supplies the
+    // sourceEventId; never send client-derived scores to Neon.
+    if (!this.cloudTokenProvider || !input.childId || !input.nodeId || !input.params.sourceEventId) return;
+    void this.cloudTokenProvider().then((token) => {
+      if (!token) return;
+      return fetch('/api/mastery', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ childId: input.childId, nodeId: input.nodeId, ...input.params }),
+      });
+    }).catch(() => {});
+  }
+
+  /** Hydrate the compatibility graph from Neon before rendering progress UI. */
+  static async hydrateLearningGraphFromCloud(childId: string): Promise<LearningGraph> {
+    const localGraph = this.getLearningGraph(childId);
+    if (!this.cloudTokenProvider || !childId) return localGraph;
+    try {
+      const token = await this.cloudTokenProvider();
+      if (!token) return localGraph;
+      const response = await fetch(`/api/mastery?childId=${encodeURIComponent(childId)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return localGraph;
+      const payload = await response.json().catch(() => ({}));
+      const states = Array.isArray(payload.states) ? payload.states : [];
+      const serverProgress: Record<string, NodeMasteryState> = {};
+      states.forEach((row: any) => {
+        if (!row?.node_id || !row?.state) return;
+        serverProgress[String(row.node_id)] = { ...row.state, nodeId: String(row.node_id) };
+      });
+      // Neon is authoritative for signed-in users. Do not preserve stale
+      // local mastery entries that are absent on the server.
+      localStorage.setItem(STORAGE_KEYS.LEARNING_GRAPH_PROGRESS_PREFIX + childId, JSON.stringify(serverProgress));
+      return this.getLearningGraph(childId);
+    } catch {
+      return localGraph;
+    }
+  }
+
   // --- Multi-User Account Management ---
   static getAllUsers(): UserAccount[] {
     const raw = localStorage.getItem(STORAGE_KEYS.ALL_USERS);
@@ -518,18 +623,6 @@ export class StorageService {
         sanitized.forEach((u: UserAccount) => {
           if (!u.accountStatus) {
             u.accountStatus = 'active';
-            updated = true;
-          }
-          if (!u.loginHistory || u.loginHistory.length === 0) {
-            u.loginHistory = StorageService.generateSeedLoginHistory(u);
-            if (u.loginHistory[0]) {
-              u.lastLogin = {
-                timestamp: u.loginHistory[0].timestamp,
-                ipAddress: u.loginHistory[0].ipAddress,
-                device: u.loginHistory[0].device,
-                location: u.loginHistory[0].location,
-              };
-            }
             updated = true;
           }
         });
@@ -764,6 +857,8 @@ export class StorageService {
       isRegistered: false,
       planTier: 'free',
       entitlement: 'guest',
+      serverTier: undefined,
+      serverEntitlementSyncedAt: undefined,
       activeChildId: GUEST_CHILD_ID,
     };
     localStorage.setItem(STORAGE_KEYS.USER_ACCOUNT, JSON.stringify(guestUser));
@@ -777,7 +872,7 @@ export class StorageService {
       planTier: tier,
       entitlement: tier === 'pro' ? 'active' : 'free',
       entitlementExpiry: tier === 'pro' ? '2027-12-31' : '2099-12-31',
-      dailyAiQuota: tier === 'pro' ? 5 : 1,
+      dailyAiQuota: tier === 'pro' ? AI_DAILY_QUOTAS.pro : AI_DAILY_QUOTAS.free,
     };
     localStorage.setItem(STORAGE_KEYS.USER_ACCOUNT, JSON.stringify(updated));
     this.saveUserToRegistry(updated);
@@ -787,13 +882,41 @@ export class StorageService {
   // --- 3-Tier Account Management: Guest, Free Login, Pro Login ---
   static getAccountTier(account?: UserAccount): 'guest' | 'free' | 'pro' {
     const acc = account || this.getUserAccount();
-    if (acc.planTier === 'pro' || acc.entitlement === 'active' || acc.entitlement === 'lifetime') {
+    if (this.isProAccount(acc)) {
       return 'pro';
     }
     if (acc.isRegistered) {
       return 'free';
     }
     return 'guest';
+  }
+
+  static isProAccount(account?: UserAccount): boolean {
+    const acc = account || this.getUserAccount();
+    // After Clerk/Neon sync, a stale local plan cannot claim Pro in the UI.
+    // Local/demo accounts keep the legacy fallback when no server tier exists.
+    if (acc.serverTier) return acc.serverTier === 'pro';
+    return acc.planTier === 'pro' || ['active', 'trial', 'lifetime'].includes(acc.entitlement);
+  }
+
+  /** Mirror the Neon entitlement for UI state; API authorization remains server-side. */
+  static setServerAccountTier(tier: 'free' | 'pro', clerkUserId?: string): UserAccount {
+    const current = this.getUserAccount();
+    const updated: UserAccount = {
+      ...current,
+      isRegistered: true,
+      serverTier: tier,
+      serverEntitlementSyncedAt: new Date().toISOString(),
+      serverEntitlementUserId: clerkUserId,
+      planTier: tier,
+      entitlement: tier === 'pro' ? 'active' : 'free',
+      dailyAiQuota: tier === 'pro' ? AI_DAILY_QUOTAS.pro : AI_DAILY_QUOTAS.free,
+      parentName: current.parentName === 'Tamu / Belum Masuk' ? 'Orang Tua / Wali' : current.parentName,
+      authProvider: current.authProvider || 'google',
+    };
+    localStorage.setItem(STORAGE_KEYS.USER_ACCOUNT, JSON.stringify(updated));
+    this.saveUserToRegistry(updated);
+    return updated;
   }
 
   static setAccountTier(tier: 'guest' | 'free' | 'pro'): UserAccount {
@@ -838,6 +961,14 @@ export class StorageService {
     return updated;
   }
 
+  static setAccountRole(role: NonNullable<UserAccount['role']>): UserAccount {
+    const current = this.getUserAccount();
+    const updated = { ...current, role };
+    localStorage.setItem(STORAGE_KEYS.USER_ACCOUNT, JSON.stringify(updated));
+    this.saveUserToRegistry(updated);
+    return updated;
+  }
+
   // --- AI Correction Access & Daily Quota ---
   static getDailyAiUsageCount(childId: string): number {
     const today = new Date().toISOString().split('T')[0];
@@ -855,6 +986,24 @@ export class StorageService {
     return updated;
   }
 
+  static getDailyStudyMinutes(childId: string): number {
+    const today = new Date().toISOString().split('T')[0];
+    const raw = localStorage.getItem(`cahaya_tahfiz_study_minutes_${childId}_${today}`);
+    return raw ? Math.max(0, parseInt(raw, 10) || 0) : 0;
+  }
+
+  static addDailyStudyMinute(childId: string): number {
+    const today = new Date().toISOString().split('T')[0];
+    const updated = this.getDailyStudyMinutes(childId) + 1;
+    localStorage.setItem(`cahaya_tahfiz_study_minutes_${childId}_${today}`, String(updated));
+    return updated;
+  }
+
+  static isDailyStudyLimitReached(child?: ChildProfile): boolean {
+    if (!child?.maxDailyMinutes || child.maxDailyMinutes <= 0) return false;
+    return this.getDailyStudyMinutes(child.id) >= child.maxDailyMinutes;
+  }
+
   static checkAiEvaluationAccess(childId: string): {
     allowed: boolean;
     isPro: boolean;
@@ -868,11 +1017,11 @@ export class StorageService {
   } {
     const account = this.getUserAccount();
     const hasCustomApiKey = Boolean(account.customGeminiApiKey && account.customGeminiApiKey.trim().length > 10);
-    const isPro = account.planTier === 'pro' || account.entitlement === 'active';
+    const isPro = this.isProAccount(account);
     const usedToday = this.getDailyAiUsageCount(childId);
     const tokenBalance = account.aiTokensBalance || 0;
 
-    // 1. BYOK (Bring Your Own Key) - completely free & unlimited from user's personal Google key
+    // 1. BYOK (Bring Your Own Key) - no app quota; provider limits and costs apply
     if (hasCustomApiKey) {
       return {
         allowed: true,
@@ -887,9 +1036,9 @@ export class StorageService {
       };
     }
 
-    // 2. Preview Mode: Both Free and Pro have 1x preview session per day
-    // (Tambahan sesi menggunakan Saldo Token AI atau Kunci Pribadi BYOK)
-    const dailyLimit = account.dailyAiQuota ?? (isPro ? 5 : 1);
+    // 2. Package quota is canonical. Do not trust stale dailyAiQuota values
+    // persisted in localStorage; tokens/BYOK are the explicit add-ons.
+    const dailyLimit = isPro ? AI_DAILY_QUOTAS.pro : AI_DAILY_QUOTAS.free;
     const remainingDaily = Math.max(0, dailyLimit - usedToday);
 
     if (remainingDaily > 0) {
@@ -999,9 +1148,9 @@ export class StorageService {
     const t = tier || this.getAccountTier();
     if (t === 'pro') return true;
     // Guest gets trial games
-    const guestAllowed = ['hijaiyah_sound', 'voice_stt'];
+    const guestAllowed = ['hijaiyah_sound'];
     // Free Login gets educational games + multiplayer duel challenge + voice STT
-    const freeAllowed = ['hijaiyah_sound', 'arrange_ayah', 'audio_to_ayah', 'santri_duel', 'voice_stt'];
+    const freeAllowed = ['hijaiyah_sound', 'arrange_ayah', 'audio_to_ayah'];
     if (t === 'free') {
       return freeAllowed.includes(gameId);
     }
@@ -1060,7 +1209,10 @@ export class StorageService {
   static getPaymentHistory(): PaymentTransaction[] {
     const raw = localStorage.getItem(STORAGE_KEYS.PAYMENT_HISTORY);
     if (!raw) {
-      const seedTransactions: PaymentTransaction[] = [
+      // Production/admin views must never manufacture payment records. Test
+      // records are created only by an explicit simulation action.
+      return [];
+      /* const seedTransactions: PaymentTransaction[] = [
         {
           id: 'tx-pending-001',
           userId: 'usr-abi-rahman',
@@ -1108,7 +1260,7 @@ export class StorageService {
           planId: 'plan_lifetime',
           planName: 'Wakaf Belajar Seumur Hidup (Lifetime)',
           amountUsd: 49.99,
-          amountIdr: 699000,
+          amountIdr: 1199000,
           paymentMethod: 'bank_transfer_manual',
           transferBankName: 'Bank BCA (014-9988-234)',
           paymentMethodDetails: 'Transfer BCA Manual (Struk Terindikasi Editan)',
@@ -1124,7 +1276,7 @@ export class StorageService {
             status: 'confirmed_fake',
             mutationMatched: false,
             indicators: [
-              'TIDAK DITEMUKAN mutasi kredit Rp 699.000 pada rekening BCA Yayasan dalam 24 jam terakhir',
+              'TIDAK DITEMUKAN mutasi kredit Rp 1.199.000 pada rekening BCA Yayasan dalam 24 jam terakhir',
               'Nomor RRN 999999999999 terindikasi pola berulang fiktif / buatan',
               'Font nominal dan tanggal pada struk memiliki artefak pixel tidak merata (Indikasi editan foto/Canva)',
               'Timestamp pada struk janggal dengan jam mutasi perbankan',
@@ -1175,7 +1327,7 @@ export class StorageService {
           planId: 'plan_lifetime',
           planName: 'Wakaf Belajar Seumur Hidup (Lifetime)',
           amountUsd: 49.99,
-          amountIdr: 699000,
+          amountIdr: 1199000,
           paymentMethod: 'qris',
           paymentMethodDetails: 'QRIS Gopay / ShopeePay Instan',
           status: 'success',
@@ -1199,7 +1351,7 @@ export class StorageService {
           planId: 'plan_monthly',
           planName: 'Cahaya Tahfiz Premium 1 Bulan',
           amountUsd: 2.99,
-          amountIdr: 39000,
+          amountIdr: 49000,
           paymentMethod: 'admin_manual',
           paymentMethodDetails: 'Assign Manual Admin (Program Uji Coba)',
           status: 'success',
@@ -1210,14 +1362,20 @@ export class StorageService {
         },
       ];
       localStorage.setItem(STORAGE_KEYS.PAYMENT_HISTORY, JSON.stringify(seedTransactions));
-      return seedTransactions;
+      return seedTransactions; */
     }
     try {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        // Ensure fake test tx exists for admin testing
-        if (!parsed.some((t: PaymentTransaction) => t.id === 'tx-fake-002')) {
-          parsed.splice(1, 0, {
+        /* Legacy localStorage may contain records from the old demo build.
+         * Do not re-create them, and do not let them appear as production
+         * payments after a refresh. Explicit simulation actions remain the
+         * only way to add test records. */
+        const legacyDemoIds = new Set(['tx-pending-001', 'tx-fake-002', 'tx-fake-003', 'tx-succ-002', 'tx-succ-003', 'tx-succ-004']);
+        const clean = parsed.filter((transaction: PaymentTransaction) => !legacyDemoIds.has(transaction.id));
+        if (clean.length !== parsed.length) localStorage.setItem(STORAGE_KEYS.PAYMENT_HISTORY, JSON.stringify(clean));
+        return clean;
+        /*
             id: 'tx-fake-002',
             userId: 'usr-rudi',
             userName: 'Abi Rudi Hartono',
@@ -1226,7 +1384,7 @@ export class StorageService {
             planId: 'plan_lifetime',
             planName: 'Wakaf Belajar Seumur Hidup (Lifetime)',
             amountUsd: 49.99,
-            amountIdr: 699000,
+            amountIdr: 1199000,
             paymentMethod: 'bank_transfer_manual',
             transferBankName: 'Bank BCA (014-9988-234)',
             paymentMethodDetails: 'Transfer BCA Manual (Struk Terindikasi Editan)',
@@ -1242,7 +1400,7 @@ export class StorageService {
               status: 'confirmed_fake',
               mutationMatched: false,
               indicators: [
-                'TIDAK DITEMUKAN mutasi kredit Rp 699.000 pada rekening BCA Yayasan dalam 24 jam terakhir',
+                'TIDAK DITEMUKAN mutasi kredit Rp 1.199.000 pada rekening BCA Yayasan dalam 24 jam terakhir',
                 'Nomor RRN 999999999999 terindikasi pola berulang fiktif / buatan',
                 'Font nominal dan tanggal pada struk memiliki artefak pixel tidak merata (Indikasi editan foto/Canva)',
                 'Timestamp pada struk janggal dengan jam mutasi perbankan',
@@ -1335,36 +1493,12 @@ export class StorageService {
           });
           localStorage.setItem(STORAGE_KEYS.PAYMENT_HISTORY, JSON.stringify(parsed));
         }
-        return parsed;
+        */
       }
       return [];
     } catch {
       return [];
     }
-  }
-
-  // --- Master Admin PIN & Password Management ---
-  static getAdminMasterPin(): string {
-    return localStorage.getItem(STORAGE_KEYS.ADMIN_MASTER_PIN) || '';
-  }
-
-  static setAdminMasterPin(newPin: string, adminName = 'Admin Super'): { success: boolean; message: string } {
-    const clean = newPin.trim();
-    if (clean.length < 4 || clean.length > 12) {
-      return { success: false, message: 'PIN Admin harus berukuran 4 hingga 12 karakter/angka.' };
-    }
-    const oldPin = this.getAdminMasterPin();
-    localStorage.setItem(STORAGE_KEYS.ADMIN_MASTER_PIN, clean);
-
-    this.addAdminAuditLog({
-      adminName,
-      action: 'change_admin_pin',
-      description: `Mengubah PIN Master Admin Portal dari ${oldPin.slice(0, 1)}*** menjadi ${clean.slice(0, 1)}***`,
-      previousValue: 'PIN Lama Disetel',
-      newValue: 'PIN Baru Diperbarui',
-    });
-
-    return { success: true, message: 'PIN Master Admin berhasil diperbarui!' };
   }
 
   static updateUserPasswordOrPin(
@@ -1416,6 +1550,10 @@ export class StorageService {
 
   // --- Account Security: Generate Seed Login History ---
   static generateSeedLoginHistory(u: UserAccount): UserLoginRecord[] {
+    // Legacy compatibility shim. Production login telemetry must come from
+    // Clerk/server observability; never fabricate security events locally.
+    return [];
+    /*
     const isRudi = u.id === 'usr-rudi' || (u.email && u.email.includes('rudi'));
     const isSarah = u.id === 'usr-parent-1';
     const isRahman = u.id === 'usr-abi-rahman';
@@ -1526,6 +1664,9 @@ export class StorageService {
         isSuspicious: false,
       },
     ];
+  }
+
+    */
   }
 
   // --- Account Security: Suspend & Reactivate User ---
@@ -1656,211 +1797,14 @@ export class StorageService {
     };
   }
 
-  // --- Two-Factor Authentication (2FA) & High-Security Master Portal ---
-  static getAdminMasterPassword(): string {
-    return localStorage.getItem(STORAGE_KEYS.ADMIN_MASTER_PASSWORD) || '';
-  }
-
-  static setAdminMasterPassword(newPass: string, adminName = 'Master Admin'): { success: boolean; message: string } {
-    const clean = newPass.trim();
-    if (clean.length < 8) {
-      return { success: false, message: 'Password Administrator minimal 8 karakter.' };
-    }
-    localStorage.setItem(STORAGE_KEYS.ADMIN_MASTER_PASSWORD, clean);
-    this.addAdminAuditLog({
-      adminName,
-      action: 'change_admin_pin',
-      description: 'Mengubah Password Master Administrator Berkeamanan Tinggi',
-      previousValue: 'Password Rahasia Lama',
-      newValue: 'Password Rahasia Baru Diperbarui',
-    });
-    return { success: true, message: 'Password Master Administrator berhasil diubah!' };
-  }
-
-  static is2FaEnabled(): boolean {
-    const val = localStorage.getItem(STORAGE_KEYS.ADMIN_2FA_ENABLED);
-    return val === null ? true : val === 'true';
-  }
-
-  static set2FaEnabled(enabled: boolean): void {
-    localStorage.setItem(STORAGE_KEYS.ADMIN_2FA_ENABLED, enabled ? 'true' : 'false');
-  }
-
-  static getAdmin2FaPendingCode(): string {
-    const existing = localStorage.getItem(STORAGE_KEYS.ADMIN_2FA_PENDING_CODE);
-    if (existing) return existing;
-    const generated = new Uint32Array(1);
-    crypto.getRandomValues(generated);
-    const code = String(generated[0] % 1000000).padStart(6, '0');
-    localStorage.setItem(STORAGE_KEYS.ADMIN_2FA_PENDING_CODE, code);
-    return code;
-  }
-
-  static generateNewAdmin2FaCode(): string {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    localStorage.setItem(STORAGE_KEYS.ADMIN_2FA_PENDING_CODE, code);
-    return code;
-  }
-
-  static verifyAdmin2FaCode(inputCode: string): boolean {
-    const clean = inputCode.trim();
-    const stored = this.getAdmin2FaPendingCode();
-    return Boolean(stored) && clean === stored;
-  }
-
-  static verifyAdminMasterCredentials(emailInput: string, passwordInput: string): boolean {
-    const cleanEmail = emailInput.trim().toLowerCase();
-    const cleanPass = passwordInput.trim();
-    const storedPass = this.getAdminMasterPassword();
-    const storedPin = this.getAdminMasterPin();
-
-    const isEmailValid = cleanEmail === 'admin@cahayatahfiz.id' || cleanEmail === 'pengelola@cahayatahfiz.id';
-    const isPassValid = Boolean(storedPass || storedPin) && (cleanPass === storedPass || cleanPass === storedPin);
-
-    return isEmailValid && isPassValid;
-  }
-
-  static logAdmin2FaLoginSuccess(adminName = 'Master Admin', authMethod = '2FA TOTP + High-Security Password'): void {
-    this.addAdminAuditLog({
-      adminName,
-      action: 'admin_login_2fa',
-      description: `Berhasil login ke Pusat Kendali Admin via ${authMethod}. Sesi aman terverifikasi (IP: 182.253.14.88).`,
-      previousValue: 'Sesi Belum Terverifikasi',
-      newValue: 'Sesi 2FA Aktif (Akses Terbuka)',
-    });
-  }
-
-  // --- Santri & Wali 2FA Management ---
-  static enableUser2Fa(
-    userId: string,
-    method: 'totp' | 'email',
-    secret = 'TAHFIZ-2FA-8820'
-  ): { success: boolean; message: string; user?: UserAccount; backupCodes: string[] } {
-    const users = this.getAllUsers();
-    const idx = users.findIndex((u) => u.id === userId);
-    if (idx < 0) return { success: false, message: 'Pengguna tidak ditemukan', backupCodes: [] };
-
-    const backupCodes = [
-      `TAHF-${Math.floor(1000 + Math.random() * 9000)}`,
-      `BERK-${Math.floor(1000 + Math.random() * 9000)}`,
-      `AMAN-${Math.floor(1000 + Math.random() * 9000)}`,
-      `QURAN-${Math.floor(1000 + Math.random() * 9000)}`,
-      `SANT-${Math.floor(1000 + Math.random() * 9000)}`,
-    ];
-
-    users[idx].twoFactorEnabled = true;
-    users[idx].twoFactorMethod = method;
-    users[idx].twoFactorSecret = secret;
-    users[idx].twoFactorBackupCodes = backupCodes;
-    users[idx].twoFactorActivatedAt = new Date().toISOString();
-    localStorage.setItem(STORAGE_KEYS.ALL_USERS, JSON.stringify(users));
-
-    const cur = this.getUserAccount();
-    if (cur.id === userId) {
-      this.updateUserAccount({
-        twoFactorEnabled: true,
-        twoFactorMethod: method,
-        twoFactorSecret: secret,
-        twoFactorBackupCodes: backupCodes,
-        twoFactorActivatedAt: users[idx].twoFactorActivatedAt,
-      });
-    }
-
-    this.addAdminAuditLog({
-      adminName: users[idx].parentName,
-      action: 'update_user',
-      targetUserId: users[idx].id,
-      targetUserName: users[idx].parentName,
-      targetUserEmail: users[idx].email,
-      description: `Mengaktifkan Autentikasi Dua Faktor (2FA) metode: ${method.toUpperCase()}`,
-      previousValue: '2FA Nonaktif',
-      newValue: `2FA Aktif (${method.toUpperCase()})`,
-    });
-
-    return {
-      success: true,
-      message: `Autentikasi 2 Langkah (2FA) berhasil diaktifkan via ${method === 'totp' ? 'Aplikasi Authenticator (TOTP)' : 'Kode Email'}!`,
-      user: users[idx],
-      backupCodes,
-    };
-  }
-
-  static disableUser2Fa(userId: string): { success: boolean; message: string; user?: UserAccount } {
-    const users = this.getAllUsers();
-    const idx = users.findIndex((u) => u.id === userId);
-    if (idx < 0) return { success: false, message: 'Pengguna tidak ditemukan' };
-
-    users[idx].twoFactorEnabled = false;
-    users[idx].twoFactorActivatedAt = undefined;
-    localStorage.setItem(STORAGE_KEYS.ALL_USERS, JSON.stringify(users));
-
-    const cur = this.getUserAccount();
-    if (cur.id === userId) {
-      this.updateUserAccount({
-        twoFactorEnabled: false,
-        twoFactorActivatedAt: undefined,
-      });
-    }
-
-    this.addAdminAuditLog({
-      adminName: users[idx].parentName,
-      action: 'update_user',
-      targetUserId: users[idx].id,
-      targetUserName: users[idx].parentName,
-      targetUserEmail: users[idx].email,
-      description: 'Menonaktifkan Autentikasi Dua Faktor (2FA)',
-      previousValue: '2FA Aktif',
-      newValue: '2FA Nonaktif',
-    });
-
-    return {
-      success: true,
-      message: 'Autentikasi 2 Langkah (2FA) berhasil dinonaktifkan.',
-      user: users[idx],
-    };
-  }
-
-  static getUserEmailOtp(userEmail: string): string {
-    const key = `ct_user_2fa_otp_${userEmail.toLowerCase().trim()}`;
-    const existing = localStorage.getItem(key);
-    if (existing) return existing;
-    const random = new Uint32Array(1);
-    crypto.getRandomValues(random);
-    const generated = String(random[0] % 1000000).padStart(6, '0');
-    localStorage.setItem(key, generated);
-    return generated;
-  }
-
-  static generateUserEmailOtp(userEmail: string): string {
-    const key = `ct_user_2fa_otp_${userEmail.toLowerCase().trim()}`;
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    localStorage.setItem(key, code);
-    return code;
-  }
-
-  static verifyUser2FaCode(user: UserAccount, inputCode: string): boolean {
-    const clean = inputCode.trim();
-    if (!clean) return false;
-
-    // Check emergency backup codes first
-    if (user.twoFactorBackupCodes && user.twoFactorBackupCodes.includes(clean.toUpperCase())) {
-      return true;
-    }
-
-    if (user.twoFactorMethod === 'email' && user.email) {
-      const stored = this.getUserEmailOtp(user.email);
-      return clean === stored;
-    }
-
-    // Default TOTP verification
-    return clean === this.getAdmin2FaPendingCode();
-  }
-
   // --- Bank Mutation Feeds & Fraud Detection Engine ---
   static getBankMutations(): BankMutationItem[] {
     const raw = localStorage.getItem(STORAGE_KEYS.BANK_MUTATIONS);
     if (!raw) {
-      const seedMutations: BankMutationItem[] = [
+      // Bank mutations are production evidence and must come from an
+      // integration/import, never from demo data.
+      return [];
+      /* const seedMutations: BankMutationItem[] = [
         {
           id: 'mut-001',
           bankName: 'Bank Central Asia (BCA)',
@@ -1891,8 +1835,8 @@ export class StorageService {
           accountNumber: '718-2938-491',
           timestamp: new Date(Date.now() - 86400000 * 1).toISOString(),
           type: 'CR',
-          amount: 189000,
-          description: 'BSI MOBILE CR / YUSUF MANSUR / PAKET 6 BULAN TAHFIZ',
+          amount: 99000,
+          description: 'BSI MOBILE CR / YUSUF MANSUR / PAKET 3 BULAN TAHFIZ',
           senderName: 'YUSUF MANSUR',
           referenceNumber: 'BSI-882910492',
           isClaimed: true,
@@ -1903,7 +1847,7 @@ export class StorageService {
           accountNumber: '014-9988-234',
           timestamp: new Date(Date.now() - 3600000 * 5).toISOString(),
           type: 'CR',
-          amount: 39000,
+          amount: 49000,
           description: 'QRIS SETTLEMENT / GOPAY SHOPEEPAY',
           senderName: 'QRIS SETTLE',
           referenceNumber: 'QRS-772819',
@@ -1911,11 +1855,14 @@ export class StorageService {
         },
       ];
       localStorage.setItem(STORAGE_KEYS.BANK_MUTATIONS, JSON.stringify(seedMutations));
-      return seedMutations;
+      return seedMutations; */
     }
     try {
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
+      if (!Array.isArray(parsed)) return [];
+      const clean = parsed.filter((mutation: BankMutationItem) => !['mut-001', 'mut-002', 'mut-003', 'mut-004'].includes(mutation.id));
+      if (clean.length !== parsed.length) localStorage.setItem(STORAGE_KEYS.BANK_MUTATIONS, JSON.stringify(clean));
+      return clean;
     } catch {
       return [];
     }
@@ -2022,8 +1969,8 @@ export class StorageService {
     history.unshift(tx);
     localStorage.setItem(STORAGE_KEYS.PAYMENT_HISTORY, JSON.stringify(history));
 
-    // Automatically elevate user to PRO
-    this.setPlanTier('pro');
+    // Do not elevate the account from local payment history. The Midtrans
+    // webhook/status endpoint is the only authority that activates PRO.
 
     // Add activity record
     this.addActivity({
@@ -2298,7 +2245,7 @@ export class StorageService {
           targetUserId: 'usr-yusuf',
           targetUserName: 'Abi Yusuf Mansur',
           targetUserEmail: 'abi.yusuf.m@gmail.com',
-          description: 'Aktivasi manual paket Cahaya Tahfiz PRO 6 Bulan (Transfer BSI Manual)',
+          description: 'Aktivasi manual paket Cahaya Tahfiz PRO 3 Bulan (Transfer BSI Manual)',
           previousValue: 'Free Tier',
           newValue: 'PRO Tier (Aktif s/d 2027-04-10)',
         },
@@ -2554,15 +2501,16 @@ export class StorageService {
   }
 
   static getAffiliateShareUrl(user: UserAccount): string {
-    const code = user.affiliateCode || this.generateAffiliateCode(user);
+    const code = user.affiliateCustomSlug || user.affiliateCode || this.generateAffiliateCode(user);
     const prefix = user.affiliateLinkPrefix || 'reff';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cahayatahfidz.brightacademy.sch.id';
     if (prefix === 'aff') {
-      return `https://cahayatahfiz.id/aff/${code}`;
+      return `${origin}/aff/${encodeURIComponent(code)}`;
     }
     if (prefix === 'ref') {
-      return `https://cahayatahfiz.id/?ref=${code}`;
+      return `${origin}/?ref=${encodeURIComponent(code)}`;
     }
-    return `https://cahayatahfiz.id/reff/${code}`;
+    return `${origin}/reff/${encodeURIComponent(code)}`;
   }
 
   static updateCustomAffiliateCode(
@@ -2852,10 +2800,12 @@ export class StorageService {
       }
 
       // Enforce 1 child limit for Free tier accounts
-      const isPro = user.planTier === 'pro' || user.entitlement === 'active' || user.entitlement === 'trial';
-      if (!isPro && enriched.length > 1) {
-        // If secondary profile is default Ahmad or user is on Free tier, keep 1 primary child
-        const trimmed = enriched.slice(0, 1);
+      const isPro = this.isProAccount(user);
+      const realChildren = enriched.filter((child) => child.id !== GUEST_CHILD_ID);
+      if (!isPro && realChildren.length > 1) {
+        // The guest placeholder is not a learner profile and must not consume
+        // the Free account's one-child allowance.
+        const trimmed = realChildren.slice(0, 1);
         localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(trimmed));
         return trimmed;
       }
@@ -2864,6 +2814,41 @@ export class StorageService {
     } catch {
       return DEFAULT_CHILDREN;
     }
+  }
+
+  /** Project Neon learner profiles into the local cache for offline UI and
+   * cross-device sessions. Neon remains the source of truth for the record. */
+  static syncChildrenFromCloud(cloudChildren: Array<Record<string, any>>): ChildProfile[] {
+    if (!Array.isArray(cloudChildren) || cloudChildren.length === 0) return this.getChildren();
+    const existing = this.getChildren().filter((child) => child.id !== GUEST_CHILD_ID);
+    const existingById = new Map(existing.map((child) => [child.id, child]));
+    const synced = cloudChildren
+      .filter((child) => typeof child.id === 'string' && typeof child.name === 'string')
+      .map((child) => {
+        const previous = existingById.get(child.id);
+        const totalXp = Number(child.total_xp ?? previous?.totalXp ?? 0);
+        return {
+          ...previous,
+          id: child.id,
+          name: child.name.trim() || previous?.name || 'Santri',
+          avatar: previous?.avatar || '👧',
+          birthYear: child.birth_year ?? previous?.birthYear,
+          age: previous?.age,
+          learningLevel: child.learning_level || previous?.learningLevel || 'pemula',
+          totalStars: Number(child.total_stars ?? previous?.totalStars ?? 0),
+          totalXp,
+          level: previous?.level || getLevelForXp(totalXp).level,
+          streakDays: Number(child.streak_days ?? previous?.streakDays ?? 0),
+          lastActiveDate: previous?.lastActiveDate || new Date().toISOString().split('T')[0],
+          createdAt: child.created_at || previous?.createdAt || new Date().toISOString(),
+          updatedAt: child.updated_at || previous?.updatedAt || new Date().toISOString(),
+        } as ChildProfile;
+      });
+    if (synced.length === 0) return this.getChildren();
+    localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(synced));
+    const activeId = this.getActiveChildId();
+    if (!synced.some((child) => child.id === activeId)) this.setActiveChildId(synced[0].id);
+    return synced;
   }
 
   static getActiveChildId(): string {
@@ -2889,18 +2874,24 @@ export class StorageService {
     learningLevel: ChildProfile['learningLevel'],
     birthYear?: number,
     targetSurahNumber: number = 114,
-    targetSurahName: string = 'An-Nas'
+    targetSurahName: string = 'An-Nas',
+    serverId?: string
   ): ChildProfile {
     const children = this.getChildren();
     const user = this.getUserAccount();
-    const isPro = user.planTier === 'pro' || user.entitlement === 'active' || user.entitlement === 'trial';
-    if (!isPro && children.length >= 1) {
+    const isPro = this.isProAccount(user);
+    // The guest placeholder is not a real learner profile. After Google/email
+    // login it must be replaced by the first profile, not counted as child #1.
+    const realChildren = children.filter((child) => child.id !== GUEST_CHILD_ID);
+    if (!isPro && realChildren.length >= 1) {
       throw new Error('PRO_REQUIRED_FOR_MULTI_CHILD: Akun Free dibatasi maksimal 1 anak. Upgrade ke PRO untuk mengaktifkan fitur multi-anak.');
     }
     const currentYear = new Date().getFullYear();
     const age = birthYear ? currentYear - birthYear : 8;
     const newChild: ChildProfile = {
-      id: `child-${Date.now()}`,
+      // Authenticated profiles use the Neon UUID so cloud progress and local
+      // progress refer to the same learner identity.
+      id: serverId || `child-${Date.now()}`,
       name,
       avatar,
       birthYear,
@@ -2918,8 +2909,8 @@ export class StorageService {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    children.push(newChild);
-    localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(children));
+    const updatedChildren = [...realChildren, newChild];
+    localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(updatedChildren));
     this.setActiveChildId(newChild.id);
     this.seedInitialChildProgress(newChild.id);
     return newChild;
@@ -2982,15 +2973,15 @@ export class StorageService {
     localStorage.setItem(STORAGE_KEYS.BLOCKS_PREFIX + childId, JSON.stringify(blocks));
 
     const ayahs: ChildAyahProgress[] = [
-      { childId, surahNumber: 1, ayahNumber: 1, memorized: true, score: 98, lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 1, ayahNumber: 2, memorized: true, score: 95, lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 1, ayahNumber: 3, memorized: true, score: 96, lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 1, ayahNumber: 4, memorized: true, score: 94, lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 1, ayahNumber: 5, memorized: true, score: 92, lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 1, ayahNumber: 6, memorized: true, score: 91, lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 1, ayahNumber: 7, memorized: true, score: 88, lastTestedAt: new Date().toISOString(), needsReview: true },
-      { childId, surahNumber: 18, ayahNumber: 25, memorized: false, score: 84, lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 18, ayahNumber: 26, memorized: false, score: 72, lastTestedAt: new Date().toISOString(), needsReview: true },
+      { childId, surahNumber: 1, ayahNumber: 1, memorized: true, score: 98, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
+      { childId, surahNumber: 1, ayahNumber: 2, memorized: true, score: 95, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
+      { childId, surahNumber: 1, ayahNumber: 3, memorized: true, score: 96, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
+      { childId, surahNumber: 1, ayahNumber: 4, memorized: true, score: 94, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
+      { childId, surahNumber: 1, ayahNumber: 5, memorized: true, score: 92, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
+      { childId, surahNumber: 1, ayahNumber: 6, memorized: true, score: 91, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
+      { childId, surahNumber: 1, ayahNumber: 7, memorized: true, score: 88, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: true },
+      { childId, surahNumber: 18, ayahNumber: 25, memorized: false, score: 84, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
+      { childId, surahNumber: 18, ayahNumber: 26, memorized: false, score: 72, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: true },
     ];
     localStorage.setItem(STORAGE_KEYS.AYAHS_PREFIX + childId, JSON.stringify(ayahs));
 
@@ -3061,9 +3052,9 @@ export class StorageService {
   }
 
   static recordTilawahHistory(childId: string, surahNumber: number, ayahNumber: number): void {
+    if (!this.validTilawahPosition({ surahNumber, ayahNumber })) return;
     const key = STORAGE_KEYS.TILAWAH_HISTORY_PREFIX + childId;
-    let history: Array<{ surahNumber: number; ayahNumber: number; timestamp: string }> = [];
-    try { history = JSON.parse(localStorage.getItem(key) || '[]'); } catch { history = []; }
+    let history = this.getTilawahHistory(childId);
     const next = { surahNumber, ayahNumber, timestamp: new Date().toISOString() };
     history = [next, ...history.filter((item) => item.surahNumber !== surahNumber || item.ayahNumber !== ayahNumber)].slice(0, 20);
     localStorage.setItem(key, JSON.stringify(history));
@@ -3072,8 +3063,32 @@ export class StorageService {
   static getTilawahHistory(childId: string): Array<{ surahNumber: number; ayahNumber: number; timestamp: string }> {
     try {
       const value = JSON.parse(localStorage.getItem(STORAGE_KEYS.TILAWAH_HISTORY_PREFIX + childId) || '[]');
-      return Array.isArray(value) ? value : [];
+      return Array.isArray(value) ? value.filter((item) => this.validTilawahPosition(item) && typeof item.timestamp === 'string' && Number.isFinite(Date.parse(item.timestamp))).slice(0, 20) : [];
     } catch { return []; }
+  }
+
+  static getTilawahBookmarks(childId: string): Array<{ surahNumber: number; ayahNumber: number; updatedAt: string }> {
+    try {
+      const value = JSON.parse(localStorage.getItem(STORAGE_KEYS.TILAWAH_BOOKMARKS_PREFIX + childId) || '[]');
+      return Array.isArray(value) ? value.filter((item, index, all) => this.validTilawahPosition(item) && all.findIndex((other) => other?.surahNumber === item.surahNumber && other?.ayahNumber === item.ayahNumber) === index).slice(0, 100) : [];
+    } catch { return []; }
+  }
+
+  static toggleTilawahBookmark(childId: string, surahNumber: number, ayahNumber: number): boolean {
+    if (!this.validTilawahPosition({ surahNumber, ayahNumber })) return false;
+    const key = STORAGE_KEYS.TILAWAH_BOOKMARKS_PREFIX + childId;
+    const bookmarks = this.getTilawahBookmarks(childId);
+    const exists = bookmarks.some((item) => item.surahNumber === surahNumber && item.ayahNumber === ayahNumber);
+    const next = exists
+      ? bookmarks.filter((item) => item.surahNumber !== surahNumber || item.ayahNumber !== ayahNumber)
+      : [{ surahNumber, ayahNumber, updatedAt: new Date().toISOString() }, ...bookmarks].slice(0, 100);
+    localStorage.setItem(key, JSON.stringify(next));
+    return !exists;
+  }
+
+  private static validTilawahPosition(value: any): boolean {
+    const surah = SURAHS_METADATA.find((item) => item.number === value?.surahNumber);
+    return Boolean(surah && Number.isInteger(value?.ayahNumber) && value.ayahNumber >= 1 && value.ayahNumber <= surah.ayahCount);
   }
 
   // --- Full Sessions & Achievement Badges ---
@@ -3297,7 +3312,10 @@ export class StorageService {
   // --- Ayah Progress ---
   static getAyahProgress(childId: string): ChildAyahProgress[] {
     const data = localStorage.getItem(STORAGE_KEYS.AYAHS_PREFIX + childId);
-    return data ? JSON.parse(data) : [];
+    const parsed = data ? JSON.parse(data) : [];
+    return Array.isArray(parsed)
+      ? parsed.map((item) => ({ ...item, scoreStatus: item.scoreStatus || 'not_scored' }))
+      : [];
   }
 
   static saveAyahScore(childId: string, surahNumber: number, ayahNumber: number, score: number, memorized: boolean): void {
@@ -3308,6 +3326,7 @@ export class StorageService {
 
     if (existing) {
       existing.score = score;
+      existing.scoreStatus = 'observed';
       existing.memorized = memorized;
       existing.lastTestedAt = now;
       existing.needsReview = needsReview;
@@ -3318,6 +3337,7 @@ export class StorageService {
         ayahNumber,
         memorized,
         score,
+        scoreStatus: 'observed',
         lastTestedAt: now,
         needsReview,
       });
@@ -3440,6 +3460,16 @@ export class StorageService {
       }
     }
 
+    this.syncRewardToCloud({
+      childId,
+      eventType,
+      description,
+      points: actualPoints,
+      stars: actualStars,
+      referenceType,
+      referenceId,
+    });
+
     return entry;
   }
 
@@ -3500,11 +3530,20 @@ export class StorageService {
   }
 
   // --- Audio Storage Settings & Retention Policy ---
+  static getTilawahRecordingEnabled(childId: string): boolean {
+    return localStorage.getItem(`cahaya_tilawah_recording_enabled_${childId}`) === 'true';
+  }
+
+  static setTilawahRecordingEnabled(childId: string, enabled: boolean): void {
+    localStorage.setItem(`cahaya_tilawah_recording_enabled_${childId}`, String(enabled));
+    window.dispatchEvent(new CustomEvent('tilawah-recording-setting-changed', { detail: { childId, enabled } }));
+  }
+
   static getAudioStorageSettings(): AudioStorageSettings {
     const raw = localStorage.getItem(STORAGE_KEYS.AUDIO_STORAGE_SETTINGS);
     if (!raw) {
       const defaultSettings: AudioStorageSettings = {
-        retentionDays: 30, // Default 30 hari otomatis dibersihkan
+        retentionDays: 3,
         autoCleanupEnabled: true,
         saveToDeviceEnabled: true,
       };
@@ -3512,10 +3551,15 @@ export class StorageService {
       return defaultSettings;
     }
     try {
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw) as Partial<AudioStorageSettings>;
+      const settings: AudioStorageSettings = { ...parsed, retentionDays: 3, autoCleanupEnabled: true, saveToDeviceEnabled: parsed.saveToDeviceEnabled !== false };
+      if (parsed.retentionDays !== 3 || parsed.autoCleanupEnabled !== true) {
+        localStorage.setItem(STORAGE_KEYS.AUDIO_STORAGE_SETTINGS, JSON.stringify(settings));
+      }
+      return settings;
     } catch {
       return {
-        retentionDays: 30,
+        retentionDays: 3,
         autoCleanupEnabled: true,
         saveToDeviceEnabled: true,
       };
@@ -3524,13 +3568,13 @@ export class StorageService {
 
   static updateAudioStorageSettings(updates: Partial<AudioStorageSettings>): AudioStorageSettings {
     const current = this.getAudioStorageSettings();
-    const updated: AudioStorageSettings = { ...current, ...updates };
+    const updated: AudioStorageSettings = { ...current, ...updates, retentionDays: 3, autoCleanupEnabled: true };
     localStorage.setItem(STORAGE_KEYS.AUDIO_STORAGE_SETTINGS, JSON.stringify(updated));
     return updated;
   }
 
   /**
-   * Automatically cleans up recordings older than retentionDays (e.g. 7 or 30 days)
+   * Automatically cleans up recordings older than 3 days
    * to ensure device and browser database storage does not fill up in multi-user settings.
    */
   static runAutoCleanupRecordings(childId?: string): { deletedCount: number; remainingCount: number } {
@@ -5348,17 +5392,22 @@ export class StorageService {
     recordings.forEach((rec) => {
       if (rec.createdAt.startsWith(date)) {
         const timePart = rec.createdAt.split('T')[1]?.slice(0, 5) || '10:00';
+        const isObserved = rec.scoreStatus === 'observed';
         activities.push({
           id: `act-rec-${rec.id}`,
           timestamp: rec.createdAt,
           timeFormatted: `${timePart} WIB`,
           type: 'murojaah',
           title: `Setoran Suara: Surah ke-${rec.surahNumber} (${rec.surahName || 'Juz 30'}) Ayat ${rec.ayahNumber}`,
-          description: `Durasi ${rec.durationSeconds} detik, Skor Kelancaran ${rec.score}%, Nilai AI: ${rec.aiCorrection?.grade || 'Mumtaz'}`,
+          description: isObserved
+            ? `Durasi ${rec.durationSeconds} detik, Observasi kecocokan teks ${rec.score}%, Nilai AI: ${rec.aiCorrection?.grade || 'Menunggu review'}`
+            : `Durasi ${rec.durationSeconds} detik, skor pelafalan belum tersedia; menunggu transkrip atau review guru`,
           surahName: rec.surahName,
           ayahCount: 1,
-          score: rec.score,
-          starsEarned: Math.round(rec.score / 20) || 5,
+          ...(isObserved ? { score: rec.score } : {}),
+          // Text alignment is an observation, not an official result. Never
+          // present it as earned stars in the parent/student activity recap.
+          starsEarned: 0,
           hasAudioRecording: true,
           badge: 'Rekaman Suara 🎙️',
         });
@@ -5728,8 +5777,9 @@ export class StorageService {
     // Pass 1: Ensure state object exists for every node
     ALL_LEARNING_NODES_LIST.forEach((node) => {
       if (!evaluatedProgress[node.nodeId]) {
-        // Initial defaults
-        const isDefaultMastered = node.nodeId === 'iqra-letter-alif-ba'; // baseline starter
+        // A node must not appear mastered before a real lesson, quiz, or
+        // verified recitation event has been recorded.
+        const isDefaultMastered = false;
         evaluatedProgress[node.nodeId] = {
           nodeId: node.nodeId,
           mastery: isDefaultMastered ? 100 : 0,
@@ -5935,6 +5985,8 @@ export class StorageService {
         node.nodeId
       );
     }
+
+    this.syncMasteryToCloud({ childId: targetId, nodeId, params });
 
     // Trigger global update event for reactive components
     if (typeof window !== 'undefined') {

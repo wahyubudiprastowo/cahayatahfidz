@@ -6,6 +6,7 @@ import {
   WeeklySurahBreakdown,
 } from '../types/weeklyReport';
 import { SURAHS_METADATA } from '../data/surahsMetadata';
+import { ChildAyahProgress } from '../types';
 
 export class WeeklyReportService {
   /**
@@ -44,10 +45,6 @@ export class WeeklyReportService {
 
     const todayStr = now.toISOString().split('T')[0];
 
-    // Seed/Baseline profile factors for realistic chart generation
-    const isAhmad = child.name.toLowerCase().includes('ahmad');
-    const baseMultiplier = isAhmad ? 1.4 : 1.0;
-
     // Generate 7 days data
     const dailyData: DailyProgressPoint[] = [];
 
@@ -84,54 +81,27 @@ export class WeeklyReportService {
           bintang += e.stars;
           xp += e.points;
           if (e.eventType === 'PRACTICE_AYAH' || e.eventType === 'COMPLETE_BLOCK' || e.eventType === 'MEMORIZE_BLOCK') {
-            hafalCount += 2;
-            menit += 8;
+            hafalCount += 1;
           } else if (e.eventType === 'MUROJAAH') {
-            murojaahCount += 3;
-            menit += 10;
+            murojaahCount += 1;
           } else if (e.eventType === 'HAFALAN_TEST') {
-            menit += 7;
-            skorTotal += 92;
-            skorCount++;
-          } else {
-            menit += 5;
+            // The ledger does not carry a score. Do not invent one for a
+            // report; the recording score below is the authoritative source.
           }
         });
       }
 
       if (dayRecordings.length > 0) {
         dayRecordings.forEach((r) => {
-          skorTotal += r.score;
-          skorCount++;
+          if (r.scoreStatus === 'observed') {
+            skorTotal += r.score;
+            skorCount++;
+          }
+          menit += Math.max(0, Math.round(Number(r.durationSeconds || 0) / 60));
         });
       }
 
-      // If simulated or prior days in week offset, provide realistic child engagement
-      if (isPastOrToday && hafalCount === 0 && murojaahCount === 0) {
-        // Pattern of study based on day index (e.g. child rests on Sunday/Friday or studies consistently)
-        const dailyPattern = [
-          { hafal: 3, murojaah: 5, menit: 25, skor: 92, stars: 15, xp: 45 }, // Sen
-          { hafal: 4, murojaah: 6, menit: 30, skor: 95, stars: 20, xp: 60 }, // Sel
-          { hafal: 2, murojaah: 8, menit: 28, skor: 89, stars: 18, xp: 50 }, // Rab
-          { hafal: 5, murojaah: 4, menit: 32, skor: 94, stars: 22, xp: 65 }, // Kam
-          { hafal: 1, murojaah: 10, menit: 35, skor: 96, stars: 25, xp: 75 }, // Jum (Hari Kahf)
-          { hafal: 4, murojaah: 5, menit: 26, skor: 91, stars: 16, xp: 55 }, // Sab
-          { hafal: 0, murojaah: 3, menit: 12, skor: 88, stars: 8, xp: 20 },  // Min
-        ];
-
-        const pattern = dailyPattern[i];
-        if (pattern) {
-          hafalCount = Math.round(pattern.hafal * baseMultiplier);
-          murojaahCount = Math.round(pattern.murojaah * baseMultiplier);
-          menit = Math.round(pattern.menit * baseMultiplier);
-          bintang = Math.round(pattern.stars * baseMultiplier);
-          xp = Math.round(pattern.xp * baseMultiplier);
-          skorTotal = pattern.skor;
-          skorCount = 1;
-        }
-      }
-
-      const avgSkor = skorCount > 0 ? Math.round(skorTotal / skorCount) : (isPastOrToday ? 90 : 0);
+      const avgSkor = skorCount > 0 ? Math.round(skorTotal / skorCount) : 0;
       const totalAyat = hafalCount + murojaahCount;
       const targetAyat = 6;
       let statusTarget: DailyProgressPoint['statusTarget'] = 'rest';
@@ -166,7 +136,7 @@ export class WeeklyReportService {
     const validScores = dailyData.filter((d) => d.skorKelancaran > 0);
     const rataRataSkor = validScores.length > 0
       ? Math.round(validScores.reduce((acc, d) => acc + d.skorKelancaran, 0) / validScores.length)
-      : 92;
+      : 0;
     const hariAktif = dailyData.filter((d) => d.totalAyat > 0).length;
     const totalBintangMingguan = dailyData.reduce((acc, d) => acc + d.bintang, 0);
     const totalXpMingguan = dailyData.reduce((acc, d) => acc + d.xp, 0);
@@ -174,78 +144,61 @@ export class WeeklyReportService {
     // Distribution of memorization mastery
     const memorizedAyahs = ayahProgress.filter((a) => a.memorized && !a.needsReview).length;
     const reviewAyahs = ayahProgress.filter((a) => a.needsReview).length;
-    const learningAyahs = Math.max(1, ayahProgress.filter((a) => !a.memorized && !a.needsReview).length);
+    const learningAyahs = ayahProgress.filter((a) => !a.memorized && !a.needsReview).length;
 
     const distributionData: WeeklyDistributionItem[] = [
       {
         name: 'Mutqin (Sangat Lancar)',
-        value: Math.max(memorizedAyahs, 12),
+        value: memorizedAyahs,
         color: '#10B981', // Emerald
         description: 'Ayat dengan akurasi pengujian >= 90% tanpa ragu',
         icon: '💎',
       },
       {
         name: 'Murojaah Aktif',
-        value: Math.max(totalAyatMurojaah, 18),
+        value: totalAyatMurojaah,
         color: '#08B9EF', // Sky/Cyan
         description: 'Ayat yang diulang secara berkala dalam sepekan',
         icon: '🔄',
       },
       {
         name: 'Sedang Dihafal (Ziadah)',
-        value: Math.max(learningAyahs, 6),
+        value: learningAyahs,
         color: '#F59E0B', // Amber
         description: 'Blok baru yang sedang dilatih per kata & per ayat',
         icon: '🌱',
       },
       {
         name: 'Perlu Penguatan',
-        value: Math.max(reviewAyahs, 2),
+        value: reviewAyahs,
         color: '#F43F5E', // Rose
         description: 'Ayat yang memerlukan repetisi tambahan atau bimbingan orang tua',
         icon: '⚠️',
       },
     ];
 
-    // Surah breakdown for this child
-    const surahBreakdown: WeeklySurahBreakdown[] = [
-      {
-        surahNumber: 1,
-        surahName: 'Al-Fatihah',
-        nameArabic: 'الفاتحة',
-        ayatDihafal: 7,
-        totalAyat: 7,
-        persentase: 100,
-        status: 'mutqin',
-      },
-      {
-        surahNumber: 18,
-        surahName: 'Al-Kahf',
-        nameArabic: 'الكهف',
-        ayatDihafal: isAhmad ? 20 : 10,
-        totalAyat: 110,
-        persentase: isAhmad ? 18 : 9,
-        status: 'sedang_berjalan',
-      },
-      {
-        surahNumber: 114,
-        surahName: 'An-Nas',
-        nameArabic: 'الناس',
-        ayatDihafal: 6,
-        totalAyat: 6,
-        persentase: 100,
-        status: 'mutqin',
-      },
-      {
-        surahNumber: 113,
-        surahName: 'Al-Falaq',
-        nameArabic: 'الفلق',
-        ayatDihafal: 5,
-        totalAyat: 5,
-        persentase: 100,
-        status: 'mutqin',
-      },
-    ];
+    // Surah breakdown comes only from actual ayah progress records.
+    const surahMap = new Map<number, ChildAyahProgress[] | undefined>();
+    ayahProgress.forEach((progress) => {
+      const existing = surahMap.get(progress.surahNumber) || [];
+      existing.push(progress);
+      surahMap.set(progress.surahNumber, existing);
+    });
+    const surahBreakdown: WeeklySurahBreakdown[] = Array.from(surahMap.entries()).map(([surahNumber, progressRows]) => {
+      const meta = SURAHS_METADATA.find((item) => item.number === surahNumber);
+      const rows = progressRows || [];
+      const memorized = rows.filter((row) => row.memorized && !row.needsReview).length;
+      const percentage = meta ? Math.round((memorized / meta.ayahCount) * 100) : 0;
+      return {
+        surahNumber,
+        surahName: meta?.nameLatin || `Surah ${surahNumber}`,
+        nameArabic: meta?.nameArabic || '',
+        ayatDihafal: memorized,
+        totalAyat: meta?.ayahCount || rows.length,
+        persentase: percentage,
+        status: (rows.some((row) => row.needsReview) ? 'perlu_review' : percentage >= 100 ? 'mutqin' : 'sedang_berjalan') as WeeklySurahBreakdown['status'],
+      };
+    }).sort((a, b) => b.ayatDihafal - a.ayatDihafal);
 
     // Week labels
     const formatRange = `${monday.getDate()} ${monthNames[monday.getMonth()]} - ${sunday.getDate()} ${monthNames[sunday.getMonth()]} ${sunday.getFullYear()}`;
@@ -256,38 +209,44 @@ export class WeeklyReportService {
       : `Pekan ${formatRange}`;
 
     // Title badge & praise based on performance
-    let titleBadge = '🌟 Penjaga Al-Qur\'an Cilik';
-    let badgeIcon = '👑';
-    let encouragementMessage = `Masya Allah! ${child.name} menunjukkan semangat luar biasa dalam tilawah dan hafalan pekan ini.`;
+    let titleBadge = hariAktif > 0 ? '🌱 Sedang Bertumbuh' : '📖 Belum Ada Aktivitas';
+    let badgeIcon = hariAktif > 0 ? '🌱' : '📖';
+    let encouragementMessage = hariAktif > 0
+      ? `${child.name} memiliki ${hariAktif} hari aktivitas belajar yang tercatat pada periode ini.`
+      : `Belum ada aktivitas belajar yang tercatat pada periode ini.`;
 
     if (hariAktif >= 6) {
       titleBadge = '🏆 Bintang Istiqomah Sepekan';
       badgeIcon = '🌟';
       encouragementMessage = `Luar biasa istiqomah! ${child.name} aktif belajar selama ${hariAktif} hari dengan konsistensi tinggi.`;
-    } else if (rataRataSkor >= 95) {
+    } else if (rataRataSkor >= 95 && validScores.length > 0) {
       titleBadge = '💎 Hafiz Mutqin Mumtaz';
       badgeIcon = '✨';
-      encouragementMessage = `Akurasi hafalan ${child.name} mencapai ${rataRataSkor}%! Hafalan sangat lancar dan tajwid terjaga dengan baik.`;
+      encouragementMessage = `Observasi kecocokan bacaan ${child.name} mencapai ${rataRataSkor}%! Bacaan terlihat lancar; tajwid dan makhraj tetap perlu ditinjau guru.`;
     } else if (totalAyatHafalBaru >= 15) {
       titleBadge = '🚀 Penjelajah Hafalan Cepat';
       badgeIcon = '🌱';
       encouragementMessage = `${child.name} berhasil menambah ${totalAyatHafalBaru} ayat baru dalam sepekan! Pertahankan semangatnya.`;
     }
 
-    const parentReviewNote = `Anak menunjukkan ketertarikan tinggi pada sesi Murojaah mandiri dengan companion Lumi. Waktu belajar rata-rata ${Math.round(totalMenitBelajar / (hariAktif || 1))} menit per sesi dinilai sangat ideal bagi rentang fokus anak usia ${child.birthYear ? (2026 - child.birthYear) : 7} tahun.`;
+    const parentReviewNote = hariAktif > 0
+      ? `Data aktual mencatat ${totalMenitBelajar} menit belajar dalam ${hariAktif} hari aktif. Gunakan detail sesi untuk menentukan pendampingan berikutnya.`
+      : 'Belum ada data aktual yang cukup untuk membuat catatan evaluasi.';
 
     const strengths = [
-      `Akurasi pelafalan dan kelancaran ayat mencapai rata-rata ${rataRataSkor}% (Mumtaz).`,
-      `Menuntaskan ${totalAyatDisentuh} ayat dalam sepekan (kombinasi ${totalAyatHafalBaru} Ziadah & ${totalAyatMurojaah} Murojaah).`,
-      `Aktif belajar ${hariAktif} hari dengan total ${totalMenitBelajar} menit durasi produktif.`,
-      `Konsisten mengumpulkan ${totalBintangMingguan} bintang kebaikan dan ${totalXpMingguan} XP motivasi.`,
+      ...(validScores.length > 0 ? [`Akurasi pelafalan dan kelancaran ayat mencapai rata-rata ${rataRataSkor}%.`] : []),
+      ...(totalAyatDisentuh > 0 ? [`Menuntaskan ${totalAyatDisentuh} ayat dalam sepekan (kombinasi ${totalAyatHafalBaru} Ziadah & ${totalAyatMurojaah} Murojaah).`] : []),
+      ...(hariAktif > 0 ? [`Aktif belajar ${hariAktif} hari dengan ${totalMenitBelajar} menit durasi rekaman yang tercatat.`] : []),
+      ...(totalBintangMingguan > 0 || totalXpMingguan > 0 ? [`Mengumpulkan ${totalBintangMingguan} bintang kebaikan dan ${totalXpMingguan} XP motivasi.`] : []),
     ];
 
     const recommendations = [
-      `Berikan pujian hangat kepada ${child.name} atas konsistensinya menyelesaikan target pekan ini.`,
+      hariAktif > 0
+        ? `Pertahankan jadwal belajar ${child.name} berdasarkan ${hariAktif} hari aktivitas yang benar-benar tercatat.`
+        : `Mulai satu sesi pendek bersama ${child.name}, lalu cek kembali laporan setelah aktivitas tersimpan.`,
       reviewAyahs > 0
         ? `Lakukan murojaah santai 5 menit bersama Ayah/Bunda untuk ayat yang ditandai butuh penyegaran.`
-        : `Dengarkan lantunan qari Misyari Rasyid di Surah Al-Kahf untuk memperkuat memori pendengaran.`,
+        : `Gunakan sesi Tilawah atau Hafalan dan pastikan rekaman selesai agar evaluasi dapat masuk ke laporan.`,
       `Jaga suasana belajar tetap menyenangkan tanpa paksaan agar rasa cinta Al-Qur'an terus bertumbuh subur.`,
     ];
 
@@ -309,7 +268,10 @@ export class WeeklyReportService {
       hariAktif,
       totalBintangMingguan,
       totalXpMingguan,
-      persenKenaikanVsMingguLalu: weekOffset === 0 ? 18 : 12,
+      // A comparative percentage requires a second real period. Until that
+      // data is calculated, expose zero instead of presenting a fabricated
+      // growth number.
+      persenKenaikanVsMingguLalu: 0,
 
       dailyData,
       distributionData,

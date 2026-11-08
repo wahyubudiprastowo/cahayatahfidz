@@ -36,7 +36,7 @@ export const CardShareButton: React.FC<CardShareButtonProps> = ({
         bg-black/40 hover:bg-black/65 text-white active:scale-95
         backdrop-blur-md rounded-full border border-white/25 shadow-xs
         cursor-pointer flex items-center justify-center
-        ${size === 'sm' ? 'w-7 h-7 text-xs' : 'w-8 h-8 text-sm'}
+        ${size === 'sm' ? 'min-w-11 min-h-11 text-xs' : 'min-w-11 min-h-11 text-sm'}
         ${className}
       `}
     >

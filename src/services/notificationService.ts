@@ -85,6 +85,46 @@ class NotificationServiceManager {
     }
   }
 
+  public async registerServerSubscription(token: string): Promise<boolean> {
+    if (!token || typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return false;
+    try {
+      const keyResponse = await fetch('/api/push/public-key');
+      if (!keyResponse.ok) return false;
+      const { publicKey } = await keyResponse.json() as { publicKey?: string };
+      if (!publicKey) return false;
+      const registration = await navigator.serviceWorker.register('/sw.js');
+      const existing = await registration.pushManager.getSubscription();
+      const subscription = existing || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.decodeBase64Url(publicKey) as unknown as BufferSource });
+      const response = await fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ subscription }) });
+      return response.ok;
+    } catch (error) {
+      console.warn('Server Web Push subscription unavailable:', error);
+      return false;
+    }
+  }
+
+  public async hasServerSubscription(): Promise<boolean> {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
+    const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+    return Boolean(await registration?.pushManager.getSubscription());
+  }
+
+  public async unregisterServerSubscription(token: string): Promise<boolean> {
+    if (!token || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
+    const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+    const subscription = await registration?.pushManager.getSubscription();
+    if (!subscription) return true;
+    const response = await fetch('/api/push/unsubscribe', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ endpoint: subscription.endpoint }) });
+    if (!response.ok) return false;
+    return subscription.unsubscribe();
+  }
+
+  private decodeBase64Url(value: string): Uint8Array {
+    const padding = '='.repeat((4 - (value.length % 4)) % 4);
+    const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+    return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+  }
+
   // Detect whether running inside an installed Android Launcher App (PWA / Standalone / WebAPK)
   public isAndroidLauncher(): boolean {
     if (typeof window === 'undefined') return false;

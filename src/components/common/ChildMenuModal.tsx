@@ -43,15 +43,19 @@ export const ChildMenuModal: React.FC<ChildMenuModalProps> = ({
   if (!isOpen) return null;
 
   const levelInfo = getLevelForXp(activeChild.totalXp);
-  const isPro = userAccount.planTier === 'pro';
+  const registeredChildren = childrenList.filter((child) => child.id !== 'guest-child');
+  const isPro = StorageService.isProAccount(userAccount);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-end p-3 sm:p-5 bg-slate-950/40 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-start justify-end p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-5 sm:pt-[calc(1.25rem+env(safe-area-inset-top))] sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] bg-slate-950/40 backdrop-blur-xs animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm sm:max-w-md bg-white rounded-3xl border-2 border-[#C9E1ED] shadow-2xl overflow-hidden mt-12 sm:mt-14 max-h-[90vh] flex flex-col text-left font-sans text-slate-800 animate-in slide-in-from-top-3 duration-200"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Ruang Profil Santri"
+        className="w-full max-w-sm sm:max-w-md bg-white rounded-3xl border-2 border-[#C9E1ED] shadow-2xl overflow-hidden mt-12 sm:mt-14 max-h-[calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[calc(100dvh-7rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex flex-col text-left font-sans text-slate-800 animate-in slide-in-from-top-3 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Child Header: Colorful, kid-friendly */}
@@ -69,7 +73,7 @@ export const ChildMenuModal: React.FC<ChildMenuModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white transition-colors cursor-pointer"
+            className="min-w-11 min-h-11 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white transition-colors cursor-pointer"
             aria-label="Tutup"
           >
             <X size={16} />
@@ -161,7 +165,7 @@ export const ChildMenuModal: React.FC<ChildMenuModalProps> = ({
           <div className="bg-white border-2 border-[#C9E1ED] rounded-2xl p-3 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase text-[#8C9BA7] tracking-wider">
-                GANTI SANTRI ({childrenList.length} ANAK)
+                GANTI SANTRI ({registeredChildren.length} ANAK)
               </span>
               <button
                 onClick={() => {
@@ -176,7 +180,7 @@ export const ChildMenuModal: React.FC<ChildMenuModalProps> = ({
             </div>
 
             <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
-              {childrenList.map((c) => {
+              {registeredChildren.map((c) => {
                 const isSelected = c.id === activeChild.id;
                 return (
                   <button

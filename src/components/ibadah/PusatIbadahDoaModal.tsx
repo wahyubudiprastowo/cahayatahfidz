@@ -38,6 +38,7 @@ import {
   ReminderSchedule,
   DEFAULT_REMINDERS,
 } from '../../services/notificationService';
+import { useAppAuth } from '../auth/ClerkAuthContext';
 
 interface PusatIbadahDoaModalProps {
   isOpen: boolean;
@@ -141,6 +142,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
   onTasksUpdated,
   isFullPage = false,
 }) => {
+  const { getToken } = useAppAuth();
   const [activeTab, setActiveTab] = useState<'jadwal' | 'adab' | 'doa' | 'tasbih' | 'notifikasi'>(
     initialTab
   );
@@ -226,6 +228,8 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
     const granted = await NotificationService.requestPermission();
     setPermissionStatus(granted ? 'granted' : NotificationService.getPermissionStatus());
     if (granted) {
+      const token = await getToken();
+      if (token) void NotificationService.registerServerSubscription(token);
       confetti({
         particleCount: 50,
         spread: 70,

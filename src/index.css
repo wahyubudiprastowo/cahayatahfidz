@@ -24,6 +24,11 @@
   direction: rtl;
 }
 
+.font-quran-amiri {
+  font-family: 'Amiri', 'Noto Naskh Arabic', serif;
+  direction: rtl;
+}
+
 .font-heading {
   font-family: var(--font-heading);
 }

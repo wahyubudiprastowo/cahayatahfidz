@@ -58,11 +58,7 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
   if (!isOpen) return null;
 
   const currentTier: AccountTier = StorageService.getAccountTier(userAccount);
-
-  const handleSwitchTier = (tier: AccountTier) => {
-    const updated = StorageService.setAccountTier(tier);
-    onAccountUpdated(updated);
-  };
+  const registeredChildren = childrenList.filter((child) => child.id !== 'guest-child');
 
   const handleQuickRegisterGoogle = () => {
     onClose();
@@ -76,11 +72,14 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-end p-3 sm:p-5 bg-slate-950/45 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-start justify-end p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-5 sm:pt-[calc(1.25rem+env(safe-area-inset-top))] sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] bg-slate-950/45 backdrop-blur-xs animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm sm:max-w-md bg-white rounded-3xl border-2 border-[#164C68]/20 shadow-2xl overflow-hidden mt-12 sm:mt-14 max-h-[90vh] flex flex-col text-left font-sans text-slate-800 animate-in slide-in-from-top-3 duration-200"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu Orang Tua dan Wali"
+        className="w-full max-w-sm sm:max-w-md bg-white rounded-3xl border-2 border-[#164C68]/20 shadow-2xl overflow-hidden mt-12 sm:mt-14 max-h-[calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[calc(100dvh-7rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex flex-col text-left font-sans text-slate-800 animate-in slide-in-from-top-3 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Parent Header: Elegant Navy/Cyan with Shield */}
@@ -105,7 +104,7 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200 transition-colors cursor-pointer"
+            className="min-w-11 min-h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200 transition-colors cursor-pointer"
             aria-label="Tutup"
           >
             <X size={16} />
@@ -139,43 +138,6 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
               </span>
             </div>
 
-            {/* Quick Interactive 3-Tier Switcher */}
-            <div className="grid grid-cols-3 gap-1 bg-white p-1 rounded-2xl border border-slate-200 shadow-2xs">
-              <button
-                type="button"
-                onClick={() => handleSwitchTier('guest')}
-                className={`py-1.5 px-2 text-[11px] font-bold rounded-xl transition-all cursor-pointer text-center ${
-                  currentTier === 'guest'
-                    ? 'bg-amber-100 text-amber-900 font-black shadow-2xs border border-amber-300'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Mode Tamu
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchTier('free')}
-                className={`py-1.5 px-2 text-[11px] font-bold rounded-xl transition-all cursor-pointer text-center ${
-                  currentTier === 'free'
-                    ? 'bg-emerald-100 text-emerald-900 font-black shadow-2xs border border-emerald-300'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Akun Free
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchTier('pro')}
-                className={`py-1.5 px-2 text-[11px] font-bold rounded-xl transition-all cursor-pointer text-center ${
-                  currentTier === 'pro'
-                    ? 'bg-amber-400 text-amber-950 font-black shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Akun Pro 👑
-              </button>
-            </div>
-
             {/* Contextual Tier Explanations & Action Directives */}
             {currentTier === 'guest' && (
               <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-3 space-y-2.5">
@@ -196,7 +158,7 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       onClick={handleQuickRegisterGoogle}
-                      className="py-2 px-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-all active:scale-95"
+                      className="min-h-11 py-2 px-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-all active:scale-95"
                     >
                       <span className="font-bold text-red-500">G</span>
                       <span className="truncate">Via Gmail / Google</span>
@@ -206,7 +168,7 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
                         onClose();
                         onOpenAuth('register');
                       }}
-                      className="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-all active:scale-95"
+                      className="min-h-11 py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-all active:scale-95"
                     >
                       <span>💬</span>
                       <span className="truncate">WhatsApp OTP</span>
@@ -255,7 +217,7 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
                         Keluarga Santri PRO Aktif
                       </span>
                       <span className="text-[10px] text-slate-300 font-medium">
-                        30 Juz Penuh • Koreksi AI Tartil • Rapor PDF Resmi
+                        30 Juz Penuh • Observasi AI Bacaan • Rapor Progres
                       </span>
                     </div>
                   </div>
@@ -359,7 +321,7 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
                       </span>
                     </div>
                     <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
-                      Kuota evaluasi tajwid santri & beli token tambahan
+                      Kuota observasi bacaan santri & beli token tambahan
                     </p>
                   </div>
                 </div>
@@ -385,7 +347,7 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
                       Kelola Profil Santri
                     </span>
                     <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md bg-purple-100 text-purple-800">
-                      {childrenList.length} Anak
+                      {registeredChildren.length} Anak
                     </span>
                   </div>
                   <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">

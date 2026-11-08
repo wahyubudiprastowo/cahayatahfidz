@@ -99,10 +99,11 @@ Payment Gateway        Midtrans/Xendit/Stripe
 ## Step 6 — Payment gateway
 
 - [x] Midtrans dipilih untuk QRIS, e-wallet, Virtual Account, dan kartu Indonesia.
-- [~] Endpoint `/api/payments/midtrans/create` membuat checkout dari server dan `MIDTRANS_SERVER_KEY` sudah tersedia; checkout/webhook sandbox belum diuji end-to-end.
+- [~] Endpoint `/api/payments/midtrans/create` membuat checkout Snap dari server dan `MIDTRANS_SERVER_KEY` tersedia; QRIS, VA, e-wallet, dan kartu belum boleh diberi status lulus sebelum matrix sandbox di `MIDTRANS_SANDBOX_TEST_MATRIX.md` dijalankan per channel.
 - [x] Invoice `pending` disimpan di Neon sebelum request ke Midtrans.
 - [x] Endpoint `/api/webhooks/midtrans` memverifikasi signature SHA-512.
-- [~] Subscription diaktifkan hanya setelah status pembayaran valid; belum diuji dengan transaksi sandbox nyata.
+- [~] Subscription diaktifkan hanya setelah status pembayaran valid; belum diuji dengan transaksi sandbox nyata per channel.
+- [ ] Midtrans Iris payout affiliate: pasang `MIDTRANS_IRIS_API_KEY`, uji creator/approver sandbox, lalu verifikasi status payout dan rekonsiliasi.
 - [ ] Tangani expiry, refund, chargeback, renewal, dan cancellation.
 
 ## Step 7 — Resend email
@@ -133,7 +134,7 @@ Payment Gateway        Midtrans/Xendit/Stripe
 
 ## Step 10 — Admin production
 
-- [~] Endpoint `/api/admin/me` dan `/api/admin/audit` sudah memeriksa role `admin`/`super_admin` dari Neon; UI admin masih membaca sebagian data dari `localStorage`.
+- [~] Endpoint admin memeriksa role `finance`/`admin`/`super_admin` dari Neon; role `guru` terpisah dan assignment-scoped melalui endpoint teacher. UI admin masih memiliki fallback data lokal untuk tampilan legacy.
 - [ ] Admin route hanya sebagai discoverability, bukan security boundary.
 - [~] Operasi audit baru melewati API/RBAC; operasi admin lain belum seluruhnya dipindahkan.
 - [x] Audit log server-side tersedia di Neon melalui `/api/admin/audit`.
@@ -156,9 +157,9 @@ Payment Gateway        Midtrans/Xendit/Stripe
 
 - [x] Runbook deployment detail tersedia di [`LIVE_DEPLOYMENT_RUNBOOK.md`](./LIVE_DEPLOYMENT_RUNBOOK.md).
 - [x] Panduan Cloudflare frontend/backend dan GitHub auto-deploy tersedia di [`CLOUDFLARE_GITHUB_CICD.md`](./CLOUDFLARE_GITHUB_CICD.md).
-- [x] Cloudflare Worker `cahayatahfidz` terhubung ke GitHub branch `main`; deployment berhasil dan custom domain melayani frontend serta route API Worker.
+- [~] Workflow GitHub sudah disediakan: `develop` deploy ke Worker `cahayatahfidz-dev`, `main` deploy ke Worker production `cahayatahfidz`; environment secrets, branch protection, dan branch remote `develop` masih perlu diaktifkan di GitHub/Cloudflare.
 - [x] Tambahkan `wrangler.jsonc` dan Worker entry point `worker.ts`; static assets dan core API Worker sudah dapat dibundle dengan `wrangler deploy --dry-run`.
-- [~] Route core (`health`, Clerk sync/me/entitlements, children, progress, affiliate click, Clerk webhook, Midtrans checkout/webhook, admin check) sudah dipindahkan ke Worker; tafsir/TTS/AI correction, admin audit, dan duel realtime masih perlu dipindahkan.
+- [~] Route core (`health`, Clerk sync/me/entitlements, children, progress, affiliate click, Clerk webhook, Midtrans checkout/webhook, admin check, dan AI correction text-alignment) sudah tersedia di Worker; tafsir/TTS, admin audit, dan duel realtime masih perlu dipindahkan/dituntaskan.
 - [x] Hubungkan `cahayatahfidz.brightacademy.sch.id` ke deployment Cloudflare Worker; frontend merespons HTTP 200.
 - [ ] Pastikan backend memiliki URL publik HTTPS, misalnya `https://api.cahayatahfidz.brightacademy.sch.id`.
 - [ ] Setelah backend aktif, gunakan `https://api.cahayatahfidz.brightacademy.sch.id/api/webhooks/midtrans` sebagai Midtrans Payment Notification URL.

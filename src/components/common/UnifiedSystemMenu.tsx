@@ -14,6 +14,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { ChildProfile, UserAccount } from '../../types';
+import { StorageService } from '../../services/storageService';
 
 interface UnifiedSystemMenuProps {
   isOpen: boolean;
@@ -45,6 +46,9 @@ export const UnifiedSystemMenu: React.FC<UnifiedSystemMenuProps> = ({
   onNavigateToAkunTab,
 }) => {
   if (!isOpen) return null;
+
+  const isPro = StorageService.isProAccount(userAccount);
+  const registeredChildren = childrenList.filter((child) => child.id !== 'guest-child');
 
   return (
     <div
@@ -122,13 +126,13 @@ export const UnifiedSystemMenu: React.FC<UnifiedSystemMenuProps> = ({
             </div>
 
             {/* Other Registered Children Selector */}
-            {childrenList.length > 1 && (
+            {registeredChildren.length > 1 && (
               <div className="pt-1">
                 <span className="text-[10px] font-bold text-slate-500 block mb-1">
                   Beralih ke profil anak lain:
                 </span>
                 <div className="flex gap-1.5 overflow-x-auto pb-1">
-                  {childrenList.map((c) => {
+                  {registeredChildren.map((c) => {
                     const isSelected = c.id === activeChild.id;
                     return (
                       <button
@@ -212,19 +216,19 @@ export const UnifiedSystemMenu: React.FC<UnifiedSystemMenuProps> = ({
               <div>
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-black">
-                    Paket: {userAccount.planTier === 'pro' ? 'PRO LIFETIME / TAHUNAN' : 'PAKET FREE'}
+                    Paket: {isPro ? 'PRO LIFETIME / TAHUNAN' : 'PAKET FREE'}
                   </span>
                   <span className={`text-[8px] font-black px-1.5 py-0.2 rounded-full ${
-                    userAccount.planTier === 'pro'
+                    isPro
                       ? 'bg-amber-400 text-amber-950'
                       : 'bg-slate-700 text-slate-200'
                   }`}>
-                    {userAccount.planTier === 'pro' ? 'AKTIF' : 'GRATIS'}
+                    {isPro ? 'AKTIF' : 'GRATIS'}
                   </span>
                 </div>
                 <p className="text-[10px] text-slate-300 mt-0.5">
-                  {userAccount.planTier === 'pro'
-                    ? 'Akses penuh 30 Juz & Koreksi AI Tartil'
+                  {isPro
+                    ? 'Akses penuh 30 Juz & Observasi AI Bacaan'
                     : 'Bandingkan fitur & upgrade ke PRO'}
                 </p>
               </div>

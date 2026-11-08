@@ -12,6 +12,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
+import { filterSurahs } from '../../services/surahSearch';
+import { SurahSearchField } from '../common/SurahSearchField';
 import { getBlocksForSurah } from '../../data/blocksData';
 import { getSurahAyahs } from '../../data/quranData';
 import { RECITERS } from '../../data/recitersData';
@@ -48,6 +50,7 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
   onOpenPlanModal,
 }) => {
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number>(initialSurahNumber);
+  const [surahSearch, setSurahSearch] = useState('');
   const [selectedBlockNumber, setSelectedBlockNumber] = useState<number>(initialBlockNumber);
   const [currentAyahNumber, setCurrentAyahNumber] = useState<number>(1);
 
@@ -66,7 +69,11 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
 
   const activeChildId = StorageService.getActiveChildId();
   const companion = CompanionService.getCompanionData(activeChildId);
-  const accessibleSurahs = useMemo(() => SURAHS_METADATA, []);
+  const accessibleSurahs = useMemo(() => {
+    const filtered = filterSurahs(SURAHS_METADATA, surahSearch);
+    const selected = SURAHS_METADATA.find((surah) => surah.number === selectedSurahNumber);
+    return selected && !filtered.some((surah) => surah.number === selected.number) ? [selected, ...filtered] : filtered;
+  }, [surahSearch, selectedSurahNumber]);
 
   const playerRef = useRef<QuranAudioPlayer | null>(null);
 
@@ -256,9 +263,11 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
     <div className="space-y-4 pb-24 animate-in fade-in duration-200">
       {/* Surah & Block Selector Bar */}
       <div className="bg-white border border-[#C9E1ED] rounded-3xl p-3.5 shadow-xs flex flex-wrap gap-2 items-center justify-between">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <label className="text-xs font-bold text-[#8C9BA7]">Surah:</label>
+          <div className="min-w-[180px] flex-1"><SurahSearchField value={surahSearch} onChange={setSurahSearch} /></div>
           <select
+            aria-label="Pilih surah untuk didengar"
             value={selectedSurahNumber}
             onChange={(e) => {
               const next = Number(e.target.value);
@@ -268,6 +277,7 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
                 return;
               }
               setSelectedSurahNumber(next);
+              setSurahSearch('');
             }}
             className="bg-[#EEF8FF] border border-[#C9E1ED] text-xs font-bold text-[#164C68] rounded-xl px-2.5 py-1.5 focus:outline-[#08B9EF]"
           >

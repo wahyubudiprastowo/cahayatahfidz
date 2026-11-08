@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { canSeeAdminTab, getVisibleAdminTabGroups, type AdminDashboardTab } from './adminNavigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ResponsiveContainer,
@@ -88,10 +89,8 @@ import {
 import {
   UserAccount,
   PaymentTransaction,
-  AffiliateReferralRecord,
   PlanTier,
   AdminAuditLog,
-  BankMutationItem,
   FraudAnalysisResult,
   AdminManualAssignPayload,
   UserLoginRecord,
@@ -106,6 +105,7 @@ import { getAdminHash, isAdminRoute } from '../../services/adminAccess';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
 import { BroadcastManagerTab } from './BroadcastManagerTab';
 import { useAppAuth } from '../auth/ClerkAuthContext';
+import { SUBSCRIPTION_PLANS } from '../../config/pricing';
 
 interface AdminDashboardProps {
   /** If controlled externally via URL hash or parent state */
@@ -122,6 +122,8 @@ type NeonAdminUser = {
   phone: string | null;
   role: string;
   tier: 'guest' | 'free' | 'pro';
+  active_plan_key?: string | null;
+  subscription_ends_at?: string | null;
   is_suspended: boolean;
   suspended_reason: string | null;
   created_at: string;
@@ -131,18 +133,19 @@ type NeonAdminUser = {
   total_xp: number | null;
   streak_days: number | null;
   learning_level: string | null;
+  login_history?: UserLoginRecord[];
 };
 
-export type AdminDashboardTab =
-  | 'users_overview'
-  | 'payments_tracking'
-  | 'fraud_detection'
-  | 'security_passwords'
-  | 'active_subscriptions'
-  | 'affiliate_stats'
-  | 'audit_logs'
-  | 'broadcast_announcements'
-  | 'reports_analytics';
+const MANUAL_ASSIGN_PLANS = {
+  plan_1month: SUBSCRIPTION_PLANS['1_month'],
+  plan_3month: SUBSCRIPTION_PLANS['3_months'],
+  plan_yearly: SUBSCRIPTION_PLANS['1_year'],
+  plan_lifetime: SUBSCRIPTION_PLANS.lifetime,
+} as const;
+
+function getManualAssignPlan(planId: string) {
+  return MANUAL_ASSIGN_PLANS[planId as keyof typeof MANUAL_ASSIGN_PLANS] || MANUAL_ASSIGN_PLANS.plan_1month;
+}
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   isOpen: externalIsOpen,
@@ -157,15 +160,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // --- KEAMANAN TINGKAT TINGGI & 2FA GATEWAY ---
   const [isUnlocked, setIsUnlocked] = useState<boolean>(false);
   const [adminAuthStatus, setAdminAuthStatus] = useState<'idle' | 'checking' | 'ready' | 'denied'>('idle');
-  const [authStep, setAuthStep] = useState<'password' | 'two_factor' | 'recovery_code'>('password');
-  const [masterPasswordInput, setMasterPasswordInput] = useState<string>('');
-  const [adminEmailInput, setAdminEmailInput] = useState<string>('admin@cahayatahfiz.id');
-  const [showMasterPasswordText, setShowMasterPasswordText] = useState<boolean>(false);
-  const [twoFactorInput, setTwoFactorInput] = useState<string>('');
-  const [recoveryCodeInput, setRecoveryCodeInput] = useState<string>('');
+  const [currentAdminRole, setCurrentAdminRole] = useState<string>('');
+  const [currentAdminUserId, setCurrentAdminUserId] = useState<string>('');
   const [authError, setAuthError] = useState<string | null>(null);
-  const [failedAttempts, setFailedAttempts] = useState<number>(0);
-  const [lockoutTimer, setLockoutTimer] = useState<number>(0);
 
   // Dynamic 2FA token countdown simulator
 
@@ -176,18 +173,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const [actionToast, setActionToast] = useState<string | null>(null);
   const [isSendingTestEmail, setIsSendingTestEmail] = useState<boolean>(false);
-  const [gatewayPayments, setGatewayPayments] = useState<Array<{ id: string; invoice_number: string; plan_key: string; amount_minor: number; currency: string; status: string; display_name: string | null; email: string | null; phone: string | null; created_at: string; paid_at: string | null }>>([]);
+  const [gatewayPayments, setGatewayPayments] = useState<Array<{ id: string; provider_payment_id?: string; invoice_number: string; provider?: string; plan_key: string; amount_minor: number; transaction_fee_minor?: number; affiliate_commission_minor?: number; currency: string; status: string; display_name: string | null; email: string | null; phone: string | null; created_at: string; paid_at: string | null; raw_event?: unknown }>>([]);
+  const [affiliatePayouts, setAffiliatePayouts] = useState<Array<{ id: string; amount_minor: number; bank_name: string; account_number: string; account_holder: string; status: string; provider_status?: string; payout_reference?: string | null; requested_at: string; processed_at?: string | null; code?: string; email?: string | null; display_name?: string | null }>>([]);
+  const [midtransIrisConfigured, setMidtransIrisConfigured] = useState(false);
   const [isLoadingGatewayPayments, setIsLoadingGatewayPayments] = useState<boolean>(false);
+  const [adminAuthAttempt, setAdminAuthAttempt] = useState(0);
   const [neonSubscriptions, setNeonSubscriptions] = useState<any[]>([]);
   const [neonReport, setNeonReport] = useState<any | null>(null);
+  const [neonAffiliateStats, setNeonAffiliateStats] = useState<{ totals: any; partners: any[] } | null>(null);
+  const [neonChildren, setNeonChildren] = useState<any[]>([]);
+  const [adminPages, setAdminPages] = useState<Record<string, { nextOffset: number | null; hasMore: boolean }>>({});
+  const [loadingMoreAdmin, setLoadingMoreAdmin] = useState(false);
+
+  const canSeeTab = (tab: AdminDashboardTab) => canSeeAdminTab(currentAdminRole, tab);
+
+  useEffect(() => {
+    if (currentAdminRole && !canSeeTab(activeTab)) setActiveTab(currentAdminRole === 'finance' ? 'payments_tracking' : 'users_overview');
+  }, [currentAdminRole]);
 
   // Live Data State
-  const [users, setUsers] = useState<UserAccount[]>(() => StorageService.getAllUsers());
-  const [payments, setPayments] = useState<PaymentTransaction[]>(() => StorageService.getPaymentHistory());
-  const [referrals, setReferrals] = useState<AffiliateReferralRecord[]>(() => StorageService.getAllAffiliateReferrals());
-  const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>(() => StorageService.getAdminAuditLogs());
-  const [bankMutations, setBankMutations] = useState<BankMutationItem[]>(() => StorageService.getBankMutations());
-  const { getToken } = useAppAuth();
+  const [users, setUsers] = useState<UserAccount[]>([]);
+  const [roleSearch, setRoleSearch] = useState('');
+  const [roleTargetId, setRoleTargetId] = useState('');
+  const [roleToAssign, setRoleToAssign] = useState('user');
+  const [roleSaving, setRoleSaving] = useState(false);
+  const [revokeProUser, setRevokeProUser] = useState<UserAccount | null>(null);
+  const [revokeProReason, setRevokeProReason] = useState('');
+  const [revokeProSaving, setRevokeProSaving] = useState(false);
+  const [planPriceDrafts, setPlanPriceDrafts] = useState<Record<string, { priceIdr: string; originalPriceIdr: string }>>({});
+  const [planPriceSaving, setPlanPriceSaving] = useState<string | null>(null);
+  const [payments, setPayments] = useState<PaymentTransaction[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
+  const { getToken, isLoaded: clerkLoaded, isSignedIn, openSignIn } = useAppAuth();
 
   // The admin portal is authorized by Clerk + the Neon role.  The legacy
   // localStorage password/2FA gate must never decide whether this UI is open.
@@ -202,14 +219,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setAdminAuthStatus('checking');
     (async () => {
       try {
-        const token = await getToken();
+        if (!clerkLoaded || !isSignedIn) throw new Error('Sesi Clerk belum aktif. Klik Masuk Admin untuk membuka sesi Clerk.');
+        let token: string | null = null;
+        for (const delay of [0, 300, 1000, 2000]) {
+          if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
+          token = await getToken();
+          if (token) break;
+        }
         if (!token) throw new Error('Sesi Clerk belum aktif.');
         const response = await fetch('/api/admin/me', { headers: { Authorization: `Bearer ${token}` } });
         if (!response.ok) {
           const payload = await response.json().catch(() => ({}));
           throw new Error(payload.error || 'Akun ini tidak memiliki role admin Neon.');
         }
+        const payload = await response.json().catch(() => ({}));
         if (!cancelled) {
+          setCurrentAdminRole(String(payload.admin?.role || ''));
+          setCurrentAdminUserId(String(payload.admin?.id || ''));
           setAdminAuthStatus('ready');
           setIsUnlocked(true);
         }
@@ -225,7 +251,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isDashboardVisible, getToken]);
+  }, [isDashboardVisible, getToken, clerkLoaded, isSignedIn, adminAuthAttempt]);
 
   // --- TAB 1: USER PENDAFTARAN (Search, Filter, Pagination, Detail) ---
   const [userSearchQuery, setUserSearchQuery] = useState<string>('');
@@ -242,40 +268,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // --- TAB 2: TRACKING PEMBAYARAN & TRANSFER BANK ---
   const [paymentSearchQuery, setPaymentSearchQuery] = useState<string>('');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<'all' | 'pending' | 'success' | 'failed'>('all');
-  const [paymentFraudFilter, setPaymentFraudFilter] = useState<'all' | 'verified_real' | 'suspicious' | 'confirmed_fake'>('all');
   const [inspectingPayment, setInspectingPayment] = useState<PaymentTransaction | null>(null);
   const [receiptZoom, setReceiptZoom] = useState<number>(1);
   const [receiptRotation, setReceiptRotation] = useState<number>(0);
   const [rejectPromptPayment, setRejectPromptPayment] = useState<PaymentTransaction | null>(null);
   const [rejectReasonInput, setRejectReasonInput] = useState<string>('');
+  const [evidenceRrnInput, setEvidenceRrnInput] = useState<string>('');
+  const [evidenceHashInput, setEvidenceHashInput] = useState<string>('');
+  const [evidenceUrlInput, setEvidenceUrlInput] = useState<string>('');
+  const [selectedPaymentIds, setSelectedPaymentIds] = useState<string[]>([]);
 
   // --- TAB 3: FRAUD DETECTION & BANK MUTATION CHECKER ---
-  const [mutationSearchQuery, setMutationSearchQuery] = useState<string>('');
-  const [quickVerifyRrn, setQuickVerifyRrn] = useState<string>('');
-  const [quickVerifyResult, setQuickVerifyResult] = useState<{ found: boolean; message: string; mutation?: BankMutationItem } | null>(null);
 
   // --- TAB 4: KEAMANAN AKUN, RESET PASSWORD & SUSPEND AKUN ---
   const [passwordTargetUserId, setPasswordTargetUserId] = useState<string>('');
   const [passwordModalUser, setPasswordModalUser] = useState<UserAccount | null>(null);
   const [newPasswordInput, setNewPasswordInput] = useState<string>('');
   const [passwordNotesInput, setPasswordNotesInput] = useState<string>('');
-  const [mustChangePasswordOnNextLogin, setMustChangePasswordOnNextLogin] = useState<boolean>(true);
   const [showPasswordText, setShowPasswordText] = useState<boolean>(true);
 
   // Account Suspension Modal / Action State
   const [suspendTargetUser, setSuspendTargetUser] = useState<UserAccount | null>(null);
   const [suspendReasonInput, setSuspendReasonInput] = useState<string>('');
   const [securityFilterTab, setSecurityFilterTab] = useState<'all' | 'suspended_only' | 'suspicious_only'>('all');
-
-  // Master Admin Credentials Management
-  const [masterPassCurrentInput, setMasterPassCurrentInput] = useState<string>('');
-  const [masterPassNewInput, setMasterPassNewInput] = useState<string>('');
-  const [masterPassConfirmInput, setMasterPassConfirmInput] = useState<string>('');
-  const [masterPassNotice, setMasterPassNotice] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
-  const [masterPinCurrentInput, setMasterPinCurrentInput] = useState<string>('');
-  const [masterPinNewInput, setMasterPinNewInput] = useState<string>('');
-  const [masterPinConfirmInput, setMasterPinConfirmInput] = useState<string>('');
-  const [masterPinNotice, setMasterPinNotice] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
   // --- TAB 5: ACTIVE SUBSCRIPTIONS TAB FILTER ---
   const [subscriptionFilter, setSubscriptionFilter] = useState<'all' | 'yearly' | 'monthly' | 'lifetime'>('all');
@@ -296,11 +311,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [showManualAssignModal, setShowManualAssignModal] = useState<boolean>(false);
   const [assignUserId, setAssignUserId] = useState<string>('');
   const [assignPlanId, setAssignPlanId] = useState<string>('plan_yearly');
-  const [assignDurationMonths, setAssignDurationMonths] = useState<number>(12);
-  const [assignAmountIdr, setAssignAmountIdr] = useState<number>(299000);
-  const [assignPaymentSource, setAssignPaymentSource] = useState<string>('Transfer Bank BCA Manual (Rek Yayasan)');
-  const [assignRefNumber, setAssignRefNumber] = useState<string>('');
+  const [assignPaymentSource, setAssignPaymentSource] = useState<string>('Beasiswa atau bantuan belajar');
   const [assignNotes, setAssignNotes] = useState<string>('');
+  const [promoCodeInput, setPromoCodeInput] = useState<string>('');
+  const [promoKindInput, setPromoKindInput] = useState<'trial' | 'pro'>('trial');
+  const [promoDaysInput, setPromoDaysInput] = useState<number>(7);
+  const [promoMaxInput, setPromoMaxInput] = useState<number>(1);
+  const [promoCodes, setPromoCodes] = useState<any[]>([]);
+  const [discountCodeInput, setDiscountCodeInput] = useState<string>('');
+  const [discountPlanInput, setDiscountPlanInput] = useState<string>('');
+  const [discountPercentInput, setDiscountPercentInput] = useState<number>(50);
+  const [discountMaxInput, setDiscountMaxInput] = useState<number>(1);
+  const [discountExpiresInput, setDiscountExpiresInput] = useState<string>('');
+  const [discountCodes, setDiscountCodes] = useState<any[]>([]);
 
   // --- TAB 9: LAPORAN DATA SANTRI & REKAP KEUANGAN ---
   const [reportSubTab, setReportSubTab] = useState<'santri' | 'keuangan'>('santri');
@@ -308,12 +331,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [santriLevelFilter, setSantriLevelFilter] = useState<'all' | 'pemula' | 'menengah' | 'mahir'>('all');
   const [santriProgressFilter, setSantriProgressFilter] = useState<'all' | 'has_memorized' | 'needs_review' | 'has_passed_exam'>('all');
   const [selectedSantriReport, setSelectedSantriReport] = useState<ChildProfile | null>(null);
+  const [selectedSantriReportDetail, setSelectedSantriReportDetail] = useState<any | null>(null);
   const [receiptModalPayment, setReceiptModalPayment] = useState<PaymentTransaction | null>(null);
 
   // --- AUTOMATED SUSPICIOUS PATTERN ALERTS & NOTIFICATIONS ---
-  const [suspiciousAlerts, setSuspiciousAlerts] = useState<SuspiciousPatternAlert[]>(() =>
-    StorageService.getSuspiciousPatternAlerts()
-  );
+  const [suspiciousAlerts, setSuspiciousAlerts] = useState<SuspiciousPatternAlert[]>([]);
   const [showAlertsModal, setShowAlertsModal] = useState<boolean>(false);
   const [activeAlertFilter, setActiveAlertFilter] = useState<'all' | 'rapid_registrations_same_ip' | 'duplicate_transfer_proof'>('all');
 
@@ -341,23 +363,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     };
   }, []);
 
-  useEffect(() => {
-    if (lockoutTimer > 0) {
-      const timer = setTimeout(() => {
-        setLockoutTimer((prev) => prev - 1);
-      }, 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [lockoutTimer]);
-
   const refreshData = () => {
-    setUsers(StorageService.getAllUsers());
-    setPayments(StorageService.getPaymentHistory());
-    setReferrals(StorageService.getAllAffiliateReferrals());
-    setAuditLogs(StorageService.getAdminAuditLogs());
-    setBankMutations(StorageService.getBankMutations());
-    setSuspiciousAlerts(StorageService.getSuspiciousPatternAlerts());
     if (adminAuthStatus === 'ready') void loadNeonAdminData();
+  };
+
+  const jumpToUserTool = (elementId: string) => {
+    setActiveTab('users_overview');
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      document.getElementById(elementId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
   };
 
   const showToast = (msg: string) => {
@@ -385,14 +399,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     whatsapp: user.phone || undefined,
     activeChildId: user.child_id || '',
     pin: '',
-    entitlement: user.tier === 'pro' ? 'pro' : user.tier,
+    entitlement: user.tier === 'pro' ? (user.active_plan_key === 'lifetime' ? 'lifetime' : 'active') : user.tier,
     planTier: user.tier === 'pro' ? 'pro' : 'free',
-    entitlementExpiry: user.tier === 'pro' ? '2099-12-31' : '',
+    serverTier: user.tier === 'pro' ? 'pro' : 'free',
+    serverEntitlementSyncedAt: new Date().toISOString(),
+    entitlementExpiry: user.tier === 'pro' ? (user.active_plan_key === 'lifetime' ? '2099-12-31' : user.subscription_ends_at || '') : '',
     createdAt: user.created_at,
     accountStatus: user.is_suspended ? 'suspended' : 'active',
     suspendedReason: user.suspended_reason || undefined,
     authProvider: 'email',
-    role: user.role === 'super_admin' ? 'admin' : (user.role as UserAccount['role']),
+    role: user.role as UserAccount['role'],
+    loginHistory: user.login_history || [],
   });
 
   const toCachedPayment = (payment: any): PaymentTransaction => ({
@@ -405,28 +422,80 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     planName: payment.plan_key,
     amountUsd: 0,
     amountIdr: Number(payment.amount_minor || 0),
-    paymentMethod: payment.provider === 'admin_manual' || payment.provider === 'admin_verified' ? 'admin_manual' : 'qris',
+    paymentMethod: payment.provider === 'admin_manual' || payment.provider === 'admin_verified'
+      ? 'admin_manual'
+      : payment.payment_method || 'qris',
     status: payment.status === 'paid' ? 'success' : payment.status === 'failed' || payment.status === 'refunded' ? 'failed' : 'pending',
     invoiceNumber: payment.invoice_number,
     createdAt: payment.created_at,
     referralCode: payment.referral_code || undefined,
+    receiptReviewedAt: payment.receipt_reviewed_at || undefined,
+    transferRrn: payment.rrn || undefined,
+    transferProofHash: payment.receipt_hash || undefined,
+    transferProofUrl: payment.receipt_url || undefined,
   });
 
   const loadNeonAdminData = async () => {
     try {
-      const [userPayload, paymentPayload, subscriptionPayload, reportPayload, auditPayload] = await Promise.all([
+      const canManageCodes = currentAdminRole === 'admin' || currentAdminRole === 'super_admin';
+      const results = await Promise.allSettled([
         adminRequest('/api/admin/users'),
         adminRequest('/api/admin/payments'),
         adminRequest('/api/admin/subscriptions'),
         adminRequest('/api/admin/reports'),
         adminRequest('/api/admin/audit'),
+        adminRequest('/api/admin/affiliate/payouts'),
+        adminRequest('/api/admin/affiliate/stats'),
+        canManageCodes ? adminRequest('/api/admin/promo-codes') : Promise.resolve({ codes: [] }),
+        canManageCodes ? adminRequest('/api/admin/discount-codes') : Promise.resolve({ discounts: [] }),
+        adminRequest('/api/admin/alerts'),
+        adminRequest('/api/admin/children'),
+        canManageCodes ? fetch('/api/pricing/plans', { cache: 'no-store' }).then(async response => {
+          if (!response.ok) throw new Error('Harga paket belum dapat dimuat.');
+          return response.json();
+        }) : Promise.resolve({ plans: [] }),
       ]);
-      const remoteUsers = (userPayload.users || []) as NeonAdminUser[];
-      setUsers(remoteUsers.map(toCachedUser));
-      setPayments((paymentPayload.payments || []).map(toCachedPayment));
-      setNeonSubscriptions(subscriptionPayload.subscriptions || []);
-      setNeonReport(reportPayload.report || null);
-      setAuditLogs((auditPayload.logs || []).map((log: any) => ({
+      const failures = results.filter(result => result.status === 'rejected');
+      if (failures.length === results.length) throw new Error('Semua sumber data admin gagal dimuat.');
+      const payload = (index: number): any | null => results[index].status === 'fulfilled' ? (results[index] as PromiseFulfilledResult<any>).value : null;
+      const [userPayload, paymentPayload, subscriptionPayload, reportPayload, auditPayload, affiliatePayoutPayload, affiliateStatsPayload, promoPayload, discountPayload, alertPayload, childrenPayload, pricingPayload] = results.map((_, index) => payload(index));
+      setAdminPages((current) => ({ ...current,
+        ...(userPayload?.page ? { users_overview: userPayload.page } : {}),
+        ...(paymentPayload?.page ? { payments_tracking: paymentPayload.page } : {}),
+        ...(subscriptionPayload?.page ? { active_subscriptions: subscriptionPayload.page } : {}),
+        ...(auditPayload?.page ? { audit_logs: auditPayload.page } : {}),
+        ...(affiliateStatsPayload?.page ? { affiliate_stats: affiliateStatsPayload.page } : {}),
+        ...(childrenPayload?.page ? { reports_analytics: childrenPayload.page } : {}),
+      }));
+      if (userPayload) setUsers(((userPayload.users || []) as NeonAdminUser[]).map(toCachedUser));
+      if (paymentPayload) {
+        setPayments((paymentPayload.payments || []).map(toCachedPayment));
+        setGatewayPayments(paymentPayload.payments || []);
+      }
+      if (subscriptionPayload) setNeonSubscriptions(subscriptionPayload.subscriptions || []);
+      if (reportPayload) setNeonReport(reportPayload.report || null);
+      if (childrenPayload) setNeonChildren(childrenPayload.children || []);
+      if (affiliatePayoutPayload) {
+        setAffiliatePayouts(affiliatePayoutPayload.payouts || []);
+        setMidtransIrisConfigured(Boolean(affiliatePayoutPayload.irisConfigured));
+      }
+      if (affiliateStatsPayload) setNeonAffiliateStats(affiliateStatsPayload);
+      if (promoPayload) setPromoCodes(promoPayload.codes || []);
+      if (discountPayload) setDiscountCodes(discountPayload.discounts || []);
+      if (canManageCodes && pricingPayload) setPlanPriceDrafts(Object.fromEntries((pricingPayload.plans || []).map((plan: any) => [plan.id, {
+        priceIdr: String(plan.priceIdr),
+        originalPriceIdr: plan.originalPriceIdr == null ? '' : String(plan.originalPriceIdr),
+      }])));
+      if (alertPayload) setSuspiciousAlerts((alertPayload.alerts || []).map((alert: any) => ({
+        ...alert,
+        indicators: Array.isArray(alert.indicators) ? alert.indicators : [],
+        affectedTransactionIds: alert.affected_transaction_ids || [],
+        affectedUserIds: alert.affected_user_ids || [],
+        affectedUserNames: alert.affected_user_name ? [alert.affected_user_name] : [],
+        ipAddress: alert.ip_address || undefined,
+        detectedAt: alert.detected_at,
+      })));
+      if (auditPayload) setAuditLogs((auditPayload.logs || []).map((log: any) => ({
         id: log.id,
         timestamp: log.created_at,
         adminName: log.actor_name || 'Admin',
@@ -438,8 +507,118 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         description: log.action,
         metadata: log.metadata || {},
       })));
+      if (failures.length) showToast(`${failures.length} sumber data admin belum dapat dimuat; data lain tetap diperbarui.`);
     } catch (error: any) {
       showToast(error.message || 'Gagal memuat sumber data Neon.');
+    }
+  };
+
+  const loadMoreAdmin = async () => {
+    const config: Record<string, [string, string]> = {
+      users_overview: ['/api/admin/users', 'users'], payments_tracking: ['/api/admin/payments', 'payments'],
+      active_subscriptions: ['/api/admin/subscriptions', 'subscriptions'], audit_logs: ['/api/admin/audit', 'logs'],
+      affiliate_stats: ['/api/admin/affiliate/stats', 'partners'], reports_analytics: ['/api/admin/children', 'children'],
+    };
+    const source = config[activeTab];
+    const offset = adminPages[activeTab]?.nextOffset;
+    if (!source || offset == null || loadingMoreAdmin) return;
+    setLoadingMoreAdmin(true);
+    try {
+      const payload = await adminRequest(`${source[0]}?offset=${offset}&limit=100`);
+      const rows = payload[source[1]] || [];
+      if (activeTab === 'users_overview') setUsers((current) => [...current, ...rows.map(toCachedUser)]);
+      else if (activeTab === 'payments_tracking') {
+        setPayments((current) => [...current, ...rows.map(toCachedPayment)]);
+        setGatewayPayments((current) => [...current, ...rows]);
+      } else if (activeTab === 'active_subscriptions') setNeonSubscriptions((current) => [...current, ...rows]);
+      else if (activeTab === 'audit_logs') setAuditLogs((current) => [...current, ...rows.map((log: any) => ({
+        id: log.id, timestamp: log.created_at, adminName: log.actor_name || 'Admin', adminId: log.actor_user_id,
+        action: log.action, targetUserId: log.target_user_id, targetUserName: log.target_name || undefined,
+        targetUserEmail: log.target_email || undefined, description: log.action, metadata: log.metadata || {},
+      }))]);
+      else if (activeTab === 'affiliate_stats') setNeonAffiliateStats((current) => current ? { ...current, partners: [...current.partners, ...rows] } : payload);
+      else if (activeTab === 'reports_analytics') setNeonChildren((current) => [...current, ...rows]);
+      setAdminPages((current) => ({ ...current, [activeTab]: payload.page }));
+      if (activeTab === 'users_overview') setUserPage(Math.ceil((users.length + rows.length) / userRowsPerPage));
+    } catch (error: any) { showToast(error.message || 'Halaman berikutnya gagal dimuat.'); }
+    finally { setLoadingMoreAdmin(false); }
+  };
+
+  const processAffiliatePayout = async (payoutId: string, status: 'approved' | 'paid' | 'rejected' | 'cancelled') => {
+    try {
+      await adminRequest(`/api/admin/affiliate/payouts/${encodeURIComponent(payoutId)}/process`, {
+        method: 'POST',
+        body: JSON.stringify({ status }),
+      });
+      showToast(`Payout affiliate berhasil diubah menjadi ${status}.`);
+      await loadNeonAdminData();
+    } catch (error: any) {
+      showToast(error.message || 'Payout affiliate gagal diproses.');
+    }
+  };
+
+  const dispatchAffiliatePayout = async (payoutId: string) => {
+    try {
+      await adminRequest(`/api/admin/affiliate/payouts/${encodeURIComponent(payoutId)}/dispatch`, { method: 'POST' });
+      showToast('Payout dikirim ke Midtrans Iris. Status pencairan tetap menunggu konfirmasi provider.');
+      await loadNeonAdminData();
+    } catch (error: any) {
+      showToast(error.message || 'Payout otomatis belum tersedia atau gagal dikirim.');
+    }
+  };
+
+  const handleRoleChange = async (userId: string, role: string) => {
+    if (!userId || roleSaving) return;
+    setRoleSaving(true);
+    try {
+      await adminRequest(`/api/admin/users/${encodeURIComponent(userId)}/role`, {
+        method: 'POST',
+        body: JSON.stringify({ role }),
+      });
+      showToast('Role pengguna berhasil diperbarui.');
+      await loadNeonAdminData();
+    } catch (error: any) {
+      showToast(error.message || 'Gagal memperbarui role pengguna.');
+    } finally {
+      setRoleSaving(false);
+    }
+  };
+
+  const handleSavePlanPrice = async (planKey: string) => {
+    const draft = planPriceDrafts[planKey];
+    if (!draft || planPriceSaving) return;
+    setPlanPriceSaving(planKey);
+    try {
+      await adminRequest('/api/admin/pricing/plans', {
+        method: 'PUT',
+        body: JSON.stringify({ planKey, priceIdr: Number(draft.priceIdr), originalPriceIdr: draft.originalPriceIdr === '' ? null : Number(draft.originalPriceIdr) }),
+      });
+      showToast('Harga aktif dan harga coret berhasil diperbarui. Checkout baru memakai harga ini.');
+      await loadNeonAdminData();
+    } catch (error: any) {
+      showToast(error.message || 'Harga paket gagal diperbarui.');
+    } finally {
+      setPlanPriceSaving(null);
+    }
+  };
+
+  const handleRevokePro = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!revokeProUser || revokeProSaving) return;
+    setRevokeProSaving(true);
+    try {
+      await adminRequest(`/api/admin/users/${encodeURIComponent(revokeProUser.id)}/pro/revoke`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: revokeProReason }),
+      });
+      showToast(`Akses PRO ${revokeProUser.parentName} dicabut. Akun tetap aktif sebagai Free.`);
+      setRevokeProUser(null);
+      setRevokeProReason('');
+      await loadNeonAdminData();
+    } catch (error: any) {
+      showToast(error.message || 'Akses PRO gagal dicabut.');
+    } finally {
+      setRevokeProSaving(false);
     }
   };
 
@@ -472,6 +651,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  const openSantriReport = async (santri: ChildProfile) => {
+    setSelectedSantriReport(santri);
+    setSelectedSantriReportDetail(null);
+    try {
+      const payload = await adminRequest(`/api/admin/children/${encodeURIComponent(santri.id)}/report`);
+      setSelectedSantriReportDetail(payload);
+    } catch (error: any) {
+      showToast(error.message || 'Detail raport server gagal dimuat.');
+    }
+  };
+
   const handleRefreshGatewayPayments = async () => {
     setIsLoadingGatewayPayments(true);
     try {
@@ -495,6 +685,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleClose = () => {
+    setDetailUser(null);
+    setPasswordModalUser(null);
+    setSuspendTargetUser(null);
+    setRevokeProUser(null);
+    setInspectingPayment(null);
+    setRejectPromptPayment(null);
+    setEditingAffiliateUser(null);
+    setShowManualAssignModal(false);
+    setShowAlertsModal(false);
+    setReceiptModalPayment(null);
+    setSelectedSantriReport(null);
     if (externalOnClose) {
       externalOnClose();
     } else {
@@ -505,93 +706,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (!isDashboardVisible) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (selectedSantriReport) setSelectedSantriReport(null);
+      else if (receiptModalPayment) setReceiptModalPayment(null);
+      else if (showAlertsModal) setShowAlertsModal(false);
+      else if (showManualAssignModal) setShowManualAssignModal(false);
+      else if (editingAffiliateUser) setEditingAffiliateUser(null);
+      else if (rejectPromptPayment) setRejectPromptPayment(null);
+      else if (inspectingPayment) setInspectingPayment(null);
+      else if (suspendTargetUser) setSuspendTargetUser(null);
+      else if (revokeProUser) setRevokeProUser(null);
+      else if (passwordModalUser) setPasswordModalUser(null);
+      else if (detailUser) setDetailUser(null);
+      else handleClose();
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [isDashboardVisible, selectedSantriReport, receiptModalPayment, showAlertsModal, showManualAssignModal, editingAffiliateUser, rejectPromptPayment, inspectingPayment, suspendTargetUser, revokeProUser, passwordModalUser, detailUser, externalOnClose]);
+
   const handleLockSession = () => {
     setIsUnlocked(false);
-    setAuthStep('password');
-    setMasterPasswordInput('');
-    setTwoFactorInput('');
     showToast('🔒 Sesi Admin telah dikunci demi keamanan.');
-  };
-
-  // --- PASSWORD & 2FA VERIFICATION HANDLERS ---
-  const handleVerifyStep1Password = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (lockoutTimer > 0) {
-      setAuthError(`Akun terkunci sementara karena proteksi brute force. Tunggu ${lockoutTimer} detik.`);
-      return;
-    }
-
-    const storedPass = StorageService.getAdminMasterPassword();
-    const storedPin = StorageService.getAdminMasterPin();
-    const cleanPass = masterPasswordInput.trim();
-
-    const isMatch = Boolean(storedPass || storedPin) && (cleanPass === storedPass || cleanPass === storedPin);
-
-    if (isMatch) {
-      setAuthError(null);
-      setFailedAttempts(0);
-      setAuthStep('two_factor');
-      setTwoFactorInput('');
-    } else {
-      const nextFailed = failedAttempts + 1;
-      setFailedAttempts(nextFailed);
-      if (nextFailed >= 3) {
-        setLockoutTimer(30);
-        setAuthError('⛔ Proteksi Brute-Force Aktif: 3x salah sandi. Input dibekukan selama 30 detik.');
-      } else {
-        setAuthError(`Kata sandi salah. Percobaan gagal: ${nextFailed}/3.`);
-      }
-    }
-  };
-
-  const handleVerifyStep2TwoFactor = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanOtp = twoFactorInput.trim();
-
-    const isValid =
-      StorageService.verifyAdmin2FaCode(cleanOtp);
-
-    if (isValid) {
-      setIsUnlocked(true);
-      setAuthError(null);
-      setTwoFactorInput('');
-      StorageService.logAdmin2FaLoginSuccess('Master Admin', 'TOTP 2FA Authenticator + High-Security Password');
-      refreshData();
-      showToast('🛡️ Selamat datang! Akses Pusat Kendali Admin terverifikasi penuh.');
-    } else {
-      setAuthError('Kode 2FA tidak sesuai atau telah kadaluarsa. Masukkan 6 digit yang benar.');
-    }
-  };
-
-  const handleVerifyEmergencyRecoveryCode = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanCode = recoveryCodeInput.trim().toUpperCase();
-    if (cleanCode && StorageService.verifyAdmin2FaCode(cleanCode)) {
-      setIsUnlocked(true);
-      setAuthError(null);
-      setRecoveryCodeInput('');
-      StorageService.logAdmin2FaLoginSuccess('Master Admin', 'Emergency Backup Recovery Code');
-      refreshData();
-      showToast('🛡️ Akses Darurat Terbuka via Emergency Backup Recovery Code.');
-    } else {
-      setAuthError('Backup Recovery Code tidak valid.');
-    }
-  };
-
-  // Helper: Evaluasi Kekuatan Password
-  const evaluatePasswordStrength = (pass: string) => {
-    if (!pass) return { score: 0, label: 'Kosong', color: 'bg-slate-200' };
-    let score = 0;
-    if (pass.length >= 8) score++;
-    if (pass.length >= 12) score++;
-    if (/[A-Z]/.test(pass)) score++;
-    if (/[0-9]/.test(pass)) score++;
-    if (/[^A-Za-z0-9]/.test(pass)) score++;
-
-    if (score <= 2) return { score, label: 'Lemah', color: 'bg-rose-500' };
-    if (score <= 3) return { score, label: 'Cukup Kuat', color: 'bg-amber-500' };
-    if (score <= 4) return { score, label: 'Kuat', color: 'bg-emerald-500' };
-    return { score, label: 'Sangat Aman 🛡️', color: 'bg-indigo-600' };
   };
 
   // Helper for determining user subscription status
@@ -630,73 +768,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // --- RECHARTS DATASET 1: TREN PENDAFTARAN PENGGUNA BARU ---
   const registrationTrendData = useMemo(() => {
-    const today = new Date();
-    
-    if (regTrendRange === 'monthly') {
-      return [
-        { label: 'Mei 26', pendaftar: 14, konversiPro: 5, free: 9, google: 8, wa: 4, email: 2, kumulatif: 14 },
-        { label: 'Jun 26', pendaftar: 32, konversiPro: 12, free: 20, google: 18, wa: 10, email: 4, kumulatif: 46 },
-        { label: 'Jul 26', pendaftar: 54, konversiPro: 22, free: 32, google: 29, wa: 18, email: 7, kumulatif: 100 },
-        { label: 'Agt 26', pendaftar: 82, konversiPro: 36, free: 46, google: 44, wa: 28, email: 10, kumulatif: 182 },
-        { label: 'Sep 26', pendaftar: 115, konversiPro: 54, free: 61, google: 62, wa: 38, email: 15, kumulatif: 297 },
-        {
-          label: 'Okt 26',
-          pendaftar: users.length * 3 + 28,
-          konversiPro: users.filter((u) => u.planTier === 'pro').length * 4 + 12,
-          free: (users.length * 3 + 28) - (users.filter((u) => u.planTier === 'pro').length * 4 + 12),
-          google: Math.round((users.length * 3 + 28) * 0.54),
-          wa: Math.round((users.length * 3 + 28) * 0.34),
-          email: Math.round((users.length * 3 + 28) * 0.12),
-          kumulatif: 297 + (users.length * 3 + 28),
-        },
-      ];
-    }
-
+    const source = regTrendRange === 'monthly'
+      ? (Array.isArray(neonReport?.registrationMonthly) ? [...neonReport.registrationMonthly].reverse() : [])
+      : (Array.isArray(neonReport?.registrationTrend) ? neonReport.registrationTrend : []);
     const countDays = regTrendRange === '7days' ? 7 : regTrendRange === '14days' ? 14 : 30;
-    const data = [];
-    let runningCumulative = 280;
-
-    for (let i = countDays - 1; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const dayName = d.toLocaleDateString('id-ID', { weekday: 'short' });
-      const dateStr = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-
-      const dayOfWeek = d.getDay();
-      const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-      const weekendFactor = isWeekend ? 1.45 : 1.0;
-      const baseSignups = Math.max(users.length, 12);
-      const dailyWave = Math.sin(i * 0.9) * 3 + (countDays - i) * 0.45;
-      
-      const totalSignups = Math.max(4, Math.round((Math.floor(baseSignups / 2.8) + dailyWave) * weekendFactor));
-      const proConversions = Math.max(1, Math.round(totalSignups * 0.38));
-      const freeSignups = Math.max(2, totalSignups - proConversions);
-      
-      const google = Math.round(totalSignups * 0.54);
-      const wa = Math.round(totalSignups * 0.34);
-      const email = Math.max(1, totalSignups - google - wa);
-
-      runningCumulative += totalSignups;
-
-      data.push({
-        label: dateStr,
-        day: dayName,
-        pendaftar: totalSignups,
-        konversiPro: proConversions,
-        free: freeSignups,
-        google,
-        wa,
-        email,
-        kumulatif: runningCumulative,
-      });
-    }
-
-    return data;
-  }, [users, regTrendRange]);
+    if (regTrendRange === 'monthly') return source.map((row: any, index: number, rows: any[]) => ({
+      label: row.label,
+      pendaftar: Number(row.signups || 0),
+      konversiPro: Number(row.pro || 0),
+      free: Number(row.free || 0),
+      google: 0,
+      wa: 0,
+      email: Number(row.signups || 0),
+      kumulatif: rows.slice(0, index + 1).reduce((sum, item) => sum + Number(item.signups || 0), 0),
+    }));
+    return source.slice(-countDays).map((row: any, index: number, rows: any[]) => ({
+      label: new Date(row.day).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }),
+      day: new Date(row.day).toLocaleDateString('id-ID', { weekday: 'short' }),
+      pendaftar: Number(row.signups || 0),
+      konversiPro: Number(row.pro || 0),
+      free: Number(row.free || 0),
+      google: 0,
+      wa: 0,
+      email: Number(row.signups || 0),
+      kumulatif: rows.slice(0, index + 1).reduce((sum, item) => sum + Number(item.signups || 0), 0),
+    }));
+  }, [neonReport, regTrendRange]);
 
   const registrationTrendSummary = useMemo(() => {
-    const totalSignups = registrationTrendData.reduce((acc, curr) => acc + curr.pendaftar, 0);
-    const totalPro = registrationTrendData.reduce((acc, curr) => acc + curr.konversiPro, 0);
+    const totalSignups = registrationTrendData.reduce((acc: number, curr: any) => acc + curr.pendaftar, 0);
+    const totalPro = registrationTrendData.reduce((acc: number, curr: any) => acc + curr.konversiPro, 0);
     const conversionRate = totalSignups > 0 ? ((totalPro / totalSignups) * 100).toFixed(1) : '0';
     const dailyAvg = (totalSignups / Math.max(registrationTrendData.length, 1)).toFixed(1);
 
@@ -710,49 +811,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // --- RECHARTS DATASET 2: TREN AKTIVITAS HARIAN SANTRI ---
   const dailySantriActivityData = useMemo(() => {
-    const today = new Date();
+    const source = Array.isArray(neonReport?.activityTrend) ? neonReport.activityTrend : [];
     const countDays = activityTrendRange === '7days' ? 7 : activityTrendRange === '14days' ? 14 : 30;
-    const data = [];
-
-    for (let i = countDays - 1; i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const dayName = d.toLocaleDateString('id-ID', { weekday: 'short' });
-      const dateStr = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-
-      const dayOfWeek = d.getDay();
-      const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-      const weekendFactor = isWeekend ? 1.38 : 1.0;
-      const progression = (countDays - i) * 1.6;
-
-      const activeSantri = Math.round((45 + progression + Math.sin(i * 1.1) * 6) * weekendFactor);
-      const practiceSessions = Math.round(activeSantri * 2.5 + Math.cos(i * 0.8) * 10);
-      const audioRecordings = Math.round(practiceSessions * 0.56 + (i % 2 === 0 ? 6 : -4));
-      const ayahsMemorized = Math.round(activeSantri * 3.4 + Math.sin(i * 0.6) * 15);
-      const gameSessions = Math.round(activeSantri * 1.9 + (isWeekend ? 24 : 0));
-      const aiCorrections = Math.round(audioRecordings * 0.94);
-
-      data.push({
-        label: dateStr,
-        day: dayName,
-        activeSantri,
-        practiceSessions,
-        audioRecordings,
-        ayahsMemorized,
-        gameSessions,
-        aiCorrections,
-      });
-    }
-
-    return data;
-  }, [activityTrendRange]);
+    return source.slice(-countDays).map((row: any) => {
+      const d = new Date(row.day);
+      return {
+        label: d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }),
+        day: d.toLocaleDateString('id-ID', { weekday: 'short' }),
+        activeSantri: Number(row.active_santri || 0),
+        practiceSessions: Number(row.practice_sessions || 0),
+        audioRecordings: Number(row.audio_recordings || 0),
+        ayahsMemorized: Number(row.ayahs_memorized || 0),
+        gameSessions: Number(row.game_sessions || 0),
+        aiCorrections: Number(row.ai_corrections || 0),
+      };
+    });
+  }, [neonReport, activityTrendRange]);
 
   const dailySantriActivitySummary = useMemo(() => {
-    const totalSessions = dailySantriActivityData.reduce((acc, c) => acc + c.practiceSessions, 0);
-    const totalAudio = dailySantriActivityData.reduce((acc, c) => acc + c.audioRecordings, 0);
-    const totalAyahs = dailySantriActivityData.reduce((acc, c) => acc + c.ayahsMemorized, 0);
+    const totalSessions = dailySantriActivityData.reduce((acc: number, c: any) => acc + c.practiceSessions, 0);
+    const totalAudio = dailySantriActivityData.reduce((acc: number, c: any) => acc + c.audioRecordings, 0);
+    const totalAyahs = dailySantriActivityData.reduce((acc: number, c: any) => acc + c.ayahsMemorized, 0);
     const avgDau = Math.round(
-      dailySantriActivityData.reduce((acc, c) => acc + c.activeSantri, 0) / Math.max(dailySantriActivityData.length, 1)
+      dailySantriActivityData.reduce((acc: number, c: any) => acc + c.activeSantri, 0) / Math.max(dailySantriActivityData.length, 1)
     );
 
     return {
@@ -765,16 +846,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // --- RECHARTS DATASET 3: DISTRIBUSI JAM AKTIVITAS BELAJAR SANTRI ---
   const peakHoursDistributionData = useMemo(() => {
-    return [
-      { hour: '04:00 - 06:00', label: 'Subuh 🌅', santriAktif: 72, sesiBelajar: 154, audioDisetor: 92, deskripsi: "Ba'da Subuh Hafalan Segar" },
-      { hour: '06:00 - 09:00', label: 'Pagi ☀️', santriAktif: 31, sesiBelajar: 62, audioDisetor: 38, deskripsi: "Persiapan Sekolah" },
-      { hour: '09:00 - 12:00', label: 'Siang 🏫', santriAktif: 20, sesiBelajar: 40, audioDisetor: 24, deskripsi: "Jam Sekolah Formal" },
-      { hour: '12:00 - 15:00', label: 'Dzuhur 🌤️', santriAktif: 48, sesiBelajar: 98, audioDisetor: 62, deskripsi: "Istirahat & Murojaah" },
-      { hour: '15:00 - 18:00', label: 'Ashar 🌇', santriAktif: 86, sesiBelajar: 182, audioDisetor: 114, deskripsi: "TPA & Ekstrakurikuler" },
-      { hour: '18:00 - 20:30', label: 'Maghrib-Isya 🌙', santriAktif: 152, sesiBelajar: 348, audioDisetor: 236, deskripsi: "Jam Puncak Teramai (Peak Hour)" },
-      { hour: '20:30 - 22:30', label: 'Malam 🌌', santriAktif: 58, sesiBelajar: 124, audioDisetor: 76, deskripsi: "Setoran Sebelum Tidur" },
-    ];
-  }, []);
+    return Array.isArray(neonReport?.peakHours) ? neonReport.peakHours.map((row: any) => ({
+      hour: row.hour,
+      label: row.hour,
+      santriAktif: Number(row.santri_aktif || 0),
+      sesiBelajar: Number(row.sesi_belajar || 0),
+      audioDisetor: Number(row.audio_disetor || 0),
+      deskripsi: 'Agregasi aktivitas aktual dari Neon',
+    })) : [];
+  }, [neonReport]);
 
   // --- FILTER & PAGINATION: TAB 1 USER PENDAFTARAN ---
   const filteredUsers = useMemo(() => {
@@ -899,6 +979,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           p.planName.toLowerCase().includes(q) ||
           p.paymentMethod.toLowerCase().includes(q) ||
           (p.senderAccountName && p.senderAccountName.toLowerCase().includes(q)) ||
+          (p.userName && p.userName.toLowerCase().includes(q)) ||
+          (p.userEmail && p.userEmail.toLowerCase().includes(q)) ||
+          (p.userWhatsapp && p.userWhatsapp.toLowerCase().includes(q)) ||
           (p.referralCode && p.referralCode.toLowerCase().includes(q)) ||
           p.amountIdr.toString().includes(q)
       );
@@ -908,24 +991,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       list = list.filter((p) => p.status === paymentStatusFilter);
     }
 
-    if (paymentFraudFilter !== 'all') {
-      list = list.filter((p) => {
-        const fraud = p.fraudAnalysis;
-        if (paymentFraudFilter === 'verified_real') {
-          return fraud?.authenticityScore && fraud.authenticityScore >= 80 && fraud.status === 'verified_real';
-        }
-        if (paymentFraudFilter === 'suspicious') {
-          return fraud?.status === 'suspicious' || (fraud?.authenticityScore && fraud.authenticityScore < 70);
-        }
-        if (paymentFraudFilter === 'confirmed_fake') {
-          return p.status === 'failed' || fraud?.status === 'confirmed_fake' || (fraud?.authenticityScore && fraud.authenticityScore < 40);
-        }
-        return true;
-      });
-    }
-
     return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [payments, paymentSearchQuery, paymentStatusFilter, paymentFraudFilter]);
+  }, [payments, paymentSearchQuery, paymentStatusFilter]);
 
   // --- TAB 5: ACTIVE SUBSCRIPTIONS ---
   const activeSubscriptions = useMemo(() => {
@@ -946,27 +1013,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           referralCode: '-',
         }));
     }
-    return users
-      .filter((u) => u.planTier === 'pro')
-      .map((u) => {
-        const matchedPayment = payments.find((p) => p.userId === u.id && p.status === 'success');
-        return {
-          id: u.id,
-          userName: u.parentName,
-          userEmail: u.email,
-          userPhone: u.whatsapp || '-',
-          planName:
-            u.entitlement === 'lifetime'
-              ? 'Wakaf Seumur Hidup (Lifetime)'
-              : matchedPayment?.planName || 'Cahaya Tahfiz Premium 1 Tahun',
-          amountIdr: matchedPayment?.amountIdr || 299000,
-          invoiceNumber: matchedPayment?.invoiceNumber || `INV-PRO-${u.id.slice(-6)}`,
-          expiryDate: u.entitlementExpiry || '2027-10-15',
-          paymentMethod: matchedPayment?.paymentMethod || 'Transfer Bank Yayasan',
-          isLifetime: u.entitlement === 'lifetime' || u.entitlementExpiry?.startsWith('2099'),
-          referralCode: u.referredByCode || '-',
-        };
-      });
+    return [];
   }, [users, payments, neonSubscriptions]);
 
   const filteredActiveSubscriptions = useMemo(() => {
@@ -979,8 +1026,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       const matchFilter =
         subscriptionFilter === 'all' ||
-        (subscriptionFilter === 'yearly' && s.planName.toLowerCase().includes('tahun')) ||
-        (subscriptionFilter === 'monthly' && s.planName.toLowerCase().includes('bulan')) ||
+        (subscriptionFilter === 'yearly' && s.planName === '1_year') ||
+        (subscriptionFilter === 'monthly' && ['1_month', '3_months'].includes(s.planName)) ||
         (subscriptionFilter === 'lifetime' && s.isLifetime);
 
       return matchSearch && matchFilter;
@@ -989,47 +1036,71 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // --- TAB 6: STATISTIK AFILIASI SAHABAT SYIAR ---
   const affiliateStats = useMemo(() => {
-    const affiliateUsers = users.filter((u) => u.role === 'affiliate' || u.affiliateEnabled);
-    const totalEarnings = affiliateUsers.reduce((acc, curr) => acc + (curr.affiliateTotalEarnings || 0), 0);
-    const pendingBalance = affiliateUsers.reduce((acc, curr) => acc + (curr.affiliatePendingBalance || 0), 0);
-    const paidOut = totalEarnings - pendingBalance;
-    const totalGmv = referrals.reduce((acc, curr) => acc + (curr.transactionAmountIdr || 0), 0);
-
-    const partners = affiliateUsers.map((u) => {
-      const uReferrals = referrals.filter((r) => r.affiliateUserId === u.id || r.referralCode === u.affiliateCode);
-      return {
-        user: u,
-        referralsCount: uReferrals.length,
-        totalGmv: uReferrals.reduce((acc, curr) => acc + curr.transactionAmountIdr, 0),
-        commissionAmount: uReferrals.reduce((acc, curr) => acc + curr.commissionEarnedIdr, 0),
-      };
-    });
-
+    const totals = neonAffiliateStats?.totals || {};
+    const partners = (neonAffiliateStats?.partners || []).map((partner: any) => ({
+      user: {
+        id: partner.user_id,
+        parentName: partner.display_name || 'Mitra Affiliate',
+        email: partner.email || '',
+        whatsapp: partner.phone || undefined,
+        affiliateCode: partner.code,
+        affiliateCustomSlug: partner.custom_slug || undefined,
+        affiliateLinkPrefix: partner.link_prefix || 'reff',
+        affiliateEnabled: partner.enabled,
+        affiliateBankDetails: partner.bank_name ? {
+          bankName: partner.bank_name,
+          accountNumber: partner.account_number,
+          accountHolder: partner.account_holder,
+        } : undefined,
+      } as UserAccount,
+      referralsCount: Number(partner.referrals_count || 0),
+      totalGmv: Number(partner.total_gmv || 0),
+      commissionAmount: Number(partner.commission_amount || 0),
+    }));
     return {
-      activePartnersCount: affiliateUsers.length,
-      recruitedStudentsCount: referrals.length,
-      totalEarnings,
-      pendingBalance,
-      paidOut,
-      totalGmv,
+      activePartnersCount: Number(totals.activePartnersCount || 0),
+      recruitedStudentsCount: Number(totals.recruitedStudentsCount || 0),
+      totalEarnings: Number(totals.totalEarnings || 0),
+      pendingBalance: Number(totals.pendingBalance || 0),
+      paidOut: Number(totals.paidOut || 0),
+      totalGmv: Number(totals.totalGmv || 0),
       partners,
     };
-  }, [users, referrals]);
+  }, [neonAffiliateStats]);
 
-  // --- ACTIONS: VERIFIKASI TRANSFER 1-KLIK & TOLAK TRANSFER ---
-  const handleVerifyPayment = async (paymentId: string) => {
+  const handleReviewReceipt = async (paymentId: string) => {
     try {
-      await adminRequest(`/api/admin/payments/${encodeURIComponent(paymentId)}/verify`, { method: 'POST', body: JSON.stringify({ status: 'paid' }) });
-      showToast('Transfer pembayaran berhasil diverifikasi & PRO aktif!');
-      refreshData();
-      const updatedList = StorageService.getPaymentHistory();
-      const verifiedOne = updatedList.find((p: PaymentTransaction) => p.id === paymentId);
-      if (verifiedOne) {
-        setReceiptModalPayment(verifiedOne);
-      }
+      await adminRequest(`/api/admin/payments/${encodeURIComponent(paymentId)}/review`, { method: 'POST' });
+      showToast('Struk ditandai sudah diperiksa.');
+      await refreshData();
+    } catch (error: any) {
+      showToast(error.message || 'Gagal menandai struk.');
+    }
+  };
+
+  const handleSavePaymentEvidence = async () => {
+    if (!inspectingPayment) return;
+    try {
+      await adminRequest(`/api/admin/payments/${encodeURIComponent(inspectingPayment.id)}/evidence`, { method: 'POST', body: JSON.stringify({ rrn: evidenceRrnInput, receiptHash: evidenceHashInput, receiptUrl: evidenceUrlInput }) });
+      showToast('RRN dan bukti pembayaran disimpan ke Neon.');
+      await loadNeonAdminData();
       setInspectingPayment(null);
     } catch (error: any) {
-      showToast(error.message || 'Gagal memverifikasi transfer pembayaran.');
+      showToast(error.message || 'Bukti pembayaran gagal disimpan.');
+    }
+  };
+
+  const handleBulkPaymentAction = async (action: 'cancel' | 'archive') => {
+    if (!selectedPaymentIds.length) return;
+    const label = action === 'archive' ? 'mengarsipkan' : 'membatalkan';
+    if (!window.confirm(`Yakin ${label} ${selectedPaymentIds.length} transaksi yang sudah diperiksa?`)) return;
+    try {
+      const result = await adminRequest('/api/admin/payments/bulk', { method: 'POST', body: JSON.stringify({ paymentIds: selectedPaymentIds, action }) });
+      showToast(`${result.affected || 0} transaksi diproses; ${result.skipped || 0} dilewati karena belum memenuhi syarat.`);
+      setSelectedPaymentIds([]);
+      await refreshData();
+    } catch (error: any) {
+      showToast(error.message || 'Aksi bulk pembayaran gagal.');
     }
   };
 
@@ -1048,12 +1119,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
-  const handleFlagFakePayment = (paymentId: string) => {
-    const success = StorageService.flagPaymentAsFake(paymentId, 'Struk terdeteksi fiktif / tidak sesuai mutasi bank', currentUser?.parentName || 'Master Admin');
-    if (success) {
-      showToast('Transaksi berhasil ditandai sebagai TRANSFER PALSU.');
-      refreshData();
+  const handleFlagFakePayment = async (paymentId: string) => {
+    try {
+      await adminRequest(`/api/admin/payments/${encodeURIComponent(paymentId)}/review`, { method: 'POST' });
+      await adminRequest('/api/admin/payments/bulk', { method: 'POST', body: JSON.stringify({ paymentIds: [paymentId], action: 'archive', reason: 'Duplikat/dummy atau bukti pembayaran tidak valid' }) });
+      showToast('Transaksi diarsipkan sebagai data tidak valid. Riwayat audit tetap tersimpan.');
       setInspectingPayment(null);
+      await loadNeonAdminData();
+    } catch (error: any) {
+      showToast(error.message || 'Transaksi tidak dapat diarsipkan.');
+    }
+  };
+
+  const handleResolveServerPaymentAlert = async (alert: SuspiciousPatternAlert) => {
+    try {
+      const ids = alert.affectedTransactionIds || [];
+      for (const id of ids) {
+        await adminRequest(`/api/admin/payments/${encodeURIComponent(id)}/review`, { method: 'POST' });
+      }
+      if (ids.length) {
+        await adminRequest('/api/admin/payments/bulk', { method: 'POST', body: JSON.stringify({ paymentIds: ids, action: 'archive', reason: 'Pola invoice pending berulang' }) });
+      }
+      await adminRequest(`/api/admin/alerts/${encodeURIComponent(alert.id)}`, { method: 'POST', body: JSON.stringify({ state: 'resolved' }) });
+      await loadNeonAdminData();
+      showToast('Invoice berulang diarsipkan dan peringatan ditandai selesai.');
+    } catch (error: any) {
+      showToast(error.message || 'Peringatan pembayaran gagal diproses.');
+    }
+  };
+
+  const handleSuspendServerAlert = async (alert: SuspiciousPatternAlert) => {
+    const ids = alert.affectedUserIds || [];
+    if (!ids.length) return;
+    try {
+      await Promise.all(ids.map((id) => adminRequest(`/api/admin/users/${encodeURIComponent(id)}/suspend`, {
+        method: 'POST',
+        body: JSON.stringify({ suspended: true, reason: `Pola pendaftaran mencurigakan berulang dari IP ${alert.ipAddress || 'tidak diketahui'}` }),
+      })));
+      await adminRequest(`/api/admin/alerts/${encodeURIComponent(alert.id)}`, { method: 'POST', body: JSON.stringify({ state: 'resolved' }) });
+      await refreshData();
+      showToast(`Berhasil menonaktifkan ${ids.length} akun melalui server.`);
+    } catch (error: any) {
+      showToast(error.message || 'Gagal menonaktifkan akun mencurigakan.');
     }
   };
 
@@ -1061,7 +1168,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleQuickToggleTier = async (user: UserAccount) => {
     const newTier: PlanTier = user.planTier === 'pro' ? 'free' : 'pro';
     if (newTier === 'free') {
-      showToast('Pencabutan PRO dilakukan dari webhook/subscription server; gunakan audit admin untuk tindakan ini.');
+      setRevokeProUser(user);
+      setRevokeProReason('');
       return;
     }
     try {
@@ -1071,13 +1179,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     } catch (error: any) { showToast(error.message || 'Gagal mengaktifkan PRO.'); }
   };
 
+  const handleGeneratePromoCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      const payload = await adminRequest('/api/admin/promo-codes', {
+        method: 'POST',
+        body: JSON.stringify({ code: promoCodeInput || undefined, kind: promoKindInput, durationDays: promoDaysInput, maxRedemptions: promoMaxInput }),
+      });
+      setPromoCodeInput('');
+      showToast(`Voucher ${payload.code?.code || ''} berhasil dibuat.`);
+    } catch (error: any) {
+      showToast(error.message || 'Gagal membuat voucher trial.');
+    }
+  };
+
+  const handleGenerateDiscountCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      const payload = await adminRequest('/api/admin/discount-codes', {
+        method: 'POST',
+        body: JSON.stringify({
+          code: discountCodeInput || undefined,
+          planKey: discountPlanInput || undefined,
+          discountPercent: discountPercentInput,
+          maxRedemptions: discountMaxInput,
+          expiresAt: discountExpiresInput ? new Date(`${discountExpiresInput}T23:59:59`).toISOString() : undefined,
+        }),
+      });
+      setDiscountCodeInput('');
+      await loadNeonAdminData();
+      showToast(`Kode diskon ${payload.discount?.code || ''} berhasil dibuat.`);
+    } catch (error: any) {
+      showToast(error.message || 'Gagal membuat kode diskon.');
+    }
+  };
+
   // --- ACTIONS: GANTI PASSWORD USER / RESET PIN (REQUIREMENT 4) ---
   const handleSaveUserPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!passwordModalUser) return;
 
     try {
-      await adminRequest(`/api/admin/users/${encodeURIComponent(passwordModalUser.email || passwordModalUser.id)}/reset-password`, { method: 'POST', body: JSON.stringify({ password: newPasswordInput }) });
+      await adminRequest(`/api/admin/users/${encodeURIComponent(passwordModalUser.email || passwordModalUser.id)}/reset-password`, { method: 'POST', body: JSON.stringify({ password: newPasswordInput, reason: passwordNotesInput.trim() }) });
       showToast('Password pengguna berhasil direset melalui Clerk.');
       refreshData();
       setPasswordModalUser(null);
@@ -1130,87 +1273,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
-  // Ganti Kata Sandi Master Admin Tingkat Tinggi
-  const handleChangeMasterAdminPassword = (e: React.FormEvent) => {
-    e.preventDefault();
-    const currentStored = StorageService.getAdminMasterPassword();
-
-    if (!currentStored || masterPassCurrentInput !== currentStored) {
-      setMasterPassNotice({ type: 'error', msg: 'Kata sandi saat ini tidak cocok.' });
-      return;
-    }
-
-    if (masterPassNewInput !== masterPassConfirmInput) {
-      setMasterPassNotice({ type: 'error', msg: 'Konfirmasi kata sandi baru tidak cocok.' });
-      return;
-    }
-
-    const res = StorageService.setAdminMasterPassword(masterPassNewInput, currentUser?.parentName || 'Master Admin');
-    if (res.success) {
-      setMasterPassNotice({ type: 'success', msg: 'Kata sandi Master Administrator berhasil diperbarui!' });
-      setMasterPassCurrentInput('');
-      setMasterPassNewInput('');
-      setMasterPassConfirmInput('');
-      refreshData();
-      setTimeout(() => setMasterPassNotice(null), 4000);
-    } else {
-      setMasterPassNotice({ type: 'error', msg: res.message });
-    }
-  };
-
-  // Ganti Master PIN Admin
-  const handleChangeMasterAdminPin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const currentStoredPin = StorageService.getAdminMasterPin();
-
-    if (!currentStoredPin || masterPinCurrentInput !== currentStoredPin) {
-      setMasterPinNotice({ type: 'error', msg: 'PIN Master saat ini salah. Pastikan PIN benar.' });
-      return;
-    }
-
-    if (masterPinNewInput !== masterPinConfirmInput) {
-      setMasterPinNotice({ type: 'error', msg: 'Konfirmasi PIN baru tidak cocok.' });
-      return;
-    }
-
-    const res = StorageService.setAdminMasterPin(masterPinNewInput, currentUser?.parentName || 'Master Admin');
-    if (res.success) {
-      setMasterPinNotice({ type: 'success', msg: 'PIN Master Admin berhasil diubah!' });
-      setMasterPinCurrentInput('');
-      setMasterPinNewInput('');
-      setMasterPinConfirmInput('');
-      refreshData();
-      setTimeout(() => setMasterPinNotice(null), 4000);
-    } else {
-      setMasterPinNotice({ type: 'error', msg: res.message });
-    }
-  };
-
-  // Quick check RRN against bank mutations
-  const handleCheckRrn = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!quickVerifyRrn.trim()) return;
-    const cleanRrn = quickVerifyRrn.trim().toLowerCase();
-    const matched = bankMutations.find(
-      (m) =>
-        m.referenceNumber.toLowerCase().includes(cleanRrn) ||
-        cleanRrn.includes(m.referenceNumber.toLowerCase())
-    );
-
-    if (matched) {
-      setQuickVerifyResult({
-        found: true,
-        message: `VALID! Ditemukan mutasi kredit Rp ${matched.amount.toLocaleString('id-ID')} pada ${matched.bankName} (${matched.senderName})`,
-        mutation: matched,
-      });
-    } else {
-      setQuickVerifyResult({
-        found: false,
-        message: `TIDAK DITEMUKAN mutasi dengan RRN "${quickVerifyRrn}". Waspada struk transfer fiktif/palsu!`,
-      });
-    }
-  };
-
   // Custom Affiliate Link Editor Handlers
   const handleOpenCustomLinkEditor = (user: UserAccount) => {
     setEditingAffiliateUser(user);
@@ -1220,26 +1282,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setCustomLinkSuccess(null);
   };
 
-  const handleSaveCustomLink = (e: React.FormEvent) => {
+  const handleSaveCustomLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingAffiliateUser) return;
-
-    const res = StorageService.updateCustomAffiliateCode(
-      editingAffiliateUser.id,
-      customSlugInput,
-      customPrefixInput
-    );
-
-    if (res.success) {
-      setCustomLinkSuccess(res.message);
+    try {
+      await adminRequest(`/api/admin/affiliate/partners/${encodeURIComponent(editingAffiliateUser.id)}/link`, { method: 'PUT', body: JSON.stringify({ slug: customSlugInput, prefix: customPrefixInput }) });
+      setCustomLinkSuccess('Tautan tersimpan di server.');
       setCustomLinkError(null);
-      refreshData();
+      await loadNeonAdminData();
       setTimeout(() => {
         setEditingAffiliateUser(null);
-        showToast(res.message);
+        showToast('Tautan afiliasi diperbarui.');
       }, 1200);
-    } else {
-      setCustomLinkError(res.message);
+    } catch (error: any) {
+      setCustomLinkError(error.message || 'Tautan gagal disimpan.');
       setCustomLinkSuccess(null);
     }
   };
@@ -1252,29 +1308,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
 
+    const selectedPlan = getManualAssignPlan(assignPlanId);
     const payload: AdminManualAssignPayload = {
       userId: assignUserId,
       planId: assignPlanId,
-      planName:
-        assignPlanId === 'plan_lifetime'
-          ? 'Paket Wakaf Belajar Seumur Hidup (Lifetime)'
-          : assignPlanId === 'plan_yearly'
-          ? 'Cahaya Tahfiz Premium 1 Tahun'
-          : assignPlanId === 'plan_6month'
-          ? 'Cahaya Tahfiz Premium 6 Bulan'
-          : 'Cahaya Tahfiz Premium 1 Bulan',
-      durationMonths: assignDurationMonths,
-      amountIdr: assignAmountIdr,
+      planName: selectedPlan.name,
+      durationMonths: selectedPlan.durationMonths,
+      amountIdr: selectedPlan.priceIdr,
       paymentSource: assignPaymentSource,
-      transferRefNumber: assignRefNumber.trim() || `TRF-MANUAL-${Date.now().toString().slice(-6)}`,
-      adminNotes: assignNotes.trim() || `Assign manual via ${assignPaymentSource}`,
+      transferRefNumber: '',
+      adminNotes: `${assignPaymentSource}: ${assignNotes.trim() || 'Hibah akses admin'}`,
     };
 
     try {
       const assignedUser = users.find((item) => item.id === payload.userId);
-      await adminRequest('/api/admin/subscriptions/assign', { method: 'POST', body: JSON.stringify({ userId: assignedUser?.id, email: assignedUser?.email, planKey: payload.planId === 'plan_lifetime' ? 'lifetime' : payload.planId === 'plan_yearly' ? '1_year' : payload.planId === 'plan_6month' ? '3_months' : '1_month', durationMonths: payload.durationMonths, amountIdr: payload.amountIdr, paymentSource: payload.paymentSource, transferRefNumber: payload.transferRefNumber, notes: payload.adminNotes }) });
+      await adminRequest('/api/admin/subscriptions/assign', { method: 'POST', body: JSON.stringify({ userId: assignedUser?.id, email: assignedUser?.email, planKey: selectedPlan.id, durationMonths: payload.durationMonths, amountIdr: payload.amountIdr, paymentSource: payload.paymentSource, transferRefNumber: payload.transferRefNumber, notes: payload.adminNotes }) });
       showToast(`🎉 Sukses! Paket PRO ${payload.planName} berhasil diaktifkan melalui server.`);
-      setAssignRefNumber('');
       setAssignNotes('');
       setShowManualAssignModal(false);
       refreshData();
@@ -1366,8 +1415,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // All Children Data
   const allChildrenData = useMemo(() => {
-    return StorageService.getChildren();
-  }, [users]);
+    return neonChildren.map((child) => ({
+      id: child.id,
+      name: child.name || 'Santri',
+      avatar: '🌱',
+      learningLevel: child.learning_level || 'pemula',
+      totalStars: Number(child.total_stars || 0),
+      totalXp: Number(child.total_xp || 0),
+      level: Math.max(1, Math.floor(Number(child.total_xp || 0) / 100) + 1),
+      streakDays: Number(child.streak_days || 0),
+      lastActiveDate: child.updated_at,
+      createdAt: child.created_at,
+      updatedAt: child.updated_at,
+      serverMetrics: child,
+    } as ChildProfile & { serverMetrics: any }));
+  }, [neonChildren]);
 
   // Filtered Santri for Laporan
   const filteredSantri = useMemo(() => {
@@ -1380,16 +1442,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         return false;
       }
       if (santriProgressFilter === 'has_memorized') {
-        const blocks = StorageService.getBlockProgress(c.id);
-        if (!blocks.some((b) => b.state === 'MEMORIZED')) return false;
+        if (Number((c as any).serverMetrics?.mastery_state_count || 0) < 1) return false;
       }
       if (santriProgressFilter === 'needs_review') {
-        const ayahs = StorageService.getAyahProgress(c.id);
-        if (!ayahs.some((a) => a.needsReview)) return false;
+        if (Number((c as any).serverMetrics?.weak_ayah_count || 0) < 1) return false;
       }
       if (santriProgressFilter === 'has_passed_exam') {
-        const exams = StorageService.getExamSchedules(c.id);
-        if (!exams.some((e) => e.status === 'passed')) return false;
+        if (Number((c as any).serverMetrics?.passed_exam_count || 0) < 1) return false;
       }
       return true;
     });
@@ -1401,12 +1460,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     csvContent += 'ID_Santri,Nama_Santri,Usia,Jenjang,Total_Bintang,Level,Streak_Hari,Blok_Hafalan_Selesai,Ayat_Lemah_Murojaah,Nilai_Ujian_Terakhir\n';
 
     filteredSantri.forEach((santri) => {
-      const blocks = StorageService.getBlockProgress(santri.id);
-      const memorizedCount = blocks.filter((b) => b.state === 'MEMORIZED').length;
-      const ayahs = StorageService.getAyahProgress(santri.id);
-      const weakCount = ayahs.filter((a) => a.needsReview).length;
-      const exams = StorageService.getExamSchedules(santri.id).filter((e) => e.status === 'passed');
-      const latestExam = exams.length > 0 ? `${exams[exams.length - 1].score} (${exams[exams.length - 1].grade})` : 'Belum Ujian';
+      const metrics = (santri as any).serverMetrics || {};
+      const memorizedCount = Number(metrics.mastery_state_count || 0);
+      const weakCount = Number(metrics.weak_ayah_count || 0);
+      const latestExam = Number(metrics.passed_exam_count || 0) > 0 ? 'Lulus (detail tersedia di raport)' : 'Belum Ujian';
 
       const row = [
         `"${santri.id}"`,
@@ -1439,41 +1496,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     let totalVerified = 0;
     let totalPending = 0;
     let totalFailed = 0;
-    const byBank: Record<string, { count: number; total: number }> = {
-      'BSI (Bank Syariah Indonesia)': { count: 0, total: 0 },
-      'BCA (Bank Central Asia)': { count: 0, total: 0 },
-      'Bank Mandiri': { count: 0, total: 0 },
-      'QRIS Dinamis Yayasan': { count: 0, total: 0 },
-      'Lainnya / Manual': { count: 0, total: 0 },
-    };
+    const byBank: Record<string, { count: number; total: number }> = {};
     const byPlan: Record<string, { count: number; total: number }> = {};
 
-    payments.forEach((p) => {
-      totalGross += p.amountIdr;
-      if (p.status === 'success') {
-        totalVerified += p.amountIdr;
+    gatewayPayments.forEach((p) => {
+      if (p.provider === 'admin_manual' || p.provider === 'admin_verified') return;
+      const amount = Number(p.amount_minor || 0) + Number(p.transaction_fee_minor || 0);
+      totalGross += amount;
+      if (p.status === 'paid') {
+        totalVerified += amount;
       } else if (p.status === 'pending') {
-        totalPending += p.amountIdr;
-      } else if (p.status === 'failed') {
-        totalFailed += p.amountIdr;
+        totalPending += amount;
+      } else if (['failed', 'expired', 'refunded'].includes(p.status)) {
+        totalFailed += amount;
       }
 
-      // Bank grouping
-      let bKey = 'Lainnya / Manual';
-      if (p.transferBankName?.includes('BSI') || p.paymentMethodDetails?.includes('BSI')) bKey = 'BSI (Bank Syariah Indonesia)';
-      else if (p.transferBankName?.includes('BCA') || p.paymentMethodDetails?.includes('BCA')) bKey = 'BCA (Bank Central Asia)';
-      else if (p.transferBankName?.includes('Mandiri') || p.paymentMethodDetails?.includes('Mandiri')) bKey = 'Bank Mandiri';
-      else if (p.paymentMethod === 'qris' || p.paymentMethodDetails?.includes('QRIS')) bKey = 'QRIS Dinamis Yayasan';
+      const raw = p.raw_event as any;
+      const paymentType = String(raw?.payment_type || raw?.transaction_details?.payment_type || p.provider || 'unknown');
+      const bKey = paymentType === 'other_qris' ? 'QRIS' : paymentType === 'credit_card' ? 'Kartu' : paymentType.includes('va') || paymentType === 'echannel' ? 'Virtual Account' : paymentType === 'gopay' || paymentType === 'shopeepay' ? 'E-Wallet' : paymentType;
 
       if (!byBank[bKey]) byBank[bKey] = { count: 0, total: 0 };
       byBank[bKey].count += 1;
-      if (p.status === 'success') byBank[bKey].total += p.amountIdr;
+      if (p.status === 'paid') byBank[bKey].total += amount;
 
       // Plan grouping
-      const planName = p.planName || 'Paket Pro';
+      const planName = p.plan_key === 'lifetime' ? 'Premium Seumur Hidup' : p.plan_key === '1_year' ? 'Premium 1 Tahun' : p.plan_key === '3_months' ? 'Premium 3 Bulan' : p.plan_key === '1_month' ? 'Premium 1 Bulan' : p.plan_key.startsWith('stars_') ? 'Paket Bintang' : p.plan_key;
       if (!byPlan[planName]) byPlan[planName] = { count: 0, total: 0 };
       byPlan[planName].count += 1;
-      if (p.status === 'success') byPlan[planName].total += p.amountIdr;
+      if (p.status === 'paid') byPlan[planName].total += amount;
     });
 
     return {
@@ -1484,7 +1534,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       byBank,
       byPlan,
     };
-  }, [payments]);
+  }, [gatewayPayments]);
 
   // Never render a discoverable admin launcher in the user application.
   if (!isDashboardVisible) {
@@ -1500,7 +1550,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
           <h2 className="text-xl font-black text-slate-900">{adminAuthStatus === 'checking' ? 'Memverifikasi akses admin…' : 'Akses admin ditolak'}</h2>
           <p className="mt-2 text-sm text-slate-600">{adminAuthStatus === 'checking' ? 'Memeriksa sesi Clerk dan role admin di Neon.' : (authError || 'Masuk dengan akun Clerk yang memiliki role admin atau super_admin.')}</p>
-          <button onClick={handleClose} className="mt-6 px-5 py-2.5 rounded-2xl bg-[#164C68] text-white font-bold">Tutup</button>
+          <div className="mt-6 flex items-center justify-center gap-2">
+            {!isSignedIn && <button onClick={() => openSignIn?.({})} className="px-5 py-2.5 rounded-2xl bg-[#08B9EF] text-white font-bold">Masuk Admin</button>}
+            <button onClick={() => setAdminAuthAttempt((value) => value + 1)} className="px-5 py-2.5 rounded-2xl border border-[#C9E1ED] text-[#164C68] font-bold">Coba Lagi</button>
+            <button onClick={handleClose} className="px-5 py-2.5 rounded-2xl bg-[#164C68] text-white font-bold">Tutup</button>
+          </div>
         </div>
       </div>
     );
@@ -1508,17 +1562,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-[#F8FAFC] border-2 border-slate-700/90 rounded-3xl w-full max-w-7xl max-h-[96vh] flex flex-col shadow-2xl overflow-hidden text-slate-800">
+      <div className="bg-[#F8FAFC] border-2 border-slate-700/90 rounded-3xl w-full max-w-7xl max-h-[96vh] flex flex-col shadow-2xl overflow-visible text-slate-800">
         
         {/* HEADER BAR */}
-        <div className="bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0F172A] text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-700 shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0F172A] text-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-700 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-11 h-11 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-400 shadow-inner">
               <ShieldAlert size={24} />
             </div>
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-black font-heading tracking-tight text-white">
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <h2 className="text-base sm:text-lg font-black font-heading tracking-tight text-white break-words">
                   Pusat Kendali Admin & Sistem Pengelola
                 </h2>
                 <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">
@@ -1534,7 +1588,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+              <div className="flex w-full lg:w-auto flex-wrap items-center justify-end gap-2 shrink-0">
             {/* Direct Link Copier */}
             <button
               onClick={() => {
@@ -1574,13 +1628,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </span>
                 </button>
 
-                <button
+                {canSeeTab('active_subscriptions') && <button
+                  type="button"
                   onClick={() => setShowManualAssignModal(true)}
-                  className="hidden md:inline-flex px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
+                  className="inline-flex min-h-11 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
                 >
                   <Crown size={14} />
                   <span>Assign PRO Manual</span>
-                </button>
+                </button>}
 
                 <button
                   onClick={refreshData}
@@ -1603,9 +1658,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             )}
 
             <button
+              type="button"
+              aria-label="Tutup portal admin"
               onClick={handleClose}
               title="Tutup Admin Portal"
-              className="p-2.5 rounded-2xl bg-slate-800 hover:bg-red-500/20 hover:text-red-300 text-slate-400 transition-all cursor-pointer border border-slate-700"
+              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-2xl bg-slate-800 hover:bg-red-500/20 hover:text-red-300 text-slate-200 transition-all cursor-pointer border border-slate-700"
             >
               <X size={16} />
             </button>
@@ -1619,7 +1676,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <CheckCircle size={15} />
               <span>{actionToast}</span>
             </div>
-            <button onClick={() => setActionToast(null)} className="text-emerald-100 hover:text-white">
+            <button type="button" aria-label="Tutup pemberitahuan" onClick={() => setActionToast(null)} className="min-h-11 min-w-11 inline-flex items-center justify-center text-emerald-100 hover:text-white">
               <X size={14} />
             </button>
           </div>
@@ -1658,11 +1715,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 onClick={() => {
                   const testAlert = StorageService.simulateSuspiciousPattern('duplicate_proof');
-                  refreshData();
+                  setSuspiciousAlerts((current) => [testAlert, ...current]);
                   showToast(`Simulasi Pola Ditambahkan: ${testAlert.title}`);
                 }}
                 className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-rose-200 text-xs font-bold cursor-pointer border border-white/20 transition-all"
                 title="Simulasikan Pola Baru (Testing)"
+                style={{ display: import.meta.env.DEV ? undefined : 'none' }}
               >
                 + Tes Simulasi
               </button>
@@ -1670,253 +1728,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         )}
 
-        {/* ================================================================ */}
-        {/* SISTEM KEAMANAN TINGKAT TINGGI: PASSWORD TINGGI + 2FA TOTP GATE  */}
-        {/* ================================================================ */}
-        {!isUnlocked ? (
-          <div className="p-6 sm:p-10 flex flex-col items-center justify-center my-auto max-w-lg mx-auto w-full space-y-6">
-            
-            <div className="text-center space-y-2">
-              <div className="w-16 h-16 rounded-3xl bg-cyan-500/10 border-2 border-cyan-500/30 flex items-center justify-center text-cyan-600 shadow-inner mx-auto">
-                <ShieldCheck size={36} />
-              </div>
-              <h3 className="text-xl font-black font-heading text-slate-900 tracking-tight">
-                Gerbang Keamanan Pusat Kendali Admin
-              </h3>
-              <p className="text-xs text-slate-500 leading-relaxed max-w-md">
-                Menu admin ini terisolasi sepenuhnya dari menu santri & orang tua. Dilindungi autentikasi dua faktor (2FA) dan sandi berkeamanan tinggi.
-              </p>
-            </div>
-
-            {/* Stepper Indicator */}
-            <div className="w-full flex items-center justify-center gap-3">
-              <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold ${
-                authStep === 'password'
-                  ? 'bg-cyan-600 text-white shadow-xs'
-                  : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-              }`}>
-                <KeyRound size={13} />
-                <span>1. Password Tinggi</span>
-              </div>
-              <div className="w-6 h-0.5 bg-slate-300"></div>
-              <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold ${
-                authStep === 'two_factor'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : authStep === 'recovery_code'
-                  ? 'bg-amber-600 text-white'
-                  : 'bg-slate-100 text-slate-400'
-              }`}>
-                <Smartphone size={13} />
-                <span>2. Verifikasi 2FA</span>
-              </div>
-            </div>
-
-            {/* ERROR / NOTICE ALERT */}
-            {authError && (
-              <div className="w-full p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
-                <AlertTriangle size={16} className="text-rose-600 shrink-0" />
-                <span className="flex-1">{authError}</span>
-              </div>
-            )}
-
-            {/* STEP 1: PASSWORD TINGKAT TINGGI */}
-            {authStep === 'password' && (
-              <form onSubmit={handleVerifyStep1Password} className="w-full space-y-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-xs">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block mb-1">
-                    Email Pengelola:
-                  </label>
-                  <input
-                    type="email"
-                    value={adminEmailInput}
-                    onChange={(e) => setAdminEmailInput(e.target.value)}
-                    className="w-full p-3 bg-slate-50 border border-slate-300 rounded-2xl text-xs font-bold text-slate-800 focus:outline-none focus:border-cyan-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
-                      Kata Sandi Master Tingkat Tinggi:
-                    </label>
-                    <span className="text-[10px] text-slate-400">Tidak ada sandi bawaan</span>
-                  </div>
-                  <div className="relative">
-                    <input
-                      type={showMasterPasswordText ? 'text' : 'password'}
-                      placeholder="Masukkan Master Password Admin..."
-                      value={masterPasswordInput}
-                      onChange={(e) => setMasterPasswordInput(e.target.value)}
-                      disabled={lockoutTimer > 0}
-                      className="w-full p-3 pr-10 bg-slate-50 border border-slate-300 rounded-2xl text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-cyan-500 shadow-2xs"
-                      autoFocus
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowMasterPasswordText(!showMasterPasswordText)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-                    >
-                      {showMasterPasswordText ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-
-                  {/* Password Strength Meter */}
-                  {masterPasswordInput && (
-                    <div className="mt-2 space-y-1">
-                      <div className="flex items-center justify-between text-[10px] font-bold">
-                        <span className="text-slate-500">Kekuatan Sandi:</span>
-                        <span className="text-slate-700">{evaluatePasswordStrength(masterPasswordInput).label}</span>
-                      </div>
-                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full ${evaluatePasswordStrength(masterPasswordInput).color} transition-all duration-300`}
-                          style={{ width: `${(evaluatePasswordStrength(masterPasswordInput).score / 5) * 100}%` }}
-                        ></div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-3 bg-cyan-50/70 rounded-2xl border border-cyan-200 text-[11px] text-cyan-900">
-                  Kredensial admin harus dibuat dan disimpan melalui konfigurasi aman server. Tidak ada kredensial bawaan di aplikasi.
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={lockoutTimer > 0}
-                  className="w-full py-3 rounded-2xl bg-[#164C68] hover:bg-[#113a50] text-white font-black text-xs shadow-md cursor-pointer transition-all active:scale-98 flex items-center justify-center gap-2"
-                >
-                  <Unlock size={15} />
-                  <span>{lockoutTimer > 0 ? `Terkunci (${lockoutTimer}s)` : 'Lanjut ke Verifikasi 2FA ➔'}</span>
-                </button>
-              </form>
-            )}
-
-            {/* STEP 2: VERIFIKASI DUA FAKTOR (2FA TOTP) */}
-            {authStep === 'two_factor' && (
-              <form onSubmit={handleVerifyStep2TwoFactor} className="w-full space-y-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-xs animate-in fade-in duration-200">
-                <div className="text-center space-y-1">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200">
-                    Langkah 2 dari 2: Two-Factor Authentication
-                  </span>
-                  <h4 className="text-sm font-black text-slate-900 pt-1">
-                    Masukkan 6-Digit Kode TOTP / Authenticator
-                  </h4>
-                  <p className="text-xs text-slate-500">
-                    Buka Google Authenticator / Authy untuk mendapatkan kode TOTP.
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <input
-                    type="text"
-                    maxLength={6}
-                    placeholder="Masukkan kode TOTP 6 digit"
-                    value={twoFactorInput}
-                    onChange={(e) => setTwoFactorInput(e.target.value.replace(/\D/g, ''))}
-                    className="w-full py-3 text-center text-2xl font-mono font-black tracking-widest bg-slate-50 border-2 border-slate-300 rounded-2xl text-indigo-950 focus:outline-none focus:border-indigo-600 shadow-inner"
-                    autoFocus
-                    required
-                  />
-
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAuthStep('password')}
-                    className="w-1/3 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer"
-                  >
-                    Kembali
-                  </button>
-                  <button
-                    type="submit"
-                    className="w-2/3 py-2.5 rounded-2xl bg-indigo-700 hover:bg-indigo-800 text-white font-black text-xs shadow-md cursor-pointer transition-all active:scale-98 flex items-center justify-center gap-2"
-                  >
-                    <ShieldCheck size={15} />
-                    <span>Verifikasi 2FA & Buka Portal</span>
-                  </button>
-                </div>
-
-                <div className="pt-2 text-center border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => setAuthStep('recovery_code')}
-                    className="text-xs text-slate-500 hover:text-indigo-600 font-bold underline cursor-pointer"
-                  >
-                    Gunakan Backup Recovery Code Darurat ➔
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* STEP EMERGENCY: BACKUP RECOVERY CODE */}
-            {authStep === 'recovery_code' && (
-              <form onSubmit={handleVerifyEmergencyRecoveryCode} className="w-full space-y-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-xs animate-in fade-in duration-200">
-                <div className="text-center space-y-1">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
-                    Akses Pemulihan Darurat
-                  </span>
-                  <h4 className="text-sm font-black text-slate-900 pt-1">
-                    Masukkan Emergency Backup Recovery Code
-                  </h4>
-                  <p className="text-xs text-slate-500">
-                    Gunakan kode darurat jika perangkat 2FA tidak dapat diakses:
-                  </p>
-                </div>
-
-                <input
-                  type="text"
-                  placeholder="Masukkan recovery code yang tersimpan"
-                  value={recoveryCodeInput}
-                  onChange={(e) => setRecoveryCodeInput(e.target.value)}
-                  className="w-full p-3 font-mono text-center font-bold text-xs bg-slate-50 border border-slate-300 rounded-2xl text-slate-800 focus:outline-none focus:border-amber-500"
-                  autoFocus
-                  required
-                />
-
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAuthStep('two_factor')}
-                    className="w-1/3 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="w-2/3 py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs shadow-md cursor-pointer transition-all active:scale-98 flex items-center justify-center gap-2"
-                  >
-                    <Unlock size={15} />
-                    <span>Buka via Recovery Code</span>
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* Security Session Info Box */}
-            <div className="w-full flex items-center justify-between text-[11px] text-slate-500 bg-slate-100/80 px-4 py-2.5 rounded-2xl border border-slate-200">
-              <div className="flex items-center gap-1.5">
-                <Radio size={12} className="text-emerald-500 animate-pulse" />
-                <span>IP: 182.253.14.88 (Terenkripsi)</span>
-              </div>
-              <span className="font-mono text-[10px]">TLS 1.3 | SHA-256</span>
-            </div>
-
-          </div>
-        ) : (
-          /* ================================================================ */
-          /* KONTEN UTAMA SETELAH BERHASIL TERVERIFIKASI & TERBUKA            */
-          /* ================================================================ */
+        {/* Admin access is already authorized by Clerk + Neon role. */}
           <>
             {/* TAB SELECTOR STRIP */}
-            <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-2 overflow-x-auto shrink-0 scrollbar-none">
-              <div className="flex items-center gap-1.5">
+            <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-col items-stretch gap-2 shrink-0">
+              <div className="flex items-center gap-3 w-full">
+                <label htmlFor="admin-section-select" className="shrink-0 text-xs font-black uppercase tracking-wider text-slate-500">Menu admin</label>
+                <select
+                  id="admin-section-select"
+                  value={activeTab}
+                  onChange={(event) => {
+                    const requestedTab = event.target.value as AdminDashboardTab;
+                    if (canSeeTab(requestedTab)) setActiveTab(requestedTab);
+                  }}
+                  className="min-w-0 flex-1 rounded-2xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-sm font-black text-slate-800 outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100"
+                >
+                  {getVisibleAdminTabGroups(currentAdminRole).map(group => <optgroup key={group.label} label={group.label}>
+                    {group.tabs.map(tab => <option key={tab.value} value={tab.value}>{tab.label}</option>)}
+                  </optgroup>)}
+                </select>
+                <span className="hidden sm:inline shrink-0 rounded-full bg-slate-100 px-3 py-1.5 text-[10px] font-black text-slate-500">Pilih kategori</span>
+              </div>
+              {(currentAdminRole === 'admin' || currentAdminRole === 'super_admin') && <nav aria-label="Aksi cepat admin" className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => jumpToUserTool('admin-role-management')} className="min-h-11 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-xs font-bold text-indigo-900">Atur role</button>
+                <button type="button" onClick={() => jumpToUserTool('admin-pro-pricing')} className="min-h-11 rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-bold text-amber-950">Atur harga & harga coret</button>
+                <button type="button" onClick={() => jumpToUserTool('admin-user-list')} className="min-h-11 rounded-xl border border-cyan-200 bg-cyan-50 px-3 text-xs font-bold text-cyan-900">Akses PRO pengguna</button>
+              </nav>}
+              <div className="hidden">
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-2 space-y-1">
+                  <div className="px-2 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Pengguna & transaksi</div>
                 <button
                   onClick={() => setActiveTab('users_overview')}
+                  style={{ display: canSeeTab('users_overview') ? undefined : 'none' }}
                   className={`px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     activeTab === 'users_overview'
                       ? 'bg-[#164C68] text-white shadow-xs'
@@ -1929,6 +1772,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <button
                   onClick={() => setActiveTab('payments_tracking')}
+                  style={{ display: canSeeTab('payments_tracking') ? undefined : 'none' }}
                   className={`px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     activeTab === 'payments_tracking'
                       ? 'bg-emerald-700 text-white shadow-xs'
@@ -1944,8 +1788,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   )}
                 </button>
 
+                </div>
+
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-2 space-y-1">
+                  <div className="px-2 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Subscription & mitra</div>
+
                 <button
                   onClick={() => setActiveTab('fraud_detection')}
+                  style={{ display: canSeeTab('fraud_detection') ? undefined : 'none' }}
                   className={`px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     activeTab === 'fraud_detection'
                       ? 'bg-rose-700 text-white shadow-xs ring-2 ring-rose-200'
@@ -1963,6 +1813,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <button
                   onClick={() => setActiveTab('security_passwords')}
+                  style={{ display: canSeeTab('security_passwords') ? undefined : 'none' }}
                   className={`px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     activeTab === 'security_passwords'
                       ? 'bg-indigo-700 text-white shadow-xs'
@@ -1980,6 +1831,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <button
                   onClick={() => setActiveTab('active_subscriptions')}
+                  style={{ display: canSeeTab('active_subscriptions') ? undefined : 'none' }}
                   className={`px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     activeTab === 'active_subscriptions'
                       ? 'bg-amber-500 text-slate-950 shadow-xs'
@@ -1992,6 +1844,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <button
                   onClick={() => setActiveTab('affiliate_stats')}
+                  style={{ display: canSeeTab('affiliate_stats') ? undefined : 'none' }}
                   className={`px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     activeTab === 'affiliate_stats'
                       ? 'bg-purple-800 text-white shadow-xs'
@@ -2004,6 +1857,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <button
                   onClick={() => setActiveTab('audit_logs')}
+                  style={{ display: canSeeTab('audit_logs') ? undefined : 'none' }}
                   className={`px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     activeTab === 'audit_logs'
                       ? 'bg-slate-800 text-white shadow-xs'
@@ -2014,8 +1868,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <span>Log Audit Admin ({auditLogs.length})</span>
                 </button>
 
+                </div>
+
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-2 space-y-1">
+                  <div className="px-2 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Komunikasi & laporan</div>
                 <button
                   onClick={() => setActiveTab('broadcast_announcements')}
+                  style={{ display: canSeeTab('broadcast_announcements') ? undefined : 'none' }}
                   className={`px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     activeTab === 'broadcast_announcements'
                       ? 'bg-amber-500 text-slate-950 shadow-xs ring-2 ring-amber-200'
@@ -2029,6 +1888,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <button
                   onClick={() => setActiveTab('reports_analytics')}
+                  style={{ display: canSeeTab('reports_analytics') ? undefined : 'none' }}
                   className={`px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 ${
                     activeTab === 'reports_analytics'
                       ? 'bg-blue-700 text-white shadow-xs'
@@ -2038,9 +1898,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <BarChart3 size={15} />
                   <span>Laporan Data & Raport Santri 📊</span>
                 </button>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
                 {activeTab === 'payments_tracking' && (
                   <>
                     <button
@@ -2089,11 +1950,74 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* TAB CONTENTS CONTAINER */}
             <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
 
+              {adminPages[activeTab] && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-sky-50 px-4 py-2 text-xs text-sky-900">
+                  <span>Daftar server ditampilkan bertahap, 100 data per pemuatan. Pencarian dan ekspor saat ini berlaku pada data yang sudah dimuat.</span>
+                  {adminPages[activeTab].hasMore && <button type="button" onClick={() => void loadMoreAdmin()} disabled={loadingMoreAdmin} className="min-h-11 rounded-lg bg-sky-700 px-4 font-bold text-white disabled:opacity-50">{loadingMoreAdmin ? 'Memuat…' : 'Muat 100 data berikutnya'}</button>}
+                </div>
+              )}
+
               {/* ======================================================== */}
               {/* TAB 1: PENDAFTARAN & PENGGUNA SKALA BESAR                 */}
               {/* ======================================================== */}
               {activeTab === 'users_overview' && (
                 <div className="space-y-6 animate-in fade-in duration-200">
+                  <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
+                    <div id="admin-role-management" className="rounded-3xl border border-indigo-100 bg-indigo-50 p-5 scroll-mt-4">
+                      <div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="font-black text-indigo-950">Pembagian akses role</h3><p className="text-xs text-indigo-700">Role menentukan menu dan aksi yang dapat dipakai setiap user.</p></div><span className="rounded-full bg-white px-3 py-1 text-[10px] font-black uppercase text-indigo-700">Anda: {currentAdminRole}</span></div>
+                      <div className="grid gap-2 text-xs sm:grid-cols-2"><div className="rounded-xl bg-white p-3"><b className="text-cyan-800">Guru</b><p className="text-slate-600">Santri yang ditugaskan, progres, dan evaluasi hafalan.</p></div><div className="rounded-xl bg-white p-3"><b className="text-emerald-800">Finance</b><p className="text-slate-600">Tracking pembayaran, payout affiliate, dan audit keuangan.</p></div><div className="rounded-xl bg-white p-3"><b className="text-amber-800">Admin</b><p className="text-slate-600">Pengguna, keamanan, subscription, broadcast, dan laporan.</p></div><div className="rounded-xl bg-white p-3"><b className="text-purple-800">Super admin</b><p className="text-slate-600">Semua akses serta pembagian role. Tidak boleh diturunkan jika tersisa satu.</p></div></div>
+                      {(currentAdminRole === 'admin' || currentAdminRole === 'super_admin') && <form className="mt-4 space-y-3 rounded-2xl border border-indigo-200 bg-white p-4" onSubmit={(event) => { event.preventDefault(); void handleRoleChange(roleTargetId, roleToAssign); }}>
+                        <h4 className="text-sm font-black text-indigo-950">Tetapkan role pengguna</h4>
+                        <p className="text-xs text-slate-600">Admin dapat menetapkan Guru, Finance, Affiliate, atau User. Role Admin dan Super admin hanya dapat diberikan Super admin.</p>
+                        <label className="block text-xs font-bold text-slate-700">Cari akun
+                          <input type="search" value={roleSearch} onChange={event => setRoleSearch(event.target.value)} placeholder="Nama atau email" className="mt-1 min-h-11 w-full rounded-xl border border-indigo-200 px-3 text-sm" />
+                        </label>
+                        <label className="block text-xs font-bold text-slate-700">Pengguna
+                          <select required value={roleTargetId} onChange={event => { const id = event.target.value; setRoleTargetId(id); const selected = users.find(user => user.id === id); setRoleToAssign(selected && ['user', 'affiliate', 'guru', 'finance'].includes(String(selected.role)) ? String(selected.role) : 'user'); }} className="mt-1 min-h-11 w-full rounded-xl border border-indigo-200 bg-white px-3 text-sm">
+                            <option value="">Pilih pengguna</option>
+                            {users.filter(user => user.id !== currentAdminUserId && (currentAdminRole === 'super_admin' || !['admin', 'super_admin'].includes(String(user.role))) && `${user.parentName} ${user.email || ''}`.toLowerCase().includes(roleSearch.toLowerCase())).slice(0, 100).map(user => <option key={user.id} value={user.id}>{user.parentName} · {user.email || user.id} · {user.role || 'user'}</option>)}
+                          </select>
+                        </label>
+                        <label className="block text-xs font-bold text-slate-700">Role baru
+                          <select value={roleToAssign} onChange={event => setRoleToAssign(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-indigo-200 bg-white px-3 text-sm">
+                            <option value="user">User</option><option value="affiliate">Affiliate</option><option value="guru">Guru</option><option value="finance">Finance</option>
+                            {currentAdminRole === 'super_admin' && <><option value="admin">Admin</option><option value="super_admin">Super admin</option></>}
+                          </select>
+                        </label>
+                        <button type="submit" disabled={!roleTargetId || roleSaving} className="min-h-11 w-full rounded-xl bg-indigo-700 px-4 text-sm font-black text-white disabled:opacity-50">{roleSaving ? 'Menyimpan…' : 'Simpan role'}</button>
+                      </form>}
+                    </div>
+                    {(currentAdminRole === 'admin' || currentAdminRole === 'super_admin') && <section id="admin-pro-pricing" className="xl:col-span-2 rounded-3xl border border-amber-200 bg-amber-50 p-5 scroll-mt-4" aria-label="Harga paket PRO">
+                      <h3 className="text-base font-black text-amber-950">Harga paket PRO</h3>
+                      <p className="mt-1 text-xs text-amber-900">Harga aktif dipakai untuk checkout baru. Harga coret adalah harga pembanding yang ditampilkan di halaman paket dan harus lebih besar dari harga aktif. Gunakan hanya harga pembanding yang dapat dipertanggungjawabkan. Invoice lama tetap memakai nominalnya sendiri.</p>
+                      <div className="mt-4 grid gap-3 md:grid-cols-2">
+                        {Object.values(SUBSCRIPTION_PLANS).map(plan => {
+                          const draft = planPriceDrafts[plan.id];
+                          return <div key={plan.id} className="rounded-2xl border border-amber-200 bg-white p-4">
+                            <h4 className="text-sm font-black text-slate-900">{plan.name}</h4>
+                            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                              <label className="text-xs font-bold text-slate-700">Harga aktif (Rp)
+                                <input type="number" min="1000" max="100000000" step="1" value={draft?.priceIdr ?? ''} onChange={event => setPlanPriceDrafts(previous => ({ ...previous, [plan.id]: { priceIdr: event.target.value, originalPriceIdr: previous[plan.id]?.originalPriceIdr ?? '' } }))} className="mt-1 min-h-11 w-full rounded-xl border border-amber-200 px-3 text-sm" />
+                              </label>
+                              <label className="text-xs font-bold text-slate-700">Harga coret (Rp, opsional)
+                                <input type="number" min="1000" max="100000000" step="1" value={draft?.originalPriceIdr ?? ''} onChange={event => setPlanPriceDrafts(previous => ({ ...previous, [plan.id]: { priceIdr: previous[plan.id]?.priceIdr ?? '', originalPriceIdr: event.target.value } }))} className="mt-1 min-h-11 w-full rounded-xl border border-amber-200 px-3 text-sm" />
+                              </label>
+                            </div>
+                            <div className="mt-3 flex items-center justify-between gap-3">
+                              <p className="text-xs text-slate-600">Tampil: {draft?.originalPriceIdr && Number(draft.originalPriceIdr) > Number(draft.priceIdr) ? <s>Rp {Number(draft.originalPriceIdr).toLocaleString('id-ID')}</s> : null} <strong>Rp {Number(draft?.priceIdr || 0).toLocaleString('id-ID')}</strong></p>
+                              <button type="button" disabled={!draft?.priceIdr || Boolean(planPriceSaving)} onClick={() => void handleSavePlanPrice(plan.id)} className="min-h-11 shrink-0 rounded-xl bg-amber-500 px-4 text-xs font-black text-amber-950 disabled:opacity-50">{planPriceSaving === plan.id ? 'Menyimpan…' : 'Simpan harga'}</button>
+                            </div>
+                          </div>;
+                        })}
+                      </div>
+                    </section>}
+                    {(currentAdminRole === 'admin' || currentAdminRole === 'super_admin') && <>
+                      <form onSubmit={handleGeneratePromoCode} className="rounded-3xl border border-amber-200 bg-amber-50 p-5"><h3 className="font-black text-amber-950">Generate voucher trial / testing</h3><p className="mb-3 text-xs text-amber-800">Kode dapat dipakai user untuk membuka PRO sementara tanpa pembayaran. Semua penggunaan tetap tercatat.</p><div className="grid gap-2 sm:grid-cols-2"><input value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} placeholder="Kosong = generate otomatis" className="rounded-xl border border-amber-200 bg-white p-2.5 text-xs" /><select value={promoKindInput} onChange={(e) => setPromoKindInput(e.target.value as 'trial' | 'pro')} className="rounded-xl border border-amber-200 bg-white p-2.5 text-xs"><option value="trial">Trial testing</option><option value="pro">PRO voucher</option></select><input type="number" min="1" max="3650" value={promoDaysInput} onChange={(e) => setPromoDaysInput(Number(e.target.value))} placeholder="Durasi hari" className="rounded-xl border border-amber-200 bg-white p-2.5 text-xs" /><input type="number" min="1" max="100000" value={promoMaxInput} onChange={(e) => setPromoMaxInput(Number(e.target.value))} placeholder="Batas pemakaian" className="rounded-xl border border-amber-200 bg-white p-2.5 text-xs" /></div><button className="mt-3 w-full rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-black text-amber-950 hover:bg-amber-400">Buat kode voucher</button></form>
+                      <form onSubmit={handleGenerateDiscountCode} className="rounded-3xl border border-cyan-200 bg-cyan-50 p-5"><h3 className="font-black text-cyan-950">Atur diskon harga paket</h3><p className="mb-3 text-xs text-cyan-800">Diskon divalidasi server, hanya berlaku pada paket yang dipilih, dan tidak mengubah invoice lama.</p><div className="grid gap-2 sm:grid-cols-2"><input value={discountCodeInput} onChange={(e) => setDiscountCodeInput(e.target.value.toUpperCase())} placeholder="Kosong = generate otomatis" className="rounded-xl border border-cyan-200 bg-white p-2.5 text-xs" /><select value={discountPlanInput} onChange={(e) => setDiscountPlanInput(e.target.value)} className="rounded-xl border border-cyan-200 bg-white p-2.5 text-xs"><option value="">Semua paket PRO</option><option value="1_month">PRO 1 Bulan</option><option value="3_months">PRO 3 Bulan</option><option value="1_year">PRO 1 Tahun</option><option value="lifetime">PRO Lifetime</option></select><input type="number" min="1" max="90" value={discountPercentInput} onChange={(e) => setDiscountPercentInput(Number(e.target.value))} placeholder="Diskon %" className="rounded-xl border border-cyan-200 bg-white p-2.5 text-xs" /><input type="number" min="1" max="100000" value={discountMaxInput} onChange={(e) => setDiscountMaxInput(Number(e.target.value))} placeholder="Batas penggunaan" className="rounded-xl border border-cyan-200 bg-white p-2.5 text-xs" /><input type="date" value={discountExpiresInput} onChange={(e) => setDiscountExpiresInput(e.target.value)} className="rounded-xl border border-cyan-200 bg-white p-2.5 text-xs sm:col-span-2" /></div><button className="mt-3 w-full rounded-xl bg-cyan-600 px-4 py-2.5 text-xs font-black text-white hover:bg-cyan-700">Buat kode diskon</button></form>
+                      <div className="rounded-3xl border border-slate-200 bg-white p-5"><div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="font-black text-slate-900">Voucher yang sudah dibuat</h3><p className="text-xs text-slate-500">Redeemed menunjukkan jumlah penggunaan; voucher tidak otomatis menghapus invoice.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-black text-slate-600">{promoCodes.length} kode</span></div><div className="max-h-64 space-y-2 overflow-auto">{promoCodes.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Belum ada voucher production.</p> : promoCodes.map((code) => <div key={code.id} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs"><div className="flex items-center justify-between gap-3"><div><b className="font-mono text-slate-900">{code.code}</b><span className="ml-2 text-slate-500">{code.kind} · {code.duration_days} hari</span></div><span className={`font-black ${code.active && code.redeemed_count < code.max_redemptions ? 'text-emerald-700' : 'text-rose-600'}`}>{code.redeemed_count}/{code.max_redemptions} dipakai</span></div>{Array.isArray(code.redeemers) && code.redeemers.length > 0 && <p className="mt-1 truncate text-[10px] text-slate-500">Dipakai oleh: {code.redeemers.map((r: any) => r.email || r.displayName || 'akun').join(', ')}</p>}</div>)}</div></div>
+                      <div className="rounded-3xl border border-cyan-200 bg-white p-5"><div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="font-black text-slate-900">Kode diskon harga</h3><p className="text-xs text-slate-500">Kuota mencakup invoice yang sedang dicadangkan dan sudah lunas.</p></div><span className="rounded-full bg-cyan-50 px-3 py-1 text-[10px] font-black text-cyan-700">{discountCodes.length} kode</span></div><div className="max-h-64 space-y-2 overflow-auto">{discountCodes.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Belum ada kode diskon production.</p> : discountCodes.map((code) => <div key={code.id} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs"><div className="flex items-center justify-between gap-3"><div><b className="font-mono text-slate-900">{code.code}</b><span className="ml-2 text-cyan-700">-{code.discount_percent}% · {code.plan_key || 'semua paket'}</span></div><span className="font-black text-slate-700">{code.redeemed_count}/{code.max_redemptions} lunas</span></div><p className="mt-1 text-[10px] text-slate-500">Cadangan checkout aktif: {code.reserved_count || 0} · {code.expires_at ? `berakhir ${new Date(code.expires_at).toLocaleDateString('id-ID')}` : 'tanpa tanggal akhir'}</p></div>)}</div></div>
+                    </>}
+                  </div>
                   {/* Metric Cards Grid */}
                   <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
                     <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-xs space-y-1">
@@ -2824,7 +2748,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
 
                   {/* USER TABLE DATA */}
-                  <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-xs">
+                  <div id="admin-user-list" className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-xs scroll-mt-4">
                     <div className="p-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2 text-xs">
                       <span className="font-bold text-slate-700">
                         Menampilkan <strong>{filteredUsers.length}</strong> pengguna dari total <strong>{users.length}</strong> akun
@@ -2853,6 +2777,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
                             <th className="p-3.5 pl-4">Pengguna / Santri</th>
                             <th className="p-3.5">Kontak</th>
+                            <th className="p-3.5">Role</th>
                             <th className="p-3.5">Status Langganan</th>
                             <th className="p-3.5">Status Keamanan</th>
                             <th className="p-3.5">Login Terakhir (IP & Device)</th>
@@ -2863,7 +2788,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <tbody className="divide-y divide-slate-100">
                           {paginatedUsers.length === 0 ? (
                             <tr>
-                              <td colSpan={7} className="p-8 text-center text-slate-400">
+                              <td colSpan={8} className="p-8 text-center text-slate-400">
                                 <Users size={28} className="mx-auto mb-2 text-slate-300" />
                                 <p className="font-bold">Tidak ada pengguna yang cocok dengan kriteria pencarian/filter.</p>
                                 <button
@@ -2878,9 +2803,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             paginatedUsers.map((u) => {
                               const subStatus = getUserSubStatus(u);
                               const isSuspended = u.accountStatus === 'suspended';
-                              const loginHistory = u.loginHistory && u.loginHistory.length > 0
-                                ? u.loginHistory
-                                : StorageService.generateSeedLoginHistory(u);
+                              const canResetUserPassword = u.id !== currentAdminUserId &&
+                                (currentAdminRole === 'super_admin' || !['admin', 'super_admin'].includes(String(u.role)));
+                              const canChangeAccountStatus = u.id !== currentAdminUserId &&
+                                (currentAdminRole === 'super_admin' || !['admin', 'super_admin'].includes(String(u.role))) &&
+                                (isSuspended || u.role !== 'super_admin' || users.filter(item => item.role === 'super_admin' && item.accountStatus !== 'suspended').length > 1);
+                              const loginHistory = u.loginHistory || [];
                               const latestLogin = loginHistory[0];
 
                               return (
@@ -2934,6 +2862,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                         <span className="text-[10px] text-slate-400">Tanpa WhatsApp</span>
                                       )}
                                     </div>
+                                  </td>
+
+                                  {/* Role server-side; only super_admin may assign roles. */}
+                                  <td className="p-3.5">
+                                    {(currentAdminRole === 'super_admin' || (currentAdminRole === 'admin' && u.id !== currentAdminUserId && !['admin', 'super_admin'].includes(String(u.role)))) && u.id !== currentAdminUserId ? (
+                                      <select
+                                        value={(u as any).role || 'user'}
+                                        onChange={(e) => void handleRoleChange(u.id, e.target.value)}
+                                        disabled={roleSaving}
+                                        className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-[10px] font-black text-slate-700"
+                                        title="Role di Neon"
+                                      >
+                                        <option value="user">User</option>
+                                        <option value="affiliate">Affiliate</option>
+                                        <option value="guru">Guru</option>
+                                        <option value="finance">Finance</option>
+                                        {currentAdminRole === 'super_admin' && <><option value="admin">Admin</option><option value="super_admin">Super admin</option></>}
+                                      </select>
+                                    ) : (
+                                      <span className="inline-flex rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-black capitalize text-indigo-700">{(u as any).role || 'user'}</span>
+                                    )}
                                   </td>
 
                                   {/* Status Langganan */}
@@ -3014,7 +2963,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <td className="p-3.5">
                                     <div className="space-y-1">
                                       <span className="font-mono text-[11px] font-black text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md inline-block">
-                                        PIN: {u.pin || '2026'}
+                                        PIN tidak dapat dilihat oleh admin
                                       </span>
                                       <button
                                         onClick={() => {
@@ -3049,7 +2998,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                           setNewPasswordInput('');
                                           setPasswordNotesInput('');
                                         }}
-                                        className="px-2 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer border border-indigo-200"
+                                        disabled={!canResetUserPassword}
+                                        className="px-2 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer border border-indigo-200 disabled:cursor-not-allowed disabled:opacity-40"
                                         title="Ganti Password / Reset PIN Pengguna"
                                       >
                                         <KeyRound size={11} />
@@ -3060,7 +3010,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       {isSuspended ? (
                                         <button
                                           onClick={() => handleReactivateUser(u)}
-                                          className="px-2 py-1 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-black text-[11px] flex items-center gap-1 cursor-pointer border border-emerald-300"
+                                          disabled={!canChangeAccountStatus}
+                                          className="px-2 py-1 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-black text-[11px] flex items-center gap-1 cursor-pointer border border-emerald-300 disabled:cursor-not-allowed disabled:opacity-40"
                                           title="Aktifkan Kembali Akun Santri"
                                         >
                                           <UserCheck size={11} />
@@ -3072,7 +3023,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                             setSuspendTargetUser(u);
                                             setSuspendReasonInput('Aktivitas login mencurigakan atau investigasi bukti transaksi');
                                           }}
-                                          className="px-2 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer border border-rose-200"
+                                          disabled={!canChangeAccountStatus}
+                                          className="px-2 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer border border-rose-200 disabled:cursor-not-allowed disabled:opacity-40"
                                           title="Nonaktifkan (Suspend) Akun yang Mencurigakan"
                                         >
                                           <UserX size={11} />
@@ -3082,7 +3034,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                                       {/* Quick Toggle PRO Button */}
                                       <button
+                                        type="button"
                                         onClick={() => handleQuickToggleTier(u)}
+                                        disabled={(u.id === currentAdminUserId && currentAdminRole !== 'super_admin') || (currentAdminRole === 'admin' && ['admin', 'super_admin'].includes(String(u.role)))}
                                         className={`px-2 py-1 rounded-xl font-black text-[11px] flex items-center gap-1 cursor-pointer transition-all active:scale-95 ${
                                           u.planTier === 'pro'
                                             ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300'
@@ -3090,7 +3044,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                         }`}
                                       >
                                         <Crown size={11} />
-                                        <span>{u.planTier === 'pro' ? 'Set Free' : 'Assign PRO'}</span>
+                                        <span>{u.planTier === 'pro' ? 'Cabut PRO' : 'Assign PRO'}</span>
                                       </button>
                                     </div>
                                   </td>
@@ -3151,6 +3105,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* ======================================================== */}
               {activeTab === 'payments_tracking' && (
                 <div className="space-y-6 animate-in fade-in duration-200">
+                  <div className="rounded-3xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+                    <p className="font-black">Cara membaca identitas pembayaran</p>
+                    <p className="mt-1 text-amber-800">Data gateway menampilkan identitas Clerk/email/nomor telepon bila tersedia. Pada transfer manual, “Belum diisi oleh pengguna” berarti payer belum mengisi nama pengirim; “SIMULASI — bukan pembayaran nyata” hanya berasal dari tombol uji dan tidak boleh diverifikasi sebagai dana masuk.</p>
+                  </div>
                   <div className="bg-sky-50 border border-sky-200 rounded-3xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-black text-sky-900">Tracking Midtrans resmi</p>
@@ -3164,8 +3122,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {gatewayPayments.length > 0 && (
                     <div className="bg-white border border-slate-200 rounded-3xl p-4 overflow-x-auto">
                       <table className="w-full text-xs">
-                        <thead><tr className="text-left text-slate-500 border-b border-slate-100"><th className="p-2">Invoice</th><th className="p-2">Pengguna</th><th className="p-2">Nominal</th><th className="p-2">Status</th><th className="p-2">Dibuat</th></tr></thead>
-                        <tbody>{gatewayPayments.map((payment) => <tr key={payment.id} className="border-b border-slate-50"><td className="p-2 font-mono font-bold">{payment.invoice_number}</td><td className="p-2">{payment.display_name || payment.email || payment.phone || '-'}</td><td className="p-2 font-bold">Rp {Number(payment.amount_minor).toLocaleString('id-ID')}</td><td className="p-2"><span className={`px-2 py-1 rounded-full font-black ${payment.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : payment.status === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'}`}>{payment.status}</span></td><td className="p-2 text-slate-500">{new Date(payment.created_at).toLocaleString('id-ID')}</td></tr>)}</tbody>
+                        <thead><tr className="text-left text-slate-500 border-b border-slate-100"><th className="p-2">Invoice</th><th className="p-2">Pengguna</th><th className="p-2">Rincian nominal</th><th className="p-2">Status</th><th className="p-2">Dibuat</th></tr></thead>
+                        <tbody>{gatewayPayments.map((payment) => { const fee = Number(payment.transaction_fee_minor || 0); const total = Number(payment.amount_minor || 0) + fee; return <tr key={payment.id} className="border-b border-slate-50"><td className="p-2 font-mono font-bold">{payment.invoice_number}<span className="block text-[10px] font-normal text-slate-400">{payment.provider || 'midtrans'} · {payment.provider_payment_id || payment.invoice_number}</span></td><td className="p-2">{payment.display_name || payment.email || payment.phone || '-'}</td><td className="p-2"><strong className="block">Total Rp {total.toLocaleString('id-ID')}</strong><span className="block text-[10px] text-slate-500">Harga paket Rp {Number(payment.amount_minor).toLocaleString('id-ID')}</span><span className="block text-[10px] text-amber-700">Biaya transaksi Rp {fee.toLocaleString('id-ID')}</span>{Number(payment.affiliate_commission_minor || 0) > 0 && <span className="block text-[10px] text-purple-700">Komisi affiliate Rp {Number(payment.affiliate_commission_minor).toLocaleString('id-ID')}</span>}</td><td className="p-2"><span className={`px-2 py-1 rounded-full font-black ${payment.status === 'paid' ? 'bg-emerald-100 text-emerald-700' : payment.status === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'}`}>{payment.status}</span><span className="block text-[10px] text-slate-400">{payment.paid_at ? `paid ${new Date(payment.paid_at).toLocaleString('id-ID')}` : 'menunggu webhook'}</span></td><td className="p-2 text-slate-500">{new Date(payment.created_at).toLocaleString('id-ID')}</td></tr>; })}</tbody>
                       </table>
                     </div>
                   )}
@@ -3210,7 +3168,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                       <input
                         type="text"
-                        placeholder="Cari nomor invoice, paket, nama pengirim, nominal, atau kode referral..."
+                        placeholder="Cari invoice, user, email, no. telepon, pengirim, nominal, atau referral..."
                         value={paymentSearchQuery}
                         onChange={(e) => setPaymentSearchQuery(e.target.value)}
                         className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-cyan-500"
@@ -3229,17 +3187,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <option value="failed">❌ Ditolak / Gagal</option>
                       </select>
 
-                      <select
-                        value={paymentFraudFilter}
-                        onChange={(e) => setPaymentFraudFilter(e.target.value as any)}
-                        className="p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700"
-                      >
-                        <option value="all">Semua Analisis Struk</option>
-                        <option value="verified_real">🛡️ Valid & Asli</option>
-                        <option value="suspicious">⚠️ Mencurigakan</option>
-                        <option value="confirmed_fake">⛔ Dikonfirmasi Palsu</option>
-                      </select>
-
                       <button
                         onClick={handleExportPaymentsCsv}
                         className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0 transition-all active:scale-95"
@@ -3251,18 +3198,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-xs">
+                    <div>
+                      <p className="font-black text-indigo-900">Checklist verifikasi transaksi</p>
+                      <p className="text-indigo-700">Arsip bulk hanya memproses transaksi yang sudah ditandai diperiksa. Pembatalan bulk hanya untuk transfer manual pending; transaksi Midtrans mengikuti webhook resmi. Data diarsipkan secara soft-delete agar audit tetap utuh.</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={!selectedPaymentIds.length} onClick={() => void handleBulkPaymentAction('cancel')} className="rounded-xl border border-rose-200 bg-white px-3 py-2 font-black text-rose-700 disabled:opacity-40">Batalkan terpilih</button>
+                      <button type="button" disabled={!selectedPaymentIds.length} onClick={() => void handleBulkPaymentAction('archive')} className="rounded-xl bg-slate-800 px-3 py-2 font-black text-white disabled:opacity-40">Arsipkan terpilih</button>
+                    </div>
+                  </div>
+
                   {/* Payment Transactions Table */}
                   <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-xs">
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
                           <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                            <th className="p-3.5 pl-4">No. Invoice & Tanggal</th>
+                            <th className="p-3.5 pl-4"><input type="checkbox" aria-label="Pilih semua pembayaran" checked={filteredPayments.length > 0 && filteredPayments.every((p) => selectedPaymentIds.includes(p.id))} onChange={(e) => setSelectedPaymentIds(e.target.checked ? Array.from(new Set([...selectedPaymentIds, ...filteredPayments.map((p) => p.id)])) : selectedPaymentIds.filter((id) => !filteredPayments.some((p) => p.id === id)))} /> <span className="ml-2">No. Invoice & Tanggal</span></th>
                             <th className="p-3.5">Paket & Nominal</th>
                             <th className="p-3.5">Metode & Rekening Tujuan</th>
                             <th className="p-3.5">Pengirim Struk</th>
                             <th className="p-3.5">Status Pembayaran</th>
-                            <th className="p-3.5">Skor Keaslian Struk</th>
+                            <th className="p-3.5">Pemeriksaan Bukti</th>
                             <th className="p-3.5 pr-4 text-right">Aksi Verifikasi</th>
                           </tr>
                         </thead>
@@ -3276,12 +3234,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </tr>
                           ) : (
                             filteredPayments.map((p) => {
-                              const fraud = p.fraudAnalysis;
                               return (
                                 <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                                   {/* Invoice */}
                                   <td className="p-3.5 pl-4 font-mono font-bold text-slate-900">
                                     <div>
+                                      <input type="checkbox" aria-label={`Pilih ${p.invoiceNumber}`} checked={selectedPaymentIds.includes(p.id)} onChange={(e) => setSelectedPaymentIds((current) => e.target.checked ? Array.from(new Set([...current, p.id])) : current.filter((id) => id !== p.id))} className="mr-2" />
                                       <span>{p.invoiceNumber}</span>
                                       <span className="text-[10px] text-slate-500 font-sans block">
                                         {new Date(p.createdAt).toLocaleDateString('id-ID', {
@@ -3307,9 +3265,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                                   {/* Metode & Rekening */}
                                   <td className="p-3.5">
-                                    <span className="font-semibold text-slate-700 block">{p.paymentMethod}</span>
+                                    <span className="font-semibold text-slate-700 block">{p.paymentMethod === 'admin_manual' ? 'Hibah akses admin lama' : p.paymentMethod}</span>
                                     <span className="text-[10px] text-slate-500">
-                                      {p.transferBankName || 'Rekening Yayasan'}
+                                      {p.paymentMethod === 'admin_manual' ? 'Bukan bukti kas masuk' : p.transferBankName || 'Menunggu provider'}
                                     </span>
                                   </td>
 
@@ -3317,7 +3275,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <td className="p-3.5">
                                     <div>
                                       <span className="font-bold text-slate-900 block">
-                                        {p.senderAccountName || 'Anonim / Belum isi'}
+                                        {p.paymentMethodDetails?.toLowerCase().includes('simulasi') || p.userName?.toLowerCase().includes('simulasi')
+                                          ? 'SIMULASI — bukan pembayaran nyata'
+                                          : p.senderAccountName || 'Belum diisi oleh pengguna'}
                                       </span>
                                       <span className="text-[10px] text-slate-500 font-mono">
                                         {p.senderBankName ? `${p.senderBankName}` : ''} {p.senderAccountNumber ? `• ${p.senderAccountNumber}` : ''}
@@ -3336,7 +3296,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                           : 'bg-rose-100 text-rose-900 border border-rose-300'
                                       }`}
                                     >
-                                      {p.status === 'success'
+                                      {p.paymentMethod === 'admin_manual'
+                                        ? 'HIBAH ADMIN LAMA'
+                                        : p.status === 'success'
                                         ? '✅ SUKSES'
                                         : p.status === 'pending'
                                         ? '⏳ MENUNGGU VERIFIKASI'
@@ -3344,33 +3306,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     </span>
                                   </td>
 
-                                  {/* Skor Keaslian */}
+                                  {/* Pemeriksaan bukti */}
                                   <td className="p-3.5">
-                                    {fraud ? (
-                                      <div className="space-y-1">
-                                        <div className="flex items-center gap-1.5">
-                                          <div
-                                            className={`w-2 h-2 rounded-full ${
-                                              fraud.authenticityScore >= 80 ? 'bg-emerald-500' : fraud.authenticityScore >= 60 ? 'bg-amber-500' : 'bg-rose-600'
-                                            }`}
-                                          ></div>
-                                          <span className="font-mono font-bold text-xs">
-                                            {fraud.authenticityScore}% Valid
-                                          </span>
-                                        </div>
-                                        <span
-                                          className={`text-[9px] font-black px-1.5 py-0.5 rounded inline-block ${
-                                            fraud.status === 'suspicious' || fraud.status === 'confirmed_fake'
-                                              ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                                              : 'bg-emerald-50 text-emerald-700'
-                                          }`}
-                                        >
-                                          {fraud.status === 'confirmed_fake' ? '⛔ Dikonfirmasi Palsu' : fraud.status === 'suspicious' ? '⚠️ Indikasi Palsu' : '🛡️ Asli'}
-                                        </span>
-                                      </div>
-                                    ) : (
-                                      <span className="text-[10px] text-slate-400">Belum dianalisis</span>
-                                    )}
+                                    <span className="text-[10px] text-slate-500">Tidak dinilai otomatis</span>
                                   </td>
 
                                   {/* Aksi Verifikasi */}
@@ -3380,18 +3318,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       <button
                                         onClick={() => {
                                           setInspectingPayment(p);
+                                          setEvidenceRrnInput(p.transferRrn || '');
+                                          setEvidenceHashInput(p.transferProofHash || '');
+                                          setEvidenceUrlInput(p.transferProofUrl || '');
                                           setReceiptZoom(1);
                                           setReceiptRotation(0);
                                         }}
                                         className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                                        title="Periksa Bukti Struk & Cek Mutasi Bank"
+                                        title="Lihat bukti yang tercatat"
                                       >
                                         <Eye size={13} />
                                         <span>Periksa</span>
                                       </button>
 
                                       {/* Cetak Kwitansi Resmi jika Sukses */}
-                                      {p.status === 'success' && (
+                                      {p.status === 'success' && p.paymentMethod !== 'admin_manual' && (
                                         <button
                                           onClick={() => setReceiptModalPayment(p)}
                                           className="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold flex items-center gap-1 cursor-pointer transition-all active:scale-95"
@@ -3403,29 +3344,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       )}
 
                                       {/* Quick Verify */}
-                                      {p.status === 'pending' && (
-                                        <>
-                                          <button
-                                            onClick={() => handleVerifyPayment(p.id)}
-                                            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1 cursor-pointer shadow-2xs transition-all active:scale-95"
-                                            title="Verifikasi & Aktifkan PRO 1-Klik"
-                                          >
-                                            <CheckCircle size={13} />
-                                            <span>Verifikasi 1-Klik</span>
-                                          </button>
-
-                                          <button
-                                            onClick={() => {
-                                              setRejectPromptPayment(p);
-                                              setRejectReasonInput('Dana belum masuk mutasi bank rekening yayasan');
-                                            }}
-                                            className="p-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer border border-rose-200"
-                                            title="Tolak Bukti Transfer"
-                                          >
-                                            <XCircle size={15} />
-                                          </button>
-                                        </>
-                                      )}
+                                      <button
+                                        onClick={() => void handleReviewReceipt(p.id)}
+                                        disabled={!!p.receiptReviewedAt}
+                                        className="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold disabled:opacity-50 cursor-pointer"
+                                        title="Tandai bukti sudah diperiksa"
+                                      >
+                                        {p.receiptReviewedAt ? '✓ Diperiksa' : 'Tandai diperiksa'}
+                                      </button>
+                                      {p.status === 'pending' && <span className="text-xs text-amber-800">Menunggu konfirmasi provider pembayaran</span>}
                                     </div>
                                   </td>
                                 </tr>
@@ -3452,17 +3379,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
                       <div>
                         <h4 className="text-base font-black font-heading text-white">
-                          Deteksi Transfer Palsu & Mesin Pengecekan Mutasi Bank
+                          Peringatan Pola Transaksi dan Akun
                         </h4>
                         <p className="text-xs text-rose-200 mt-0.5">
-                          Melindungi yayasan dari manipulasi struk transfer m-BCA, Mandiri, dan BSI via AI visual & nomor referensi RRN
+                          Peringatan berbasis pola transaksi yang tercatat di aplikasi. Bukti transfer tetap perlu diverifikasi melalui provider atau rekening bank.
                         </p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 self-stretch md:self-auto">
                       <span className="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-200 text-xs font-bold border border-rose-400/30">
-                        🛡️ Anti-Fraud Engine v2.4
+                        Pemeriksaan pola transaksi
                       </span>
                     </div>
                   </div>
@@ -3498,6 +3425,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             showToast(`Simulasi Pola Ditambahkan: ${testAlert.title}`);
                           }}
                           className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer border border-slate-300"
+                          style={{ display: import.meta.env.DEV ? undefined : 'none' }}
                         >
                           + Tes Pola IP
                         </button>
@@ -3573,16 +3501,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <div className="flex items-center gap-2">
                                 {alert.type === 'rapid_registrations_same_ip' && alert.affectedUserIds && (
                                   <button
-                                    onClick={() => {
-                                      StorageService.batchSuspendUsers(
-                                        alert.affectedUserIds!,
-                                        `Suspend otomatis: Pola pendaftaran mencurigakan berulang dari IP ${alert.ipAddress}`,
-                                        'Master Admin'
-                                      );
-                                      StorageService.resolveSuspiciousAlert(alert.id, `Suspend ${alert.affectedUserIds!.length} akun terkait IP ${alert.ipAddress}`, 'Master Admin');
-                                      refreshData();
-                                      showToast(`Berhasil menonaktifkan ${alert.affectedUserIds!.length} akun yang terhubung ke IP ${alert.ipAddress}!`);
-                                    }}
+                                    onClick={() => void handleSuspendServerAlert(alert)}
                                     className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs cursor-pointer shadow-xs transition-all active:scale-95 flex items-center gap-1"
                                   >
                                     <UserX size={12} />
@@ -3592,16 +3511,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                                 {alert.type === 'duplicate_transfer_proof' && alert.affectedTransactionIds && (
                                   <button
-                                    onClick={() => {
-                                      StorageService.batchFlagFakePayments(
-                                        alert.affectedTransactionIds!,
-                                        `Bukti transfer berulang / duplikat struk RRN ${alert.duplicateRrn || ''}`,
-                                        'Master Admin'
-                                      );
-                                      StorageService.resolveSuspiciousAlert(alert.id, `Tolak ${alert.affectedTransactionIds!.length} transaksi bukti duplikat`, 'Master Admin');
-                                      refreshData();
-                                      showToast(`Semua transaksi dengan bukti duplikat berhasil ditandai sebagai Transfer Palsu!`);
-                                    }}
+                                    onClick={() => void handleResolveServerPaymentAlert(alert)}
                                     className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs cursor-pointer shadow-xs transition-all active:scale-95 flex items-center gap-1"
                                   >
                                     <XCircle size={12} />
@@ -3611,9 +3521,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                                 <button
                                   onClick={() => {
-                                    StorageService.dismissSuspiciousAlert(alert.id, 'Master Admin');
-                                    refreshData();
-                                    showToast('Peringatan diarsipkan.');
+                                    void adminRequest(`/api/admin/alerts/${encodeURIComponent(alert.id)}`, { method: 'POST', body: JSON.stringify({ state: 'dismissed' }) }).then(() => { refreshData(); showToast('Peringatan diarsipkan di server.'); }).catch((error: any) => showToast(error.message || 'Peringatan gagal diarsipkan.'));
                                   }}
                                   className="px-2.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs cursor-pointer"
                                 >
@@ -3627,136 +3535,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     )}
                   </div>
 
-                  {/* QUICK RRN / MUTASI CHECKER WIDGET */}
-                  <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
-                    <h5 className="font-black text-slate-900 text-sm flex items-center gap-2">
-                      <Search size={16} className="text-cyan-600" />
-                      <span>Cek Nomor Referensi RRN Langsung ke Mutasi Bank Yayasan:</span>
-                    </h5>
-
-                    <form onSubmit={handleCheckRrn} className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        placeholder="Masukkan nomor referensi RRN dari struk (cth: 889210492100)..."
-                        value={quickVerifyRrn}
-                        onChange={(e) => setQuickVerifyRrn(e.target.value)}
-                        className="flex-1 p-3 bg-slate-50 border border-slate-300 rounded-2xl text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-cyan-500"
-                      />
-                      <button
-                        type="submit"
-                        className="px-5 py-3 rounded-2xl bg-[#164C68] hover:bg-[#113a50] text-white font-black text-xs cursor-pointer shadow-xs transition-all active:scale-95 shrink-0 flex items-center justify-center gap-2"
-                      >
-                        <Search size={14} />
-                        <span>Cek Mutasi Riil</span>
-                      </button>
-                    </form>
-
-                    {quickVerifyResult && (
-                      <div
-                        className={`p-4 rounded-2xl border text-xs font-medium space-y-1 animate-in fade-in ${
-                          quickVerifyResult.found
-                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                            : 'bg-rose-50 border-rose-200 text-rose-900'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 font-bold">
-                          {quickVerifyResult.found ? (
-                            <CheckCircle size={16} className="text-emerald-600" />
-                          ) : (
-                            <AlertTriangle size={16} className="text-rose-600" />
-                          )}
-                          <span>{quickVerifyResult.message}</span>
-                        </div>
-                        {quickVerifyResult.mutation && (
-                          <div className="text-[11px] text-slate-600 pt-1 font-mono">
-                            Kredit: Rp {quickVerifyResult.mutation.amount.toLocaleString('id-ID')} | {quickVerifyResult.mutation.description} | Ref: {quickVerifyResult.mutation.referenceNumber}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    Belum ada integrasi mutasi bank atau pemeriksaan keaslian gambar. Peringatan di atas hanya menunjukkan pola dari data aplikasi; jangan gunakan sebagai keputusan bahwa suatu struk palsu.
                   </div>
 
-                  {/* REALTIME BANK MUTATION TABLE FEED */}
-                  <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-xs space-y-3 p-5">
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                      <div>
-                        <h5 className="font-black text-slate-900 text-sm flex items-center gap-2">
-                          <CreditCard size={16} className="text-emerald-600" />
-                          <span>Daftar Mutasi Kredit Masuk Rekening Yayasan (BCA, Mandiri, BSI):</span>
-                        </h5>
-                        <p className="text-xs text-slate-500">
-                          Data mutasi riil perbankan untuk pencocokan otomatis transaksi santri
-                        </p>
-                      </div>
-
-                      <div className="relative w-full sm:w-64">
-                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                        <input
-                          type="text"
-                          placeholder="Cari RRN, pengirim, atau nominal..."
-                          value={mutationSearchQuery}
-                          onChange={(e) => setMutationSearchQuery(e.target.value)}
-                          className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-cyan-500"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs border-collapse">
-                        <thead>
-                          <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                            <th className="p-3 pl-3">Waktu & Bank</th>
-                            <th className="p-3">Nama Pengirim</th>
-                            <th className="p-3">Nominal Masuk</th>
-                            <th className="p-3">No. Referensi (RRN)</th>
-                            <th className="p-3">Keterangan Transfer</th>
-                            <th className="p-3 text-right pr-3">Status Klaim</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 font-medium">
-                          {bankMutations
-                            .filter(
-                              (m) =>
-                                !mutationSearchQuery.trim() ||
-                                m.referenceNumber.toLowerCase().includes(mutationSearchQuery.toLowerCase()) ||
-                                m.senderName.toLowerCase().includes(mutationSearchQuery.toLowerCase()) ||
-                                m.amount.toString().includes(mutationSearchQuery)
-                            )
-                            .map((m) => (
-                              <tr key={m.id} className="hover:bg-slate-50/70">
-                                <td className="p-3 pl-3">
-                                  <span className="font-bold text-slate-900 block">{m.bankName}</span>
-                                  <span className="text-[10px] text-slate-500">
-                                    {new Date(m.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
-                                  </span>
-                                </td>
-                                <td className="p-3 font-bold text-slate-800">{m.senderName}</td>
-                                <td className="p-3 font-mono font-black text-emerald-700">
-                                  Rp {m.amount.toLocaleString('id-ID')}
-                                </td>
-                                <td className="p-3 font-mono text-indigo-900 font-bold">
-                                  {m.referenceNumber}
-                                </td>
-                                <td className="p-3 text-[11px] text-slate-600 truncate max-w-[200px]" title={m.description}>
-                                  {m.description}
-                                </td>
-                                <td className="p-3 text-right pr-3">
-                                  <span
-                                    className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                                      m.isClaimed
-                                        ? 'bg-slate-100 text-slate-600'
-                                        : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                    }`}
-                                  >
-                                    {m.isClaimed ? 'Sudah Terklaim' : 'Tersedia Cocok'}
-                                  </span>
-                                </td>
-                              </tr>
-                            ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
                 </div>
               )}
 
@@ -3799,7 +3581,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           1. Form Reset Password Pengguna Secara Manual
                         </h5>
                         <p className="text-xs text-slate-500">
-                          Pilih akun wali santri untuk mengubah kata sandi, generate password acak, atau kirim info sandi ke WhatsApp
+                          Pilih akun wali santri untuk mereset kata sandi melalui Clerk. Catat alasannya untuk jejak audit.
                         </p>
                       </div>
                     </div>
@@ -3827,7 +3609,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <option value="">-- Pilih Akun dari Daftar ({users.length} Akun) --</option>
                           {users.map((u) => (
                             <option key={u.id} value={u.id}>
-                              {u.parentName} ({u.email}) - {u.accountStatus === 'suspended' ? '[⛔ SUSPENDED]' : '[AKTIF]'} - PIN: {u.pin || '2026'}
+                              {u.parentName} ({u.email}) - {u.accountStatus === 'suspended' ? '[⛔ SUSPENDED]' : '[AKTIF]'}
                             </option>
                           ))}
                         </select>
@@ -3856,9 +3638,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </span>
                           </div>
                           <div className="flex justify-between pt-1 border-t border-indigo-200">
-                            <span className="text-indigo-800 font-bold">Password / PIN Saat Ini:</span>
+                            <span className="text-indigo-800 font-bold">Password saat ini:</span>
                             <span className="font-mono font-black text-indigo-900 bg-white px-2 py-0.5 rounded border border-indigo-300">
-                              {passwordModalUser.pin || '2026'}
+                              Tidak dapat dilihat oleh admin
                             </span>
                           </div>
                         </div>
@@ -3885,7 +3667,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <div className="relative">
                               <input
                                 type={showPasswordText ? 'text' : 'password'}
-                                placeholder="Minimal 4 karakter (cth: Tahfiz-2026!)"
+                                placeholder="Minimal 8 karakter"
                                 value={newPasswordInput}
                                 onChange={(e) => setNewPasswordInput(e.target.value)}
                                 className="w-full p-3 bg-white border border-slate-300 rounded-2xl text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-indigo-500 pr-10"
@@ -3900,15 +3682,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               </button>
                             </div>
 
-                            <label className="flex items-center gap-2 pt-1 text-xs text-slate-600 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={mustChangePasswordOnNextLogin}
-                                onChange={(e) => setMustChangePasswordOnNextLogin(e.target.checked)}
-                                className="rounded text-indigo-600"
-                              />
-                              <span>Wajibkan ganti password saat login berikutnya</span>
-                            </label>
                           </div>
 
                           <div className="space-y-1.5">
@@ -3998,9 +3771,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       {/* Login History List */}
                       <div className="space-y-2.5">
                         {(() => {
-                          const logs: UserLoginRecord[] = passwordModalUser.loginHistory && passwordModalUser.loginHistory.length > 0
-                            ? passwordModalUser.loginHistory
-                            : StorageService.generateSeedLoginHistory(passwordModalUser);
+                          const logs: UserLoginRecord[] = passwordModalUser.loginHistory || [];
 
                           return logs.map((log) => (
                             <div
@@ -4135,15 +3906,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             .filter((u) => {
                               if (securityFilterTab === 'suspended_only') return u.accountStatus === 'suspended';
                               if (securityFilterTab === 'suspicious_only') {
-                                const logs = u.loginHistory || StorageService.generateSeedLoginHistory(u);
+                                const logs = u.loginHistory || [];
                                 return logs.some((l) => l.isSuspicious);
                               }
                               return true;
                             })
                             .map((u) => {
-                              const logs = u.loginHistory && u.loginHistory.length > 0
-                                ? u.loginHistory
-                                : StorageService.generateSeedLoginHistory(u);
+                              const logs = u.loginHistory || [];
                               const latest = logs[0];
                               const isSuspended = u.accountStatus === 'suspended';
 
@@ -4234,122 +4003,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   </div>
 
-                  {/* MASTER ADMIN PASSWORD & PIN SETTINGS */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Ganti Master Password */}
-                    <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
-                      <h5 className="text-xs font-black font-heading text-slate-900 flex items-center gap-2">
-                        <Lock size={15} className="text-indigo-600" />
-                        <span>Ganti Kata Sandi Master Admin (Tingkat Tinggi)</span>
-                      </h5>
-                      <form onSubmit={handleChangeMasterAdminPassword} className="space-y-2.5 text-xs">
-                        <div>
-                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Sandi Saat Ini:</label>
-                          <input
-                            type="password"
-                            placeholder="Sandi saat ini..."
-                            value={masterPassCurrentInput}
-                            onChange={(e) => setMasterPassCurrentInput(e.target.value)}
-                            className="w-full p-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-xs"
-                            required
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Sandi Baru (Min. 8 Karakter):</label>
-                          <input
-                            type="password"
-                            placeholder="Sandi baru..."
-                            value={masterPassNewInput}
-                            onChange={(e) => setMasterPassNewInput(e.target.value)}
-                            className="w-full p-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-xs"
-                            required
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Ulangi Sandi Baru:</label>
-                          <input
-                            type="password"
-                            placeholder="Konfirmasi sandi baru..."
-                            value={masterPassConfirmInput}
-                            onChange={(e) => setMasterPassConfirmInput(e.target.value)}
-                            className="w-full p-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-xs"
-                            required
-                          />
-                        </div>
-
-                        {masterPassNotice && (
-                          <span className={`text-[11px] font-bold block ${masterPassNotice.type === 'success' ? 'text-emerald-700' : 'text-rose-600'}`}>
-                            {masterPassNotice.msg}
-                          </span>
-                        )}
-
-                        <button
-                          type="submit"
-                          className="w-full py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-black text-xs cursor-pointer shadow-xs"
-                        >
-                          Simpan Sandi Master Baru
-                        </button>
-                      </form>
-                    </div>
-
-                    {/* Ganti Master PIN */}
-                    <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
-                      <h5 className="text-xs font-black font-heading text-slate-900 flex items-center gap-2">
-                        <KeyRound size={15} className="text-amber-500" />
-                        <span>Ganti Master PIN Cepat (4-8 Digit)</span>
-                      </h5>
-                      <form onSubmit={handleChangeMasterAdminPin} className="space-y-2.5 text-xs">
-                        <div>
-                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">PIN Saat Ini:</label>
-                          <input
-                            type="password"
-                            placeholder="PIN saat ini (cth: 2026)"
-                            value={masterPinCurrentInput}
-                            onChange={(e) => setMasterPinCurrentInput(e.target.value)}
-                            className="w-full p-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-xs"
-                            required
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">PIN Baru (4-8 Digit):</label>
-                          <input
-                            type="password"
-                            placeholder="PIN baru..."
-                            value={masterPinNewInput}
-                            onChange={(e) => setMasterPinNewInput(e.target.value)}
-                            className="w-full p-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-xs"
-                            maxLength={8}
-                            required
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Ulangi PIN Baru:</label>
-                          <input
-                            type="password"
-                            placeholder="Konfirmasi PIN baru..."
-                            value={masterPinConfirmInput}
-                            onChange={(e) => setMasterPinConfirmInput(e.target.value)}
-                            className="w-full p-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-xs"
-                            maxLength={8}
-                            required
-                          />
-                        </div>
-
-                        {masterPinNotice && (
-                          <span className={`text-[11px] font-bold block ${masterPinNotice.type === 'success' ? 'text-emerald-700' : 'text-rose-600'}`}>
-                            {masterPinNotice.msg}
-                          </span>
-                        )}
-
-                        <button
-                          type="submit"
-                          className="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs cursor-pointer shadow-xs"
-                        >
-                          Simpan PIN Master Baru
-                        </button>
-                      </form>
-                    </div>
-                  </div>
                 </div>
               )}
 
@@ -4371,7 +4024,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-xs space-y-1">
                       <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Paket 1 Tahun</span>
                       <div className="text-2xl font-black font-heading text-emerald-600">
-                        {activeSubscriptions.filter((s) => s.planName.toLowerCase().includes('tahun') || s.planName.toLowerCase().includes('yearly')).length}
+                        {activeSubscriptions.filter((s) => s.planName === '1_year').length}
                       </div>
                       <span className="text-[11px] text-slate-500 block">Komitmen tahunan santri</span>
                     </div>
@@ -4379,7 +4032,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-xs space-y-1">
                       <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Paket Bulanan</span>
                       <div className="text-2xl font-black font-heading text-sky-600">
-                        {activeSubscriptions.filter((s) => s.planName.toLowerCase().includes('bulan') || s.planName.toLowerCase().includes('monthly')).length}
+                        {activeSubscriptions.filter((s) => ['1_month', '3_months'].includes(s.planName)).length}
                       </div>
                       <span className="text-[11px] text-slate-500 block">Langganan bulanan aktif</span>
                     </div>
@@ -4566,13 +4219,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     <span className="font-mono text-[11px] text-slate-600 truncate max-w-[150px]">
                                       {naturalUrl.replace('https://', '')}
                                     </span>
-                                    <button
-                                      onClick={() => handleOpenCustomLinkEditor(user)}
-                                      className="p-1 rounded hover:bg-slate-200 text-slate-500"
-                                      title="Kustomisasi Slug Tautan"
-                                    >
-                                      <Edit3 size={12} />
-                                    </button>
+                                    <button type="button" onClick={() => handleOpenCustomLinkEditor(user)} className="rounded-lg bg-purple-100 px-2 py-1 text-[10px] font-bold text-purple-800">Ubah tautan</button>
                                   </div>
                                 </td>
                                 <td className="p-3">
@@ -4597,6 +4244,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             );
                           })}
                         </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-xs space-y-3 p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h5 className="font-black text-slate-900 text-sm">Permintaan pencairan affiliate</h5>
+                        <p className="text-[11px] text-slate-500">Sumber Neon; proses manual dicatat ke audit log.</p>
+                      </div>
+                      <button type="button" onClick={() => void loadNeonAdminData()} className="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-black hover:bg-slate-200 cursor-pointer">Refresh</button>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead><tr className="text-slate-500 border-b border-slate-100"><th className="p-2">Mitra</th><th className="p-2">Nominal</th><th className="p-2">Rekening</th><th className="p-2">Status</th><th className="p-2">Aksi</th></tr></thead>
+                        <tbody>{affiliatePayouts.length === 0 ? <tr><td colSpan={5} className="p-4 text-center text-slate-400">Belum ada permintaan payout server.</td></tr> : affiliatePayouts.map((payout) => <tr key={payout.id} className="border-b border-slate-50"><td className="p-2"><strong className="block">{payout.display_name || payout.email || '-'}</strong><span className="font-mono text-[10px] text-purple-700">{payout.code || '-'}</span></td><td className="p-2 font-black">Rp {Number(payout.amount_minor).toLocaleString('id-ID')}</td><td className="p-2"><strong>{payout.bank_name}</strong><span className="block font-mono">{payout.account_number}</span><span className="block text-[10px]">{payout.account_holder}</span></td><td className="p-2"><span className="px-2 py-1 rounded-full bg-slate-100 font-black">{payout.status}</span><span className="block text-[10px]">Provider: {payout.provider_status || 'not_sent'}</span><span className="block text-[10px] text-slate-500">{payout.payout_reference ? `Ref: ${payout.payout_reference}` : 'Belum dikirim ke provider'}</span></td><td className="p-2"><div className="flex flex-wrap gap-1">{(payout.status === 'requested' || payout.status === 'approved') && <>{midtransIrisConfigured && <button type="button" onClick={() => void dispatchAffiliatePayout(payout.id)} className="px-2 py-1 rounded-lg bg-cyan-100 text-cyan-800 font-black cursor-pointer">Kirim ke Midtrans Iris</button>}<button type="button" onClick={() => void processAffiliatePayout(payout.id, 'paid')} className="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-black cursor-pointer">Tandai dibayar manual</button><button type="button" onClick={() => void processAffiliatePayout(payout.id, 'rejected')} className="px-2 py-1 rounded-lg bg-rose-100 text-rose-800 font-black cursor-pointer">Tolak</button></>}</div></td></tr>)}</tbody>
                       </table>
                     </div>
                   </div>
@@ -4627,14 +4290,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       className="p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700"
                     >
                       <option value="all">Semua Jenis Aksi</option>
-                      <option value="change_password">🔑 Ganti Password Pengguna</option>
-                      <option value="suspend_user">⛔ Suspend / Nonaktifkan Akun</option>
-                      <option value="reactivate_user">✅ Aktifkan Kembali Akun</option>
-                      <option value="verify_payment">💰 Verifikasi Transfer Pembayaran</option>
-                      <option value="flag_fake_payment">⚠️ Tandai Struk Palsu</option>
-                      <option value="manual_assign_pro">👑 Assign PRO Manual</option>
-                      <option value="admin_login_2fa">🛡️ 2FA Admin Login</option>
-                      <option value="change_admin_pin">🔒 Ganti Master Sandi / PIN</option>
+                      <option value="user_reset_password">🔑 Reset password pengguna</option>
+                      <option value="user_suspend">⛔ Suspend akun</option>
+                      <option value="user_reactivate">✅ Aktifkan kembali akun</option>
+                      <option value="payment_verify">💰 Tandai transfer manual gagal</option>
+                      <option value="assign_pro">👑 Hibah akses PRO admin</option>
+                      <option value="revoke_pro">Cabut akses PRO</option>
+                      <option value="user_role_change">Ubah role</option>
+                      <option value="subscription_plan_price_changed">Ubah harga paket</option>
                     </select>
                   </div>
 
@@ -4663,15 +4326,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="font-bold text-slate-900">{log.adminName}</span>
                                 <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-                                  log.action === 'change_password'
+                                  log.action === 'user_reset_password'
                                     ? 'bg-indigo-100 text-indigo-800'
-                                    : log.action === 'suspend_user'
+                                    : log.action === 'user_suspend'
                                     ? 'bg-rose-100 text-rose-800'
-                                    : log.action === 'reactivate_user'
+                                    : log.action === 'user_reactivate'
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : log.action === 'flag_fake_transfer'
                                     ? 'bg-rose-100 text-rose-800'
-                                    : log.action === 'verify_payment'
+                                    : log.action === 'payment_verify'
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : 'bg-slate-100 text-slate-700'
                                 }`}>
@@ -4712,7 +4375,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     onNotify={(msg) => {
                       setActionToast(msg);
                       setTimeout(() => setActionToast(null), 4000);
-                      setAuditLogs(StorageService.getAdminAuditLogs());
+                      void loadNeonAdminData();
                     }}
                   />
                 </div>
@@ -4780,7 +4443,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <div className="text-2xl sm:text-3xl font-black font-heading text-blue-700">
                             {neonReport?.children?.total ?? allChildrenData.length} <span className="text-xs font-bold text-slate-400">Santri</span>
                           </div>
-                          <span className="text-[11px] text-slate-500 block">Profil santri aktif belajar</span>
+                          <span className="text-[11px] text-slate-500 block">Seluruh profil santri yang tercatat</span>
                         </div>
 
                         <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-xs space-y-1">
@@ -4792,12 +4455,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </div>
 
                         <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-xs space-y-1">
-                          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Blok Hafalan Selesai</span>
+                          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">State Hafalan Tersimpan</span>
                           <div className="text-2xl sm:text-3xl font-black font-heading text-emerald-600">
-                            {allChildrenData.reduce((acc, c) => {
-                              const b = StorageService.getBlockProgress(c.id);
-                              return acc + b.filter((bl) => bl.state === 'MEMORIZED').length;
-                            }, 0)} <span className="text-xs font-bold text-slate-400">Blok Juz 30</span>
+                            {allChildrenData.reduce((acc, c) => acc + Number((c as any).serverMetrics?.mastery_state_count || 0), 0)} <span className="text-xs font-bold text-slate-400">State mastery server</span>
                           </div>
                           <span className="text-[11px] text-emerald-700 font-bold block">Status Mutqin santri</span>
                         </div>
@@ -4805,10 +4465,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-xs space-y-1">
                           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Ujian Tahfiz Lulus</span>
                           <div className="text-2xl sm:text-3xl font-black font-heading text-indigo-700">
-                            {allChildrenData.reduce((acc, c) => {
-                              const e = StorageService.getExamSchedules(c.id);
-                              return acc + e.filter((ex) => ex.status === 'passed').length;
-                            }, 0)} <span className="text-xs font-bold text-slate-400">Kelulusan</span>
+                            {allChildrenData.reduce((acc, c) => acc + Number((c as any).serverMetrics?.passed_exam_count || 0), 0)} <span className="text-xs font-bold text-slate-400">Jadwal ujian lulus</span>
                           </div>
                           <span className="text-[11px] text-slate-500 block">Predikat Mumtaz & Jayyid</span>
                         </div>
@@ -4877,12 +4534,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </tr>
                               ) : (
                                 filteredSantri.map((santri) => {
-                                  const blocks = StorageService.getBlockProgress(santri.id);
-                                  const memorizedBlocks = blocks.filter((b) => b.state === 'MEMORIZED');
-                                  const ayahs = StorageService.getAyahProgress(santri.id);
-                                  const weakAyahs = ayahs.filter((a) => a.needsReview);
-                                  const exams = StorageService.getExamSchedules(santri.id).filter((e) => e.status === 'passed');
-                                  const latestExam = exams.length > 0 ? exams[exams.length - 1] : null;
+                                  const metrics = (santri as any).serverMetrics || {};
+                                  const memorizedBlocks = Array.from({ length: Number(metrics.mastery_state_count || 0) }, () => ({ state: 'MEMORIZED' }));
+                                  const weakAyahs: any[] = Array.from({ length: Number(metrics.weak_ayah_count || 0) }, () => ({ needsReview: true }));
+                                  const exams: any[] = Array.from({ length: Number(metrics.passed_exam_count || 0) }, () => ({ status: 'passed' }));
+                                  const latestExam: any = null;
 
                                   return (
                                     <tr key={santri.id} className="hover:bg-slate-50/80 transition-colors">
@@ -4959,7 +4615,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                                       <td className="p-3.5 text-right pr-4">
                                         <button
-                                          onClick={() => setSelectedSantriReport(santri)}
+                                          onClick={() => void openSantriReport(santri)}
                                           className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer shadow-2xs transition-all active:scale-95 flex items-center gap-1.5 ml-auto"
                                         >
                                           <FileText size={13} />
@@ -5070,11 +4726,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             </div>
           </>
-        )}
 
       </div>
 
       {/* ================================================================ */}
+      {/* Cabut PRO tanpa menangguhkan akun atau mengubah pembayaran lama. */}
+      {revokeProUser && <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/80 p-3" role="presentation">
+        <form onSubmit={handleRevokePro} role="dialog" aria-modal="true" aria-labelledby="revoke-pro-title" className="my-auto w-full max-w-md rounded-3xl border border-amber-300 bg-white p-5 shadow-2xl">
+          <div className="flex items-start justify-between gap-3">
+            <div><h3 id="revoke-pro-title" className="text-lg font-black text-slate-900">Cabut akses PRO</h3><p className="mt-1 text-sm text-slate-600">{revokeProUser.parentName} · {revokeProUser.email}</p></div>
+            <button type="button" aria-label="Tutup pencabutan PRO" onClick={() => setRevokeProUser(null)} className="min-h-11 min-w-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center"><X size={20} /></button>
+          </div>
+          <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">Langganan aktif dibatalkan dan akses menjadi Free. Akun tetap aktif, riwayat pembayaran tidak dihapus, dan tidak ada refund otomatis. Suspend adalah tindakan terpisah.{revokeProUser.id === currentAdminUserId ? ' Anda sedang mencabut PRO akun sendiri; akses admin tetap mengikuti role super admin.' : ''}</p>
+          <label className="mt-4 block text-sm font-bold text-slate-800">Alasan pencabutan
+            <textarea required minLength={8} maxLength={500} value={revokeProReason} onChange={event => setRevokeProReason(event.target.value)} className="mt-1 min-h-24 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Tuliskan alasan untuk audit admin" />
+          </label>
+          <div className="mt-4 flex gap-2">
+            <button type="button" onClick={() => setRevokeProUser(null)} className="min-h-11 flex-1 rounded-xl border border-slate-300 font-bold text-slate-700">Batal</button>
+            <button type="submit" disabled={revokeProSaving || revokeProReason.trim().length < 8} className="min-h-11 flex-1 rounded-xl bg-amber-600 font-black text-white disabled:opacity-50">{revokeProSaving ? 'Memproses…' : 'Cabut PRO'}</button>
+          </div>
+        </form>
+      </div>}
+
       {/* MODAL 1: DETAIL USER & RIWAYAT LOGIN LENGKAP                    */}
       {/* ================================================================ */}
       <AnimatePresence>
@@ -5095,7 +4768,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </span>
                   </div>
                 </div>
-                <button onClick={() => setDetailUser(null)} className="text-slate-400 hover:text-white p-1">
+                <button type="button" aria-label="Tutup detail akun" onClick={() => setDetailUser(null)} className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-200 hover:text-white hover:bg-white/10 cursor-pointer">
                   <X size={18} />
                 </button>
               </div>
@@ -5141,9 +4814,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </h5>
                   <div className="space-y-2">
                     {(() => {
-                      const logs = detailUser.loginHistory && detailUser.loginHistory.length > 0
-                        ? detailUser.loginHistory
-                        : StorageService.generateSeedLoginHistory(detailUser);
+                      const logs = detailUser.loginHistory || [];
 
                       return logs.map((log) => (
                         <div key={log.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center text-xs">
@@ -5211,7 +4882,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <AnimatePresence>
         {passwordModalUser && (
           <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white border-2 border-indigo-700 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
+            <div className="bg-white border-2 border-indigo-700 rounded-3xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
               <div className="p-5 bg-gradient-to-r from-indigo-900 to-slate-900 text-white flex items-center justify-between border-b border-indigo-800">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold">
@@ -5226,12 +4897,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </span>
                   </div>
                 </div>
-                <button onClick={() => setPasswordModalUser(null)} className="text-slate-400 hover:text-white p-1">
+                <button type="button" aria-label="Tutup reset password" onClick={() => setPasswordModalUser(null)} className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-200 hover:text-white hover:bg-white/10 cursor-pointer">
                   <X size={18} />
                 </button>
               </div>
 
-              <form onSubmit={handleSaveUserPassword} className="p-6 space-y-4 text-xs">
+              <form onSubmit={handleSaveUserPassword} className="p-6 space-y-4 text-xs overflow-y-auto">
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-[11px] font-bold text-slate-700 uppercase">
@@ -5305,7 +4976,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <AnimatePresence>
         {suspendTargetUser && (
           <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white border-2 border-rose-600 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div className="bg-white border-2 border-rose-600 rounded-3xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
               <div className="p-5 bg-gradient-to-r from-rose-900 to-slate-900 text-white flex items-center justify-between border-b border-rose-800">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-300 flex items-center justify-center font-bold">
@@ -5320,12 +4991,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </span>
                   </div>
                 </div>
-                <button onClick={() => setSuspendTargetUser(null)} className="text-slate-400 hover:text-white p-1">
+                <button type="button" aria-label="Tutup penonaktifan akun" onClick={() => setSuspendTargetUser(null)} className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-200 hover:text-white hover:bg-white/10 cursor-pointer">
                   <X size={18} />
                 </button>
               </div>
 
-              <form onSubmit={handleConfirmSuspendUser} className="p-6 space-y-4 text-xs">
+              <form onSubmit={handleConfirmSuspendUser} className="p-6 space-y-4 text-xs overflow-y-auto">
                 <div className="p-3 bg-rose-50 rounded-2xl border border-rose-200 text-rose-900 text-xs">
                   <p className="font-bold flex items-center gap-1.5 mb-1">
                     <AlertTriangle size={14} className="text-rose-600" />
@@ -5388,7 +5059,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     Nominal: Rp {inspectingPayment.amountIdr.toLocaleString('id-ID')} • {inspectingPayment.paymentMethod}
                   </span>
                 </div>
-                <button onClick={() => setInspectingPayment(null)} className="text-slate-400 hover:text-white p-1">
+                <button type="button" aria-label="Tutup pemeriksaan pembayaran" onClick={() => setInspectingPayment(null)} className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-200 hover:text-white hover:bg-white/10 cursor-pointer">
                   <X size={18} />
                 </button>
               </div>
@@ -5447,6 +5118,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-2xl border border-cyan-100 bg-cyan-50 p-3">
+                  <label className="text-[11px] font-bold text-slate-700">RRN / Referensi
+                    <input value={evidenceRrnInput} onChange={(e) => setEvidenceRrnInput(e.target.value)} placeholder="Nomor RRN bank" className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 font-mono text-xs" />
+                  </label>
+                  <label className="text-[11px] font-bold text-slate-700">Hash bukti
+                    <input value={evidenceHashInput} onChange={(e) => setEvidenceHashInput(e.target.value)} placeholder="SHA/hash file" className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 font-mono text-xs" />
+                  </label>
+                  <label className="text-[11px] font-bold text-slate-700">URL bukti
+                    <input value={evidenceUrlInput} onChange={(e) => setEvidenceUrlInput(e.target.value)} placeholder="URL storage" className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-xs" />
+                  </label>
+                  <button type="button" onClick={() => void handleSavePaymentEvidence()} className="sm:col-span-3 rounded-xl bg-cyan-700 px-3 py-2 font-black text-white">Simpan bukti & cek duplikasi server</button>
+                </div>
+
                 {/* Fraud Analysis Box */}
                 {inspectingPayment.fraudAnalysis && (
                   <div className={`p-4 rounded-2xl border ${
@@ -5477,11 +5161,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     onClick={() => handleFlagFakePayment(inspectingPayment.id)}
                     className="px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-xs cursor-pointer border border-rose-300"
                   >
-                    Tandai Struk Palsu (Flag Fake)
+                    Arsipkan Transaksi Tidak Valid
                   </button>
 
                   <div className="flex items-center gap-2">
-                    {inspectingPayment.status === 'success' && (
+                    {inspectingPayment.status === 'success' && inspectingPayment.paymentMethod !== 'admin_manual' && (
                       <button
                         onClick={() => setReceiptModalPayment(inspectingPayment)}
                         className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs cursor-pointer flex items-center gap-1.5 shadow-xs"
@@ -5490,23 +5174,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <span>Cetak Kwitansi Lunas</span>
                       </button>
                     )}
-                    <button
-                      onClick={() => {
-                        setRejectPromptPayment(inspectingPayment);
-                        setRejectReasonInput('Dana belum masuk mutasi rekening yayasan');
-                      }}
-                      className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer"
-                    >
-                      Tolak Transfer
-                    </button>
-                    {inspectingPayment.status === 'pending' && (
-                      <button
-                        onClick={() => handleVerifyPayment(inspectingPayment.id)}
-                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs cursor-pointer shadow-md"
-                      >
-                        Verifikasi & Aktifkan PRO
-                      </button>
-                    )}
+                    {inspectingPayment.status === 'pending' && <span className="text-xs text-amber-800">Menunggu konfirmasi provider pembayaran</span>}
                   </div>
                 </div>
               </div>
@@ -5521,17 +5189,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <AnimatePresence>
         {rejectPromptPayment && (
           <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white border-2 border-rose-600 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div className="bg-white border-2 border-rose-600 rounded-3xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
               <div className="p-4 bg-rose-900 text-white flex items-center justify-between border-b border-rose-800">
                 <h4 className="font-black text-sm">
                   Tolak Pembayaran ({rejectPromptPayment.invoiceNumber})
                 </h4>
-                <button onClick={() => setRejectPromptPayment(null)} className="text-slate-400 hover:text-white p-1">
+                <button type="button" aria-label="Tutup penolakan pembayaran" onClick={() => setRejectPromptPayment(null)} className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-200 hover:text-white hover:bg-white/10 cursor-pointer">
                   <X size={18} />
                 </button>
               </div>
 
-              <form onSubmit={handleConfirmRejectPayment} className="p-6 space-y-4 text-xs">
+              <form onSubmit={handleConfirmRejectPayment} className="p-6 space-y-4 text-xs overflow-y-auto">
                 <div>
                   <label className="text-[11px] font-bold text-slate-700 uppercase block mb-1">
                     Alasan Penolakan:
@@ -5574,20 +5242,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <AnimatePresence>
         {showManualAssignModal && (
           <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white border-2 border-amber-500 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
+            <div className="bg-white border-2 border-amber-500 rounded-3xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
               <div className="p-4 bg-gradient-to-r from-amber-600 to-amber-700 text-slate-950 flex items-center justify-between border-b border-amber-500">
                 <div className="flex items-center gap-2">
                   <Crown size={20} />
                   <h4 className="font-black text-sm">
-                    Assign PRO Subscription Manual
+                    Hibah Akses PRO Admin
                   </h4>
                 </div>
-                <button onClick={() => setShowManualAssignModal(false)} className="text-slate-950 p-1">
+                <button type="button" aria-label="Tutup assign PRO" onClick={() => setShowManualAssignModal(false)} className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-950 hover:bg-white/20 cursor-pointer">
                   <X size={18} />
                 </button>
               </div>
 
-              <form onSubmit={handleSubmitManualAssign} className="p-6 space-y-4 text-xs">
+              <form onSubmit={handleSubmitManualAssign} className="p-6 space-y-4 text-xs overflow-y-auto">
                 <div>
                   <label className="text-[11px] font-bold text-slate-700 uppercase block mb-1">
                     Pilih Pengguna Target:
@@ -5617,57 +5285,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onChange={(e) => {
                         const val = e.target.value;
                         setAssignPlanId(val);
-                        if (val === 'plan_lifetime') {
-                          setAssignDurationMonths(120);
-                          setAssignAmountIdr(699000);
-                        } else if (val === 'plan_yearly') {
-                          setAssignDurationMonths(12);
-                          setAssignAmountIdr(299000);
-                        } else if (val === 'plan_6month') {
-                          setAssignDurationMonths(6);
-                          setAssignAmountIdr(189000);
-                        } else {
-                          setAssignDurationMonths(1);
-                          setAssignAmountIdr(39000);
-                        }
                       }}
                       className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold"
                     >
-                      <option value="plan_1month">1 Bulan (Rp 39.000)</option>
-                      <option value="plan_6month">6 Bulan (Rp 189.000)</option>
-                      <option value="plan_yearly">1 Tahun (Rp 299.000)</option>
-                      <option value="plan_lifetime">Wakaf Lifetime (Rp 699.000)</option>
+                      <option value="plan_1month">1 Bulan</option>
+                      <option value="plan_3month">3 Bulan</option>
+                      <option value="plan_yearly">1 Tahun</option>
+                      <option value="plan_lifetime">Seumur Hidup</option>
                     </select>
                   </div>
 
                   <div>
                     <label className="text-[11px] font-bold text-slate-700 uppercase block mb-1">
-                      Sumber / Alasan:
+                      Alasan hibah akses:
                     </label>
                     <select
                       value={assignPaymentSource}
                       onChange={(e) => setAssignPaymentSource(e.target.value)}
                       className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold"
                     >
-                      <option value="Transfer Bank BCA Manual (Rek Yayasan)">Transfer Bank BCA Yayasan</option>
-                      <option value="Transfer Bank Mandiri">Transfer Bank Mandiri</option>
-                      <option value="Transfer BSI">Transfer Bank Syariah (BSI)</option>
-                      <option value="Beasiswa Tahfiz Santri Dhuafa (Rp 0)">Beasiswa Tahfiz Dhuafa</option>
+                      <option value="Beasiswa atau bantuan belajar">Beasiswa atau bantuan belajar</option>
                       <option value="Kemitraan TPA / Pesantren">Kemitraan Pesantren/TPA</option>
-                      <option value="Tunai / Kasir Yayasan">Tunai / Kasir Yayasan</option>
+                      <option value="Koreksi akses">Koreksi akses</option>
+                      <option value="Keputusan admin lainnya">Keputusan admin lainnya</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
                   <label className="text-[11px] font-bold text-slate-700 uppercase block mb-1">
-                    No. Resi Mutasi / Catatan Admin:
+                    Catatan admin:
                   </label>
                   <input
                     type="text"
-                    placeholder="Nomor referensi bank atau catatan verifikasi..."
-                    value={assignRefNumber}
-                    onChange={(e) => setAssignRefNumber(e.target.value)}
+                    placeholder="Jelaskan alasan hibah akses..."
+                    value={assignNotes}
+                    onChange={(e) => setAssignNotes(e.target.value)}
                     className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs"
                   />
                 </div>
@@ -5684,7 +5337,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     type="submit"
                     className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs cursor-pointer shadow-md"
                   >
-                    Aktifkan PRO Sekarang
+                    Berikan Akses PRO
                   </button>
                 </div>
               </form>
@@ -5699,17 +5352,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <AnimatePresence>
         {editingAffiliateUser && (
           <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-slate-950/80 backdrop-blur-xs animate-in fade-in">
-            <div className="bg-white border-2 border-purple-600 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div className="bg-white border-2 border-purple-600 rounded-3xl w-full max-w-md max-h-[calc(100dvh-1.5rem)] flex flex-col shadow-2xl overflow-hidden">
               <div className="p-4 bg-gradient-to-r from-purple-800 to-indigo-900 text-white flex items-center justify-between border-b border-purple-700">
                 <h4 className="font-black text-sm">
                   Kustomisasi Tautan Mitra: {editingAffiliateUser.parentName}
                 </h4>
-                <button onClick={() => setEditingAffiliateUser(null)} className="text-slate-400 hover:text-white p-1">
+                <button type="button" aria-label="Tutup tautan mitra" onClick={() => setEditingAffiliateUser(null)} className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-200 hover:text-white hover:bg-white/10 cursor-pointer">
                   <X size={18} />
                 </button>
               </div>
 
-              <form onSubmit={handleSaveCustomLink} className="p-6 space-y-4 text-xs">
+              <form onSubmit={handleSaveCustomLink} className="p-6 space-y-4 text-xs overflow-y-auto">
                 <div>
                   <label className="text-[11px] font-bold text-slate-700 uppercase block mb-1">
                     Slug Kustom Mitra:
@@ -5723,7 +5376,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     required
                   />
                   <span className="text-[10px] text-slate-400 mt-1 block">
-                    Hasil Tautan: <code>cahaya-tahfiz.app/?{customPrefixInput}={customSlugInput}</code>
+                    Hasil Tautan: <code>{window.location.origin}/{customPrefixInput === 'ref' ? `?ref=${customSlugInput}` : `${customPrefixInput}/${customSlugInput}`}</code>
                   </span>
                 </div>
 
@@ -5779,8 +5432,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
                 <button
+                  type="button"
+                  aria-label="Tutup peringatan transaksi"
                   onClick={() => setShowAlertsModal(false)}
-                  className="text-rose-200 hover:text-white p-1 rounded-xl hover:bg-white/10 cursor-pointer"
+                  className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center text-rose-200 hover:text-white rounded-xl hover:bg-white/10 cursor-pointer"
                 >
                   <X size={20} />
                 </button>
@@ -5831,6 +5486,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       showToast(`Simulasi pendaftaran IP ditambahkan: ${alert.title}`);
                     }}
                     className="flex-1 sm:flex-none px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 font-bold text-[11px] border border-slate-300 cursor-pointer shadow-2xs"
+                    style={{ display: import.meta.env.DEV ? undefined : 'none' }}
                     title="Simulasikan bot pendaftaran massal dari IP sama"
                   >
                     + Tes Pola IP
@@ -5842,6 +5498,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       showToast(`Simulasi bukti duplikat ditambahkan: ${alert.title}`);
                     }}
                     className="flex-1 sm:flex-none px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 font-bold text-[11px] border border-slate-300 cursor-pointer shadow-2xs"
+                    style={{ display: import.meta.env.DEV ? undefined : 'none' }}
                     title="Simulasikan bukti transfer yang diunggah berulang kali"
                   >
                     + Tes Struk Duplikat
@@ -5916,16 +5573,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
                             {alert.type === 'rapid_registrations_same_ip' && alert.affectedUserIds && (
                               <button
-                                onClick={() => {
-                                  StorageService.batchSuspendUsers(
-                                    alert.affectedUserIds!,
-                                    `Suspend: Pendaftaran mencurigakan berulang dari IP ${alert.ipAddress}`,
-                                    'Master Admin'
-                                  );
-                                  StorageService.resolveSuspiciousAlert(alert.id, `Suspend ${alert.affectedUserIds!.length} akun`, 'Master Admin');
-                                  refreshData();
-                                  showToast(`Berhasil menonaktifkan ${alert.affectedUserIds!.length} akun mencurigakan!`);
-                                }}
+                                onClick={() => void handleSuspendServerAlert(alert)}
                                 className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs cursor-pointer shadow-xs transition-all active:scale-95 flex items-center gap-1.5"
                               >
                                 <UserX size={13} />
@@ -5935,16 +5583,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                             {alert.type === 'duplicate_transfer_proof' && alert.affectedTransactionIds && (
                               <button
-                                onClick={() => {
-                                  StorageService.batchFlagFakePayments(
-                                    alert.affectedTransactionIds!,
-                                    `Bukti transfer berulang RRN ${alert.duplicateRrn || ''}`,
-                                    'Master Admin'
-                                  );
-                                  StorageService.resolveSuspiciousAlert(alert.id, `Tolak ${alert.affectedTransactionIds!.length} transaksi duplikat`, 'Master Admin');
-                                  refreshData();
-                                  showToast(`Semua transaksi bukti duplikat berhasil ditandai sebagai Transfer Palsu!`);
-                                }}
+                                onClick={() => void handleResolveServerPaymentAlert(alert)}
                                 className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs cursor-pointer shadow-xs transition-all active:scale-95 flex items-center gap-1.5"
                               >
                                 <XCircle size={13} />
@@ -5976,9 +5615,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                             <button
                               onClick={() => {
-                                StorageService.dismissSuspiciousAlert(alert.id, 'Master Admin');
-                                refreshData();
-                                showToast('Peringatan diarsipkan.');
+                                void adminRequest(`/api/admin/alerts/${encodeURIComponent(alert.id)}`, { method: 'POST', body: JSON.stringify({ state: 'dismissed' }) }).then(() => { refreshData(); showToast('Peringatan diarsipkan di server.'); }).catch((error: any) => showToast(error.message || 'Peringatan gagal diarsipkan.'));
                               }}
                               className="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs cursor-pointer"
                             >
@@ -6063,8 +5700,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span>Cetak Dokumen</span>
                   </button>
                   <button
+                    type="button"
+                    aria-label="Tutup kuitansi"
                     onClick={() => setReceiptModalPayment(null)}
-                    className="text-slate-400 hover:text-white p-1 cursor-pointer"
+                    className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-200 hover:text-white hover:bg-white/10 cursor-pointer"
                   >
                     <X size={18} />
                   </button>
@@ -6214,15 +5853,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* ================================================================ */}
       <AnimatePresence>
         {selectedSantriReport && (() => {
-          const blocks = StorageService.getBlockProgress(selectedSantriReport.id);
-          const memorizedBlocks = blocks.filter((b) => b.state === 'MEMORIZED');
-          const learningBlocks = blocks.filter((b) => b.state === 'LEARNING');
-          const ayahs = StorageService.getAyahProgress(selectedSantriReport.id);
-          const weakAyahs = ayahs.filter((a) => a.needsReview);
-          const exams = StorageService.getExamSchedules(selectedSantriReport.id);
-          const passedExams = exams.filter((e) => e.status === 'passed');
-          const badges = StorageService.getChildBadges(selectedSantriReport.id);
-          const sessionsCount = StorageService.getFullSessionsCount(selectedSantriReport.id);
+          const detail = selectedSantriReportDetail;
+          const masteryRows = Array.isArray(detail?.mastery) ? detail.mastery : [];
+          const blocks = masteryRows.map((row: any) => ({ state: row.state?.status === 'mastered' ? 'MEMORIZED' : 'LEARNING', nodeId: row.node_id }));
+          const memorizedBlocks = blocks.filter((block: any) => block.state === 'MEMORIZED');
+          const learningBlocks = blocks.filter((block: any) => block.state === 'LEARNING');
+          const ayahs: any[] = Array.isArray(detail?.progress) ? detail.progress : [];
+          const weakAyahs: any[] = Array.isArray(detail?.weakAyahs) ? detail.weakAyahs : [];
+          const exams: any[] = Array.isArray(detail?.exams) ? detail.exams : [];
+          const passedExams: any[] = exams.filter((exam: any) => exam.status === 'passed');
+          const badges: any[] = [];
+          const sessionsCount = Array.isArray(detail?.events) ? detail.events.length : 0;
 
           return (
             <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-xs animate-in fade-in overflow-y-auto">
@@ -6244,8 +5885,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <span>Cetak Raport</span>
                     </button>
                     <button
+                      type="button"
+                      aria-label="Tutup raport santri"
                       onClick={() => setSelectedSantriReport(null)}
-                      className="text-slate-300 hover:text-white p-1 cursor-pointer"
+                      className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center rounded-xl text-slate-200 hover:text-white hover:bg-white/10 cursor-pointer"
                     >
                       <X size={18} />
                     </button>

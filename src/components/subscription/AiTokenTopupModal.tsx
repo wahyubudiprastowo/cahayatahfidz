@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { USTADZ_AI_SCORING_ENABLED, USTADZ_AI_NOTICE } from '../../config/recitationAvailability';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
@@ -76,6 +77,11 @@ export const AiTokenTopupModal: React.FC<AiTokenTopupModalProps> = ({
   const [keySaveMessage, setKeySaveMessage] = useState<string>('');
 
   if (!isOpen) return null;
+  if (!USTADZ_AI_SCORING_ENABLED) return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4" role="dialog" aria-modal="true" aria-label="Ustadz AI segera hadir">
+      <div className="max-w-md rounded-2xl bg-white p-6"><h2 className="font-bold">Ustadz AI · Segera hadir</h2><p className="mt-3">{USTADZ_AI_NOTICE}</p><p className="mt-3">Pembelian token AI sementara tidak tersedia. Saldo lama tidak diubah.</p><button onClick={onClose} className="mt-4 rounded-xl bg-cyan-700 px-4 py-2 text-white">Tutup</button></div>
+    </div>
+  );
 
   const selectedPkg = AI_TOKEN_PACKAGES.find((p) => p.id === selectedPkgId) || AI_TOKEN_PACKAGES[1];
   const totalTokens = selectedPkg.tokenCount + (selectedPkg.bonusTokens || 0);
@@ -114,7 +120,7 @@ export const AiTokenTopupModal: React.FC<AiTokenTopupModalProps> = ({
   };
 
   const currentBalance = userAccount.aiTokensBalance || 0;
-  const isPro = userAccount.planTier === 'pro' || userAccount.entitlement === 'active';
+  const isPro = StorageService.isProAccount(userAccount);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md overflow-y-auto">
@@ -143,7 +149,7 @@ export const AiTokenTopupModal: React.FC<AiTokenTopupModalProps> = ({
           </h2>
 
           <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-            Koreksi makhraj & tajwid multimodal cerdas. Fleksibel beli paket token sesuai kebutuhan tanpa harus langganan bulanan penuh.
+            Observasi kecocokan bacaan berbasis teks. Fleksibel beli paket token sesuai kebutuhan tanpa harus langganan bulanan penuh.
           </p>
 
           {/* Current Balance Bar */}
@@ -342,7 +348,7 @@ export const AiTokenTopupModal: React.FC<AiTokenTopupModalProps> = ({
                     }}
                     className="text-xs font-bold text-amber-600 hover:text-amber-700 underline cursor-pointer"
                   >
-                    Atau Langganan Cahaya Tahfiz PRO (Dapat 20x koreksi/hari + Semua Fitur) 👑
+                    Atau Langganan Cahaya Tahfiz PRO (Dapat 20x observasi/hari + Semua Fitur) 👑
                   </button>
                 </div>
               )}
@@ -356,7 +362,7 @@ export const AiTokenTopupModal: React.FC<AiTokenTopupModalProps> = ({
                   <span>Gunakan Google Gemini API Key Sendiri (BYOK)</span>
                 </div>
                 <p className="text-xs text-amber-800 leading-relaxed">
-                  Jika Anda memiliki akun Google pribadi, Anda bisa membuat <strong>Google Gemini API Key gratis</strong> di Google AI Studio. Dengan memasukkan key Anda, seluruh pemakaian Guru AI <strong>100% gratis tanpa batas</strong> dan tidak memotong kuota aplikasi sama sekali!
+                  Jika Anda memiliki akun Google pribadi, Anda bisa membuat <strong>Google Gemini API Key gratis</strong> di Google AI Studio. Dengan memasukkan key Anda, permintaan dapat memakai kuota provider Anda sendiri dan tidak memotong kuota aplikasi.
                 </p>
                 <div className="pt-1">
                   <a

@@ -11,7 +11,12 @@ interface ClerkAccountBridgeProps {
 export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps) {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const { user } = useUser();
-  const lastSyncedUserId = useRef<string | null>(null);
+  const lastSyncKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    StorageService.configureCloudTokenProvider(isLoaded && isSignedIn ? getToken : null);
+    return () => StorageService.configureCloudTokenProvider(null);
+  }, [getToken, isLoaded, isSignedIn]);
 
   useEffect(() => {
     let pendingProfile: { whatsapp?: string; parentName?: string; childName?: string } | null = null;
@@ -21,29 +26,49 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
     } catch {
       pendingProfile = null;
     }
-    if (!isLoaded || !isSignedIn || !user || (lastSyncedUserId.current === user.id && !pendingProfile)) return;
+    const syncKey = user ? `${user.id}:${user.primaryEmailAddress?.emailAddress || ''}:${pendingProfile ? JSON.stringify(pendingProfile) : ''}` : null;
+    const cachedAccount = StorageService.getUserAccount();
+    if (!isLoaded || !isSignedIn || !user || (lastSyncKey.current === syncKey && cachedAccount.isRegistered)) return;
 
     let cancelled = false;
     void (async () => {
-      const token = await getToken();
-      if (!token || cancelled) return;
+      let token: string | null = null;
+      let response: Response | null = null;
+      let lastFailure = 'unknown';
+      // Clerk can finish hydrating after the first React render and the Worker
+      // can briefly be cold. Do not strand a valid session in Guest mode after
+      // one transient 401/5xx response.
+      for (const delay of [0, 300, 1000, 2500]) {
+        if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
+        if (cancelled) return;
+        token = await getToken();
+        if (!token) {
+          lastFailure = 'Clerk token belum tersedia';
+          continue;
+        }
+        response = await fetch('/api/me/sync', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            email: user.primaryEmailAddress?.emailAddress || '',
+            displayName: pendingProfile?.parentName || user.fullName || user.firstName || 'Pengguna Cahaya Tahfiz',
+            whatsapp: pendingProfile?.whatsapp || null,
+            childName: pendingProfile?.childName || null,
+            referralCode: StorageService.getPendingReferralCode(),
+          }),
+        });
+        if (response.ok) break;
+        lastFailure = `${response.status} ${await response.text().catch(() => '')}`.slice(0, 240);
+        response = null;
+      }
 
-      const response = await fetch('/api/me/sync', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: user.primaryEmailAddress?.emailAddress || '',
-          displayName: pendingProfile?.parentName || user.fullName || user.firstName || 'Pengguna Cahaya Tahfiz',
-          whatsapp: pendingProfile?.whatsapp || null,
-          childName: pendingProfile?.childName || null,
-          referralCode: StorageService.getPendingReferralCode(),
-        }),
-      });
-
-      if (!response.ok || cancelled) return;
+      if (!response?.ok || !token || cancelled) {
+        console.warn('[Clerk account sync] Neon sync belum berhasil:', lastFailure);
+        return;
+      }
       await response.json();
       if (pendingProfile) sessionStorage.removeItem('cahaya_pending_registration_profile');
       const email = user.primaryEmailAddress?.emailAddress || `${user.id}@clerk.user`;
@@ -61,11 +86,32 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
       if (entitlementResponse.ok) {
         const entitlements = await entitlementResponse.json();
         if (entitlements.tier === 'pro' || entitlements.tier === 'free') {
-          StorageService.setAccountTier(entitlements.tier);
+          StorageService.setServerAccountTier(entitlements.tier, user.id);
         }
       }
-      lastSyncedUserId.current = user.id;
-      onAccountSynced?.(StorageService.getUserAccount());
+      const meResponse = await fetch('/api/me', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (meResponse.ok) {
+        const mePayload = await meResponse.json();
+        const role = String(mePayload.user?.role || 'user');
+        if (['user', 'affiliate', 'guru', 'finance', 'admin', 'super_admin'].includes(role)) {
+          StorageService.setAccountRole(role as NonNullable<UserAccount['role']>);
+        }
+      }
+      const childrenResponse = await fetch('/api/children', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (childrenResponse.ok) {
+        const childrenPayload = await childrenResponse.json();
+        StorageService.syncChildrenFromCloud(childrenPayload.children || []);
+      }
+      const syncedAccount = StorageService.getUserAccount();
+      lastSyncKey.current = syncKey;
+      // App is mounted beside this bridge, so publish the authoritative
+      // account update instead of leaving App's initial guest state stale.
+      window.dispatchEvent(new CustomEvent('cahaya-account-synced', { detail: syncedAccount }));
+      onAccountSynced?.(syncedAccount);
     })().catch((error) => {
       console.warn('[Clerk account sync]', error);
     });

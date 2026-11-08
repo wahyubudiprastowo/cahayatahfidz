@@ -1,0 +1,9 @@
+# Masa simpan rekaman Tilawah dan Hafalan
+
+Audio sesi Tilawah yang sudah direview guru dihapus dari R2 24 jam setelah `human_reviewed_at`, atau 3 hari setelah sesi dibuat jika batas itu lebih dulu tercapai. Audio sesi yang belum direview dihapus 3 hari setelah sesi dibuat; sesi menjadi `expired` dan tidak dapat direview lagi. Sesi yang dibatalkan dihapus 24 jam setelah pembatalan. Rekaman Hafalan tanpa sesi mengikuti batas 3 hari ketika masih `observed`, atau 24 jam sejak `evaluation_verified_at` bila sudah `verified`, dengan batas mutlak 3 hari dari pembuatan. Ringkasan review guru tetap ada di database, tetapi audio dan baris chunk dihapus.
+
+Cron Worker berjalan setiap 15 menit. Ia menandai baris sebagai `deleting`, menghapus objek R2, lalu menghapus chunk dan job serta menyimpan ringkasan sesi. Hasil review guru tetap tersimpan. Kegagalan penghapusan dapat dicoba ulang setelah lease 10 menit; pemutaran audio yang sedang dihapus atau sudah dihapus ditolak. Rekaman yang belum mendapat review guru tidak berubah menjadi hasil resmi.
+
+Aturan lifecycle R2 untuk prefiks `tilawah/` dan `recordings/` menghapus objek yang berumur 3 hari sebagai cadangan jika objek tidak lagi memiliki baris database. Penghapusan lifecycle tidak mengubah status database. Jika cron tertunda, baris database bisa sementara menunjuk objek yang sudah hilang; periksa log `[Tilawah retention]` dan `[Recording retention]` serta jumlah sesi `audio_retention_state = 'deleting'`. Rekaman lokal di browser/IndexedDB dibersihkan ketika aplikasi dibuka, dengan batas 3 hari.
+
+Migrasi awal: `db/030_tilawah_audio_retention.sql`. Uji integrasi: `scripts/verifyTilawahRetention.ts` di branch Neon schema-only sementara. Perubahan dari 7 ke 3 hari akan menghapus audio yang sudah melampaui batas saat cron pertama berjalan.

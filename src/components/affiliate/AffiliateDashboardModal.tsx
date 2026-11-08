@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
@@ -30,6 +30,7 @@ import {
 import confetti from 'canvas-confetti';
 import { UserAccount, AffiliateReferralRecord } from '../../types';
 import { StorageService } from '../../services/storageService';
+import { useAppAuth } from '../auth/ClerkAuthContext';
 
 interface AffiliateDashboardModalProps {
   isOpen: boolean;
@@ -50,6 +51,11 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
   const [activeTab, setActiveTab] = useState<'overview' | 'referrals' | 'payout'>('overview');
   const [isWithdrawing, setIsWithdrawing] = useState<boolean>(false);
   const [withdrawSuccess, setWithdrawSuccess] = useState<boolean>(false);
+  const [withdrawError, setWithdrawError] = useState<string | null>(null);
+  const [serverPendingBalance, setServerPendingBalance] = useState<number | null>(null);
+  const [serverTotalEarnings, setServerTotalEarnings] = useState<number | null>(null);
+  const [serverReferrals, setServerReferrals] = useState<AffiliateReferralRecord[]>([]);
+  const { getToken } = useAppAuth();
 
   // Bank Form State
   const [bankName, setBankName] = useState<string>('Bank Syariah Indonesia (BSI)');
@@ -58,7 +64,7 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
 
   // Custom Link State
   const [isEditingLink, setIsEditingLink] = useState<boolean>(false);
-  const [customSlug, setCustomSlug] = useState<string>(() => userAccount.affiliateCode || StorageService.generateAffiliateCode(userAccount));
+  const [customSlug, setCustomSlug] = useState<string>(() => userAccount.affiliateCustomSlug || userAccount.affiliateCode || StorageService.generateAffiliateCode(userAccount));
   const [customPrefix, setCustomPrefix] = useState<'reff' | 'aff' | 'ref'>(() => userAccount.affiliateLinkPrefix || 'reff');
   const [customError, setCustomError] = useState<string | null>(null);
   const [customSuccess, setCustomSuccess] = useState<string | null>(null);
@@ -70,28 +76,80 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
   const shareUrl = StorageService.getAffiliateShareUrl(userAccount);
   const shareMessage = `Assalamu'alaikum! Yuk temani buah hati belajar & menghafal Al-Qur'an dengan aplikasi cerdas Cahaya Tahfiz. Belajar jadi seru dengan Guru AI, arena game edukatif, dan Iqra interaktif! Dapatkan akses khusus dengan link rujukan saya: ${shareUrl}`;
 
-  const referrals = StorageService.getAffiliateReferrals(userAccount.id);
-  const totalEarnings = userAccount.affiliateTotalEarnings || 0;
-  const pendingBalance = userAccount.affiliatePendingBalance || 0;
+  const referrals = serverReferrals;
+  const totalEarnings = serverTotalEarnings ?? 0;
+  const pendingBalance = serverPendingBalance ?? 0;
 
-  const handleToggleAffiliate = () => {
-    const updated = StorageService.toggleAffiliateProgram(!isEnabled);
-    onAccountUpdated(updated);
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    void (async () => {
+      const token = await getToken();
+      if (!token) return;
+      const response = await fetch('/api/affiliate/me', { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok || cancelled) return;
+      const payload = await response.json().catch(() => ({}));
+      if (!cancelled) {
+        if (payload.affiliate) {
+          setCustomSlug(payload.affiliate.custom_slug || payload.affiliate.code || '');
+          setCustomPrefix(payload.affiliate.link_prefix || 'reff');
+          onAccountUpdated(StorageService.updateUserAccount({ affiliateCode: payload.affiliate.code, affiliateCustomSlug: payload.affiliate.custom_slug || undefined, affiliateLinkPrefix: payload.affiliate.link_prefix || 'reff', affiliateEnabled: payload.affiliate.enabled }));
+        }
+        if (typeof payload.availableMinor === 'number') setServerPendingBalance(payload.availableMinor);
+        if (Array.isArray(payload.commissions)) {
+          setServerReferrals(payload.commissions.map((item: any) => ({
+            id: String(item.id),
+            affiliateUserId: userAccount.id,
+            referralCode: affiliateCode,
+            referredUserName: 'Santri terdaftar',
+            referredUserEmail: '',
+            planName: 'Pembayaran PRO',
+            transactionAmountIdr: 0,
+            commissionEarnedIdr: Number(item.amount_minor || 0),
+            status: item.status === 'paid' ? 'paid' : 'pending',
+            createdAt: item.created_at,
+            isRenewal: false,
+          })));
+          const total = payload.commissions
+            .filter((item: any) => ['pending', 'approved', 'paid'].includes(String(item.status)))
+            .reduce((sum: number, item: any) => sum + Number(item.amount_minor || 0), 0);
+          setServerTotalEarnings(total);
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [getToken, isOpen]);
+
+  const handleToggleAffiliate = async () => {
+    if (!isEnabled) {
+      const token = await getToken();
+      if (!token) { setCustomError('Masuk dengan akun Clerk untuk mengaktifkan afiliasi.'); return; }
+      const response = await fetch('/api/affiliate/enroll', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ code: affiliateCode }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) { setCustomError(payload.error || 'Afiliasi belum dapat diaktifkan.'); return; }
+      onAccountUpdated(StorageService.updateUserAccount({ affiliateEnabled: true, affiliateCode: payload.affiliate.code }));
+      return;
+    }
+    setCustomError('Penonaktifan mitra perlu diproses melalui admin agar komisi dan tautan tetap konsisten.');
   };
 
-  const handleSaveCustomLink = (e: React.FormEvent) => {
+  const handleSaveCustomLink = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = StorageService.updateCustomAffiliateCode(userAccount.id, customSlug, customPrefix);
-    if (res.success && res.user) {
-      setCustomSuccess(res.message);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Masuk dengan akun Clerk terlebih dahulu.');
+      const response = await fetch('/api/affiliate/link', { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ slug: customSlug, prefix: customPrefix }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Tautan gagal disimpan.');
+      setCustomSuccess('Tautan tersimpan di server.');
       setCustomError(null);
-      onAccountUpdated(res.user);
+      onAccountUpdated(StorageService.updateUserAccount({ affiliateCustomSlug: payload.affiliate.custom_slug, affiliateLinkPrefix: payload.affiliate.link_prefix }));
       setTimeout(() => {
         setIsEditingLink(false);
         setCustomSuccess(null);
       }, 1500);
-    } else {
-      setCustomError(res.message);
+    } catch (error: any) {
+      setCustomError(error.message || 'Tautan gagal disimpan.');
       setCustomSuccess(null);
     }
   };
@@ -135,27 +193,37 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
     window.open(`https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(shareUrl)}`, '_blank');
   };
 
-  const handleRequestPayout = () => {
-    if (pendingBalance <= 0) return;
+  const handleRequestPayout = async () => {
+    const availableBalance = serverPendingBalance ?? pendingBalance;
+    if (availableBalance <= 0) return;
     setIsWithdrawing(true);
-
-    setTimeout(() => {
-      setIsWithdrawing(false);
+    setWithdrawError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Sesi Clerk belum aktif. Silakan masuk ulang.');
+      const enroll = await fetch('/api/affiliate/enroll', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: affiliateCode }),
+      });
+      if (!enroll.ok) throw new Error((await enroll.json().catch(() => ({}))).error || 'Program affiliate belum aktif di server.');
+      const response = await fetch('/api/affiliate/payouts', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bankName, accountNumber, accountHolder }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Permintaan pencairan gagal dibuat.');
+      setServerPendingBalance(0);
       setWithdrawSuccess(true);
-      const updated = StorageService.updateUserAccount({
-        affiliatePendingBalance: 0,
-        affiliateBankDetails: { bankName, accountNumber, accountHolder },
-      });
-      onAccountUpdated(updated);
-
-      confetti({
-        particleCount: 70,
-        spread: 80,
-        origin: { y: 0.6 },
-      });
-
+      onAccountUpdated(StorageService.updateUserAccount({ affiliateBankDetails: { bankName, accountNumber, accountHolder } }));
+      confetti({ particleCount: 70, spread: 80, origin: { y: 0.6 } });
       setTimeout(() => setWithdrawSuccess(false), 4500);
-    }, 1200);
+    } catch (error: any) {
+      setWithdrawError(error.message || 'Permintaan pencairan gagal dibuat.');
+    } finally {
+      setIsWithdrawing(false);
+    }
   };
 
   return (
@@ -397,7 +465,7 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
                       </div>
 
                       <div className="p-2 rounded-xl bg-black/30 text-[10px] font-mono text-amber-200 break-all">
-                        Preview: https://cahayatahfiz.id/{customPrefix === 'ref' ? `?ref=${customSlug}` : `${customPrefix}/${customSlug}`}
+                        Preview: {window.location.origin}/{customPrefix === 'ref' ? `?ref=${customSlug}` : `${customPrefix}/${customSlug}`}
                       </div>
 
                       {customError && (
@@ -639,11 +707,16 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
                   🎉 Permintaan penarikan komisi Rp {totalEarnings.toLocaleString('id-ID')} berhasil diproses! Saldo akan ditransfer dalam 1x24 jam.
                 </div>
               )}
+              {withdrawError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-bold text-center">
+                  {withdrawError}
+                </div>
+              )}
 
               <button
                 type="button"
                 onClick={handleRequestPayout}
-                disabled={pendingBalance <= 0 || isWithdrawing}
+                disabled={(serverPendingBalance ?? pendingBalance) < 20000 || isWithdrawing}
                 className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-all active:scale-98"
               >
                 {isWithdrawing ? (
@@ -654,7 +727,7 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
                 ) : (
                   <>
                     <CreditCard size={15} />
-                    <span>Ajukan Penarikan Komisi (Rp {pendingBalance.toLocaleString('id-ID')})</span>
+                    <span>Ajukan Penarikan Komisi (Rp {(serverPendingBalance ?? pendingBalance).toLocaleString('id-ID')})</span>
                   </>
                 )}
               </button>

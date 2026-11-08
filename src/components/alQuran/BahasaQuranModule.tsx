@@ -42,6 +42,8 @@ import {
   MufrodatAuditDetail,
 } from '../../data/vocabularyData';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
+import { matchesSurahSearch } from '../../services/surahSearch';
+import { SurahSearchField } from '../common/SurahSearchField';
 import { getSurahAyahs } from '../../data/quranData';
 import { StorageService } from '../../services/storageService';
 import { AyahData, MufrodatDailyTracker, QuranVocabularyItem, MufrodatMasteryStage } from '../../types';
@@ -514,18 +516,7 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
   };
 
   // Filtered surahs for modal search
-  const filteredSurahs = useMemo(() => {
-    if (!surahSearchQuery.trim()) {
-      return SURAHS_METADATA;
-    }
-    const q = surahSearchQuery.toLowerCase();
-    return SURAHS_METADATA.filter(
-      (s) =>
-        (s.nameLatin.toLowerCase().includes(q) ||
-          s.translation.toLowerCase().includes(q) ||
-          s.number.toString().includes(q))
-    );
-  }, [surahSearchQuery]);
+  const filteredSurahs = useMemo(() => SURAHS_METADATA.filter((surah) => matchesSurahSearch(surah, surahSearchQuery)), [surahSearchQuery]);
 
   // Filtered items for Kamus Kecilku
   const filteredKamusItems = useMemo(() => {
@@ -2125,17 +2116,7 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
 
             {/* Search Input */}
             <div className="p-3 border-b border-slate-100 bg-slate-50">
-              <div className="relative">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={surahSearchQuery}
-                  onChange={(e) => setSurahSearchQuery(e.target.value)}
-                  placeholder="Cari nama surah atau nomor..."
-                  className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white border border-[#C9E1ED] text-xs font-medium text-[#164C68] focus:outline-none focus:border-[#B797F6]"
-                  autoFocus
-                />
-              </div>
+              <SurahSearchField value={surahSearchQuery} onChange={setSurahSearchQuery} autoFocus />
             </div>
 
             {/* Surah List Scrollable */}

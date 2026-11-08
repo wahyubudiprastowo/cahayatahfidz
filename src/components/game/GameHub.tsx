@@ -29,7 +29,9 @@ import { WorldMapView } from '../companion/WorldMapView';
 import { SantriDuelArena } from './SantriDuelArena';
 import { VoiceSttModal } from '../voice/VoiceSttModal';
 import { UserAccount } from '../../types';
+import { useAppAuth } from '../auth/ClerkAuthContext';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
+import { hydrateCanonicalQuranData } from '../../data/quranData';
 import {
   QuestionFactory,
   ContinueAyahQuestion,
@@ -79,6 +81,7 @@ export const GameHub: React.FC<GameHubProps> = ({
   onOpenRegisterModal,
   onOpenStarShop,
 }) => {
+  const { getToken } = useAppAuth();
   const currentUserAccount = userAccount || StorageService.getUserAccount();
   const accountTier = StorageService.getAccountTier(currentUserAccount);
   const isPro = accountTier === 'pro';
@@ -189,6 +192,20 @@ export const GameHub: React.FC<GameHubProps> = ({
       actionText: `meraih ${score + bonusScore} poin di ${title}`,
     });
 
+    void getToken().then((token) => {
+      if (!token) return;
+      return fetch('/api/learning-events', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          childId, eventType: 'game_session', featureKey: 'game', resourceKey: activeGame || 'game',
+          valueNumeric: score + bonusScore,
+          eventKey: `game:${childId}:${activeGame || 'game'}:${Date.now()}`,
+          metadata: { title, score: score + bonusScore },
+        }),
+      });
+    }).catch(() => {});
+
     CompanionService.recordActivity(childId, 'game', earnedXp, earnedStars);
     setCompanionStateVersion((v) => v + 1);
     SoundEffects.playFanfareSound();
@@ -231,6 +248,29 @@ export const GameHub: React.FC<GameHubProps> = ({
   const [detectiveSurahItems, setDetectiveSurahItems] = useState<DetectiveSurahQuestion[]>(() =>
     QuestionFactory.generateGuessSurahItems()
   );
+
+  // Keep the existing synchronous QuestionFactory API, but hydrate its data
+  // from the canonical Quran source once the game screen is mounted.
+  useEffect(() => {
+    let active = true;
+    void hydrateCanonicalQuranData()
+      .then(() => {
+        if (!active) return;
+        setContinueAyahItems(QuestionFactory.generateContinueAyahQuestions(childId));
+        setArrangeAyahItems(QuestionFactory.generateArrangeAyahItems(childId));
+        setMissingWordItems(QuestionFactory.generateMissingWordQuestions(childId));
+        setMatchingRounds(QuestionFactory.generateArabicMatchingRounds(childId));
+        setHijaiyahSoundItems(QuestionFactory.generateHijaiyahSoundItems(childId));
+        setAudioToAyahData(QuestionFactory.generateAudioToAyahItems(childId));
+        setTajwidBasketItems(QuestionFactory.generateTajwidClassificationItems(childId));
+        setDetectiveSurahItems(QuestionFactory.generateGuessSurahItems());
+      })
+      .catch(() => {
+        // The bootstrap dataset remains available if the canonical asset is
+        // temporarily unavailable; do not break the game screen.
+      });
+    return () => { active = false; };
+  }, [childId]);
 
   const renderEmptyGameState = (title: string, desc: string) => (
     <div className="bg-white rounded-3xl border-2 border-dashed border-[#C9E1ED] p-8 text-center space-y-4 max-w-md mx-auto my-6 shadow-sm animate-in fade-in">

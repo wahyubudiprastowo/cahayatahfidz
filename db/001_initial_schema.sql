@@ -5,7 +5,7 @@
 create extension if not exists pgcrypto;
 
 create type account_tier as enum ('guest', 'free', 'pro');
-create type user_role as enum ('user', 'affiliate', 'admin', 'super_admin');
+create type user_role as enum ('user', 'affiliate', 'guru', 'finance', 'admin', 'super_admin');
 create type subscription_status as enum ('trialing', 'active', 'past_due', 'expired', 'cancelled');
 create type payment_status as enum ('pending', 'paid', 'failed', 'expired', 'refunded');
 create type affiliate_lead_status as enum ('clicked', 'registered_free', 'checkout_started', 'payment_pending', 'pro_active', 'expired', 'cancelled');

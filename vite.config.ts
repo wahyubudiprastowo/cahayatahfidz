@@ -8,7 +8,7 @@ export default defineConfig(() => {
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {
@@ -17,6 +17,22 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+    },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'react-vendor', test: /node_modules[\\/](react|react-dom)[\\/]/, priority: 30 },
+              { name: 'clerk-vendor', test: /node_modules[\\/]@clerk[\\/]/, priority: 25, maxSize: 400_000 },
+              { name: 'motion-vendor', test: /node_modules[\\/](framer-motion|motion)[\\/]/, priority: 20 },
+              { name: 'charts-vendor', test: /node_modules[\\/](recharts|d3|victory-vendor)[\\/]/, priority: 20 },
+              { name: 'vendor', test: /node_modules[\\/]/, priority: 10, maxSize: 400_000 },
+              { name: 'app-common', minShareCount: 3, minSize: 20_000, maxSize: 400_000, priority: 5 },
+            ],
+          },
+        },
+      },
     },
   };
 });

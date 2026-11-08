@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { USTADZ_AI_SCORING_ENABLED } from '../../config/recitationAvailability';
 import {
   ShieldCheck,
   Lock,
@@ -26,13 +27,12 @@ import {
   ChevronUp,
   HardDrive,
   ExternalLink,
-  Activity,
   Coins,
   Key,
   Crown,
 } from 'lucide-react';
 import { AiTokenTopupModal } from '../subscription/AiTokenTopupModal';
-import { ChildProfile, UserAccount, AyahRecording, ChildAyahProgress, TeacherEvaluation, EvaluationGrade, AudioRetentionDays } from '../../types';
+import { ChildProfile, UserAccount, AyahRecording, ChildAyahProgress, TeacherEvaluation, EvaluationGrade } from '../../types';
 import { StorageService } from '../../services/storageService';
 import { AudioDatabaseService } from '../../services/audioDatabaseService';
 import { CompanionService } from '../../services/companionService';
@@ -41,9 +41,9 @@ import { getAyahAudioUrl } from '../../data/recitersData';
 import { WeeklyReportService } from '../../services/weeklyReportService';
 import { WeeklyProgressCharts } from '../progress/WeeklyProgressCharts';
 import { DailyDurationBarChart } from '../progress/DailyDurationBarChart';
-import { D3AudioAccuracyEvaluation } from '../tahfiz/D3AudioAccuracyEvaluation';
 import { Button } from '../common/Button';
 import { EvaluationEngine } from '../../services/evaluationEngine';
+import { useAppAuth } from '../auth/ClerkAuthContext';
 
 interface ParentDashboardModalProps {
   isOpen: boolean;
@@ -53,6 +53,11 @@ interface ParentDashboardModalProps {
   childrenList: ChildProfile[];
   onSwitchChild: (childId: string) => void;
   onDeleteChild?: (childId: string) => void;
+  isPro?: boolean;
+  activeSubscription?: { plan_key: string; provider: string; starts_at: string | null; ends_at: string | null; status: string; is_current: boolean } | null;
+  subscriptionLoading?: boolean;
+  onOpenUpgrade?: () => void;
+  onOpenTilawahAyah?: (surahNumber: number, ayahNumber: number) => void;
 }
 
 export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
@@ -63,14 +68,26 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
   childrenList,
   onSwitchChild,
   onDeleteChild,
+  isPro = false,
+  activeSubscription = null,
+  subscriptionLoading = false,
+  onOpenUpgrade,
+  onOpenTilawahAyah,
 }) => {
   // Security Gate State (Parental Lock Challenge)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [parentPinInput, setParentPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
+  useEffect(() => {
+    if (!isOpen) {
+      setIsAuthenticated(false);
+      setParentPinInput('');
+      setPinError('');
+    }
+  }, [isOpen]);
 
-  // Active Tab inside Parent Dashboard: 'summary' | 'weekly_report' | 'recordings' | 'weak_ayahs' | 'privacy' | 'subscription'
-  const [activeTab, setActiveTab] = useState<'summary' | 'weekly_report' | 'recordings' | 'weak_ayahs' | 'privacy' | 'subscription'>('summary');
+  // Active Tab inside Parent Dashboard: 'summary' | 'weekly_report' | 'recordings' | 'weak_ayahs' | 'coach' | 'privacy' | 'subscription'
+  const [activeTab, setActiveTab] = useState<'summary' | 'weekly_report' | 'recordings' | 'weak_ayahs' | 'coach' | 'privacy' | 'subscription'>('summary');
   const [reportWeekOffset, setReportWeekOffset] = useState<number>(0);
   const [copiedReport, setCopiedReport] = useState<boolean>(false);
 
@@ -91,7 +108,6 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
   const [evalNotes, setEvalNotes] = useState<string>('');
   const [recordingsFilter, setRecordingsFilter] = useState<'all' | 'pending' | 'evaluated'>('all');
   const [saveToastRecId, setSaveToastRecId] = useState<string | null>(null);
-  const [d3VisualizingRecId, setD3VisualizingRecId] = useState<string | null>(null);
 
   const [ayahProgress, setAyahProgress] = useState<ChildAyahProgress[]>(() =>
     StorageService.getAyahProgress(activeChild.id)
@@ -115,6 +131,158 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
   const [confirmPinInput, setConfirmPinInput] = useState<string>('');
   const [pinChangeError, setPinChangeError] = useState<string>('');
   const [pinChangeSuccess, setPinChangeSuccess] = useState<string>('');
+  const [maxDailyMinutes, setMaxDailyMinutes] = useState<number>(activeChild.maxDailyMinutes || 60);
+  const [screenTimeMessage, setScreenTimeMessage] = useState<string>('');
+  const { getToken } = useAppAuth();
+  const [cloudTilawahSessions, setCloudTilawahSessions] = useState<Array<{ id: string; module: string; review_mode: string; surah_number: number; start_ayah: number; end_ayah: number | null; status: string; review_status: string; human_review_status: string; audio_purged_at: string | null; audio_missing: boolean; audio_chunk_index: number | null; audio_chunk_indices: number[]; human_score: number | null; human_notes: string | null; created_at: string; completed_at: string | null; chunk_count: number; average_confidence: number; alert_count: number; asr_chunk_count: number; coach_mode?: string | null; recall_mode?: string | null; next_practice?: { mode?: string; ayahs?: number[]; reason?: string; source?: string } | null; adaptive_review_plan?: Array<{ ayah: number; priority: 'critical' | 'high' | 'normal' | 'maintenance'; issueCount: number; intervalDays: number; dueAt: string; reason: string; confidence: number | null }> | null; ayah_reviews?: Array<{ ayah: number; mistakes: number; mistakeWords: number; peeks: number; peekedWords: number; timestamp: string }>; session_mistakes?: Array<{ mistakeType: string; ayah: number | null; ayahWordIndex: number | null; expectedTranscript: string | null; receivedTranscript: string | null; reviewStatus: string }>; ayah_findings?: Array<{ ayah: number; chunks: number; matched: number; missing: number; extra: number; repeated: number; substitution: number; alerts: string[]; lastConfidence: number | null }> }>>([]);
+  const [adaptiveSchedule, setAdaptiveSchedule] = useState<Array<{ id: string; surah_number: number; ayah_number: number; priority: 'critical' | 'high' | 'normal' | 'maintenance'; issue_count: number; interval_days: number; due_at: string; review_status: string; repetition_count: number }>>([]);
+  const [coachAyahFilter, setCoachAyahFilter] = useState<'all' | 'needs_review' | 'most_issues'>('all');
+  const [expandedCoachAyah, setExpandedCoachAyah] = useState<string | null>(null);
+  const [coachAudioSessionId, setCoachAudioSessionId] = useState<string | null>(null);
+  const [coachAudioError, setCoachAudioError] = useState('');
+  const [deletingCoachSessionId, setDeletingCoachSessionId] = useState<string | null>(null);
+  const coachAudioRef = React.useRef<HTMLAudioElement | null>(null);
+  const coachAudioObjectUrlRef = React.useRef<string | null>(null);
+  const coachPlaybackRequestRef = React.useRef(0);
+  const stopCoachAudio = () => {
+    coachPlaybackRequestRef.current += 1;
+    coachAudioRef.current?.pause();
+    if (coachAudioRef.current) {
+      coachAudioRef.current.onended = null;
+      coachAudioRef.current.onerror = null;
+      coachAudioRef.current.removeAttribute('src');
+      coachAudioRef.current.load();
+    }
+    coachAudioRef.current = null;
+    if (coachAudioObjectUrlRef.current) URL.revokeObjectURL(coachAudioObjectUrlRef.current);
+    coachAudioObjectUrlRef.current = null;
+    setCoachAudioSessionId(null);
+  };
+  useEffect(() => () => {
+    coachPlaybackRequestRef.current += 1;
+    coachAudioRef.current?.pause();
+    if (coachAudioObjectUrlRef.current) URL.revokeObjectURL(coachAudioObjectUrlRef.current);
+  }, []);
+  useEffect(() => { if (!isOpen) stopCoachAudio(); }, [isOpen, activeChild.id]);
+  const playCoachAudio = async (sessionId: string, chunkIndices: number[]) => {
+    if (coachAudioSessionId === sessionId) { stopCoachAudio(); return; }
+    stopCoachAudio();
+    setCoachAudioError('');
+    const requestId = coachPlaybackRequestRef.current;
+    const orderedIndices = chunkIndices.includes(0) ? [0] : chunkIndices.filter((index) => index > 0).sort((a, b) => a - b);
+    const audio = new Audio();
+    coachAudioRef.current = audio;
+    const playAt = async (index: number): Promise<void> => {
+      if (requestId !== coachPlaybackRequestRef.current) return;
+      if (index >= orderedIndices.length) { stopCoachAudio(); return; }
+      const token = await getToken();
+      if (!token) throw new Error('Masuk kembali untuk mendengarkan rekaman.');
+      const response = await fetch(`/api/tilawah/sessions/${encodeURIComponent(sessionId)}/chunks/${orderedIndices[index]}/audio`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error(response.status === 410 ? 'Rekaman telah dihapus setelah 3 hari.' : 'Rekaman belum dapat diputar.');
+      const blob = await response.blob();
+      if (requestId !== coachPlaybackRequestRef.current) return;
+      if (coachAudioObjectUrlRef.current) URL.revokeObjectURL(coachAudioObjectUrlRef.current);
+      const url = URL.createObjectURL(blob);
+      coachAudioObjectUrlRef.current = url;
+      audio.src = url;
+      audio.onended = () => { void playAt(index + 1).catch((error) => { stopCoachAudio(); setCoachAudioError(error instanceof Error ? error.message : 'Rekaman berikutnya belum dapat diputar.'); }); };
+      audio.onerror = () => { stopCoachAudio(); setCoachAudioError('Format rekaman tidak dapat diputar di perangkat ini.'); };
+      await audio.play();
+      if (requestId === coachPlaybackRequestRef.current) setCoachAudioSessionId(sessionId);
+    };
+    try {
+      await playAt(0);
+    } catch (error) {
+      stopCoachAudio();
+      setCoachAudioError(error instanceof Error ? error.message : 'Rekaman belum dapat diputar.');
+    }
+  };
+
+  const deleteCoachSession = async (session: { id: string; review_mode: string }) => {
+    if (session.review_mode !== 'family_observation') {
+      setCloudTilawahError('Sesi review privat tidak dapat dihapus dari menu wali.');
+      return;
+    }
+    if (!window.confirm('Hapus rekaman, histori Coach, dan jadwal latihan dari sesi ini? Tindakan ini tidak dapat dibatalkan.')) return;
+    setDeletingCoachSessionId(session.id);
+    setCloudTilawahError('');
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Masuk kembali untuk mengelola rekaman Coach.');
+      const response = await fetch(`/api/parent/children/${encodeURIComponent(activeChild.id)}/tilawah-sessions/${encodeURIComponent(session.id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Rekaman Coach belum dapat dihapus.');
+      stopCoachAudio();
+      setCloudTilawahSessions((previous) => previous.filter((item) => item.id !== session.id));
+      setCloudTilawahError('');
+    } catch (error) {
+      setCloudTilawahError(error instanceof Error ? error.message : 'Rekaman Coach belum dapat dihapus.');
+    } finally {
+      setDeletingCoachSessionId(null);
+    }
+  };
+  const [cloudTilawahLoading, setCloudTilawahLoading] = useState(false);
+  const [cloudTilawahError, setCloudTilawahError] = useState('');
+  const [tilawahRecordingEnabled, setTilawahRecordingEnabled] = useState(false);
+  const [tilawahRecordingBusy, setTilawahRecordingBusy] = useState(false);
+  const [tilawahRecordingLoading, setTilawahRecordingLoading] = useState(false);
+  const [tilawahRecordingReload, setTilawahRecordingReload] = useState(0);
+  const [tilawahRecordingError, setTilawahRecordingError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen || !isAuthenticated) return;
+    let cancelled = false;
+    setTilawahRecordingEnabled(false);
+    setTilawahRecordingError('');
+    setTilawahRecordingLoading(true);
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token) {
+          if (!cancelled) setTilawahRecordingEnabled(StorageService.getTilawahRecordingEnabled(activeChild.id));
+          return;
+        }
+        const response = await fetch(`/api/parent/children/${encodeURIComponent(activeChild.id)}/tilawah-recording`, { headers: { Authorization: `Bearer ${token}` } });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || 'Pengaturan rekaman belum dapat dimuat.');
+        if (!cancelled) {
+          setTilawahRecordingEnabled(payload.enabled === true);
+          StorageService.setTilawahRecordingEnabled(activeChild.id, payload.enabled === true);
+        }
+      } catch (error) {
+        if (!cancelled) setTilawahRecordingError(error instanceof Error ? error.message : 'Pengaturan rekaman belum dapat dimuat.');
+      } finally {
+        if (!cancelled) setTilawahRecordingLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isOpen, isAuthenticated, activeChild.id, getToken, tilawahRecordingReload]);
+
+  const toggleTilawahRecording = async () => {
+    if (tilawahRecordingBusy || tilawahRecordingLoading) return;
+    setTilawahRecordingBusy(true);
+    setTilawahRecordingError('');
+    try {
+      const enabled = !tilawahRecordingEnabled;
+      const token = await getToken();
+      if (token) {
+        const response = await fetch(`/api/parent/children/${encodeURIComponent(activeChild.id)}/tilawah-recording`, {
+          method: 'PUT', headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ enabled }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || 'Pengaturan rekaman belum tersimpan.');
+      } else if (isPro) throw new Error('Masuk kembali agar izin rekaman tersimpan di server.');
+      StorageService.setTilawahRecordingEnabled(activeChild.id, enabled);
+      setTilawahRecordingEnabled(enabled);
+    } catch (error) {
+      setTilawahRecordingError(error instanceof Error ? error.message : 'Pengaturan rekaman belum tersimpan.');
+    } finally {
+      setTilawahRecordingBusy(false);
+    }
+  };
 
   // Synchronize fresh recordings and progress whenever dashboard opens or active child changes
   useEffect(() => {
@@ -124,19 +292,52 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
       setAyahProgress(StorageService.getAyahProgress(activeChild.id));
       setStorageStats(StorageService.getAudioStorageStats(activeChild.id));
       setStorageSettings(StorageService.getAudioStorageSettings());
+      setMaxDailyMinutes(activeChild.maxDailyMinutes || 60);
     }
   }, [isOpen, activeChild.id, activeTab]);
 
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCloudTilawah() {
+      if (!isOpen || !isPro || !activeChild.id) {
+        setCloudTilawahSessions([]);
+        setAdaptiveSchedule([]);
+        return;
+      }
+      setCloudTilawahLoading(true);
+      setCloudTilawahError('');
+      try {
+        const token = await getToken();
+        if (!token) throw new Error('Sesi login belum siap.');
+        const response = await fetch(`/api/parent/children/${encodeURIComponent(activeChild.id)}/tilawah-sessions`, { headers: { Authorization: `Bearer ${token}` } });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || 'Histori Coach belum dapat dimuat.');
+        if (!cancelled) setCloudTilawahSessions(payload.sessions || []);
+        const scheduleResponse = await fetch(`/api/parent/children/${encodeURIComponent(activeChild.id)}/tilawah-review-schedule`, { headers: { Authorization: `Bearer ${token}` } });
+        const schedulePayload = await scheduleResponse.json().catch(() => ({}));
+        if (!cancelled && scheduleResponse.ok) setAdaptiveSchedule(schedulePayload.schedule || []);
+      } catch (error) {
+        if (!cancelled) setCloudTilawahError(error instanceof Error ? error.message : 'Histori Coach belum dapat dimuat.');
+      } finally {
+        if (!cancelled) setCloudTilawahLoading(false);
+      }
+    }
+    void loadCloudTilawah();
+    return () => { cancelled = true; };
+  }, [isOpen, isPro, activeChild.id, getToken]);
+
   if (!isOpen) return null;
+  const registeredChildren = childrenList.filter((child) => child.id !== 'guest-child');
 
   // Handle Parent PIN Verification
   const handleVerifyPin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (parentPinInput === userAccount.pin || parentPinInput === '2026') {
+    const savedPin = StorageService.getUserAccount().pin || userAccount.pin || '2026';
+    if (parentPinInput === savedPin) {
       setIsAuthenticated(true);
       setPinError('');
     } else {
-      setPinError('PIN verifikasi salah. (PIN default: 2026)');
+      setPinError('PIN atau kata sandi wali belum sesuai. Coba lagi.');
     }
   };
 
@@ -179,7 +380,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
       setEvalGrade('mumtaz');
       setEvalRole('parent');
       setEvaluatorName(userAccount.parentName || 'Orang Tua');
-      setEvalNotes('Makhraj dan tajwid sudah sangat baik.');
+      setEvalNotes('Tuliskan hasil simakan tajwid, makhraj, kelancaran, dan tindak lanjut.');
     }
   };
 
@@ -245,12 +446,14 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
   const weakAyahs = ayahProgress.filter((a) => a.needsReview);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-5 sm:p-6 max-w-lg w-full shadow-2xl relative my-6 animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-4 sm:pt-[calc(1rem+env(safe-area-inset-top))] sm:pb-[calc(1rem+env(safe-area-inset-bottom))] bg-black/60 backdrop-blur-xs overflow-hidden animate-in fade-in duration-200">
+      <div role="dialog" aria-modal="true" aria-label="Dasbor Orang Tua" className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-5 sm:p-6 max-w-lg w-full max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain shadow-2xl relative animate-in zoom-in-95 duration-200">
         {/* Close Button */}
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-slate-200 transition-colors"
+          aria-label="Tutup Dasbor Orang Tua"
+          className="sticky top-0 z-20 ml-auto flex w-11 h-11 rounded-full bg-[#EEF8FF] text-[#164C68] items-center justify-center hover:bg-slate-200 transition-colors cursor-pointer"
         >
           <X size={18} />
         </button>
@@ -274,13 +477,15 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
             <form onSubmit={handleVerifyPin} className="max-w-xs mx-auto space-y-3">
               <input
                 type="password"
-                maxLength={4}
+                maxLength={32}
                 value={parentPinInput}
                 onChange={(e) => setParentPinInput(e.target.value)}
-                placeholder="Masukkan PIN (Default: 2026)"
+                placeholder="PIN atau kata sandi wali"
+                autoComplete="off"
                 className="w-full text-center tracking-widest text-lg font-black bg-[#EEF8FF] border border-[#C9E1ED] focus:border-[#08B9EF] rounded-2xl py-3 px-4 focus:outline-none text-[#164C68]"
                 autoFocus
               />
+              <p className="text-left text-xs leading-relaxed text-slate-600">{!(StorageService.getUserAccount().pin || userAccount.pin) ? <>PIN awal: <strong>2026</strong>. </> : ''}Setelah masuk, ubah PIN di tab Keamanan & PIN. PIN ini hanya mengunci tampilan pada perangkat ini; keamanan akun diatur melalui Clerk.</p>
 
               {pinError && <p className="text-xs text-rose-500 font-bold">{pinError}</p>}
 
@@ -291,30 +496,31 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
           </div>
         ) : (
           /* Authenticated Parent Dashboard */
-          <div className="space-y-4">
+          <div className="relative">
+          <div className={`space-y-4 ${!isPro ? 'pointer-events-none select-none blur-[5px]' : ''}`}>
             {/* Header with Child Switcher */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <span className="text-2xl">{activeChild.avatar}</span>
-                <div>
-                  <h2 className="text-base font-black text-[#164C68] font-heading">
+                <div className="min-w-0">
+                  <h2 className="truncate text-base font-black text-[#164C68] font-heading" title={`Dashboard Orang Tua: ${activeChild.name}`}>
                     Dashboard Orang Tua: {activeChild.name}
                   </h2>
-                  <p className="text-[11px] text-[#8C9BA7] font-semibold">
+                  <p className="truncate text-xs text-[#8C9BA7] font-semibold" title={`${userAccount.parentName} (${userAccount.email})`}>
                     Akun: {userAccount.parentName} ({userAccount.email})
                   </p>
                 </div>
               </div>
 
               {/* Child Switcher dropdown for parents with >1 child */}
-              {childrenList.length > 1 && (
+              {registeredChildren.length > 1 && (
                 <div className="flex items-center gap-1.5">
                   <select
                     value={activeChild.id}
                     onChange={(e) => onSwitchChild(e.target.value)}
                     className="bg-[#EEF8FF] text-xs font-bold text-[#164C68] rounded-xl px-2 py-1 border border-[#C9E1ED]"
                   >
-                    {childrenList.map((c) => (
+                    {registeredChildren.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.avatar} {c.name}
                       </option>
@@ -335,10 +541,10 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex gap-1.5 p-1 bg-[#EEF8FF] rounded-2xl border border-[#C9E1ED] overflow-x-auto">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 p-1 bg-[#EEF8FF] rounded-2xl border border-[#C9E1ED]">
               <button
                 onClick={() => setActiveTab('summary')}
-                className={`flex-1 min-w-[70px] py-1.5 px-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                className={`min-h-11 min-w-0 py-1.5 px-2 rounded-xl text-sm font-bold transition-all ${
                   activeTab === 'summary' ? 'bg-white text-[#164C68] shadow-xs' : 'text-[#8C9BA7]'
                 }`}
               >
@@ -346,7 +552,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
               </button>
               <button
                 onClick={() => setActiveTab('weekly_report')}
-                className={`flex-1 min-w-[110px] py-1.5 px-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1 ${
+                className={`min-h-11 min-w-0 py-1.5 px-2 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1 ${
                   activeTab === 'weekly_report' ? 'bg-white text-[#164C68] shadow-xs' : 'text-[#8C9BA7]'
                 }`}
               >
@@ -355,7 +561,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
               </button>
               <button
                 onClick={() => setActiveTab('recordings')}
-                className={`flex-1 min-w-[85px] py-1.5 px-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                className={`min-h-11 min-w-0 py-1.5 px-2 rounded-xl text-sm font-bold transition-all ${
                   activeTab === 'recordings' ? 'bg-white text-[#164C68] shadow-xs' : 'text-[#8C9BA7]'
                 }`}
               >
@@ -363,15 +569,23 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
               </button>
               <button
                 onClick={() => setActiveTab('weak_ayahs')}
-                className={`flex-1 min-w-[85px] py-1.5 px-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                className={`min-h-11 min-w-0 py-1.5 px-2 rounded-xl text-sm font-bold transition-all ${
                   activeTab === 'weak_ayahs' ? 'bg-white text-[#164C68] shadow-xs' : 'text-[#8C9BA7]'
                 }`}
               >
                 Evaluasi ({weakAyahs.length})
               </button>
               <button
+                onClick={() => setActiveTab('coach')}
+                className={`min-h-11 min-w-0 py-1.5 px-2 rounded-xl text-sm font-bold transition-all ${
+                  activeTab === 'coach' ? 'bg-white text-[#164C68] shadow-xs' : 'text-[#8C9BA7]'
+                }`}
+              >
+                Coach ({cloudTilawahSessions.length})
+              </button>
+              <button
                 onClick={() => setActiveTab('privacy')}
-                className={`flex-1 min-w-[95px] py-1.5 px-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center justify-center gap-1 ${
+                className={`min-h-11 min-w-0 py-1.5 px-2 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1 ${
                   activeTab === 'privacy' ? 'bg-white text-[#164C68] shadow-xs' : 'text-[#8C9BA7]'
                 }`}
               >
@@ -380,7 +594,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
               </button>
               <button
                 onClick={() => setActiveTab('subscription')}
-                className={`flex-1 min-w-[70px] py-1.5 px-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                className={`min-h-11 min-w-0 py-1.5 px-2 rounded-xl text-sm font-bold transition-all ${
                   activeTab === 'subscription' ? 'bg-white text-[#164C68] shadow-xs' : 'text-[#8C9BA7]'
                 }`}
               >
@@ -393,7 +607,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
               const summaryReport = WeeklyReportService.getWeeklyReport(activeChild.id, 0);
 
               return (
-                <div className="space-y-3.5 max-h-[460px] overflow-y-auto pr-1">
+                <div className="space-y-3.5">
                   {/* Daily Memorization Duration Bar Chart */}
                   <DailyDurationBarChart
                     report={summaryReport}
@@ -436,7 +650,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                         <div className="flex items-center gap-1.5">
                           <span className="text-base">🎯</span>
                           <h4 className="text-xs font-black text-[#164C68] uppercase tracking-wider font-heading">
-                            Konsistensi Tajwid & Makhraj vs Baseline
+                            Histori Observasi Bacaan
                           </h4>
                         </div>
                         <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 border border-teal-300">
@@ -446,18 +660,18 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
 
                       <div className="grid grid-cols-3 gap-2 text-center text-xs">
                         <div className="bg-white/90 p-2 rounded-xl border border-teal-100">
-                          <span className="text-[9px] font-bold text-slate-500 uppercase block">Baseline Tajwid</span>
-                          <span className="text-sm font-black text-purple-700">{evalPerf.baseline.baselineTajwid}%</span>
-                          <span className="text-[9px] text-slate-400 block">Rata-rata: {evalPerf.averageTajwid}%</span>
+                          <span className="text-[9px] font-bold text-slate-500 uppercase block">Kecocokan Teks</span>
+                          <span className="text-sm font-black text-purple-700">{evalPerf.averageAccuracy}%</span>
+                          <span className="text-[9px] text-slate-400 block">Observasi AI, bukan nilai resmi</span>
                         </div>
                         <div className="bg-white/90 p-2 rounded-xl border border-teal-100">
-                          <span className="text-[9px] font-bold text-slate-500 uppercase block">Baseline Makhraj</span>
-                          <span className="text-sm font-black text-amber-700">{evalPerf.baseline.baselineMakhraj}%</span>
-                          <span className="text-[9px] text-slate-400 block">Rata-rata: {evalPerf.averageMakhraj}%</span>
+                          <span className="text-[9px] font-bold text-slate-500 uppercase block">Tajwid / Makhraj</span>
+                          <span className="text-sm font-black text-amber-700">belum dinilai</span>
+                          <span className="text-[9px] text-slate-400 block">Perlu guru / engine fonetik</span>
                         </div>
                         <div className="bg-white/90 p-2 rounded-xl border border-teal-100">
-                          <span className="text-[9px] font-bold text-slate-500 uppercase block">Skor Konsistensi</span>
-                          <span className="text-sm font-black text-teal-700">{evalPerf.overallConsistencyScore}%</span>
+                          <span className="text-[9px] font-bold text-slate-500 uppercase block">Sesi Diamati</span>
+                          <span className="text-sm font-black text-teal-700">{evalPerf.totalEvaluatedAyahs}</span>
                           <span className="text-[9px] text-slate-400 block">{evalPerf.totalEvaluatedAyahs} Ayat Dievaluasi</span>
                         </div>
                       </div>
@@ -544,7 +758,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
               };
 
               return (
-                <div className="space-y-4 max-h-[460px] overflow-y-auto pr-1">
+                <div className="space-y-4">
                   {/* Week Selector Bar */}
                   <div className="flex items-center justify-between bg-[#EEF8FF] p-2 rounded-2xl border border-[#C9E1ED]">
                     <button
@@ -704,7 +918,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
               ];
 
               return (
-                <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
+                <div className="space-y-3">
                   {/* Storage Info & Auto Retention Control */}
                   <div className="p-3 bg-white border border-[#C9E1ED] rounded-2xl space-y-2 text-xs shadow-2xs">
                     <div className="flex items-center justify-between">
@@ -713,33 +927,12 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                         <span>Penyimpanan Lokal: {storageStats.totalRecordings} Rekaman ({storageStats.estimatedSizeFormatted})</span>
                       </div>
                       <span className="text-[10px] bg-slate-100 text-[#8C9BA7] px-2 py-0.5 rounded-md font-semibold">
-                        Retensi: {storageSettings.retentionDays === 0 ? 'Selamanya' : `${storageSettings.retentionDays} Hari`}
+                        Retensi: 3 Hari
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between gap-1 text-[11px] pt-1 border-t border-slate-100">
-                      <span className="text-[#8C9BA7]">Hapus otomatis:</span>
-                      <div className="flex gap-1">
-                        {([7, 14, 30, 0] as AudioRetentionDays[]).map((d) => (
-                          <button
-                            key={d}
-                            onClick={() => {
-                              const updated = StorageService.updateAudioStorageSettings({ retentionDays: d, autoCleanupEnabled: d > 0 });
-                              setStorageSettings(updated);
-                              StorageService.runAutoCleanupRecordings(activeChild.id);
-                              setRecordings(StorageService.getRecordings(activeChild.id));
-                              setStorageStats(StorageService.getAudioStorageStats(activeChild.id));
-                            }}
-                            className={`px-2 py-0.5 rounded-lg font-bold text-[10px] cursor-pointer transition-colors ${
-                              storageSettings.retentionDays === d
-                                ? 'bg-[#08B9EF] text-white'
-                                : 'bg-slate-100 text-[#164C68] hover:bg-slate-200'
-                            }`}
-                          >
-                            {d === 0 ? 'Selamanya' : `${d}h`}
-                          </button>
-                        ))}
-                      </div>
+                      <span className="text-[#8C9BA7]">Audio lokal dihapus otomatis setelah 3 hari saat aplikasi dibuka.</span>
                     </div>
                   </div>
 
@@ -894,54 +1087,17 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                             </button>
                           </div>
 
-                          {/* D3 Tartil Accuracy Visualization Button */}
-                          <button
-                            type="button"
-                            onClick={() => setD3VisualizingRecId(d3VisualizingRecId === rec.id ? null : rec.id)}
-                            className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center justify-between shadow-2xs ${
-                              d3VisualizingRecId === rec.id
-                                ? 'bg-gradient-to-r from-purple-700 to-indigo-800 text-white border-purple-900 shadow-md'
-                                : 'bg-gradient-to-r from-purple-50 via-indigo-50 to-sky-50 text-purple-950 border-purple-200 hover:border-purple-300'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2">
-                              <div className={`w-5 h-5 rounded-lg flex items-center justify-center ${d3VisualizingRecId === rec.id ? 'bg-white/20 text-white' : 'bg-purple-200 text-purple-800'}`}>
-                                <Activity size={13} />
-                              </div>
-                              <span className="font-bold text-xs">
-                                {d3VisualizingRecId === rec.id ? 'Tutup Visualisasi D3 Tartil' : 'Visualisasi Akurasi D3.js vs Mualim'}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1 font-black text-[11px]">
-                              <span>⭐ Skor Bintang</span>
-                              <ChevronDown size={13} className={`transition-transform duration-200 ${d3VisualizingRecId === rec.id ? 'rotate-180' : ''}`} />
-                            </div>
-                          </button>
-
-                          {/* D3 Visualization Interactive Module */}
-                          {d3VisualizingRecId === rec.id && (
-                            <div className="pt-1 animate-in fade-in duration-200">
-                              <D3AudioAccuracyEvaluation
-                                recording={rec}
-                                surahNumber={rec.surahNumber}
-                                surahName={rec.surahName}
-                                ayahNumber={rec.ayahNumber}
-                                childName={activeChild.name}
-                                onClose={() => setD3VisualizingRecId(null)}
-                              />
-                            </div>
-                          )}
-
                           {/* AI Correction Summary */}
-                          {rec.aiCorrection && (
+                          {!USTADZ_AI_SCORING_ENABLED && rec.aiCorrection && <p className="text-xs text-slate-600">Hasil AI lama belum tervalidasi dan tidak dipakai sebagai nilai resmi. Silakan tinjau rekamannya.</p>}
+                          {USTADZ_AI_SCORING_ENABLED && rec.aiCorrection && (
                             <div className="p-2.5 bg-sky-50/90 border border-sky-200 rounded-xl space-y-1 text-xs">
                               <div className="flex items-center justify-between text-[10px] font-black text-[#164C68]">
                                 <span className="flex items-center gap-1 text-[#08B9EF]">
                                   <Sparkles size={11} className="text-amber-500 fill-amber-500" />
-                                  Koreksi Otomatis AI: {rec.aiCorrection.overallScore}% ({rec.aiCorrection.grade.toUpperCase()})
+                                  Observasi AI: kecocokan teks {rec.aiCorrection.scoreStatus === 'not_scored' || rec.aiCorrection.scoreStatus === 'audio_not_observable' || rec.aiCorrection.scoringStatus === 'not_scored' || !rec.aiCorrection.scoringStatus ? 'belum tersedia' : `${rec.aiCorrection.overallScore}%`} · menunggu review resmi
                                 </span>
                                 <span className="text-[10px] text-slate-500">
-                                  Tajwid: {rec.aiCorrection.tajwidScore}% • Lafal: {rec.aiCorrection.accuracyScore}%
+                                  Tajwid/makhraj: belum dinilai • Kecocokan teks: {rec.aiCorrection.scoreStatus === 'not_scored' || rec.aiCorrection.scoreStatus === 'audio_not_observable' || rec.aiCorrection.scoringStatus === 'not_scored' || !rec.aiCorrection.scoringStatus ? 'belum tersedia' : `${rec.aiCorrection.accuracyScore}%`}
                                 </span>
                               </div>
                               <p className="text-[11px] text-slate-700 italic">
@@ -1136,8 +1292,97 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
             })()}
 
             {/* TAB 3: EVALUATION & WEAK AYAHS */}
+            {activeTab === 'coach' && (
+              <div className="space-y-3">
+                <div className="rounded-2xl border border-cyan-200 bg-cyan-50/60 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div><h3 className="font-black text-[#164C68]">Rekaman Coach untuk keluarga</h3><p className="mt-1 text-xs leading-relaxed text-[#5F7890]">Di sini orang tua dapat memutar ulang bacaan anak dan melihat petunjuk latihan. Rekaman Coach tersimpan maksimal 3 hari dan bisa dihapus kapan saja dari daftar ini untuk segera membersihkan audio serta histori server. Ini bukan nilai hafalan dan tidak otomatis dikirim ke guru.</p></div>
+                  </div>
+                  <button type="button" onClick={() => setActiveTab('privacy')} className="mt-3 rounded-xl bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Atur izin rekam</button>
+                </div>
+                {adaptiveSchedule.length > 0 && <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs text-indigo-950"><b>Jadwal murajaah berikutnya</b><p className="mt-1 text-indigo-800">Terbentuk dari beberapa sesi Coach dan berubah setelah review guru. Ini rekomendasi latihan, bukan nilai otomatis.</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{adaptiveSchedule.slice(0, 6).map((item) => <div key={item.id} className="rounded-xl bg-white px-3 py-2"><b>Surah {item.surah_number} · ayat {item.ayah_number}</b><div className="mt-1 text-[11px] text-indigo-700">{item.priority} · {item.interval_days} hari · {new Date(item.due_at).toLocaleDateString('id-ID')}</div></div>)}</div></div>}
+                {cloudTilawahSessions.length > 0 && (() => {
+                  const latest = cloudTilawahSessions[0];
+                  const previous = cloudTilawahSessions.slice(1).find((item) => item.surah_number === latest.surah_number && item.module === latest.module);
+                  return <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2"><div><b className="text-indigo-950">Ringkasan perkembangan Coach</b><p className="mt-1 text-indigo-800">Bandingkan sesi terbaru dengan sesi sebelumnya pada surah yang sama. Ini observasi latihan, bukan nilai resmi.</p></div><BarChart3 size={18} className="text-indigo-600" /></div>
+                    <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => setCoachAyahFilter('all')} aria-pressed={coachAyahFilter === 'all'} className={`min-h-10 rounded-xl px-3 py-2 font-bold ${coachAyahFilter === 'all' ? 'bg-indigo-700 text-white' : 'bg-white text-indigo-800'}`}>Semua ayat</button><button type="button" onClick={() => setCoachAyahFilter('needs_review')} aria-pressed={coachAyahFilter === 'needs_review'} className={`min-h-10 rounded-xl px-3 py-2 font-bold ${coachAyahFilter === 'needs_review' ? 'bg-amber-600 text-white' : 'bg-white text-amber-800'}`}>Perlu diulang</button><button type="button" onClick={() => setCoachAyahFilter('most_issues')} aria-pressed={coachAyahFilter === 'most_issues'} className={`min-h-10 rounded-xl px-3 py-2 font-bold ${coachAyahFilter === 'most_issues' ? 'bg-rose-600 text-white' : 'bg-white text-rose-800'}`}>Temuan terbanyak</button></div>
+                    {previous ? <p className="mt-3 text-indigo-900">Sesi terbaru: {latest.alert_count} peringatan urutan · kecocokan posisi {(Number(latest.average_confidence || 0) * 100).toFixed(0)}%. Sebelumnya: {previous.alert_count} · {(Number(previous.average_confidence || 0) * 100).toFixed(0)}%.</p> : <p className="mt-3 text-indigo-900">Belum ada sesi sebelumnya pada surah yang sama untuk dibandingkan.</p>}
+                  </div>;
+                })()}
+                {cloudTilawahError && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700">{cloudTilawahError}</div>}
+                {coachAudioError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700">{coachAudioError}</p>}
+                {cloudTilawahLoading ? (
+                  <div className="rounded-2xl bg-white p-8 text-center text-sm text-slate-500">Memuat rekaman anak…</div>
+                ) : cloudTilawahSessions.length === 0 ? (
+                  <div className="rounded-2xl bg-white p-8 text-center text-sm text-slate-500">Belum ada latihan Coach dalam tiga hari terakhir untuk {activeChild.name}. Rekaman baru muncul di sini setelah orang tua mengizinkan rekam dan sesi selesai.</div>
+                ) : cloudTilawahSessions.map((session) => (
+                  <div key={session.id} className="rounded-2xl border border-[#C9E1ED] bg-white p-4 shadow-2xs">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <b className="text-sm text-[#164C68]">Surah {session.surah_number} · {session.end_ayah === session.start_ayah ? `ayat ${session.start_ayah}` : session.end_ayah ? `ayat ${session.start_ayah}–${session.end_ayah}` : `mulai ayat ${session.start_ayah}`}</b>
+                        <p className="mt-1 text-[11px] text-[#8C9BA7]">{new Date(session.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} · {session.module === 'hafalan' ? 'Latihan hafalan' : 'Latihan tilawah'}</p>
+                        {(session.coach_mode || session.recall_mode) && <p className="mt-1 text-[11px] font-semibold text-cyan-700">{session.coach_mode === 'search' ? 'Cari posisi' : session.coach_mode === 'test' ? 'Uji hafalan' : 'Ikuti bacaan'}{session.recall_mode && session.recall_mode !== 'visible' ? ` · teks ${session.recall_mode === '0%' ? 'disembunyikan' : 'sebagian'}` : ''}</p>}
+                      </div>
+                      <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-800">
+                        {session.human_review_status === 'approved' ? 'Review privat disahkan' : session.human_review_status === 'needs_revision' ? 'Review privat: ulangi' : 'Latihan keluarga'}
+                      </span>
+                    </div>
+                    <p className="mt-3 text-xs text-slate-600">{session.audio_chunk_index != null && !session.audio_missing && !session.audio_purged_at ? 'Dengarkan kembali bersama anak dan cocokkan bagian yang ditandai dengan mushaf.' : 'Audio tidak lagi tersedia. Latihan keluarga dapat dibuat lagi dari mushaf.'}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {session.audio_chunk_index != null && !session.audio_missing && !session.audio_purged_at && (
+                        <button type="button" onClick={() => void playCoachAudio(session.id, session.audio_chunk_indices || [session.audio_chunk_index!])} className="inline-flex items-center gap-2 rounded-xl bg-cyan-700 px-3 py-2 text-xs font-bold text-white">
+                          {coachAudioSessionId === session.id ? <Pause size={14} /> : <Play size={14} />}
+                          {coachAudioSessionId === session.id ? 'Hentikan rekaman' : 'Dengarkan rekaman'}
+                        </button>
+                      )}
+                      {session.review_mode === 'family_observation' && (
+                        <button
+                          type="button"
+                          onClick={() => void deleteCoachSession(session)}
+                          disabled={deletingCoachSessionId === session.id}
+                          className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50"
+                          title="Hapus audio dan histori Coach dari server"
+                        >
+                          <Trash2 size={14} />
+                          {deletingCoachSessionId === session.id ? 'Menghapus…' : 'Hapus histori'}
+                        </button>
+                      )}
+                    </div>
+                    {session.human_notes && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-600"><b>Catatan review privat:</b> {session.human_notes}{session.human_score != null ? ` · Nilai ${session.human_score}/100` : ''}</p>}
+                    <details className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+                      <summary className="cursor-pointer font-bold">Lihat rincian pengamatan mesin</summary>
+                      <p className="mt-2">{session.chunk_count} bagian audio diterima · {session.asr_chunk_count} bagian dianalisis · {session.alert_count} petunjuk urutan. Pengamatan ini tidak menjadi nilai hafalan.</p>
+                      {session.ayah_findings?.length ? (
+                        <div className="mt-3 space-y-2">
+                          <p className="font-bold text-[#164C68]">Temuan per ayat</p>
+                          <div className="flex flex-wrap gap-2">
+                            {(coachAyahFilter === 'most_issues'
+                              ? [...session.ayah_findings].sort((a, b) => (b.missing + b.extra + b.repeated + b.substitution + b.alerts.length) - (a.missing + a.extra + a.repeated + a.substitution + a.alerts.length))
+                              : session.ayah_findings
+                            ).filter((finding) => coachAyahFilter !== 'needs_review' || finding.missing + finding.extra + finding.repeated + finding.substitution + finding.alerts.length > 0).slice(0, 12).map((finding) => {
+                              const issueCount = finding.missing + finding.extra + finding.repeated + finding.substitution;
+                              const label = issueCount > 0 ? `${issueCount} kata perlu dicek` : finding.alerts.length ? 'urutan perlu dicek' : 'selaras';
+                              const findingKey = `${session.id}:${finding.ayah}`;
+                              return <div key={findingKey} className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold ${issueCount > 0 || finding.alerts.length ? 'border-amber-200 bg-amber-100 text-amber-800' : 'border-emerald-200 bg-emerald-100 text-emerald-800'}`}><button type="button" onClick={() => { setExpandedCoachAyah(expandedCoachAyah === findingKey ? null : findingKey); void handlePlayQari(session.surah_number, finding.ayah); }} className="min-h-9 text-left underline-offset-2 hover:underline">Ayat {finding.ayah}: {label}</button>{expandedCoachAyah === findingKey && <div className="mt-1 border-t border-current/20 pt-1 text-[10px] font-semibold">Cocok {finding.matched} · hilang {finding.missing} · tambahan {finding.extra} · diulang {finding.repeated} · berbeda {finding.substitution}{finding.lastConfidence != null ? ` · keyakinan posisi ${(finding.lastConfidence * 100).toFixed(0)}%` : ''}<br />Audio Qari diputar sebagai bantuan membuka ulang ayat ini.{onOpenTilawahAyah && <button type="button" onClick={() => { onClose(); onOpenTilawahAyah(session.surah_number, finding.ayah); }} className="mt-2 min-h-9 rounded-lg bg-cyan-700 px-2 py-1 text-[10px] font-black text-white">Latih ayat ini lagi</button>}</div>}</div>;
+                            })}
+                          </div>
+                          {session.ayah_findings.length > 12 && <p className="text-[11px] text-slate-500">Menampilkan maksimal 12 ayat sesuai filter; rincian lengkap tetap tersimpan di server.</p>}
+                          {coachAyahFilter === 'needs_review' && !session.ayah_findings.some((finding) => finding.missing + finding.extra + finding.repeated + finding.substitution + finding.alerts.length > 0) && <p className="text-[11px] text-slate-500">Tidak ada ayat yang memiliki temuan pada sesi ini.</p>}
+                        </div>
+                      ) : <p className="mt-2 text-slate-500">Belum ada temuan per ayat dari sesi ini.</p>}
+                      {session.next_practice && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-[11px] font-semibold text-amber-900"><b>Latihan berikutnya:</b> {session.next_practice.ayahs?.length ? `ulang ayat ${session.next_practice.ayahs.join(', ')}` : 'ulangi dengan tempo nyaman'}{session.next_practice.reason ? ` — ${session.next_practice.reason}` : ''}</p>}
+                      {session.adaptive_review_plan?.length ? <div className="mt-3 rounded-lg border border-indigo-200 bg-indigo-50 p-2 text-[11px] text-indigo-900"><b>Rencana murajaah adaptif</b><p className="mt-1">Urutan ini berasal dari observasi sesi, bukan nilai resmi. Guru atau orang tua dapat mengubah keputusan latihan.</p><div className="mt-2 flex flex-wrap gap-1.5">{session.adaptive_review_plan.slice(0, 5).map((item) => <span key={`${session.id}:adaptive:${item.ayah}`} className={`rounded-lg px-2 py-1 font-bold ${item.priority === 'critical' ? 'bg-rose-100 text-rose-800' : item.priority === 'high' ? 'bg-amber-100 text-amber-800' : 'bg-white text-indigo-800'}`}>Ayat {item.ayah} · {item.intervalDays} hari</span>)}</div></div> : null}
+                      {session.ayah_reviews?.length ? <p className="mt-2 text-[11px] text-slate-500">Riwayat per ayat: {session.ayah_reviews.filter((review) => review.mistakes > 0).length} ayat memiliki temuan · {session.ayah_reviews.reduce((total, review) => total + review.peeks, 0)} bantuan kata dibuka.</p> : null}
+                      {session.session_mistakes?.length ? <p className="mt-1 text-[11px] text-slate-500">Bukti tersimpan: {session.session_mistakes.filter((mistake) => mistake.mistakeType !== 'peeked_words').length} temuan kata · {session.session_mistakes.filter((mistake) => mistake.mistakeType === 'peeked_words').length} bantuan. Semua berstatus observasi.</p> : null}
+                    </details>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {activeTab === 'weak_ayahs' && (
-              <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+              <div className="space-y-3">
                 {weakAyahs.length === 0 ? (
                   <div className="text-center py-8 space-y-2">
                     <CheckCircle2 size={36} className="text-emerald-500 mx-auto" />
@@ -1156,7 +1401,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                           Surah {w.surahNumber === 1 ? 'Al-Fatihah' : w.surahNumber === 18 ? 'Al-Kahf' : 'Juz 30'} : Ayat {w.ayahNumber}
                         </span>
                         <p className="text-[11px] text-amber-800 mt-0.5 font-medium">
-                          Skor Terakhir: {w.score}% • Perlu Murojaah Terarah
+                          Skor Terakhir: {w.scoreStatus === 'observed' ? `${w.score}%` : 'Belum dinilai'} • Perlu Murojaah Terarah
                         </p>
                       </div>
 
@@ -1175,7 +1420,15 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
 
             {/* TAB 4: KEAMANAN, PRIVASI & PENGATURAN PIN ORANG TUA */}
             {activeTab === 'privacy' && (
-              <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1 text-xs text-left">
+              <div className="space-y-4 text-sm text-left">
+                {isPro && <div className="rounded-2xl border border-cyan-200 bg-white p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div><h4 className="font-black text-[#164C68]">Izin rekam Coach Tilawah · {activeChild.name}</h4><p className="mt-1 text-slate-600">Awalnya mati. Aktifkan bila ingin anak merekam untuk latihan dan orang tua mendengarkan hasilnya. Audio tidak dapat diakses setelah 3 hari; berkasnya dibersihkan terjadwal. Rekaman biasa tidak masuk antrean guru.</p></div>
+                    <button type="button" role="switch" aria-checked={tilawahRecordingEnabled} aria-label={`Izin rekam Coach Tilawah untuk ${activeChild.name}`} disabled={tilawahRecordingBusy || tilawahRecordingLoading || Boolean(tilawahRecordingError)} onClick={() => void toggleTilawahRecording()} className={`shrink-0 rounded-full px-4 py-2 font-black text-white disabled:opacity-50 ${tilawahRecordingEnabled ? 'bg-emerald-600' : 'bg-slate-500'}`}>{tilawahRecordingLoading ? 'Memuat…' : tilawahRecordingBusy ? 'Menyimpan…' : tilawahRecordingEnabled ? 'Aktif' : 'Mati'}</button>
+                  </div>
+                  {tilawahRecordingError && <p role="alert" className="mt-2 text-rose-700">{tilawahRecordingError} <button type="button" onClick={() => setTilawahRecordingReload((value) => value + 1)} className="underline">Coba lagi</button></p>}
+                  <p className="mt-2 text-slate-500">Review guru privat 1-on-1 adalah layanan terpisah dan belum termasuk dalam Coach PRO.</p>
+                </div>}
                 {/* Form Ubah PIN Orang Tua */}
                 <div className="p-4 bg-gradient-to-r from-cyan-50 to-blue-50 rounded-2xl border border-cyan-200 space-y-3">
                   <div className="flex items-center gap-2">
@@ -1187,7 +1440,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                         Atur / Ganti Password & PIN Keamanan Orang Tua
                       </h4>
                       <p className="text-[10px] text-slate-500">
-                        Password/PIN ini memproteksi Dasbor Wali, grafik laporan mingguan, audit rekaman anak, dan pengaturan akun.
+                        PIN ini hanya mengunci tampilan dasbor di perangkat ini. Gunakan pengaturan keamanan akun untuk melindungi login.
                       </p>
                     </div>
                   </div>
@@ -1263,6 +1516,27 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                 </div>
 
                 {/* Info Keamanan Privasi Rekaman */}
+                <div className="p-4 bg-indigo-50 rounded-2xl border border-indigo-200 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-black text-indigo-950">Batas waktu belajar anak</h4>
+                      <p className="text-[10px] text-indigo-700">Fitur PRO. Aplikasi menghitung sesi belajar harian di perangkat ini.</p>
+                    </div>
+                    <Clock size={18} className="text-indigo-600" />
+                  </div>
+                  {isPro ? (
+                    <div className="flex items-center gap-2">
+                      <input type="number" min={15} max={480} step={5} value={maxDailyMinutes} onChange={(e) => setMaxDailyMinutes(Math.max(15, Math.min(480, Number(e.target.value) || 15)))} className="w-24 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-center font-black text-indigo-950" />
+                      <span className="text-xs font-bold text-indigo-800">menit per hari</span>
+                      <button type="button" onClick={() => { StorageService.updateChild(activeChild.id, { maxDailyMinutes }); setScreenTimeMessage('Batas waktu belajar berhasil disimpan.'); setTimeout(() => setScreenTimeMessage(''), 2500); }} className="ml-auto rounded-xl bg-indigo-700 px-3 py-2 text-xs font-black text-white">Simpan</button>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={onOpenUpgrade} className="rounded-xl bg-amber-500 px-3 py-2 text-xs font-black text-amber-950">Upgrade untuk mengatur batas waktu</button>
+                  )}
+                  <p className="text-[10px] font-bold text-indigo-700">Terpakai hari ini: {StorageService.getDailyStudyMinutes(activeChild.id)} menit {screenTimeMessage && `• ${screenTimeMessage}`}</p>
+                </div>
+
+                {/* Info Keamanan Privasi Rekaman */}
                 <div className="p-3.5 bg-emerald-50 rounded-2xl border border-emerald-200 space-y-1">
                   <span className="font-bold text-emerald-900 flex items-center gap-1.5">
                     <ShieldCheck size={16} /> Keamanan & Perlindungan Privasi Anak
@@ -1289,7 +1563,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
 
             {/* TAB 5: SUBSCRIPTION, TOKENS & AI GOVERNANCE */}
             {activeTab === 'subscription' && (
-              <div className="space-y-3.5 max-h-[380px] overflow-y-auto pr-1 text-xs text-left">
+              <div className="space-y-3.5 text-sm text-left">
                 {/* Plan Card */}
                 <div className="p-4 bg-gradient-to-r from-cyan-50 via-sky-50 to-blue-50 border border-cyan-200 rounded-2xl space-y-2">
                   <div className="flex items-center justify-between">
@@ -1297,27 +1571,28 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                       <span className="text-xl">👑</span>
                       <div>
                         <span className="font-black text-[#164C68] text-sm font-heading block">
-                          {userAccount.planTier === 'pro' ? 'Cahaya Tahfiz Premium PRO' : 'Paket Cahaya Tahfiz Free'}
+                          {StorageService.isProAccount(userAccount) ? 'Cahaya Tahfiz Premium PRO' : 'Paket Cahaya Tahfiz Free'}
                         </span>
                         <span className="text-[10px] text-slate-500 font-semibold">
-                          Status: {userAccount.entitlement === 'active' || userAccount.planTier === 'pro' ? 'Aktif Penuh' : 'Akses Dasar'}
+                          Status: {StorageService.isProAccount(userAccount) ? 'Aktif Penuh' : 'Akses Dasar'}
                         </span>
                       </div>
                     </div>
                     <span className={`px-2.5 py-0.5 rounded-full font-bold uppercase text-[10px] ${
-                      userAccount.planTier === 'pro' ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-700'
+                      StorageService.isProAccount(userAccount) ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-700'
                     }`}>
-                      {userAccount.planTier.toUpperCase()}
+                      {StorageService.isProAccount(userAccount) ? 'PRO' : 'FREE'}
                     </span>
                   </div>
                   <p className="text-slate-600 font-medium leading-relaxed text-[11px]">
-                    {userAccount.planTier === 'pro'
-                      ? 'Akses tak terbatas seluruh 114 surah, arena game, rekaman audio HQ, analitik tajwid orang tua, dan 20x kuota koreksi AI/hari (FUP).'
+                    {StorageService.isProAccount(userAccount)
+                      ? 'Coach Tilawah tersedia untuk latihan keluarga. Rekaman baru disimpan bila orang tua memberi izin, lalu dihapus sesuai kebijakan tiga hari. Review guru privat merupakan layanan terpisah.'
                       : 'Paket dasar gratis mencakup surat-surat pilihan, rekaman lokal, dan 1x uji coba koreksi AI/hari.'}
                   </p>
                   <div className="text-[11px] text-[#164C68] font-bold pt-1 border-t border-cyan-100 flex items-center justify-between">
-                    <span>Masa Aktif hingga: {userAccount.entitlementExpiry}</span>
+                    <span>{!isPro ? 'Akun Free' : subscriptionLoading ? 'Memeriksa masa aktif langganan…' : activeSubscription?.is_current ? `Aktif sampai ${activeSubscription.ends_at ? new Date(activeSubscription.ends_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) : 'tanpa batas waktu'}` : activeSubscription ? 'Paket terakhir tidak aktif; periksa riwayat pembayaran' : 'Tanggal akhir belum tercatat di server'}</span>
                   </div>
+                  {isPro && activeSubscription && <p className="text-[11px] text-slate-600">Paket dibeli: {activeSubscription.plan_key.replaceAll('_', ' ')} · sumber {activeSubscription.provider}.</p>}
                 </div>
 
                 {/* AI Token & Quota Balance Card */}
@@ -1332,7 +1607,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                           Saldo Token & Kuota AI Guru
                         </h4>
                         <p className="text-[10px] text-amber-800">
-                          Analisis makhraj & tajwid mendalam via audio multimodal
+                          Observasi kecocokan bacaan berbasis teks; tajwid/makhraj belum dinilai otomatis
                         </p>
                       </div>
                     </div>
@@ -1350,7 +1625,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                     <div className="p-2.5 bg-white/90 rounded-xl border border-amber-200">
                       <span className="text-[10px] font-bold text-slate-500 block">Kuota AI Harian</span>
                       <span className="text-sm font-black text-[#164C68]">
-                        {StorageService.getDailyAiUsageCount(activeChild.id)} / {userAccount.planTier === 'pro' ? 20 : 1}
+                        {StorageService.getDailyAiUsageCount(activeChild.id)} / {StorageService.isProAccount(userAccount) ? 20 : 1}
                       </span>
                       <span className="text-[9px] text-slate-400 block">Reset otomatis tiap hari</span>
                     </div>
@@ -1373,7 +1648,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                     </h4>
                   </div>
                   <p className="text-[11px] text-slate-600 leading-relaxed">
-                    Bagi ustadz, sekolah, atau orang tua yang memiliki akun Google, Anda dapat membuat Google Gemini API Key gratis di Google AI Studio. Jika diisi, penggunaan AI akan 100% gratis tanpa batas kuota!
+                    Bagi ustadz, sekolah, atau orang tua yang memiliki akun Google, Anda dapat membuat Google Gemini API Key gratis di Google AI Studio. Jika diisi, permintaan dapat memakai kuota provider Anda sendiri dan tidak memotong kuota aplikasi.
                   </p>
                   <div className="space-y-1.5">
                     <input
@@ -1417,6 +1692,17 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                 </div>
               </div>
             )}
+          </div>
+          {!isPro && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center p-5">
+              <div className="pointer-events-auto max-w-xs rounded-3xl border-2 border-amber-300 bg-white/95 p-5 text-center shadow-2xl">
+                <Crown className="mx-auto mb-2 text-amber-500" size={30} />
+                <h3 className="font-black text-[#164C68]">Laporan wali adalah fitur PRO</h3>
+                <p className="mt-1 text-xs font-medium text-slate-500">Dashboard tetap bisa dibuka, tetapi detail progres, rekaman, dan analitik dikunci agar data anak tetap terlindungi.</p>
+                <button type="button" onClick={onOpenUpgrade} className="mt-3 rounded-xl bg-amber-500 px-4 py-2 text-xs font-black text-amber-950">Upgrade ke PRO</button>
+              </div>
+            </div>
+          )}
           </div>
         )}
 

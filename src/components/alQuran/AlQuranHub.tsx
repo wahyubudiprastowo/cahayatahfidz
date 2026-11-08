@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Sparkles, BookMarked, Globe2, Lightbulb, Clock, ChevronRight } from 'lucide-react';
+import { BookOpen, BookMarked, Lightbulb, ChevronRight, Languages, Headphones, ScrollText } from 'lucide-react';
 
 export type AlQuranSubmodule = 'iqra' | 'tajwid' | 'tilawah' | 'bahasa' | 'tafsir' | 'asbab' | null;
 
@@ -18,141 +18,58 @@ export const AlQuranHub: React.FC<AlQuranHubProps> = ({
   vocabCount,
   storiesCount,
 }) => {
+  const cards = [
+    { key: 'iqra' as const, title: "Iqra'", subtitle: 'belajar baca', level: 'Pemula', icon: <BookOpen size={54} />, stat: `${iqraProgressCount} halaman`, panel: 'from-[#eff9ff] to-[#e3f3ff]', iconBg: 'bg-[#d8edff]', iconColor: 'text-[#1976c9]', border: 'border-[#c6e7ff]', accent: 'text-[#1976c9]' },
+    { key: 'tajwid' as const, title: 'Tajwid Dasar', subtitle: 'hukum bacaan', level: 'Pemula', icon: <BookOpen size={54} />, stat: `${tajwidProgressCount} materi`, panel: 'from-[#fff5f2] to-[#fff0ed]', iconBg: 'bg-[#ffe2d9]', iconColor: 'text-[#d85b37]', border: 'border-[#ffd9ce]', accent: 'text-[#d85b37]' },
+    { key: 'tilawah' as const, title: 'Tilawah', subtitle: 'baca mushaf', level: 'Berkembang', icon: <BookMarked size={54} />, stat: 'Audio & mushaf', panel: 'from-[#effdfd] to-[#e4f8f7]', iconBg: 'bg-[#d1f3f0]', iconColor: 'text-[#198f8e]', border: 'border-[#c5efeb]', accent: 'text-[#198f8e]' },
+    { key: 'bahasa' as const, title: "Bahasa Qur'an", subtitle: 'arti kata', level: 'Berkembang', icon: <Languages size={54} />, stat: `${vocabCount} kosakata`, panel: 'from-[#f7f2ff] to-[#f0eaff]', iconBg: 'bg-[#e5d8ff]', iconColor: 'text-[#7045d6]', border: 'border-[#dfd2ff]', accent: 'text-[#7045d6]' },
+    { key: 'tafsir' as const, title: 'Tafsir', subtitle: 'makna ayat', level: 'Lanjutan', icon: <Lightbulb size={54} />, stat: 'Kisah & hikmah', panel: 'from-[#fffdf0] to-[#fff8d9]', iconBg: 'bg-[#fff0b3]', iconColor: 'text-[#c78916]', border: 'border-[#ffedac]', accent: 'text-[#b47a11]' },
+    { key: 'asbab' as const, title: 'Asbab Nuzul', subtitle: 'waktu kejadian', level: 'Lanjutan', icon: <ScrollText size={54} />, stat: `${storiesCount} kisah`, panel: 'from-[#effdf9] to-[#e2f8f2]', iconBg: 'bg-[#ccefe4]', iconColor: 'text-[#2d9b8b]', border: 'border-[#c9eee4]', accent: 'text-[#2d9b8b]' },
+  ];
   return (
-    <div className="space-y-5 pb-24 animate-in fade-in duration-200">
-      {/* Friendly Motivation Greeting */}
-      <div className="bg-gradient-to-r from-cyan-50 to-blue-50 border border-[#C9E1ED] rounded-3xl p-5 shadow-xs flex items-center gap-3.5">
-        <div className="w-12 h-12 rounded-2xl bg-[#08B9EF] text-white flex items-center justify-center text-2xl shadow-sm shrink-0">
-          ⭐
-        </div>
-        <div>
-          <h2 className="text-base font-extrabold text-[#164C68] font-heading">
-            Mau belajar apa hari ini?
-          </h2>
-          <p className="text-xs text-[#8C9BA7] font-medium mt-0.5">
-            Pilih salah satu menu seru di bawah ✨
-          </p>
-        </div>
-      </div>
-
-      {/* CATEGORY 1: BELAJAR */}
-      <div className="space-y-2.5">
-        <span className="text-xs font-black text-[#8C9BA7] uppercase tracking-wider block px-1">
-          BELAJAR
-        </span>
-
-        <div className="grid grid-cols-2 gap-3.5">
-          {/* Iqra Card (Cyan Pastel) */}
-          <button
-            onClick={() => onSelectSubmodule('iqra')}
-            className="bg-[#08B9EF] text-white rounded-3xl p-5 shadow-md shadow-cyan-500/20 active:scale-[0.98] transition-all text-center flex flex-col items-center justify-center min-h-[145px] group cursor-pointer border-b-4 border-[#058db6]"
-          >
-            <span className="font-quran text-3xl mb-2 group-hover:scale-110 transition-transform">
-              ا ب
-            </span>
-            <h3 className="text-lg font-black font-heading tracking-tight">
-              Iqra'
-            </h3>
-            <p className="text-[11px] text-cyan-100 font-semibold mt-0.5">
-              belajar baca
-            </p>
-          </button>
-
-          {/* Tajwid Card (Coral / Orange Pastel) */}
-          <button
-            onClick={() => onSelectSubmodule('tajwid')}
-            className="bg-[#FF946F] text-white rounded-3xl p-5 shadow-md shadow-orange-500/20 active:scale-[0.98] transition-all text-center flex flex-col items-center justify-center min-h-[145px] group cursor-pointer border-b-4 border-[#e07550]"
-          >
-            <span className="font-quran text-3xl mb-2 group-hover:scale-110 transition-transform">
-              نَّ
-            </span>
-            <h3 className="text-lg font-black font-heading tracking-tight">
-              Tajwid
-            </h3>
-            <p className="text-[11px] text-orange-100 font-semibold mt-0.5">
-              hukum bacaan
-            </p>
-          </button>
-        </div>
-      </div>
-
-      {/* CATEGORY 2: BACA */}
-      <div className="space-y-2.5">
-        <span className="text-xs font-black text-[#8C9BA7] uppercase tracking-wider block px-1">
-          BACA
-        </span>
-
-        <div className="grid grid-cols-2 gap-3.5">
-          {/* Tilawah Card (Blue / Teal Pastel) */}
-          <button
-            onClick={() => onSelectSubmodule('tilawah')}
-            className="bg-[#48CAE4] text-white rounded-3xl p-5 shadow-md shadow-sky-500/20 active:scale-[0.98] transition-all text-center flex flex-col items-center justify-center min-h-[145px] group cursor-pointer border-b-4 border-[#0096c7]"
-          >
-            <BookOpen size={34} className="mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="text-lg font-black font-heading tracking-tight">
-              Tilawah
-            </h3>
-            <p className="text-[11px] text-sky-100 font-semibold mt-0.5">
-              baca mushaf
-            </p>
-          </button>
-
-          {/* Bahasa Quran Card (Purple Pastel) */}
-          <button
-            onClick={() => onSelectSubmodule('bahasa')}
-            className="bg-[#B797F6] text-white rounded-3xl p-5 shadow-md shadow-purple-500/20 active:scale-[0.98] transition-all text-center flex flex-col items-center justify-center min-h-[145px] group cursor-pointer border-b-4 border-[#956de6]"
-          >
-            <div className="flex items-center gap-1 text-2xl font-bold mb-2 group-hover:scale-110 transition-transform">
-              <span>A</span>
-              <span className="text-lg">⇄</span>
-              <span className="font-quran">ب</span>
+    <div className="space-y-4 pb-24 animate-in fade-in duration-200 sm:space-y-5">
+      <div className="relative overflow-hidden rounded-3xl border border-cyan-100 bg-gradient-to-br from-[#e9fbff] via-white to-[#eef5ff] p-4 shadow-sm sm:rounded-[2rem] sm:p-5">
+        <div className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-cyan-200/30 blur-2xl" />
+        <div className="relative flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 text-xl text-white shadow-lg shadow-cyan-500/20 sm:h-12 sm:w-12 sm:text-2xl">✨</div>
+            <div>
+              <p className="text-[9px] font-black uppercase tracking-[0.16em] text-cyan-600 sm:text-[10px]">Ruang belajar Al-Qur'an</p>
+              <h2 className="mt-1 text-sm font-extrabold text-[#164C68] font-heading sm:text-base">Mau belajar apa hari ini?</h2>
+              <p className="mt-0.5 text-[11px] font-medium text-[#8C9BA7] sm:text-xs">Lanjutkan langkah kecilmu, satu kartu setiap hari.</p>
             </div>
-            <h3 className="text-lg font-black font-heading tracking-tight">
-              Bahasa Quran
-            </h3>
-            <p className="text-[11px] text-purple-100 font-semibold mt-0.5">
-              arti kata
-            </p>
-          </button>
+          </div>
+          <div className="hidden rounded-2xl border border-white/80 bg-white/70 px-3 py-2 text-right text-[10px] font-bold text-slate-500 shadow-sm sm:block">
+            <span className="block text-lg font-black text-cyan-600">{iqraProgressCount + tajwidProgressCount}</span>
+            progres tersimpan
+          </div>
         </div>
       </div>
 
-      {/* CATEGORY 3: PAHAMI */}
-      <div className="space-y-2.5">
-        <span className="text-xs font-black text-[#8C9BA7] uppercase tracking-wider block px-1">
-          PAHAMI
-        </span>
-
-        <div className="grid grid-cols-2 gap-3.5">
-          {/* Tafsir Card (Yellow Pastel) */}
-          <button
-            onClick={() => onSelectSubmodule('tafsir')}
-            className="bg-[#FFD83E] text-[#164C68] rounded-3xl p-5 shadow-md shadow-yellow-500/20 active:scale-[0.98] transition-all text-center flex flex-col items-center justify-center min-h-[145px] group cursor-pointer border-b-4 border-[#e5be24]"
-          >
-            <Lightbulb size={34} className="mb-2 text-amber-700 group-hover:scale-110 transition-transform" />
-            <h3 className="text-lg font-black font-heading tracking-tight text-[#164C68]">
-              Tafsir
-            </h3>
-            <p className="text-[11px] text-amber-900 font-bold mt-0.5">
-              makna ayat
-            </p>
-          </button>
-
-          {/* Asbab Nuzul Card (Cyan/Teal Pastel) */}
-          <button
-            onClick={() => onSelectSubmodule('asbab')}
-            className="bg-[#08B9AA] text-white rounded-3xl p-5 shadow-md shadow-teal-500/20 active:scale-[0.98] transition-all text-center flex flex-col items-center justify-center min-h-[145px] group cursor-pointer border-b-4 border-[#068f83]"
-          >
-            <Clock size={34} className="mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="text-lg font-black font-heading tracking-tight">
-              Asbab Nuzul
-            </h3>
-            <p className="text-[11px] text-teal-100 font-semibold mt-0.5">
-              waktu kejadian
-            </p>
-          </button>
-        </div>
-      </div>
+      {(['BELAJAR', 'BACA', 'PAHAMI'] as const).map((category, categoryIndex) => {
+        const groups = categoryIndex === 0 ? cards.slice(0, 2) : categoryIndex === 1 ? cards.slice(2, 4) : cards.slice(4);
+        return <section key={category} aria-label={category} className="space-y-2.5">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4">
+            {groups.map((card) => <button key={card.key} onClick={() => onSelectSubmodule(card.key)} className={`group relative min-h-[126px] overflow-hidden rounded-3xl border ${card.border} bg-gradient-to-br ${card.panel} p-3 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:saturate-110 active:scale-[0.99] sm:min-h-[148px] sm:rounded-[2rem] sm:p-4 md:h-[154px]`}>
+              <div className="absolute -right-8 -top-10 h-36 w-36 rounded-full bg-white/55 blur-xl transition-transform duration-500 group-hover:scale-125" />
+              <div className="absolute bottom-0 right-14 h-20 w-20 rounded-t-full bg-white/35 blur-md" />
+              <div className="absolute bottom-0 right-2 h-28 w-24 rounded-t-[3rem] bg-white/25 blur-lg" />
+              <div className="relative flex h-full items-center gap-3 sm:gap-5">
+                <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${card.iconBg} ${card.iconColor} shadow-inner transition-transform duration-500 group-hover:scale-105 group-hover:-rotate-2 sm:h-20 sm:w-20 md:h-22 md:w-22`}>
+                  {React.cloneElement(card.icon, { size: 34, strokeWidth: 1.8 })}
+                </div>
+                <div className="min-w-0 flex-1 self-stretch py-1">
+                  <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black sm:px-3 sm:text-xs ${card.iconBg} ${card.accent}`}>{card.level}</span>
+                  <h3 className="mt-1.5 font-heading text-base font-black tracking-tight text-[#123c69] sm:mt-2 sm:text-xl">{card.title}</h3>
+                  <p className="mt-0.5 text-xs font-medium text-slate-600 sm:text-sm">{card.subtitle}</p>
+                  <span className={`mt-2 inline-flex items-center gap-1 text-[10px] font-bold ${card.accent} sm:mt-3 sm:text-[11px]`}>{card.stat}</span>
+                </div>
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-white/80 bg-white/50 ${card.accent} shadow-sm transition-all duration-300 group-hover:translate-x-1 group-hover:bg-white sm:h-10 sm:w-10`}><ChevronRight size={18} strokeWidth={2.5} /></span>
+              </div>
+            </button>)}
+          </div>
+        </section>;
+      })}
     </div>
   );
 };

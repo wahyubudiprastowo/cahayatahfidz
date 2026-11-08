@@ -23,6 +23,7 @@ import { StorageService } from '../../services/storageService';
 import { CompanionSprite } from './CompanionSprite';
 import { WorldLandVisual } from './WorldLandVisuals';
 import { RewardStarVisual, RewardOrbVisual } from './ObjectVisuals';
+import { useAppAuth } from '../auth/ClerkAuthContext';
 
 interface AdventureTrailMapProps {
   child: ChildProfile;
@@ -123,18 +124,22 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
   onNavigateToLand,
   onSelectLandModal,
 }) => {
+  const { isSignedIn } = useAppAuth();
   // Real-time Learning Graph State for the active child
   const [learningGraph, setLearningGraph] = useState<LearningGraph>(() =>
     StorageService.getLearningGraph(child.id)
   );
 
   useEffect(() => {
+    if (isSignedIn) {
+      void StorageService.hydrateLearningGraphFromCloud(child.id).then(setLearningGraph);
+    }
     const handleUpdate = () => {
       setLearningGraph(StorageService.getLearningGraph(child.id));
     };
     window.addEventListener('cahaya_tahfiz_graph_updated', handleUpdate);
     return () => window.removeEventListener('cahaya_tahfiz_graph_updated', handleUpdate);
-  }, [child.id]);
+  }, [child.id, isSignedIn]);
 
   // Highest unlocked level index based on child's current level
   const highestUnlockedIndex = Math.max(

@@ -1,3 +1,4 @@
+
 export interface PlanFeatureItem {
   id: string;
   category: string;
@@ -11,7 +12,7 @@ export interface PlanFeatureItem {
 export const PLAN_LIMITS = {
   GUEST_SURAHS: 4, // Al-Fatihah, Al-Ikhlas, Al-Falaq, An-Nas
   FREE_SURAHS: 22, // 60% Juz 30 (22 Surah: Ad-Duha s/d An-Nas) + Al-Fatihah
-  FREE_GAMES: 5, // 5 Game Pilihan (Lebah Ejaan, Susun Ayat, Dengar Ayat, Duel Santri, Voice STT)
+  FREE_GAMES: 3, // 3 Game Pilihan sesuai enforcement tier server
   IQRA_FREE_PAGES: 32, // Iqra Jilid 1 Penuh (32 Halaman)
   PRO_SURAHS: 114, // 30 Juz Penuh (114 Surah)
   PRO_GAMES: 8, // Semua 8 Arena Game
@@ -49,18 +50,18 @@ export const PLAN_FEATURES: PlanFeatureItem[] = [
     category: 'Arena Belajar & Game Edukasi',
     name: 'Mini-Game Islami Interaktif',
     description: 'Permainan edukatif asah otak hafalan dan makhraj anak',
-    freeValue: `${PLAN_LIMITS.FREE_GAMES} Game Edukasi Pilihan (Termasuk Duel & Suara)`,
+    freeValue: `${PLAN_LIMITS.FREE_GAMES} Game Edukasi Pilihan`,
     proValue: `Semua ${PLAN_LIMITS.PRO_GAMES} Arena Game Lengkap`,
     isProHighlight: true,
   },
   {
     id: 'ai_voice',
     category: 'Teknologi AI & Interaktif',
-    name: 'Ustadz AI Evaluasi Tartil',
-    description: 'Deteksi kecerdasan buatan untuk menguji ketepatan tajwid dan makhraj anak',
-    freeValue: 'Preview 1x Sesi / Hari (Standar Nilai Akurat)',
-    proValue: 'Preview 1x Sesi / Hari + Opsi Token & BYOK Kunci Pribadi',
-    isProHighlight: true,
+    name: 'Penilaian otomatis · sedang divalidasi',
+    description: 'Penilaian otomatis belum dibuka pada paket apa pun. Rekaman dan pemutaran setoran tetap tersedia; hasil resmi memerlukan review manual.',
+    freeValue: 'Belum aktif di semua paket',
+    proValue: 'Belum aktif; bukan manfaat PRO saat ini',
+    isProHighlight: false,
   },
   {
     id: 'tamagotchi_characters',
@@ -84,26 +85,27 @@ export const PLAN_FEATURES: PlanFeatureItem[] = [
     category: 'Profil & Keluarga',
     name: 'Batas Profil Anak per Akun',
     description: 'Jumlah akun profil anak terpisah dalam 1 ponsel / gadget keluarga',
-    freeValue: 'Maksimal 2 Profil Anak',
+    freeValue: 'Maksimal 1 Profil Anak',
     proValue: 'Hingga 5 Profil Anak Sekaligus',
     isProHighlight: true,
   },
   {
     id: 'weekly_report',
     category: 'Rapor & Analisis Mutqin',
-    name: 'Laporan Perkembangan & Unduh PDF',
+    name: 'Laporan Perkembangan & Ringkasan',
     description: 'Analisis mendalam sepekan untuk orang tua dan guru tahfiz',
     freeValue: 'Grafik Ringkas di Aplikasi',
-    proValue: 'Rapor Detail per Ayat + Cetak & Unduh PDF Resmi',
+    proValue: 'Rapor detail per ayat + salin/bagikan ringkasan untuk wali dan guru',
     isProHighlight: true,
   },
   {
     id: 'offline_mode',
     category: 'Konektivitas & Audio',
-    name: 'Download Offline & Audio Qari HD',
-    description: 'Mendengarkan lantunan qari ternama tanpa koneksi internet / kuota',
-    freeValue: 'Streaming Audio Standar',
-    proValue: 'Audio HD Qari Ternama + Download Offline Penuh',
+    name: 'Penyimpanan Rekaman Setoran',
+    description: 'Menyimpan, memutar, dan mengunduh rekaman setoran untuk ditinjau kembali',
+    freeValue: 'Rekam & putar lokal di perangkat (maks. 3 hari)',
+    proValue: 'Penyimpanan rekaman setoran di cloud + unduh audio pribadi; audio qari tetap tersedia untuk belajar',
+    isProHighlight: true,
   },
   {
     id: 'ad_free',
@@ -112,41 +114,5 @@ export const PLAN_FEATURES: PlanFeatureItem[] = [
     description: 'Pengalaman belajar anak yang murni, aman, dan tanpa iklan komersial',
     freeValue: '100% Bebas Iklan',
     proValue: '100% Bebas Iklan + Dukungan Tim Pengembang',
-  },
-];
-
-export const PRICING_PLANS = [
-  {
-    id: 'free',
-    name: 'Paket Dasar (Free)',
-    badge: 'GRATIS SELAMANYA',
-    priceText: 'Rp 0',
-    periodText: 'tanpa batas waktu',
-    description: 'Sangat cocok untuk anak yang baru mulai belajar melafalkan Juz 30 dan huruf hijaiyah.',
-    ctaText: 'Gunakan Paket Free',
-    isCurrentDefault: true,
-    highlight: false,
-  },
-  {
-    id: 'pro_monthly',
-    name: 'Pro Hafiz Bulanan',
-    badge: 'POPULER',
-    priceText: 'Rp 49.000',
-    periodText: '/ bulan',
-    description: 'Akses penuh tanpa batas seluruh 30 Juz, AI voice analysis, dan semua Sahabat Belajar.',
-    ctaText: 'Aktifkan Pro Bulanan',
-    isCurrentDefault: false,
-    highlight: true,
-  },
-  {
-    id: 'pro_lifetime',
-    name: 'Pro Lifetime (Seumur Hidup)',
-    badge: 'HEMAT 70%',
-    priceText: 'Rp 1.199.000',
-    periodText: 'sekali bayar seumur hidup',
-    description: 'Investasi jariyah berkah untuk masa depan hafalan Al-Qur\'an anak dan adik-adiknya selamanya.',
-    ctaText: 'Miliki Pro Seumur Hidup',
-    isCurrentDefault: false,
-    highlight: false,
   },
 ];

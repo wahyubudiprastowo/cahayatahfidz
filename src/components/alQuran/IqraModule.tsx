@@ -40,6 +40,7 @@ import { IQRA_5_PAGES } from '../../data/iqraBook5Data';
 import { IQRA_6_PAGES } from '../../data/iqraBook6Data';
 import { IqraMilestoneGameModal } from './IqraMilestoneGameModal';
 import { StorageService } from '../../services/storageService';
+import { findIqraVoice, type IqraVoiceMode } from '../../services/iqraVoice';
 import { GlobalAudioManager } from '../../services/audioService';
 import { IqraItem, UserAccount } from '../../types';
 import { GuestRestrictionModal } from '../common/GuestRestrictionModal';
@@ -255,17 +256,47 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
   const [audioMode, setAudioMode] = useState<'character' | 'full_page'>('character');
 
   // Voice Gender: 'female' (Ustadzah) vs 'male' (Ustadz) with persistence in StorageService
-  const [voiceGender, setVoiceGender] = useState<'male' | 'female'>(() => {
-    return StorageService.getPreferredVoiceGender();
-  });
+  const [voiceGender, setVoiceGender] = useState<IqraVoiceMode>('device');
+  const voiceChosenRef = useRef(false);
+  const [availableVoices, setAvailableVoices] = useState({ male: false, female: false });
+  const [voiceNotice, setVoiceNotice] = useState('');
+
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const refresh = () => {
+      const voices = window.speechSynthesis.getVoices();
+      setAvailableVoices({ male: !!findIqraVoice(voices, 'male'), female: !!findIqraVoice(voices, 'female') });
+      if (voices.length && !voiceChosenRef.current) {
+        const preferred = StorageService.getPreferredVoiceGender();
+        if (findIqraVoice(voices, preferred)) setVoiceGender(preferred);
+      }
+      if (voices.length && voiceGender !== 'device' && !findIqraVoice(voices, voiceGender)) {
+        setVoiceGender('device');
+      }
+    };
+    refresh();
+    window.speechSynthesis.addEventListener('voiceschanged', refresh);
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', refresh);
+  }, [voiceGender]);
 
   const handleSetVoiceGender = (gender: 'male' | 'female') => {
+    if (!availableVoices[gender]) {
+      setVoiceNotice(`Suara Arab ${gender === 'female' ? 'Ustadzah' : 'Ustadz'} belum tersedia di perangkat ini. Gunakan suara perangkat.`);
+      return;
+    }
+    voiceChosenRef.current = true;
     setVoiceGender(gender);
+    setVoiceNotice('');
     StorageService.setPreferredVoiceGender(gender);
-    // Auditory preview feedback
     setTimeout(() => {
-      speakArabic(gender === 'female' ? 'أَهْلًا وَسَهْلًا' : 'مَرْحَبًا بِكُمْ');
+      speakArabic(gender === 'female' ? 'أَهْلًا وَسَهْلًا' : 'مَرْحَبًا بِكُمْ', autoSpeed, undefined, gender);
     }, 120);
+  };
+
+  const handleUseDeviceVoice = () => {
+    voiceChosenRef.current = true;
+    setVoiceGender('device');
+    setVoiceNotice('Suara Arab perangkat dipakai; jenis suaranya mengikuti pengaturan perangkat.');
   };
 
   // Modal states
@@ -380,9 +411,10 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
   }, []);
 
   // Pronounce Arabic text using Speech Synthesis with friendly tone, male/female selection, and 100% punctuation-free clean
-  const speakArabic = (arabicText: string, speed = autoSpeed, onComplete?: () => void) => {
+  const speakArabic = (arabicText: string, speed = autoSpeed, onComplete?: () => void, mode: IqraVoiceMode = voiceGender) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      if (onComplete) onComplete();
+      setVoiceNotice('Perangkat ini belum menyediakan pembaca suara. Bacaan tetap dapat dipelajari dari teks.');
+      setIsAutoPlaying(false);
       return;
     }
 
@@ -574,85 +606,21 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
           ? 0.95
           : 1.25;
 
-      // Web Speech API fallback synthesizer with strict gender filtering
       const speakWithWebSpeech = (textToSpeak: string) => {
         try {
           const utterance = new SpeechSynthesisUtterance(textToSpeak);
           utterance.lang = 'ar-SA';
           utterance.rate = mappedRate;
-
           const voices = window.speechSynthesis.getVoices();
-          const arabicVoices = voices.filter(
-            (v) =>
-              v.lang.startsWith('ar') ||
-              v.lang.includes('SA') ||
-              v.name.toLowerCase().includes('arabic')
-          );
-
-          let selectedVoice: SpeechSynthesisVoice | undefined;
-          if (voiceGender === 'female') {
-            selectedVoice = arabicVoices.find((v) => {
-              const n = v.name.toLowerCase();
-              return (
-                n.includes('female') ||
-                n.includes('woman') ||
-                n.includes('laila') ||
-                n.includes('layla') ||
-                n.includes('hoda') ||
-                n.includes('mariam') ||
-                n.includes('meryem') ||
-                n.includes('salma') ||
-                n.includes('zariyah') ||
-                n.includes('zeina') ||
-                n.includes('fatima') ||
-                n.includes('noor') ||
-                n.includes('sana') ||
-                n.includes('amina') ||
-                n.includes('ar-xa-x-a') ||
-                n.includes('ar-xa-x-d') ||
-                n.includes('ar-xa-x-f') ||
-                n.includes('ar-001')
-              );
-            });
-            // If no explicitly named female voice, exclude all known male voices
-            if (!selectedVoice) {
-              selectedVoice = arabicVoices.find((v) => {
-                const n = v.name.toLowerCase();
-                return (
-                  !n.includes('male') &&
-                  !n.includes('maged') &&
-                  !n.includes('tarik') &&
-                  !n.includes('naayf') &&
-                  !n.includes('hamed') &&
-                  !n.includes('mehdi')
-                );
-              });
-            }
-            utterance.pitch = 1.35; // Bright feminine teacher pitch
-          } else {
-            // Ustadz male voice
-            selectedVoice = arabicVoices.find((v) => {
-              const n = v.name.toLowerCase();
-              return (
-                n.includes('male') ||
-                n.includes('maged') ||
-                n.includes('tarik') ||
-                n.includes('naayf') ||
-                n.includes('hamed') ||
-                n.includes('mehdi') ||
-                n.includes('salman') ||
-                n.includes('fahad')
-              );
-            });
-            if (!selectedVoice && arabicVoices.length > 0) {
-              selectedVoice = arabicVoices[0];
-            }
-            utterance.pitch = 0.88; // Deep resonant male teacher pitch
+          const selectedVoice = findIqraVoice(voices, mode);
+          if (mode !== 'device' && !selectedVoice) {
+            setVoiceNotice(`Suara Arab ${mode === 'female' ? 'Ustadzah' : 'Ustadz'} tidak tersedia. Pilih suara perangkat.`);
+            setIsAutoPlaying(false);
+            return;
           }
-
-          if (selectedVoice) {
-            utterance.voice = selectedVoice;
-          }
+          if (selectedVoice) utterance.voice = selectedVoice;
+          utterance.pitch = 1;
+          setVoiceNotice(mode === 'device' ? 'Suara Arab perangkat dipakai; jenis suaranya mengikuti pengaturan perangkat.' : `Suara ${mode === 'female' ? 'Ustadzah' : 'Ustadz'}: ${selectedVoice!.name}`);
 
           let hasFinished = false;
           const notifyDone = () => {
@@ -663,62 +631,24 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
           };
 
           utterance.onend = notifyDone;
-          utterance.onerror = notifyDone;
+          utterance.onerror = () => {
+            setIsAutoPlaying(false);
+            setVoiceNotice('Suara gagal diputar. Coba lagi atau periksa pengaturan suara perangkat.');
+          };
 
           playChime(620);
           window.speechSynthesis.speak(utterance);
         } catch (e) {
-          if (onComplete) onComplete();
+          setIsAutoPlaying(false);
+          setVoiceNotice('Suara gagal diputar. Coba lagi atau periksa pengaturan suara perangkat.');
         }
       };
 
-      // Dedicated High-Fidelity Female Recitation Engine for Ustadzah
-      // Uses same-origin /api/tts proxy to stream authentic female Arabic recitation
-      if (voiceGender === 'female' && typeof Audio !== 'undefined') {
-        try {
-          const ttsUrl = `/api/tts?text=${encodeURIComponent(clean)}&lang=ar`;
-          const audio = new Audio(ttsUrl);
-          audio.playbackRate = mappedRate;
-          activeAudioRef.current = audio;
-          GlobalAudioManager.notifyPlayStarted(audio);
-
-          let hasAudioEnded = false;
-          const notifyAudioDone = () => {
-            if (!hasAudioEnded) {
-              hasAudioEnded = true;
-              if (activeAudioRef.current === audio) {
-                activeAudioRef.current = null;
-              }
-              if (onComplete) onComplete();
-            }
-          };
-
-          audio.onended = notifyAudioDone;
-
-          let hasFallbackRun = false;
-          const safeFallback = () => {
-            if (!hasFallbackRun) {
-              hasFallbackRun = true;
-              speakWithWebSpeech(clean);
-            }
-          };
-
-          audio.onerror = safeFallback;
-
-          playChime(660);
-          audio.play().catch(safeFallback);
-          return;
-        } catch (err) {
-          speakWithWebSpeech(clean);
-          return;
-        }
-      }
-
-      // Default / Ustadz playback using Web Speech API
       speakWithWebSpeech(clean);
     } catch (e) {
       console.warn('Speech error:', e);
-      if (onComplete) onComplete();
+      setIsAutoPlaying(false);
+      setVoiceNotice('Suara gagal diputar. Coba lagi atau periksa pengaturan suara perangkat.');
     }
   };
 
@@ -1261,12 +1191,14 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
               <button
                 type="button"
                 onClick={() => handleSetVoiceGender('female')}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+                disabled={!availableVoices.female}
+                aria-pressed={voiceGender === 'female'}
+                className={`min-h-11 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                   voiceGender === 'female'
                     ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-xs'
                     : 'text-amber-900/70 hover:text-amber-900 hover:bg-amber-100/60'
                 }`}
-                title="Pilih Suara Ustadzah (Perempuan • Nada Cerah & Ramah Anak)"
+                title={availableVoices.female ? 'Suara Arab perempuan tersedia' : 'Suara Arab perempuan belum tersedia di perangkat ini'}
               >
                 <span>👩</span>
                 <span>Ustadzah</span>
@@ -1275,17 +1207,23 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
               <button
                 type="button"
                 onClick={() => handleSetVoiceGender('male')}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+                disabled={!availableVoices.male}
+                aria-pressed={voiceGender === 'male'}
+                className={`min-h-11 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                   voiceGender === 'male'
                     ? 'bg-gradient-to-r from-emerald-600 to-teal-700 text-white shadow-xs'
                     : 'text-amber-900/70 hover:text-amber-900 hover:bg-amber-100/60'
                 }`}
-                title="Pilih Suara Ustadz (Laki-laki • Nada Mantap & Berwibawa)"
+                title={availableVoices.male ? 'Suara Arab laki-laki tersedia' : 'Suara Arab laki-laki belum tersedia di perangkat ini'}
               >
                 <span>👨</span>
                 <span>Ustadz</span>
               </button>
+              <button type="button" onClick={handleUseDeviceVoice} aria-pressed={voiceGender === 'device'} className={`min-h-11 rounded-xl px-3 text-xs font-bold ${voiceGender === 'device' ? 'bg-white text-[#164C68] shadow-xs' : 'text-amber-900'}`} title="Suara Arab bawaan perangkat; jenis suara mengikuti perangkat">Perangkat</button>
             </div>
+            {!availableVoices.male && !availableVoices.female && (
+              <p className="w-full text-xs text-amber-900">Suara Ustadz/Ustadzah belum tersedia di perangkat ini. Pilih Perangkat untuk suara bawaan.</p>
+            )}
 
             {/* Speed Selector (0.25x, 0.5x, 0.75x, 1.0x, 1.25x) */}
             <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 p-1 rounded-2xl">
@@ -1747,7 +1685,7 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="bg-white border-2 border-amber-300 rounded-3xl p-3.5 sm:p-4 shadow-xl shadow-amber-500/10 space-y-3"
+              className="w-full max-w-6xl mx-auto bg-white border-2 border-amber-300 rounded-3xl p-3.5 sm:p-5 shadow-xl shadow-amber-500/10 space-y-3"
             >
               {/* Educational Tajwid Banner for Sifir signs if pointed item contains Sifir */}
               {(currentPointedData.arabic.includes('۟') || currentPointedData.arabic.includes('۠')) && (
@@ -1766,10 +1704,10 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
                 </div>
               )}
 
-              <div className="flex flex-col md:flex-row items-center justify-between gap-3">
+              <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
                 {/* Left: Box Info Preview */}
-                <div className="flex items-center gap-3 w-full md:w-auto">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-100 to-amber-200 border-2 border-amber-400 flex items-center justify-center text-amber-950 font-quran text-3xl font-bold shrink-0 shadow-inner">
+                <div className="flex min-w-0 items-center gap-3 w-full lg:w-auto">
+                  <div className="hidden sm:flex w-14 h-14 overflow-hidden rounded-2xl bg-gradient-to-br from-amber-100 to-amber-200 border-2 border-amber-400 items-center justify-center text-amber-950 font-quran text-2xl font-bold shrink-0 shadow-inner">
                     {currentPointedData.arabic.includes('۝')
                       ? currentPointedData.arabic.replace(/۝[٠-٩]*/g, '۝')
                       : currentPointedData.arabic}
@@ -1786,19 +1724,20 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
                         {autoSpeed}x
                       </span>
                     </div>
-                    <h4 className="text-base font-black text-[#164C68] truncate mt-0.5">
+                    <p className="sm:hidden mt-1 font-quran text-2xl leading-relaxed text-[#164C68] break-words" dir="rtl">{currentPointedData.arabic}</p>
+                    <h4 className="text-base font-black text-[#164C68] break-words mt-0.5">
                       {currentPointedData.latin || currentPointedData.arabic}
                     </h4>
                   </div>
                 </div>
 
-                {/* Center / Action Controls: Fixed 3-column non-wrapping row on mobile, flex on desktop */}
-                <div className="grid grid-cols-3 gap-2 w-full md:w-auto md:flex md:items-center">
+                {/* Replay stays prominent; previous and next remain reachable on narrow screens. */}
+                <div className="grid grid-cols-2 gap-2 w-full lg:w-auto lg:flex lg:items-center rounded-2xl bg-slate-50/80 border border-slate-100 p-2">
                   {/* Step to previous box */}
                   <button
                     onClick={handlePointPrevItem}
                     disabled={currentFlatIndex <= 0 && currentPageNum <= 1}
-                    className="px-2.5 sm:px-3.5 py-2.5 rounded-2xl bg-white hover:bg-slate-100 text-[#164C68] font-black text-xs border border-[#C9E1ED] flex items-center justify-center gap-1 disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer active:scale-95 shadow-xs"
+                    className="min-h-11 px-2.5 sm:px-3.5 py-2.5 rounded-2xl bg-white hover:bg-slate-100 text-[#164C68] font-black text-sm border border-[#C9E1ED] flex items-center justify-center gap-1 disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer active:scale-95 shadow-xs order-2 lg:order-none"
                     title="Pindah ke huruf/kotak sebelumnya"
                   >
                     <ChevronLeft size={16} />
@@ -1809,7 +1748,7 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
                   {/* Primary Ulangi Bunyi Button */}
                   <button
                     onClick={() => speakArabic(currentPointedData.arabic)}
-                    className="px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 hover:from-amber-500 hover:to-orange-500 text-amber-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/25 transition-all active:scale-95 cursor-pointer ring-2 ring-amber-300"
+                    className="col-span-2 min-h-11 px-3 sm:px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-400 hover:from-amber-500 hover:to-orange-500 text-amber-950 font-black text-sm flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/25 transition-all active:scale-95 cursor-pointer ring-2 ring-amber-300 order-1 lg:order-none"
                     title="Dengarkan kembali pelafalan huruf ini"
                   >
                     <Volume2 size={16} className="animate-pulse shrink-0" />
@@ -1820,7 +1759,7 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
                   <button
                     onClick={handlePointNextItem}
                     disabled={currentFlatIndex >= pageFlatItems.length - 1 && currentPageNum >= maxPages}
-                    className="px-2.5 sm:px-3.5 py-2.5 rounded-2xl bg-[#08B9EF] hover:bg-[#07a6d7] text-white font-black text-xs flex items-center justify-center gap-1 disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer active:scale-95 shadow-md shadow-cyan-500/20"
+                    className="min-h-11 px-2.5 sm:px-3.5 py-2.5 rounded-2xl bg-[#08B9EF] hover:bg-[#07a6d7] text-white font-black text-sm flex items-center justify-center gap-1 disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer active:scale-95 shadow-md shadow-cyan-500/20 order-3 lg:order-none"
                     title="Pindah ke huruf/kotak berikutnya"
                   >
                     <span className="hidden xs:inline">Berikutnya</span>
@@ -1831,10 +1770,10 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
               </div>
 
               {/* Bottom Row inside dock: Speed Bar + Voice Selector + Sync Full Page */}
-              <div className="pt-2.5 border-t border-amber-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div className="pt-2.5 border-t border-amber-100 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
                 {/* Speed selector pills */}
-                <div className="flex items-center gap-1 overflow-x-auto py-0.5">
-                  <span className="text-[10px] font-bold text-slate-500 mr-1 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 py-0.5">
+                  <span className="text-sm font-bold text-slate-600 mr-1 shrink-0">
                     Tempo:
                   </span>
                   {SPEED_OPTIONS.map((speed) => (
@@ -1844,7 +1783,7 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
                         setAutoSpeed(speed);
                         speakArabic(currentPointedData.arabic, speed);
                       }}
-                      className={`px-2 py-1 rounded-xl text-[11px] font-black transition-all cursor-pointer shrink-0 ${
+                      className={`min-h-11 min-w-11 px-2 py-1 rounded-xl text-sm font-black transition-all cursor-pointer shrink-0 ${
                         autoSpeed === speed
                           ? 'bg-amber-400 text-amber-950 shadow-xs ring-1 ring-amber-400'
                           : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
@@ -1857,33 +1796,38 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
                 </div>
 
                 {/* Voice Gender & Mode Controls */}
-                <div className="flex items-center gap-1.5 justify-between sm:justify-end">
+                <div className="flex flex-wrap items-center gap-1.5 justify-start lg:justify-end">
                   {/* Voice Gender Switcher */}
-                  <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-2xl border border-slate-200">
+                  <div className="grid w-full grid-cols-3 gap-1 p-1 bg-slate-100 rounded-2xl border border-slate-200 sm:w-auto">
                     <button
                       onClick={() => handleSetVoiceGender('male')}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                      disabled={!availableVoices.male}
+                      aria-pressed={voiceGender === 'male'}
+                      className={`min-h-11 px-1 py-1 rounded-xl text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1 disabled:opacity-45 disabled:cursor-not-allowed ${
                         voiceGender === 'male'
                           ? 'bg-teal-700 text-white font-black shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
-                      title="Suara Ustadz (Laki-laki)"
+                      title={availableVoices.male ? 'Suara Arab laki-laki tersedia' : 'Suara Arab laki-laki belum tersedia di perangkat ini'}
                     >
-                      <span>👨</span>
-                      <span className="text-[11px]">Ustadz</span>
+                      <span className="hidden sm:inline">👨</span>
+                      <span>Ustadz</span>
                     </button>
                     <button
                       onClick={() => handleSetVoiceGender('female')}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                      disabled={!availableVoices.female}
+                      aria-pressed={voiceGender === 'female'}
+                      className={`min-h-11 px-1 py-1 rounded-xl text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1 disabled:opacity-45 disabled:cursor-not-allowed ${
                         voiceGender === 'female'
                           ? 'bg-rose-500 text-white font-black shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
-                      title="Suara Ustadzah (Perempuan)"
+                      title={availableVoices.female ? 'Suara Arab perempuan tersedia' : 'Suara Arab perempuan belum tersedia di perangkat ini'}
                     >
-                      <span>👩</span>
-                      <span className="text-[11px]">Ustadzah</span>
+                      <span className="hidden sm:inline">👩</span>
+                      <span>Ustadzah</span>
                     </button>
+                    <button type="button" onClick={handleUseDeviceVoice} aria-pressed={voiceGender === 'device'} className={`min-h-11 rounded-xl px-1 text-sm font-bold ${voiceGender === 'device' ? 'bg-white text-[#164C68] shadow-xs' : 'text-slate-700'}`} title="Suara Arab bawaan perangkat; jenis suara mengikuti perangkat">Perangkat</button>
                   </div>
 
                   {/* Full-Page recitation trigger if in full page mode */}
@@ -1902,6 +1846,7 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
                   )}
                 </div>
               </div>
+              <p role="status" className="text-xs text-slate-600">{voiceNotice || (!availableVoices.male && !availableVoices.female ? 'Pilihan Ustadz/Ustadzah belum tersedia di perangkat ini. Suara Perangkat mengikuti pengaturan perangkat.' : voiceGender === 'device' ? 'Suara perangkat dipakai; jenis suara mengikuti perangkat.' : `Suara ${voiceGender === 'female' ? 'Ustadzah' : 'Ustadz'} tersedia di perangkat ini.`)}</p>
             </motion.div>
           )}
 

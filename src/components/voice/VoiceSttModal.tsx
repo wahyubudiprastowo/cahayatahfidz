@@ -20,8 +20,6 @@ import {
 } from 'lucide-react';
 import { VoiceSttService, VoiceEvaluationResult, AyahWordEvaluation } from '../../services/voiceSttService';
 import { SoundEffects } from '../../services/soundEffects';
-import { StorageService } from '../../services/storageService';
-import { CompanionService } from '../../services/companionService';
 import { Button } from '../common/Button';
 
 interface VoiceSttModalProps {
@@ -156,9 +154,7 @@ export const VoiceSttModal: React.FC<VoiceSttModalProps> = ({
 
   const stopRecording = () => {
     if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch (e) {}
+      VoiceSttService.stopRecognition(recognitionRef.current);
       recognitionRef.current = null;
     }
     setIsRecording(false);
@@ -188,23 +184,8 @@ export const VoiceSttModal: React.FC<VoiceSttModalProps> = ({
         });
       } catch (e) {}
 
-      // Honest performance-gated reward
-      const accuracyPct = result.accuracyScore;
-      const starsEarned = accuracyPct >= 90 ? 5 : accuracyPct >= 80 ? 4 : 3;
-      const xpEarned = accuracyPct >= 90 ? 30 : accuracyPct >= 80 ? 25 : 20;
-
-      // Award XP & Stars with deduplication per day
-      const today = new Date().toISOString().split('T')[0];
-      StorageService.recordPoints(
-        childId,
-        'PRACTICE_AYAH',
-        xpEarned,
-        starsEarned,
-        `Setoran Suara AI: Surah ${targetAyah.surahName} (${result.gradeTitle})`,
-        'voice_stt',
-        `${childId}_${targetAyah.surahName}_ayah_${targetAyah.ayahNum}_${today}`
-      );
-      CompanionService.recordActivity(childId, 'hafalan', xpEarned, starsEarned);
+      // Text alignment is an observation only. No XP, stars, mastery, or
+      // official pass is granted until a parent/teacher confirms the recitation.
     } else {
       SoundEffects.playWrongSound();
     }
@@ -229,7 +210,7 @@ export const VoiceSttModal: React.FC<VoiceSttModalProps> = ({
               </div>
               <div>
                 <span className="text-[10px] font-black uppercase text-cyan-700 tracking-wider block">
-                  AI Speech-to-Text Tajwid
+                  AI Speech-to-Text Tilawah
                 </span>
                 <h3 className="text-base font-black text-[#164C68] font-heading">
                   Setoran Suara Terbimbing Mandiri
@@ -382,7 +363,7 @@ export const VoiceSttModal: React.FC<VoiceSttModalProps> = ({
                   <span className="text-2xl">{evaluation.gradeBadge}</span>
                   <div>
                     <h4 className="text-sm font-black text-emerald-950 font-heading">
-                      Nilai: {evaluation.gradeTitle}
+                      Observasi: {evaluation.gradeTitle}
                     </h4>
                     <p className="text-[11px] text-emerald-800 font-medium">
                       {evaluation.encouragement}

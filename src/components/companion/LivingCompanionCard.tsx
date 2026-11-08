@@ -369,31 +369,31 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
       <div className="absolute -top-8 -left-8 w-36 h-36 bg-[#08B9EF]/15 rounded-full blur-2xl pointer-events-none" />
 
       {/* --- 1. TOP HEADER: Pet Identity, Level & Species Switcher --- */}
-      <div className="flex items-center justify-between relative z-10">
-        <div className="flex items-center gap-3">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="w-11 h-11 rounded-2xl bg-white border border-[#C9E1ED] shadow-xs flex items-center justify-center overflow-hidden shrink-0">
             <CompanionSprite species={species} stage={stageConfig.id} mood="content" size={38} />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-[10px] font-black text-[#08B9EF] uppercase tracking-wider">
                 Sahabat Belajar
               </span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#81E850] animate-pulse" />
             </div>
-            <h3 className="text-base font-black text-[#164C68] font-heading flex items-center gap-1.5">
-              <span>{companion.name}</span>
-              <span className="text-xs text-[#8C9BA7] font-bold">({speciesConfig.name})</span>
+            <h3 className="flex min-w-0 items-center gap-1.5 font-heading text-base font-black text-[#164C68]">
+              <span className="truncate">{companion.name}</span>
+              <span className="truncate text-xs font-bold text-[#8C9BA7]">({speciesConfig.name})</span>
             </h3>
           </div>
         </div>
 
         {/* Level & Switch Pet Button & Buy Stars Button */}
-        <div className="flex items-center gap-1.5">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           {onOpenStarShop && (
             <button
               onClick={onOpenStarShop}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-500 hover:to-yellow-500 text-amber-950 text-[11px] font-black shadow-xs cursor-pointer active:scale-95 transition-all"
+              className="flex min-h-11 items-center gap-1 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 px-2.5 py-1 text-xs font-black text-amber-950 shadow-xs cursor-pointer transition-all hover:from-amber-500 hover:to-yellow-500 active:scale-95"
               title="Beli Bintang & Camilan Pet"
             >
               <Star size={12} className="fill-amber-950 text-amber-950" />
@@ -402,7 +402,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
           )}
           <button
             onClick={() => setShowPetPicker(true)}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white border border-[#C9E1ED] text-[11px] font-extrabold text-[#164C68] hover:border-[#08B9EF] shadow-xs cursor-pointer active:scale-95 transition-all"
+            className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl border border-[#C9E1ED] bg-white px-2.5 py-1 text-xs font-extrabold text-[#164C68] shadow-xs cursor-pointer transition-all hover:border-[#08B9EF] active:scale-95"
             title="Ganti Sahabat / Pet"
           >
             <RefreshCw size={12} className="text-[#08B9EF]" />
@@ -614,11 +614,11 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
           </div>
 
           {/* Quick Pet Interaction Buttons (Makan, Sayang, Wudhu, Tidur/Bangun) */}
-          <div className="flex items-center gap-1.5 mt-2.5">
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             <button
               onClick={handleFeed}
               disabled={companion.isSleeping}
-              className={`p-1.5 bg-white border rounded-xl text-xs font-bold text-[#164C68] shadow-xs flex items-center gap-1 active:scale-95 cursor-pointer transition-all relative ${
+              className={`min-h-11 p-1.5 bg-white border rounded-xl text-xs font-bold text-[#164C68] shadow-xs flex items-center gap-1 active:scale-95 cursor-pointer transition-all relative ${
                 companion.isSleeping
                   ? 'opacity-40 cursor-not-allowed border-slate-200'
                   : (companion.foodTreatsAvailable ?? 1) > 0
@@ -642,7 +642,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
             <button
               onClick={handlePet}
               disabled={companion.isSleeping}
-              className={`p-1.5 bg-white border rounded-xl text-xs font-bold text-[#164C68] shadow-xs flex items-center gap-1 active:scale-95 cursor-pointer transition-all ${
+              className={`min-h-11 p-1.5 bg-white border rounded-xl text-xs font-bold text-[#164C68] shadow-xs flex items-center gap-1 active:scale-95 cursor-pointer transition-all ${
                 companion.isSleeping ? 'opacity-40 cursor-not-allowed border-slate-200' : 'border-[#C9E1ED] hover:border-rose-400 hover:bg-rose-50'
               }`}
               title="Usap & Sayang"
@@ -653,7 +653,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
             <button
               onClick={handleClean}
               disabled={companion.isSleeping}
-              className={`p-1.5 bg-white border rounded-xl text-xs font-bold text-[#164C68] shadow-xs flex items-center gap-1 active:scale-95 cursor-pointer transition-all ${
+              className={`min-h-11 p-1.5 bg-white border rounded-xl text-xs font-bold text-[#164C68] shadow-xs flex items-center gap-1 active:scale-95 cursor-pointer transition-all ${
                 companion.isSleeping ? 'opacity-40 cursor-not-allowed border-slate-200' : 'border-[#C9E1ED] hover:border-cyan-400 hover:bg-cyan-50'
               }`}
               title="Mandikan Air Wudhu"
@@ -663,7 +663,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
             </button>
             <button
               onClick={handleToggleSleep}
-              className={`p-1.5 bg-white border rounded-xl text-xs font-bold shadow-xs flex items-center gap-1 active:scale-95 cursor-pointer transition-all ${
+              className={`min-h-11 p-1.5 bg-white border rounded-xl text-xs font-bold shadow-xs flex items-center gap-1 active:scale-95 cursor-pointer transition-all ${
                 companion.isSleeping
                   ? 'border-amber-400 bg-amber-50/80 text-amber-700 ring-1 ring-amber-300'
                   : 'border-[#C9E1ED] hover:border-indigo-400 hover:bg-indigo-50 text-[#164C68]'
@@ -978,7 +978,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
         </div>
 
         {/* 7-Day Interactive Garden Grid */}
-        <div className="grid grid-cols-7 gap-1.5 text-center">
+        <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5 text-center">
           {dayNames.map((day, idx) => {
             const isBloomed = gardenDays[idx];
             const isToday = idx === currentDayIdx;
@@ -1056,7 +1056,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.96 }}
             onClick={handleWaterGarden}
-            className="w-full py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-extrabold text-xs shadow-sm hover:opacity-95 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1"
+            className="w-full min-h-11 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-extrabold text-sm shadow-sm hover:opacity-95 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1"
           >
             <Droplet size={14} className="fill-white" />
             <span>Siram Kebun Hari Ini (+15 XP & 1 Benih)</span>

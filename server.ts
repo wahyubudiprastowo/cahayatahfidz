@@ -1,4 +1,8 @@
+import { alignRecitation } from './src/services/recitationAlignment';
+import { transcribeArabicAudio } from './src/services/arabicAsr';
+import { audioBase64Payload } from './src/services/audioDataUrl';
 import 'dotenv/config';
+import { USTADZ_AI_SCORING_ENABLED, USTADZ_AI_NOTICE } from './src/config/recitationAvailability';
 import express from 'express';
 import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -11,9 +15,15 @@ import { assertDatabaseConnection, neonConfigured, query } from './src/server/ne
 import { verifyToken } from '@clerk/backend';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { AI_DAILY_QUOTAS, SUBSCRIPTION_PLANS, publishedPlans, type PlanPriceRow } from './src/config/pricing.js';
+import worker from './worker.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+function scoreArabicTranscript(target: string, transcript: string, _durationSeconds: number) {
+  return alignRecitation(target, transcript);
+}
 
 async function startServer() {
   const app = express();
@@ -178,6 +188,16 @@ async function startServer() {
     res.json({ ok: database === 'ok' || database === 'not_configured', database });
   });
 
+  app.get('/api/pricing/plans', async (_req, res) => {
+    try {
+      if (!neonConfigured) return res.status(503).json({ error: 'Harga paket belum tersedia' });
+      const rows = await query<PlanPriceRow>(`select plan_key, price_idr, original_price_idr from subscription_plan_prices`);
+      return res.set('Cache-Control', 'no-store').json({ plans: publishedPlans(rows) });
+    } catch {
+      return res.status(503).json({ error: 'Harga paket belum dapat dimuat' });
+    }
+  });
+
   app.post('/api/affiliate/click', async (req, res) => {
     try {
       if (!neonConfigured) return res.status(503).json({ error: 'Neon database belum dikonfigurasi' });
@@ -201,12 +221,30 @@ async function startServer() {
     }
   });
 
-  const paymentPlans: Record<string, { name: string; months: number; amountIdr: number }> = {
-    '1_month': { name: 'Cahaya Tahfiz Premium 1 Bulan', months: 1, amountIdr: 49000 },
-    '3_months': { name: 'Cahaya Tahfiz Premium 3 Bulan', months: 3, amountIdr: 99000 },
-    '1_year': { name: 'Cahaya Tahfiz Premium 1 Tahun', months: 12, amountIdr: 299000 },
-    lifetime: { name: 'Cahaya Tahfiz Premium Seumur Hidup', months: 999, amountIdr: 1199000 },
-  };
+  const paymentPlans = Object.fromEntries(
+    Object.entries(SUBSCRIPTION_PLANS).map(([id, plan]) => [id, {
+      name: plan.name,
+      months: plan.durationMonths,
+      amountIdr: plan.priceIdr,
+    }])
+  ) as Record<string, { name: string; months: number; amountIdr: number }>;
+
+  app.post('/api/discount-codes/validate', async (req, res) => {
+    try {
+      const user = await requireUser(req, res);
+      if (!user) return;
+      const code = String(req.body?.code || '').trim().toUpperCase();
+      const planKey = String(req.body?.planKey || '');
+      if (!code || !paymentPlans[planKey]) return res.status(400).json({ error: 'Kode diskon atau paket tidak valid' });
+      const affiliate = await query<{ code: string }>(`select code from affiliate_partners where upper(code) = upper($1) and enabled = true limit 1`, [code]);
+      if (affiliate[0]) return res.json({ valid: true, code: affiliate[0].code, discountPercent: 10, kind: 'affiliate' });
+      const discounts = await query<{ code: string; plan_key: string | null; discount_percent: number }>(`select code, plan_key, discount_percent from discount_codes where upper(code) = upper($1) and active = true and starts_at <= now() and (expires_at is null or expires_at > now()) and (plan_key is null or plan_key = $2) and redeemed_count + reserved_count < max_redemptions limit 1`, [code, planKey]);
+      if (!discounts[0]) return res.status(404).json({ error: 'Kode diskon tidak tersedia untuk paket ini' });
+      return res.json({ valid: true, code: discounts[0].code, discountPercent: Number(discounts[0].discount_percent) });
+    } catch (error: any) {
+      return res.status(500).json({ error: error.message || 'Gagal memvalidasi kode diskon' });
+    }
+  });
 
   app.post('/api/payments/midtrans/create', async (req, res) => {
     try {
@@ -215,8 +253,13 @@ async function startServer() {
       const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim();
       if (!serverKey) return res.status(503).json({ error: 'Midtrans belum dikonfigurasi di server' });
 
-      const plan = paymentPlans[String(req.body?.planId || '')];
-      if (!plan) return res.status(400).json({ error: 'Paket PRO tidak valid' });
+      const planKey = String(req.body?.planId || '');
+      const configuredPlan = paymentPlans[planKey];
+      if (!configuredPlan) return res.status(400).json({ error: 'Paket PRO tidak valid' });
+      const priceRows = await query<PlanPriceRow>(`select plan_key, price_idr, original_price_idr from subscription_plan_prices where plan_key = $1`, [planKey]);
+      const publicPlan = publishedPlans(priceRows).find(item => item.id === planKey);
+      if (!publicPlan || Number(req.body?.expectedPriceIdr) !== publicPlan.priceIdr) return res.status(409).json({ error: 'Harga paket berubah. Muat ulang halaman pembayaran.' });
+      const plan = { ...configuredPlan, amountIdr: publicPlan.priceIdr };
       const paymentMethod = String(req.body?.paymentMethod || 'qris');
       const selectedBank = String(req.body?.selectedBank || 'bca');
       const selectedEwallet = String(req.body?.selectedEwallet || 'gopay');
@@ -235,8 +278,15 @@ async function startServer() {
             [requestedReferral]
           )
         : [];
-      const discountPercent = affiliate[0] ? 10 : 0;
-      const grossAmount = Math.max(1000, Math.round(plan.amountIdr * (1 - discountPercent / 100)));
+      const discountRows = !affiliate[0] && requestedReferral
+        ? await query<{ code: string; discount_percent: number }>(`select code, discount_percent from discount_codes where upper(code) = upper($1) and active = true and starts_at <= now() and (expires_at is null or expires_at > now()) and (plan_key is null or plan_key = $2) and redeemed_count + reserved_count < max_redemptions limit 1`, [requestedReferral, planKey])
+        : [];
+      const discountPercent = affiliate[0] ? 10 : Number(discountRows[0]?.discount_percent || 0);
+      if (Number(req.body?.expectedDiscountPercent) !== discountPercent) return res.status(409).json({ error: 'Diskon checkout berubah. Periksa kembali kode dan total pembayaran.' });
+      const discountCode = discountRows[0]?.code || null;
+      const baseAmount = plan.amountIdr;
+      const discountAmount = Math.round(baseAmount * discountPercent / 100);
+      const grossAmount = Math.max(1000, baseAmount - discountAmount);
       const orderId = `CT-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const isProduction = process.env.MIDTRANS_IS_PRODUCTION === 'true';
       const endpoint = isProduction
@@ -245,9 +295,9 @@ async function startServer() {
 
       await query(
         `insert into payments
-          (user_id, provider, provider_payment_id, invoice_number, plan_key, amount_minor, currency, status, referral_code)
-         values ($1, 'midtrans', $2, $2, $3, $4, 'IDR', 'pending', $5)`,
-        [user.id, orderId, Object.keys(paymentPlans).find((key) => paymentPlans[key] === plan), grossAmount, affiliate[0]?.code || null]
+          (user_id, provider, provider_payment_id, invoice_number, plan_key, amount_minor, base_amount_minor, discount_code, discount_percent, discount_amount_minor, currency, status, referral_code)
+         values ($1, 'midtrans', $2, $2, $3, $4, $5, $6, $7, $8, 'IDR', 'pending', $9)`,
+        [user.id, orderId, planKey, grossAmount, baseAmount, discountCode, discountPercent || null, discountAmount || null, affiliate[0]?.code || null]
       );
 
       const auth = Buffer.from(`${serverKey}:`).toString('base64');
@@ -269,7 +319,7 @@ async function startServer() {
       }
 
       await query(`update payments set raw_event = $2::jsonb, updated_at = now() where invoice_number = $1`, [orderId, JSON.stringify(payload)]);
-      return res.status(201).json({ orderId, grossAmount, snapToken: payload.token, redirectUrl: payload.redirect_url, discountPercent });
+      return res.status(201).json({ orderId, grossAmount, snapToken: payload.token, redirectUrl: payload.redirect_url, discountPercent, snapClientKey: process.env.MIDTRANS_CLIENT_KEY, midtransIsProduction: isProduction });
     } catch (error: any) {
       console.error('[Midtrans Create Error]', error);
       return res.status(500).json({ error: error.message || 'Gagal membuat pembayaran Midtrans' });
@@ -410,7 +460,10 @@ async function startServer() {
           allIqra: isPro,
           allGames: isPro,
           savedProgress: user.tier !== 'guest',
-          aiDailyQuota: isPro ? 5 : 1,
+          surahLimit: isPro ? 114 : user.tier === 'free' ? 22 : 4,
+          gameLimit: isPro ? 8 : user.tier === 'free' ? 3 : 1,
+          iqraPageLimit: isPro || user.tier === 'free' ? null : 5,
+          aiDailyQuota: isPro ? AI_DAILY_QUOTAS.pro : AI_DAILY_QUOTAS.free,
         },
       });
     } catch (error: any) {
@@ -698,6 +751,7 @@ async function startServer() {
 
   // Smart AI Recitation Correction Endpoint (Multimodal & Tahfiz Engine)
   app.post('/api/ai-correction', async (req, res) => {
+    if (!USTADZ_AI_SCORING_ENABLED) return res.status(503).json({ code: 'AI_SCORING_COMING_SOON', error: USTADZ_AI_NOTICE, scoreStatus: 'not_scored' });
     try {
       const {
         surahNumber = 1,
@@ -709,7 +763,7 @@ async function startServer() {
         mimeType = 'audio/webm',
         durationSeconds = 4,
         assistanceUsed = [],
-        audioLevel = { peak: 50, avg: 35 },
+        audioLevel,
         spokenTranscript = '',
         isSimulated = false,
         customApiKey,
@@ -725,6 +779,13 @@ async function startServer() {
       const words = targetArabicText ? targetArabicText.trim().split(/\s+/) : [];
       const wordCount = Math.max(1, words.length);
       const referenceDuration = Math.max(3, Math.round(wordCount * 1.3));
+      const encodedAudio = typeof audioBase64 === 'string' ? audioBase64Payload(audioBase64) : null;
+      const serverAsr = encodedAudio && !isSimulated
+        ? await transcribeArabicAudio(process.env.GROQ_API_KEY, new Uint8Array(Buffer.from(encodedAudio, 'base64')), String(req.body.mimeType || 'audio/webm'))
+        : null;
+      const deterministicTranscriptScore = serverAsr?.status === 'completed' && serverAsr.transcript
+        ? scoreArabicTranscript(targetArabicText, serverAsr.transcript, durationSeconds)
+        : null;
 
       // Extract clean raw base64 regardless of data URL format (e.g. data:audio/webm;codecs=opus;base64,...)
       const extractRawBase64 = (rawStr: any): string => {
@@ -740,19 +801,21 @@ async function startServer() {
       // 1. Strict Simulation Check (Mic was not active)
       if (isSimulated) {
         return res.json({
-          overallScore: 35,
+          overallScore: 0,
           grade: 'perlu_ulang',
-          accuracyScore: 30,
-          tajwidScore: 30,
-          fluencyScore: 35,
+          accuracyScore: 0,
+          tajwidScore: null,
+          scoringStatus: 'not_scored',
+          scoreStatus: 'not_scored',
+          fluencyScore: 0,
           encouragementEmoji: '🎙️',
           makhrajTips: [
-            'Gunakan mikrofon asli perangkat santri untuk evaluasi makhraj bibir, lidah, dan tenggorokan.',
+            'Gunakan mikrofon asli agar transkrip dan kecocokan teks dapat diamati dengan lebih baik.',
             'Lafalkan huruf dengan suara lantang dan jelas agar terdeteksi sempurna.',
           ],
           feedback: `Rekaman terdeteksi sebagai Mode Latihan Mandiri (Simulasi audio). Nilai kelulusan mutqin membutuhkan rekaman suara asli melalui mikrofon santri.`,
           tajwidNotes: [
-            'Gunakan mikrofon asli untuk evaluasi makhraj dan tajwid otomatis.',
+            'Tajwid dan makhraj belum dinilai otomatis; minta verifikasi guru bila diperlukan.',
           ],
           isPassed: false,
           evaluatedAt: new Date().toISOString(),
@@ -761,23 +824,25 @@ async function startServer() {
       }
 
       // 2. Strict Empty Audio Check
-      const isCompletelyEmptyAudio = cleanAudioLen < 300 || (!audioLevel || audioLevel.peak === 0) || durationSeconds < 1;
+      const isCompletelyEmptyAudio = cleanAudioLen < 300 || (audioLevel && audioLevel.peak === 0) || durationSeconds < 1;
 
       if (isCompletelyEmptyAudio) {
         return res.json({
-          overallScore: 20,
+          overallScore: 0,
           grade: 'perlu_ulang',
-          accuracyScore: 15,
-          tajwidScore: 20,
-          fluencyScore: 20,
+          accuracyScore: 0,
+          tajwidScore: null,
+          scoringStatus: 'not_scored',
+          scoreStatus: 'audio_not_observable',
+          fluencyScore: 0,
           encouragementEmoji: '🔇',
           makhrajTips: [
             'Pastikan mikrofon tidak dalam posisi mute dan izin mikrofon browser aktif.',
-            'Dekatkan perangkat sekitar 15-20 cm dari mulut saat melafalkan ayat.',
+            'Dekatkan perangkat sekitar 15-20 cm agar transkrip bacaan lebih mudah diamati.',
           ],
           feedback: `Rekaman suara tidak tertangkap pada Ayat ${ayahNumber}. Silakan klik Izinkan Mikrofon dan rekam kembali dengan suara yang terdengar jelas ya ananda.`,
           tajwidNotes: [
-            'Pastikan mikrofon aktif dan berbicara dekat mikrofon.',
+            'Pastikan mikrofon aktif dan rekaman terdengar jelas.',
             'Lafalkan ayat secara tartil dan jelas.',
           ],
           isPassed: false,
@@ -789,19 +854,21 @@ async function startServer() {
       // 3. Strict Low Volume Check (peak < 12 means whispering / silence / ambient noise)
       if (audioLevel && audioLevel.peak < 12) {
         return res.json({
-          overallScore: 25,
+          overallScore: 0,
           grade: 'perlu_ulang',
-          accuracyScore: 20,
-          tajwidScore: 25,
-          fluencyScore: 25,
+          accuracyScore: 0,
+          tajwidScore: null,
+          scoringStatus: 'not_scored',
+          scoreStatus: 'audio_not_observable',
+          fluencyScore: 0,
           encouragementEmoji: '🗣️',
           makhrajTips: [
-            'Keluarkan suara dengan jelas dari rongga mulut (Jauf) dan tenggorokan (Halq).',
-            'Volume suara yang jelas dan lantang membantu Ustadz AI mengoreksi setiap huruf hijaiah.',
+            'Ucapkan bacaan dengan volume yang jelas dan stabil.',
+            'Volume yang jelas membantu pengenalan transkrip, bukan penilaian tajwid/makhraj.',
           ],
           feedback: `Suara rekaman terlalu pelan atau jauh dari mikrofon (peak: ${audioLevel.peak}%). Mohon dekatkan perangkat dan bacakan Ayat ${ayahNumber} dengan suara lantang dan jelas.`,
           tajwidNotes: [
-            'Gunakan volume suara yang cukup agar makhraj terdengar jelas.',
+            'Gunakan volume suara yang cukup agar transkrip dapat diamati.',
           ],
           isPassed: false,
           evaluatedAt: new Date().toISOString(),
@@ -813,11 +880,13 @@ async function startServer() {
       const minRequiredDuration = Math.max(1.8, Math.round(wordCount * 0.7));
       if (durationSeconds < minRequiredDuration && wordCount >= 3) {
         return res.json({
-          overallScore: 28,
+          overallScore: 0,
           grade: 'perlu_ulang',
-          accuracyScore: 25,
-          tajwidScore: 25,
-          fluencyScore: 30,
+          accuracyScore: 0,
+          tajwidScore: null,
+          scoringStatus: 'not_scored',
+          scoreStatus: 'not_scored',
+          fluencyScore: 0,
           encouragementEmoji: '⏱️',
           makhrajTips: [
             'Tenang dan tidak tergesa-gesa saat membaca ayat Al-Qur\'an.',
@@ -842,11 +911,13 @@ async function startServer() {
 
       if (isConversationalChitChat) {
         return res.json({
-          overallScore: 35,
+          overallScore: 0,
           grade: 'perlu_ulang',
-          accuracyScore: 30,
-          tajwidScore: 35,
-          fluencyScore: 35,
+          accuracyScore: 0,
+          tajwidScore: null,
+          scoringStatus: 'not_scored',
+          scoreStatus: 'not_scored',
+          fluencyScore: 0,
           encouragementEmoji: '📖',
           makhrajTips: [
             'Fokuskan bacaan pada teks ayat yang sedang dihafal.',
@@ -862,7 +933,9 @@ async function startServer() {
         });
       }
 
-      // 6. Attempt Gemini Multimodal Evaluation with Active Non-Deprecated Models
+      // 6. Attempt text/alignment observation with Active Non-Deprecated Models.
+      // Audio may help obtain a transcript, but this route is not a phonetic
+      // tajwid/makhraj engine and must never produce those scores.
       if (activeApiKey) {
         const candidateModels = [
           'gemini-3.8-flash',
@@ -877,7 +950,7 @@ async function startServer() {
           cleanMime = rawMime.startsWith('audio/') ? rawMime : 'audio/webm';
         }
 
-        const promptText = `Anda adalah "Dewan Penguji Ustadz AI Cahaya Tahfiz" — Ahli Qira'at dan Tajwid bersanad yang bersikap adil, teliti, amanah, mendidik, dan penuh kasih sayang kepada anak-anak.
+        const promptText = `Anda adalah asisten observasi bacaan Cahaya Tahfiz yang amanah dan mendidik anak-anak. Anda hanya boleh menilai kecocokan teks/transkrip, kata yang terlewat, urutan, dan kelancaran umum. Anda TIDAK memiliki engine fonetik tervalidasi untuk menilai tajwid atau makhraj.
 
 PROFIL SANTRI:
 - Nama: ${childName}
@@ -887,8 +960,8 @@ PROFIL SANTRI:
           childAge <= 7 || learningLevel === 'pemula'
             ? 'SANTRI USIA DINI (4-7 TAHUN / PEMULA): Prioritaskan kelengkapan lafal ayat, harakat pokok, dan mad thabi\'i. Maklumi keterbatasan fisiologi pita suara anak balita/usia dini dan pelafalan huruf yang masih dalam masa pertumbuhan lisan. Berikan ulasan hangat bertabur motivasi dan kasih sayang.'
             : childAge <= 11
-            ? 'SANTRI USIA SEKOLAH (8-11 TAHUN / MENENGAH): Evaluasi konsistensi panjang mad 2 harakat, dengung ghunnah (nun/mim tasydid), dan pantulan qolqolah. Koreksi makhraj tipis/tebal secara bersahabat.'
-            : 'SANTRI USIA REMAJA (12+ TAHUN / MAHIR): Terapkan standar tahsin tajwid mutqin lengkap bersanad.'
+            ? 'SANTRI USIA SEKOLAH (8-11 TAHUN / MENENGAH): Gunakan bahasa yang singkat, hangat, dan fokus pada kelengkapan kata serta kelancaran.'
+            : 'SANTRI USIA REMAJA (12+ TAHUN / MAHIR): Gunakan observasi teks yang ringkas dan arahkan penilaian tajwid/makhraj kepada guru.'
         }
 
 TARGET SETORAN AYAT AL-QUR'AN:
@@ -904,7 +977,7 @@ RUBRIK PENILAIAN STANDAR USTADZ AI (WAJIB DIIKUTI):
 1. VALIDASI KEASLIAN BACAAN AYAT:
    - Pastikan rekaman suara BENAR-BENAR berisi pelafalan ayat Al-Qur'an yang dimaksud ("${targetArabicText}").
    - JIKA TERJADI KONDISI: rekaman ngasal, obrolan bahasa selain Arab, hening, tiupan angin, gumaman, atau membaca ayat/surat lain:
-     * overallScore: antara 15 sampai 35 (MAKSIMAL 35, TIDAK BOLEH LULUS).
+     * scoreStatus: "not_scored"; audio yang tidak dapat diamati bukan nilai pelafalan.
      * grade: "perlu_ulang"
      * isPassed: false
      * encouragementEmoji: "🤲" atau "💪"
@@ -912,14 +985,10 @@ RUBRIK PENILAIAN STANDAR USTADZ AI (WAJIB DIIKUTI):
 
 2. EVALUASI BACAAN SANTRI:
    - Nilai kelengkapan kata & harakat (Accuracy, bobot 40%): tidak boleh ada kata yang hilang atau salah harakat fatal.
-   - Nilai makharijul huruf & shifatul huruf (Tajwid, bobot 35%): perhatikan huruf khas di ayat ini (misal huruf halq seperti ع, ح, هـ; lisan seperti ص, ض, ط, ظ, ق; syafatan). Berikan tips makhraj praktis.
-   - Nilai tempo kelancaran & nafas (Fluency, bobot 25%): tempo tartil teratur sesuai usia ${childAge} tahun.
-   - Kategori Skor:
-     * "mumtaz" (skor 85-100, isPassed: true): Ayat terbaca lengkap, fasih, dan tertib tajwidnya. Emoji: "🌟" atau "🎉" atau "🏆".
-     * "jayyid" (skor 70-84, isPassed: true): Ayat terbaca lengkap dan benar, ada koreksi ringan pada mad/makhraj. Emoji: "👍" atau "👏" atau "✨".
-     * "perlu_ulang" (skor < 70, isPassed: false): Ada kata yang terlewat, salah lafal berat, atau tajwid belum terpenuhi. Emoji: "💪" atau "🤲".
+   - Jangan menilai tajwid, makhraj, mad, ghunnah, atau kualitas artikulasi dari audio.
+   - Nilai hanya kecocokan kata/transkrip dan kelancaran umum berdasarkan durasi.
+   - isPassed selalu false karena hasil ini observasi, bukan nilai resmi; pengesahan dilakukan guru/wali.
      * feedback: Ulasan ramah santri yang mendidik, hangat, dan spesifik menyebut nama santri (${childName}).
-     * makhrajTips: Berikan 1-3 tips makhraj huruf spesifik dari ayat ini.
 
 Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
 
@@ -947,34 +1016,22 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
                     overallScore: { type: Type.INTEGER, description: 'Skor keseluruhan 0-100' },
                     grade: { type: Type.STRING, description: 'mumtaz | jayyid | perlu_ulang' },
                     accuracyScore: { type: Type.INTEGER, description: 'Skor akurasi kelafalan dan kelengkapan kata 0-100' },
-                    tajwidScore: { type: Type.INTEGER, description: 'Skor tajwid dan makhraj 0-100' },
                     fluencyScore: { type: Type.INTEGER, description: 'Skor kelancaran dan tempo 0-100' },
                     feedback: { type: Type.STRING, description: 'Ulasan ramah anak yang mendidik dan objektif' },
-                    tajwidNotes: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                      description: 'Poin-poin catatan tajwid spesifik',
-                    },
-                    makhrajTips: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                      description: 'Tips makharijul huruf atau cara pelafalan bibir/lidah/tenggorokan',
-                    },
                     encouragementEmoji: {
                       type: Type.STRING,
                       description: 'Emoji semangat atau apresiasi santri (misal: 🌟, 🎉, 🏆, 💪, 🤲, 🎯)',
                     },
                     correctedLafal: { type: Type.STRING, description: 'Lafal yang benar jika ada kesalahan' },
-                    isPassed: { type: Type.BOOLEAN, description: 'Kelulusan ayat ini (true jika >= 70)' },
+                    isPassed: { type: Type.BOOLEAN, description: 'Selalu false sampai review resmi' },
+                    scoreStatus: { type: Type.STRING, description: 'observed atau not_scored' },
                   },
                   required: [
                     'overallScore',
                     'grade',
                     'accuracyScore',
-                    'tajwidScore',
                     'fluencyScore',
                     'feedback',
-                    'tajwidNotes',
                     'isPassed',
                   ],
                 },
@@ -991,20 +1048,31 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
             if (geminiResponse && geminiResponse.text) {
               const parsed = JSON.parse(geminiResponse.text);
               // Safety enforcement: If overallScore < 70, isPassed MUST be false
-              const verifiedPassed = !!parsed.isPassed && parsed.overallScore >= 70;
-              const defaultEmoji = verifiedPassed
-                ? (parsed.grade === 'mumtaz' ? '🌟' : '👍')
-                : '💪';
+                // When an Arabic transcript exists, deterministic alignment is
+                // authoritative for numeric text coverage. Gemini remains the
+                // explanation layer, so a correct transcript cannot randomly
+                // become a 20% pronunciation score.
+                const accuracyScore = deterministicTranscriptScore?.accuracyScore ?? 0;
+                const fluencyScore = deterministicTranscriptScore?.fluencyScore ?? 0;
+                const overallScore = deterministicTranscriptScore?.overallScore ?? 0;
+              const defaultEmoji = overallScore >= 70 ? '👍' : '💪';
               return res.json({
                 ...parsed,
+                overallScore,
+                accuracyScore,
+                fluencyScore,
+                ...(deterministicTranscriptScore || {}),
+                tajwidScore: null,
+                makhrajScore: null,
+                scoringStatus: deterministicTranscriptScore ? 'text_alignment_only' : 'not_scored',
+                scoreStatus: deterministicTranscriptScore ? 'observed' : 'not_scored',
+                feedback: deterministicTranscriptScore
+                  ? String(parsed.feedback || 'Observasi kecocokan teks, menunggu review guru.')
+                  : 'Belum dapat dinilai: transkrip Arab belum tersedia. Ini bukan berarti bacaan salah. Minta guru meninjau rekaman atau coba rekam ulang.',
+                tajwidNotes: ['Tajwid dan makhraj belum dinilai otomatis; hasil ini hanya observasi kecocokan teks.'],
+                makhrajTips: [],
                 encouragementEmoji: parsed.encouragementEmoji || defaultEmoji,
-                makhrajTips: parsed.makhrajTips && parsed.makhrajTips.length > 0
-                  ? parsed.makhrajTips
-                  : [
-                      'Lafalkan setiap huruf dari makhraj aslinya secara tenang.',
-                      'Jaga panjang ketukan mad dan dengung ghunnah sesuai kaidah tartil.',
-                    ],
-                isPassed: verifiedPassed,
+                isPassed: false,
                 evaluatedAt: new Date().toISOString(),
                 modelUsed: modelName,
               });
@@ -1018,15 +1086,17 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
       // 7. Strict Fallback When Gemini is Offline / Unavailable
       // NEVER give a passing score or 70+ to unverified audio!
       return res.json({
-        overallScore: 42,
+        overallScore: 0,
         grade: 'perlu_ulang',
-        accuracyScore: 40,
-        tajwidScore: 40,
-        fluencyScore: 45,
+        accuracyScore: 0,
+        tajwidScore: null,
+        scoringStatus: 'not_scored',
+        scoreStatus: 'not_scored',
+        fluencyScore: 0,
         encouragementEmoji: '🤲',
         makhrajTips: [
           'Dengarkan contoh bacaan qari secara berulang sebelum menyetor hafalan.',
-          'Perhatikan makhraj huruf halq (tenggorokan) dan lisan (lidah) agar semakin fasih.',
+            'Minta guru atau orang tua meninjau makhraj secara langsung.',
         ],
         feedback: `Rekaman tersimpan di perangkat. Layanan AI Tartil sedang dalam antrean atau offline. Rekaman belum lulus otomatis dan perlu diverifikasi langsung oleh orang tua atau guru tahfiz di Dasbor Wali.`,
         tajwidNotes: [
@@ -1058,95 +1128,46 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
     { name: 'Aisyah Humaira', avatar: '🧕', school: 'TPQ Baitul Mal Tangerang', badge: 'Jawara Tartil', baseSpeed: 3700 },
   ];
 
-  // --- API: Weekly Duel Leaderboard with Dynamic Natural User Bot Calibration ---
-  // Mandatory Rule: Natural user bots are NEVER more than 4 ranks above the santri!
-  // This keeps the santri within arm's reach of the podium and highly motivated!
-  app.get('/api/duel/leaderboard', (req, res) => {
-    const playerName = (req.query.playerName as string) || 'Santri Bintang';
-    const playerAvatar = (req.query.playerAvatar as string) || '👦';
-    const rawScore = parseInt(req.query.score as string, 10);
-    const playerScore = Number.isFinite(rawScore) && rawScore > 0 ? rawScore : 260;
-    const playerSchool = (req.query.schoolName as string) || 'Rumah Tahfiz Al-Qur\'an';
-
-    // Santri target rank is at most Rank 4 (meaning exactly 3 bots ahead of them)
-    // NEVER placed more than 4 levels below 1st place!
-    const botsAheadCount = Math.min(3, Math.max(1, 3));
-    const stepDiff = Math.max(25, Math.round(playerScore * 0.09));
-
-    const leaderboard: any[] = [];
-
-    // Bots ahead of santri (Rank 1, 2, 3)
-    for (let i = 0; i < botsAheadCount; i++) {
-      const bot = NATURAL_USER_BOTS[i];
-      const botScore = playerScore + (botsAheadCount - i) * stepDiff;
-      leaderboard.push({
-        rank: i + 1,
-        id: `bot-lead-${i + 1}`,
-        name: bot.name,
-        avatar: bot.avatar,
-        schoolName: bot.school,
-        score: botScore,
-        isBot: true,
-        isCurrentPlayer: false,
-        streak: 4 - i,
-        tierBadge: bot.badge,
-      });
+  // --- API: Weekly Duel Leaderboard (database-backed; no synthetic peers) ---
+  app.get('/api/duel/leaderboard', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const childId = String(req.query.childId || '').trim();
+    try {
+      const rows = await query<any>(
+        `select row_number() over (order by c.total_xp desc, c.total_stars desc, c.updated_at asc) as rank,
+                c.id, c.display_name as name, c.avatar, c.total_xp as score,
+                coalesce(c.streak_days, 0) as streak
+           from children c
+          where c.user_id is not null
+          order by c.total_xp desc, c.total_stars desc, c.updated_at asc
+          limit 100`,
+        []
+      );
+      const leaderboard = rows.map((row) => ({
+        rank: Number(row.rank),
+        id: row.id,
+        name: row.name || 'Santri',
+        avatar: row.avatar || '🌟',
+        schoolName: 'Cahaya Tahfiz',
+        score: Number(row.score || 0),
+        isBot: false,
+        isCurrentPlayer: row.id === childId,
+        streak: Number(row.streak || 0),
+        tierBadge: 'Santri Cahaya',
+      }));
+      const current = leaderboard.find((item) => item.isCurrentPlayer);
+      return res.json({ success: true, weekTitle: 'Liga Santri Nasional', resetsInDays: 0, resetsInHours: 0, playerRank: current?.rank || 0, leaderboard });
+    } catch (error) {
+      console.error('[Duel Leaderboard Error]', error);
+      return res.status(500).json({ error: 'Gagal membaca leaderboard' });
     }
-
-    // Active Santri
-    leaderboard.push({
-      rank: botsAheadCount + 1,
-      id: 'current-player-rank',
-      name: playerName,
-      avatar: playerAvatar,
-      schoolName: playerSchool,
-      score: playerScore,
-      isBot: false,
-      isCurrentPlayer: true,
-      streak: 2,
-      tierBadge: 'Pejuang Tahfiz',
-    });
-
-    // Bots below santri
-    for (let i = botsAheadCount; i < NATURAL_USER_BOTS.length; i++) {
-      const bot = NATURAL_USER_BOTS[i];
-      const penalty = (i - botsAheadCount + 1) * stepDiff;
-      leaderboard.push({
-        rank: i + 2,
-        id: `bot-trail-${i + 1}`,
-        name: bot.name,
-        avatar: bot.avatar,
-        schoolName: bot.school,
-        score: Math.max(40, playerScore - penalty),
-        isBot: true,
-        isCurrentPlayer: false,
-        streak: 1,
-        tierBadge: bot.badge,
-      });
-    }
-
-    // Sort descending by score and assign exact ranks 1..N
-    leaderboard.sort((a, b) => b.score - a.score);
-    let playerFinalRank = 4;
-    leaderboard.forEach((item, idx) => {
-      item.rank = idx + 1;
-      if (item.isCurrentPlayer) {
-        playerFinalRank = idx + 1;
-      }
-    });
-
-    res.json({
-      success: true,
-      weekTitle: 'Liga Santri Nasional - Pekan Ini',
-      resetsInDays: 3,
-      resetsInHours: 8,
-      playerRank: playerFinalRank,
-      leaderboard,
-    });
   });
 
   // In-memory live matches feed for real-time duel spectator / activity ticker
-  const SERVER_LIVE_MATCHES: any[] = [
+  // This Express/WebSocket implementation is a local development fallback.
+  // Production leaderboard and match records are written through the Worker API.
+  const SERVER_LIVE_MATCHES: any[] = process.env.NODE_ENV === 'production' ? [] : [
     {
       id: 'match-1',
       player1Name: 'Ahmad Fauzan',
@@ -1219,11 +1240,103 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
     },
   ];
 
-  app.get('/api/duel/live-matches', (req, res) => {
-    res.json({
-      success: true,
-      matches: SERVER_LIVE_MATCHES.slice(0, 15),
-    });
+  app.get('/api/duel/live-matches', async (req, res) => {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    try {
+      const rows = await query<any>(
+        `select id, event_type, description, created_at
+           from learning_events
+          where created_at >= now() - interval '30 days'
+          order by created_at desc
+          limit 15`,
+        []
+      );
+      return res.json({
+        success: true,
+        matches: rows.map((row) => ({
+          id: row.id,
+          player1Name: 'Aktivitas Santri',
+          player1Avatar: '🌟',
+          player1School: 'Cahaya Tahfiz',
+          player2Name: null,
+          player2Avatar: null,
+          player2School: null,
+          winnerName: null,
+          scoreDisplay: row.description || row.event_type,
+          category: row.event_type,
+          timeAgoText: new Date(row.created_at).toLocaleString('id-ID'),
+          timestamp: new Date(row.created_at).getTime(),
+        })),
+      });
+    } catch (error) {
+      console.error('[Live Activity Error]', error);
+      return res.status(500).json({ error: 'Gagal membaca aktivitas' });
+    }
+  });
+
+  // Authoritative Forwarding for Tilawah Coach and Recording Endpoints (parity with Cloudflare Worker)
+  app.all(['/api/tilawah', '/api/tilawah/*', '/api/parent/children/:childId/tilawah-recording'], async (req, res, next) => {
+    try {
+      const url = `${req.protocol}://${req.get('host') || 'localhost'}${req.originalUrl}`;
+      const headers = new Headers();
+      for (const [key, value] of Object.entries(req.headers)) {
+        if (value) {
+          if (Array.isArray(value)) value.forEach((v) => headers.append(key, v));
+          else headers.set(key, value);
+        }
+      }
+      const hasBody = ['POST', 'PUT', 'PATCH'].includes(req.method.toUpperCase());
+      let body: any = undefined;
+      if (hasBody) {
+        if (typeof req.body === 'string' || Buffer.isBuffer(req.body)) {
+          body = req.body;
+        } else if (req.body && typeof req.body === 'object') {
+          body = JSON.stringify(req.body);
+          if (!headers.has('content-type')) headers.set('content-type', 'application/json');
+        }
+      }
+      const webReq = new Request(url, {
+        method: req.method,
+        headers,
+        body,
+      });
+      const workerEnv = {
+        ALLOW_DEV_IDENTITY: process.env.ALLOW_DEV_IDENTITY || (process.env.NODE_ENV !== 'production' ? 'true' : 'false'),
+        DATABASE_URL: process.env.DATABASE_URL,
+        CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
+        CLERK_WEBHOOK_SIGNING_SECRET: process.env.CLERK_WEBHOOK_SIGNING_SECRET,
+        RESEND_API_KEY: process.env.RESEND_API_KEY,
+        RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL,
+        APP_URL: process.env.APP_URL,
+        MIDTRANS_SERVER_KEY: process.env.MIDTRANS_SERVER_KEY,
+        MIDTRANS_CLIENT_KEY: process.env.MIDTRANS_CLIENT_KEY,
+        MIDTRANS_MERCHANT_ID: process.env.MIDTRANS_MERCHANT_ID,
+        MIDTRANS_IS_PRODUCTION: process.env.MIDTRANS_IS_PRODUCTION,
+        GROQ_API_KEY: process.env.GROQ_API_KEY,
+        QURAN_ASR_ENGINE_URL: process.env.QURAN_ASR_ENGINE_URL,
+        QURAN_ASR_ENGINE_TOKEN: process.env.QURAN_ASR_ENGINE_TOKEN,
+        QURAN_ASR_ENGINE_MODEL: process.env.QURAN_ASR_ENGINE_MODEL,
+        AUDIO_BUCKET: {
+          async put() { return {}; },
+          async get() { return null; },
+          async head() { return null; },
+        },
+        ASSETS: {
+          async fetch() { return new Response('Not found', { status: 404 }); },
+        },
+      };
+      const webRes = await (worker as any).fetch(webReq, workerEnv);
+      res.status(webRes.status);
+      webRes.headers.forEach((val: string, key: string) => {
+        res.setHeader(key, val);
+      });
+      const buffer = Buffer.from(await webRes.arrayBuffer());
+      res.send(buffer);
+    } catch (err) {
+      console.error('[Tilawah Forwarding Error]', err);
+      next(err);
+    }
   });
 
   function recordMatchToLiveFeed(room: DuelLiveRoom, winner: any) {
@@ -1449,7 +1562,14 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
               }
             }, 3000);
           } else {
-            // Create a room and spawn a Natural User Bot
+            // Bots are useful for local UX testing only. Never let a production
+            // WebSocket session create synthetic opponents or feed production
+            // match statistics.
+            if (process.env.NODE_ENV === 'production') {
+              ws.send(JSON.stringify({ type: 'MATCHMAKING_UNAVAILABLE', message: 'Matchmaking production menunggu lawan santri nyata.' }));
+              return;
+            }
+            // Create a room and spawn a Natural User Bot (development only).
             const roomCode = `SANTRI-${Math.floor(100 + Math.random() * 900)}`;
             const shuffled = [...DUEL_QUESTIONS_CATALOG].sort(() => 0.5 - Math.random()).slice(0, 5);
             const randomBot = NATURAL_USER_BOTS[Math.floor(Math.random() * NATURAL_USER_BOTS.length)];

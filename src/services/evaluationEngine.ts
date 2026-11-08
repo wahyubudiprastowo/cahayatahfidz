@@ -9,6 +9,7 @@
  * in localStorage regardless of the module or tab being accessed.
  */
 
+import { USTADZ_AI_SCORING_ENABLED } from '../config/recitationAvailability';
 import {
   AiCorrectionResult,
   BaselineComparison,
@@ -21,7 +22,6 @@ import { StorageService } from './storageService';
 import { AudioDatabaseService } from './audioDatabaseService';
 import {
   evaluateOfflineUstadzRubric,
-  extractMakhrajTipsForAyah,
 } from './ustadzAiEvaluationEngine';
 
 const STORAGE_KEYS = {
@@ -48,10 +48,10 @@ export interface HistoricalPerformanceData {
   childId: string;
   baseline: ProfileEvaluationBaseline;
   recentEvaluations: HistoricalEvaluationRecord[];
-  averageTajwid: number;
-  averageMakhraj: number;
+  averageTajwid: number | null;
+  averageMakhraj: number | null;
   averageAccuracy: number;
-  overallConsistencyScore: number;
+  overallConsistencyScore: number | null;
   consistencyTrend: 'improving' | 'stable' | 'needs_practice';
   totalEvaluatedAyahs: number;
 }
@@ -77,35 +77,26 @@ export class EvaluationEngine {
     const age = child?.age || (child?.birthYear ? new Date().getFullYear() - child.birthYear : 8);
     const level = child?.learningLevel || 'pemula';
 
-    let initialTajwid = 72;
-    let initialMakhraj = 72;
     let initialAccuracy = 74;
     let initialFluency = 72;
-    let initialConsistency = 85;
 
     if (level === 'menengah' || (age >= 8 && age <= 11)) {
-      initialTajwid = 78;
-      initialMakhraj = 78;
       initialAccuracy = 80;
       initialFluency = 77;
-      initialConsistency = 88;
     } else if (level === 'mahir' || age >= 12) {
-      initialTajwid = 85;
-      initialMakhraj = 84;
       initialAccuracy = 87;
       initialFluency = 84;
-      initialConsistency = 92;
     }
 
     const newBaseline: ProfileEvaluationBaseline = {
       childId,
       totalEvaluations: 0,
-      baselineTajwid: initialTajwid,
-      baselineMakhraj: initialMakhraj,
+      baselineTajwid: null,
+      baselineMakhraj: null,
       baselineAccuracy: initialAccuracy,
       baselineFluency: initialFluency,
-      baselineOverall: Math.round(initialAccuracy * 0.4 + initialTajwid * 0.35 + initialFluency * 0.25),
-      rollingConsistencyScore: initialConsistency,
+      baselineOverall: Math.round(initialAccuracy * 0.65 + initialFluency * 0.35),
+      rollingConsistencyScore: 0,
       historyCount: 0,
       lastUpdatedAt: new Date().toISOString(),
       recentRecords: [],
@@ -125,10 +116,26 @@ export class EvaluationEngine {
    */
   static computeConsistencyScores(
     childId: string,
-    currentTajwid: number,
-    currentMakhraj: number
+    currentTajwid: number | null,
+    currentMakhraj: number | null
   ): BaselineComparison {
     const baseline = this.getProfileBaseline(childId);
+
+    // Text/ASR observations do not contain enough audio information to
+    // calculate tajwid or makhraj consistency. Keep these fields explicitly
+    // unscored until a validated phonetic engine is available.
+    if (currentTajwid == null || currentMakhraj == null || baseline.baselineTajwid == null || baseline.baselineMakhraj == null) {
+      return {
+        baselineTajwid: baseline.baselineTajwid,
+        baselineMakhraj: baseline.baselineMakhraj,
+        deltaTajwid: null,
+        deltaMakhraj: null,
+        tajwidConsistency: null,
+        makhrajConsistency: null,
+        overallConsistency: null,
+        trend: 'stable',
+      };
+    }
 
     const deltaTajwid = currentTajwid - baseline.baselineTajwid;
     const deltaMakhraj = currentMakhraj - baseline.baselineMakhraj;
@@ -178,9 +185,10 @@ export class EvaluationEngine {
     ayahNumber: number
   ): ProfileEvaluationBaseline {
     const baseline = this.getProfileBaseline(childId);
-    const makhrajScore =
-      result.makhrajScore ??
-      Math.min(100, Math.max(20, Math.round(result.tajwidScore * 0.98 + (result.accuracyScore - result.tajwidScore) * 0.1)));
+    if (result.scoreStatus === 'not_scored' || result.scoreStatus === 'audio_not_observable' || result.scoringStatus === 'not_scored') {
+      return baseline;
+    }
+    const makhrajScore = result.makhrajScore ?? null;
 
     const consistency = this.computeConsistencyScores(childId, result.tajwidScore, makhrajScore);
 
@@ -199,19 +207,19 @@ export class EvaluationEngine {
       grade: result.grade,
       isPassed: result.isPassed,
       timestamp: new Date().toISOString(),
-      feedbackPreview: result.feedback.slice(0, 80),
+      feedbackPreview: (result.feedback || 'Observasi AI, menunggu review guru.').slice(0, 80),
     };
 
     // Exponential smoothing update (alpha = 0.15) to maintain steady baseline calibration
     const alpha = 0.15;
-    baseline.baselineTajwid = Math.round(baseline.baselineTajwid * (1 - alpha) + result.tajwidScore * alpha);
-    baseline.baselineMakhraj = Math.round(baseline.baselineMakhraj * (1 - alpha) + makhrajScore * alpha);
     baseline.baselineAccuracy = Math.round(baseline.baselineAccuracy * (1 - alpha) + result.accuracyScore * alpha);
     baseline.baselineFluency = Math.round(baseline.baselineFluency * (1 - alpha) + result.fluencyScore * alpha);
-    baseline.baselineOverall = Math.round(baseline.baselineOverall * (1 - alpha) + result.overallScore * alpha);
-    baseline.rollingConsistencyScore = Math.round(
-      baseline.rollingConsistencyScore * (1 - alpha) + consistency.overallConsistency * alpha
-    );
+    baseline.baselineOverall = Math.round((baseline.baselineOverall ?? result.overallScore) * (1 - alpha) + result.overallScore * alpha);
+    if (consistency.overallConsistency != null) {
+      baseline.rollingConsistencyScore = Math.round(
+        baseline.rollingConsistencyScore * (1 - alpha) + consistency.overallConsistency * alpha
+      );
+    }
 
     baseline.totalEvaluations += 1;
     baseline.historyCount += 1;
@@ -248,25 +256,24 @@ export class EvaluationEngine {
     }
 
     const totalEvaluatedAyahs = records.length;
-    const avgTajwid =
-      records.length > 0
-        ? Math.round(records.reduce((acc, r) => acc + r.tajwidScore, 0) / records.length)
-        : baseline.baselineTajwid;
-
-    const avgMakhraj =
-      records.length > 0
-        ? Math.round(records.reduce((acc, r) => acc + r.makhrajScore, 0) / records.length)
-        : baseline.baselineMakhraj;
+    const scoredTajwid = records.filter((record) => record.tajwidScore != null);
+    const scoredMakhraj = records.filter((record) => record.makhrajScore != null);
+    const scoredConsistency = records.filter((record) => record.consistencyScore != null);
+    const avgTajwid = scoredTajwid.length > 0
+      ? Math.round(scoredTajwid.reduce((acc, r) => acc + (r.tajwidScore || 0), 0) / scoredTajwid.length)
+      : baseline.baselineTajwid;
+    const avgMakhraj = scoredMakhraj.length > 0
+      ? Math.round(scoredMakhraj.reduce((acc, r) => acc + (r.makhrajScore || 0), 0) / scoredMakhraj.length)
+      : baseline.baselineMakhraj;
 
     const avgAccuracy =
       records.length > 0
         ? Math.round(records.reduce((acc, r) => acc + r.accuracyScore, 0) / records.length)
         : baseline.baselineAccuracy;
 
-    const overallConsistency =
-      records.length > 0
-        ? Math.round(records.reduce((acc, r) => acc + r.consistencyScore, 0) / records.length)
-        : baseline.rollingConsistencyScore;
+    const overallConsistency = scoredConsistency.length > 0
+      ? Math.round(scoredConsistency.reduce((acc, r) => acc + (r.consistencyScore || 0), 0) / scoredConsistency.length)
+      : null;
 
     // Determine general trend
     let consistencyTrend: 'improving' | 'stable' | 'needs_practice' = 'stable';
@@ -298,6 +305,7 @@ export class EvaluationEngine {
    * consistency scoring against profile baseline, and storage synchronization.
    */
   static async processHafalanEvaluation(input: HafalanEvaluationInput): Promise<AiCorrectionResult> {
+    if (!USTADZ_AI_SCORING_ENABLED) throw new Error('AI_SCORING_COMING_SOON');
     const {
       childId,
       blob,
@@ -306,7 +314,7 @@ export class EvaluationEngine {
       surahNumber,
       surahName,
       assistanceUsed = [],
-      audioLevel = { peak: 50, avg: 35 },
+      audioLevel,
       spokenTranscript = '',
       isSimulated = false,
       recordingId,
@@ -335,6 +343,8 @@ export class EvaluationEngine {
       } catch (e) {}
 
       const payload = {
+        childId,
+        recordingId,
         surahNumber,
         surahName,
         ayahNumber: ayah.ayahNumber,
@@ -353,10 +363,12 @@ export class EvaluationEngine {
         learningLevel,
       };
 
+      const cloudToken = await StorageService.getCloudToken();
       const response = await fetch('/api/ai-correction', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(cloudToken ? { Authorization: `Bearer ${cloudToken}` } : {}),
           ...(customApiKey ? { 'x-gemini-api-key': customApiKey } : {}),
         },
         body: JSON.stringify(payload),
@@ -369,16 +381,14 @@ export class EvaluationEngine {
       rawResult = await response.json();
     } catch (networkError) {
       console.warn('EvaluationEngine: Network AI unavailable, running calibrated Ustadz AI rubric fallback:', networkError);
-      rawResult = evaluateOfflineUstadzRubric({
+      const observedResult = evaluateOfflineUstadzRubric({
         surahNumber,
         surahName,
         ayahNumber: ayah.ayahNumber,
         targetArabicText: ayah.arabicText,
         targetTranslation: ayah.translationId,
         durationSeconds,
-        audioLevel: audioLevel
-          ? { peak: audioLevel.peak ?? 0, avg: audioLevel.avg ?? 0 }
-          : undefined,
+        audioLevel,
         spokenTranscript,
         assistanceUsed,
         isSimulated,
@@ -386,34 +396,34 @@ export class EvaluationEngine {
         childAge,
         learningLevel,
       });
+      // A browser-side rubric is only a UX observation. It must never be
+      // treated as a verified score when the server evaluator is unavailable.
+      rawResult = {
+        ...observedResult,
+        overallScore: observedResult.overallScore,
+        isPassed: false,
+        scoreStatus: observedResult.scoreStatus || 'observed',
+        modelUsed: 'client-observed-only',
+      };
     }
 
     // 2. Consume quota allowance
     StorageService.consumeAiEvaluation(childId);
 
     // 3. Compute Makhraj Score & Tajwid/Makhraj Consistency against profile baseline
-    const makhrajScore =
-      rawResult.makhrajScore ??
-      Math.min(
-        100,
-        Math.max(
-          25,
-          Math.round(rawResult.tajwidScore * 0.96 + (rawResult.accuracyScore - rawResult.tajwidScore) * 0.12)
-        )
-      );
+    const makhrajScore = rawResult.makhrajScore ?? null;
 
     const baselineComparison = this.computeConsistencyScores(childId, rawResult.tajwidScore, makhrajScore);
 
     // Ensure makhraj tips exist
-    const makhrajTips = rawResult.makhrajTips && rawResult.makhrajTips.length > 0
-      ? rawResult.makhrajTips
-      : extractMakhrajTipsForAyah(ayah.arabicText);
+    const makhrajTips = rawResult.makhrajTips || [];
 
     // 4. Construct standardized result with full consistency and baseline metadata
     const standardizedResult: AiCorrectionResult = {
       ...rawResult,
       makhrajScore,
       makhrajTips,
+      scoringStatus: rawResult.scoringStatus || 'text_alignment_only',
       consistencyScore: baselineComparison.overallConsistency,
       tajwidConsistency: baselineComparison.tajwidConsistency,
       makhrajConsistency: baselineComparison.makhrajConsistency,
@@ -425,23 +435,29 @@ export class EvaluationEngine {
     this.recordEvaluation(childId, standardizedResult, surahNumber, surahName, ayah.ayahNumber);
 
     // 6. Update recording item in StorageService if available
-    const isPassed = !!standardizedResult.isPassed && standardizedResult.overallScore >= 70;
+    const isScored = standardizedResult.scoreStatus !== 'not_scored'
+      && standardizedResult.scoreStatus !== 'audio_not_observable'
+      && standardizedResult.scoringStatus !== 'not_scored';
+    const isPassed = isScored && !!standardizedResult.isPassed && standardizedResult.overallScore >= 70;
     const storedRec = StorageService.getRecordingByAyah(childId, surahNumber, ayah.ayahNumber);
     if (storedRec) {
       storedRec.aiCorrection = standardizedResult;
-      storedRec.score = standardizedResult.overallScore;
+      if (isScored) storedRec.score = standardizedResult.overallScore;
+      storedRec.scoreStatus = standardizedResult.scoreStatus || (isScored ? 'observed' : 'not_scored');
       storedRec.needsReview = !isPassed;
       StorageService.saveRecording(storedRec);
     }
 
-    // 7. Persist real score into child's ayah memorization database
-    StorageService.saveAyahScore(
-      childId,
-      surahNumber,
-      ayah.ayahNumber,
-      standardizedResult.overallScore,
-      isPassed
-    );
+    // 7. Only observable results may update the local memorization score.
+    if (isScored) {
+      StorageService.saveAyahScore(
+        childId,
+        surahNumber,
+        ayah.ayahNumber,
+        standardizedResult.overallScore,
+        isPassed
+      );
+    }
 
     return standardizedResult;
   }

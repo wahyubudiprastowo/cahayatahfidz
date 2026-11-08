@@ -1,9 +1,32 @@
 import { AuthenticateWithRedirectCallback, ClerkProvider } from '@clerk/react';
+import { Component, type ReactNode } from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
-import { ClerkAccountBridge } from './components/auth/ClerkAccountBridge';
 import { ClerkAuthContextBridge } from './components/auth/ClerkAuthContext';
+
+class AppLoadBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <main role="alert" className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-[#EEF8FF] p-6 text-center text-[#164C68]">
+          <h1 className="text-xl font-black">Halaman belum dapat dimuat</h1>
+          <p className="max-w-sm text-sm">Koneksi mungkin terputus atau aplikasi baru diperbarui. Muat ulang untuk mencoba lagi.</p>
+          <button type="button" className="min-h-11 rounded-xl bg-[#164C68] px-5 py-2 text-sm font-bold text-white" onClick={() => window.location.reload()}>
+            Muat ulang halaman
+          </button>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 // Register Service Worker for PWA & Android launcher push notifications
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -41,11 +64,11 @@ const isClerkCallback = typeof window !== 'undefined' && window.location.pathnam
 const app = publishableKey ? (
   <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
     <ClerkAuthContextBridge>
-      {isClerkCallback ? <AuthenticateWithRedirectCallback /> : <><ClerkAccountBridge /><App /></>}
+      {isClerkCallback ? <AuthenticateWithRedirectCallback /> : <App />}
     </ClerkAuthContextBridge>
   </ClerkProvider>
 ) : (
   <App />
 );
 
-createRoot(document.getElementById('root')!).render(app);
+createRoot(document.getElementById('root')!).render(<AppLoadBoundary>{app}</AppLoadBoundary>);

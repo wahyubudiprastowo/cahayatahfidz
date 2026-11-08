@@ -2,9 +2,8 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  * 
- * Ustadz AI Evaluation Engine (Engine & Rubrik Evaluasi Ustadz AI Tartil)
- * Paten & Standarisasi Penilaian Tahfiz Anak Berbasis Adab, Makharijul Huruf,
- * Ahkamut Tajwid, dan Kalibrasi Usia Santri.
+ * Ustadz AI observation engine. Browser/ASR evidence can inspect text coverage
+ * and fluency, but it must not manufacture tajwid or makhraj scores.
  */
 
 import { AiCorrectionResult, EvaluationGrade, ChildProfile } from '../types';
@@ -16,7 +15,7 @@ export interface AyahEvaluationContext {
   targetArabicText: string;
   targetTranslation: string;
   durationSeconds: number;
-  audioLevel?: { peak: number; avg: number };
+  audioLevel?: { peak?: number; avg?: number };
   spokenTranscript?: string;
   assistanceUsed?: string[];
   isSimulated?: boolean;
@@ -229,7 +228,7 @@ RUBRIK PENILAIAN STANDAR TAHFIZ (WAJIB DIIKUTI):
 1. VALIDASI KEASLIAN LAFAL AYAT:
    - Pastikan rekaman suara benar-benar berisi pelafalan ayat Quran target ("${ctx.targetArabicText}").
    - Jika audio berupa: suara hening, obrolan bahasa selain Arab, candaan, gumaman tanpa ayat, atau surah lain:
-     * overallScore: 20-35 (TIDAK BOLEH LULUS)
+     * status: "not_scored" (audio tidak dapat diamati; jangan mengubahnya menjadi nilai pelafalan)
      * grade: "perlu_ulang"
      * isPassed: false
      * encouragementEmoji: "🤲"
@@ -237,24 +236,23 @@ RUBRIK PENILAIAN STANDAR TAHFIZ (WAJIB DIIKUTI):
 
 2. EVALUASI BACAAN SANTRI:
    - Kelengkapan kata & harakat (Accuracy, bobot 40%): seluruh kata dalam ayat terbaca tanpa tertinggal.
-   - Makhraj & Tajwid (bobot 35%): perhatikan huruf khas di ayat ini (${makhrajHighlights.slice(0, 2).join('; ')}), panjang mad 2 harakat, ghunnah, qolqolah.
+   - Tajwid dan makhraj: JANGAN memberi skor atau menyimpulkan kualitas audio. Jika relevan, tampilkan sebagai belum dinilai dan arahkan ke guru.
    - Kelancaran & Nafas (Fluency, bobot 25%): tempo membaca tartil dan ritme teratur sesuai usia ${childAge} tahun.
 
 3. STANDAR KELULUSAN:
-   - "mumtaz" (Skor 85-100, isPassed: true): Bacaan lengkap, fasih, mad dan makhraj terjaga baik. (Emoji: 🌟, 🎉, 🏆)
-   - "jayyid" (Skor 70-84, isPassed: true): Ayat terbaca lengkap dan benar, ada koreksi ringan pada mad/makhraj. (Emoji: 👍, 👏, ✨)
-   - "perlu_ulang" (Skor < 70, isPassed: false): Ada kata tertinggal, salah harakat fatal, atau durasi terputus. (Emoji: 💪, 🤲)
+   - overallScore hanya observasi kecocokan teks dan kelancaran; bukan nilai resmi.
+   - isPassed harus false sampai hasil disahkan guru atau engine fonetik tervalidasi.
 
 Kembalikan jawaban HANYA dalam format JSON:
 {
   "overallScore": number (0-100),
   "grade": "mumtaz" | "jayyid" | "perlu_ulang",
   "accuracyScore": number (0-100),
-  "tajwidScore": number (0-100),
+  "tajwidScore": null,
   "fluencyScore": number (0-100),
   "feedback": string (ulasan hangat berbahasa Indonesia mendidik menyebut nama santri),
   "tajwidNotes": string[] (catatan tajwid spesifik pada ayat ini),
-  "makhrajTips": string[] (tips cara melafalkan bibir/lidah/tenggorokan pada huruf ayat ini),
+  "makhrajTips": string[] (opsional; panduan belajar berbasis teks, bukan hasil audio),
   "encouragementEmoji": string (emoji semangat santri),
   "correctedLafal": string (opsional),
   "isPassed": boolean (true jika score >= 70)
@@ -272,38 +270,73 @@ export function evaluateOfflineUstadzRubric(ctx: AyahEvaluationContext): AiCorre
   const childName = ctx.childName || 'Ananda';
   const makhrajTips = extractMakhrajTipsForAyah(ctx.targetArabicText);
 
+  // Use the same target-vs-transcript comparison as the browser feedback when
+  // the hosted AI is unavailable. This prevents the offline fallback from
+  // passing an unrelated Arabic recording merely because it has sound.
+  let transcriptAccuracy: number | null = null;
+  if (ctx.spokenTranscript && /[\u0600-\u06FF]/.test(ctx.spokenTranscript)) {
+    const targetWords = ctx.targetArabicText.trim().split(/\s+/).filter(Boolean);
+    const spokenWords = ctx.spokenTranscript.trim().split(/\s+/).filter(Boolean);
+    const normalize = (value: string) => value
+      .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+      .replace(/[إأآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه');
+    let matched = 0;
+    const used = new Set<number>();
+    for (const target of targetWords) {
+      const normalizedTarget = normalize(target);
+      let found = -1;
+      for (let index = 0; index < spokenWords.length; index += 1) {
+        if (!used.has(index) && normalize(spokenWords[index]) === normalizedTarget) {
+          found = index;
+          break;
+        }
+      }
+      if (found >= 0) {
+        used.add(found);
+        matched += 1;
+      }
+    }
+    transcriptAccuracy = Math.round((matched / Math.max(1, targetWords.length)) * 100);
+  }
+
   // 1. Simulation Check
   if (ctx.isSimulated) {
     return {
-      overallScore: 35,
+      overallScore: 0,
       grade: 'perlu_ulang',
-      accuracyScore: 30,
-      tajwidScore: 30,
-      fluencyScore: 35,
+      accuracyScore: 0,
+      tajwidScore: null,
+      scoringStatus: 'not_scored',
+      fluencyScore: 0,
       encouragementEmoji: '🎙️',
       makhrajTips,
       feedback: `Mode latihan mandiri santri. Nilai kelulusan mutqin memerlukan rekaman suara asli melalui mikrofon santri ya ${childName}.`,
-      tajwidNotes: ['Gunakan mikrofon asli untuk evaluasi makhraj dan tajwid otomatis.'],
+      tajwidNotes: ['Tajwid dan makhraj belum dinilai otomatis; minta verifikasi guru bila diperlukan.'],
       isPassed: false,
+      scoreStatus: 'not_scored',
       evaluatedAt: new Date().toISOString(),
       modelUsed: 'ustadz-ai-offline-sim',
     };
   }
 
   // 2. Volume & Empty check
-  const peak = ctx.audioLevel?.peak ?? 50;
-  if (peak < 12 || ctx.durationSeconds < 1) {
+  const peak = ctx.audioLevel?.peak;
+  if ((peak !== undefined && peak < 12) || ctx.durationSeconds < 1) {
     return {
-      overallScore: 25,
+      overallScore: 0,
       grade: 'perlu_ulang',
-      accuracyScore: 20,
-      tajwidScore: 20,
-      fluencyScore: 25,
+      accuracyScore: 0,
+      tajwidScore: null,
+      scoringStatus: 'not_scored',
+      fluencyScore: 0,
       encouragementEmoji: '🗣️',
       makhrajTips,
       feedback: `Suara belum terdengar jelas pada mikrofon. Mohon dekatkan perangkat dan bacakan Ayat ${ctx.ayahNumber} dengan suara lantang ya ${childName}.`,
-      tajwidNotes: ['Dekatkan mikrofon sekitar 15-20 cm dari mulut saat melafalkan ayat.'],
+      tajwidNotes: ['Tajwid dan makhraj belum dinilai otomatis; hasil ini hanya observasi rekaman.'],
       isPassed: false,
+      scoreStatus: 'audio_not_observable',
       evaluatedAt: new Date().toISOString(),
       modelUsed: 'ustadz-ai-offline-silence',
     };
@@ -320,12 +353,41 @@ export function evaluateOfflineUstadzRubric(ctx: AyahEvaluationContext): AiCorre
     timingScore = 88;
   }
 
-  // Assistance penalty
-  let accuracyScore = 80;
+  // Sound level and duration alone cannot prove that the requested ayah was
+  // recited. Without an Arabic transcript, keep this as an observation gap
+  // instead of manufacturing a numeric pronunciation score.
+  if (transcriptAccuracy === null) {
+    return {
+      overallScore: 0,
+      grade: 'perlu_ulang',
+      accuracyScore: 0,
+      tajwidScore: null,
+      scoringStatus: 'not_scored',
+      fluencyScore: 0,
+      encouragementEmoji: '📝',
+      makhrajTips,
+      feedback: `Rekaman Ayat ${ctx.ayahNumber} tersimpan, tetapi transkrip Arab belum tersedia untuk memvalidasi kelengkapan bacaan ${childName}. Rekam ulang saat ASR tersedia atau minta verifikasi guru.`,
+      tajwidNotes: ['Tajwid dan makhraj belum dinilai otomatis dari hasil ini.'],
+      isPassed: false,
+      scoreStatus: 'not_scored',
+      evaluatedAt: new Date().toISOString(),
+      modelUsed: 'ustadz-ai-no-transcript',
+    };
+  }
+
+  // Assistance penalty and transcript evidence
+  // Without a transcript, the offline fallback cannot prove that the child
+  // recited the requested ayah. It must remain a review result rather than
+  // silently awarding a passing score from volume and duration alone.
+  let accuracyScore = transcriptAccuracy;
   const assistance = ctx.assistanceUsed || [];
   if (assistance.includes('lihat_ayah')) accuracyScore -= 18;
   if (assistance.includes('play_ayah')) accuracyScore -= 12;
   if (assistance.includes('lihat_awalan')) accuracyScore -= 6;
+
+  if (transcriptAccuracy !== null && transcriptAccuracy < 45) {
+    accuracyScore = Math.min(accuracyScore, 35);
+  }
 
   // Age tolerance
   if (childAge <= 7) {
@@ -333,28 +395,31 @@ export function evaluateOfflineUstadzRubric(ctx: AyahEvaluationContext): AiCorre
     timingScore = Math.min(95, timingScore + 6);
   }
 
-  const tajwidScore = Math.round(accuracyScore * 0.9);
   const fluencyScore = Math.round(timingScore * 0.95);
-  const overallScore = Math.round(accuracyScore * 0.4 + tajwidScore * 0.35 + fluencyScore * 0.25);
-  const isPassed = overallScore >= 70;
-  const grade: EvaluationGrade = overallScore >= 85 ? 'mumtaz' : isPassed ? 'jayyid' : 'perlu_ulang';
+  const overallScore = Math.round(accuracyScore * 0.65 + fluencyScore * 0.35);
+  const isPassed = false;
+  const grade: EvaluationGrade = overallScore >= 85 ? 'mumtaz' : overallScore >= 70 ? 'jayyid' : 'perlu_ulang';
 
   return {
     overallScore,
     grade,
     accuracyScore,
-    tajwidScore,
+    tajwidScore: null,
+    scoringStatus: 'text_alignment_only',
     fluencyScore,
     encouragementEmoji: grade === 'mumtaz' ? '🌟' : isPassed ? '👍' : '💪',
     makhrajTips,
-    feedback: isPassed
-      ? `Masya Allah ${childName}! Bacaan Ayat ${ctx.ayahNumber} terdengar lancar dan tartil. Pertahankan irama dan panjang harakatnya ya!`
+    feedback: transcriptAccuracy === null
+      ? `Rekaman Ayat ${ctx.ayahNumber} sudah tersimpan, tetapi transkrip Arab belum tersedia untuk memvalidasi kelengkapan ayat. Rekam ulang saat koneksi/ASR tersedia atau minta verifikasi guru.`
+      : isPassed
+      ? `Masya Allah ${childName}! Kecocokan teks Ayat ${ctx.ayahNumber} terlihat baik. Penilaian tajwid dan makhraj tetap memerlukan guru atau engine fonetik tervalidasi.`
       : `Alhamdulillah ${childName} sudah berusaha merekam Ayat ${ctx.ayahNumber}. Yuk dengarkan contoh qari sekali lagi dan lafalkan dengan tenang secara tuntas!`,
     tajwidNotes: [
       'Jaga ketukan tempo tartil secara stabil.',
-      'Perhatikan makhraj huruf dan panjang mad 2 harakat.',
+      'Tajwid dan makhraj belum dinilai otomatis dari hasil ini.',
     ],
     isPassed,
+    scoreStatus: 'observed',
     evaluatedAt: new Date().toISOString(),
     modelUsed: 'ustadz-ai-rubric-v2',
   };

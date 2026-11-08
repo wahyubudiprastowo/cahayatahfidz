@@ -28,6 +28,7 @@ import {
 } from '../../data/leaderboardAndActivityData';
 import { StorageService } from '../../services/storageService';
 import { SoundEffects } from '../../services/soundEffects';
+import { useAppAuth } from '../auth/ClerkAuthContext';
 
 interface LeaderboardAndActivityViewProps {
   childId?: string;
@@ -38,6 +39,7 @@ export const LeaderboardAndActivityView: React.FC<LeaderboardAndActivityViewProp
   childId,
   onOpenGame,
 }) => {
+  const { getToken, isSignedIn } = useAppAuth();
   const activeChild = StorageService.getActiveChild();
   const currentChildId = childId || activeChild?.id || 'child-default';
 
@@ -46,31 +48,23 @@ export const LeaderboardAndActivityView: React.FC<LeaderboardAndActivityViewProp
 
   // Duel Leaderboard State
   const [duelLeaderboard, setDuelLeaderboard] = useState<DuelLeaderboardItem[]>([]);
-  const [playerRank, setPlayerRank] = useState<number>(4);
-  const [weekTitle, setWeekTitle] = useState<string>('Liga Santri Nasional - Pekan Ini');
-  const [resetsInDays, setResetsInDays] = useState<number>(3);
-  const [resetsInHours, setResetsInHours] = useState<number>(8);
+  const [playerRank, setPlayerRank] = useState<number>(0);
+  const [weekTitle, setWeekTitle] = useState<string>('Liga Santri Nasional');
+  const [resetsInDays, setResetsInDays] = useState<number>(0);
+  const [resetsInHours, setResetsInHours] = useState<number>(0);
   const [isDuelLoading, setIsDuelLoading] = useState<boolean>(true);
-  const [duelStats, setDuelStats] = useState<DuelStats>(() =>
-    StorageService.getDuelStats(currentChildId)
-  );
+  const [duelStats, setDuelStats] = useState<DuelStats>({ duelScore: 0, matchesWon: 0, matchesLost: 0, matchesTotal: 0, winStreak: 0, highestStreak: 0, tierBadge: 'Santri Cahaya' });
 
   // Live Matches Feed
-  const [liveMatches, setLiveMatches] = useState<DuelLiveMatch[]>(() =>
-    StorageService.getLiveDuelMatches()
-  );
+  const [liveMatches, setLiveMatches] = useState<DuelLiveMatch[]>([]);
 
   // Search & Filter
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   // Daily Activity State
-  const [activities, setActivities] = useState<UserActivityItem[]>(() =>
-    StorageService.getRecentActivities()
-  );
-  const [dailyLeaderboard, setDailyLeaderboard] = useState<LeaderboardPlayerItem[]>(() =>
-    StorageService.getLeaderboard()
-  );
+  const [activities, setActivities] = useState<UserActivityItem[]>([]);
+  const [dailyLeaderboard, setDailyLeaderboard] = useState<LeaderboardPlayerItem[]>([]);
   const [visibleLeaderboardCount, setVisibleLeaderboardCount] = useState<number>(10);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
@@ -78,24 +72,54 @@ export const LeaderboardAndActivityView: React.FC<LeaderboardAndActivityViewProp
   const fetchDuelLeaderboard = async (triggerFeedback = false) => {
     setIsDuelLoading(true);
     try {
-      const stats = StorageService.getDuelStats(currentChildId);
-      setDuelStats(stats);
-      const childName = activeChild?.name || 'Santri Cilik';
-      const childAvatar = activeChild?.avatar || '👦';
-      const childScore = stats.duelScore;
-
-      const res = await fetch(
-        `/api/duel/leaderboard?playerName=${encodeURIComponent(childName)}&playerAvatar=${encodeURIComponent(
-          childAvatar
-        )}&score=${childScore}`
-      );
+      if (!isSignedIn) {
+        setDuelLeaderboard([]);
+        return;
+      }
+      const token = await getToken();
+      if (!token) return;
+      const headers = { Authorization: `Bearer ${token}` };
+      const [res, statsRes] = await Promise.all([
+        fetch(`/api/leaderboard?childId=${encodeURIComponent(currentChildId)}`, { headers }),
+        fetch(`/api/game-stats?childId=${encodeURIComponent(currentChildId)}`, { headers }),
+      ]);
       if (res.ok) {
         const data = await res.json();
-        setDuelLeaderboard(data.leaderboard || []);
-        setPlayerRank(data.playerRank || 4);
-        if (data.weekTitle) setWeekTitle(data.weekTitle);
-        if (data.resetsInDays !== undefined) setResetsInDays(data.resetsInDays);
-        if (data.resetsInHours !== undefined) setResetsInHours(data.resetsInHours);
+        const mapped = (data.leaderboard || []).map((item: any) => ({
+          rank: Number(item.rank),
+          id: item.id,
+          name: item.name,
+          avatar: '🌟',
+          schoolName: 'Cahaya Tahfiz',
+          score: Number(item.total_xp || 0),
+          isBot: false,
+          isCurrentPlayer: Boolean(item.is_current_player),
+          streak: Number(item.streak_days || 0),
+          tierBadge: 'Santri Cahaya',
+        }));
+        setDuelLeaderboard(mapped);
+        setDailyLeaderboard(mapped.map((item: DuelLeaderboardItem) => ({
+          rank: item.rank,
+          userName: item.name,
+          userAvatar: item.avatar,
+          userLevel: 1,
+          score: item.score,
+          isCurrentUser: item.isCurrentPlayer,
+          streakDays: item.streak,
+        })));
+        setPlayerRank(mapped.find((item: DuelLeaderboardItem) => item.isCurrentPlayer)?.rank || 0);
+      }
+      if (statsRes.ok) {
+        const stats = (await statsRes.json()).stats || {};
+        setDuelStats({
+          duelScore: Number(stats.duel_score || 0),
+          matchesWon: Number(stats.matches_won || 0),
+          matchesLost: Number(stats.matches_lost || 0),
+          matchesTotal: Number(stats.matches_total || 0),
+          winStreak: 0,
+          highestStreak: 0,
+          tierBadge: 'Santri Cahaya',
+        });
       }
     } catch (e) {
       console.warn('[Leaderboard Fetch Error]', e);
@@ -110,12 +134,30 @@ export const LeaderboardAndActivityView: React.FC<LeaderboardAndActivityViewProp
   // Fetch Live Matches from Backend API
   const fetchLiveMatches = async () => {
     try {
-      const res = await fetch('/api/duel/live-matches');
+      const token = await getToken();
+      if (!token) {
+        setActivities([]);
+        setLiveMatches([]);
+        return;
+      }
+      const res = await fetch('/api/activity', { headers: { Authorization: `Bearer ${token}` } });
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data.matches) && data.matches.length > 0) {
-          setLiveMatches(data.matches);
-        }
+        const mappedActivities = (data.activities || []).map((item: any) => ({
+          id: item.id,
+          userName: item.child_name || 'Santri',
+          userAvatar: '🌟',
+          userLevel: 1,
+          gameId: item.feature_key || item.event_type,
+          gameName: item.feature_key || item.event_type,
+          gameIcon: '🎮',
+          score: Number(item.value_numeric || 0),
+          timeAgoText: new Date(item.created_at).toLocaleString('id-ID'),
+          timestamp: new Date(item.created_at).getTime(),
+          actionText: item.resource_key || item.event_type,
+        }));
+        setActivities(mappedActivities);
+        setLiveMatches([]);
       }
     } catch (e) {
       console.warn('[Live Matches Fetch Error]', e);
@@ -130,19 +172,20 @@ export const LeaderboardAndActivityView: React.FC<LeaderboardAndActivityViewProp
     const interval = setInterval(() => {
       fetchDuelLeaderboard();
       fetchLiveMatches();
-      setActivities([...StorageService.getRecentActivities()]);
     }, 15000);
 
     return () => clearInterval(interval);
-  }, [currentChildId, activeChild?.name]);
+  }, [currentChildId, activeChild?.name, isSignedIn, getToken]);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
     SoundEffects.playPopSound();
     fetchDuelLeaderboard(true);
     fetchLiveMatches();
-    setActivities(StorageService.getRecentActivities());
-    setDailyLeaderboard(StorageService.getLeaderboard());
+    if (!isSignedIn) {
+      setActivities([]);
+      setDailyLeaderboard([]);
+    }
     setTimeout(() => {
       setIsRefreshing(false);
     }, 600);

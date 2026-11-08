@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "quran-asr-benchmark-v1",
+  "dataOwner": "replace-with-consent-register-id",
+  "retentionPolicy": "replace-with-documented-retention-and-deletion-date",
+  "items": [
+    {
+      "id": "sample-anonymous-001",
+      "audioPath": "audio/sample-anonymous-001.wav",
+      "reference": "قُلْ أَعُوذُ بِرَبِّ النَّاسِ",
+      "tags": ["child_voice", "slow_tempo"],
+      "mimeType": "audio/wav",
+      "license": "documented",
+      "consent": "documented",
+      "referenceReviewed": true
+    }
+  ]
+}

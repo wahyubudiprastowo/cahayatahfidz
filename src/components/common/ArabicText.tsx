@@ -7,6 +7,7 @@ interface ArabicTextProps {
   ayahNumber?: number;
   words?: WordToken[];
   activeWordIndex?: number | null;
+  wordStatuses?: Array<'matched' | 'missing' | 'extra' | 'repeated' | 'substitution' | undefined>;
   hiddenWordIndices?: Set<number>;
   onWordClick?: (index: number) => void;
   fontSize?: 'normal' | 'large' | 'xl';
@@ -21,6 +22,7 @@ export const ArabicText: React.FC<ArabicTextProps> = ({
   ayahNumber,
   words,
   activeWordIndex = null,
+  wordStatuses,
   hiddenWordIndices = new Set(),
   onWordClick,
   fontSize = 'large',
@@ -29,7 +31,7 @@ export const ArabicText: React.FC<ArabicTextProps> = ({
   showWordMasking = false,
   mode,
 }) => {
-  const fontClass = fontFamily === 'amiri' ? 'font-serif' : 'font-quran';
+  const fontClass = fontFamily === 'amiri' ? 'font-quran-amiri' : 'font-quran';
 
   const sizeClasses = {
     normal: 'text-2xl leading-[2.2]',
@@ -47,17 +49,34 @@ export const ArabicText: React.FC<ArabicTextProps> = ({
     return (
       <div
         dir="rtl"
+        lang="ar"
         className={`w-full text-right ${fontClass} ${sizeClasses[fontSize]} text-[#164C68] ${className}`}
       >
         {words.map((w, idx) => {
           const isHidden = showWordMasking && hiddenWordIndices.has(idx);
           const isActive = activeWordIndex === idx;
+          const wordStatus = wordStatuses?.[idx];
+          const statusClass = wordStatus === 'matched'
+            ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'
+            : wordStatus === 'missing'
+              ? 'border-2 border-dashed border-amber-400 bg-amber-50 text-amber-800'
+              : wordStatus === 'substitution'
+                ? 'bg-rose-50 text-rose-800 ring-1 ring-rose-200'
+                : wordStatus === 'repeated'
+                  ? 'bg-orange-50 text-orange-800 ring-1 ring-orange-200'
+                  : '';
 
           if (isHidden) {
             return (
               <span
                 key={idx}
                 onClick={() => onWordClick?.(idx)}
+                role={onWordClick ? 'button' : undefined}
+                tabIndex={onWordClick ? 0 : undefined}
+                aria-label="Tampilkan bantuan kata tersembunyi"
+                onKeyDown={(event) => {
+                  if (onWordClick && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onWordClick(idx); }
+                }}
                 className="inline-block mx-1.5 px-3 py-0.5 rounded-xl border-2 border-dashed border-[#B797F6] bg-[#B797F6]/15 text-[#B797F6] cursor-pointer select-none transition-all hover:bg-[#B797F6]/25 align-middle"
                 title="Sentuh untuk bantuan"
               >
@@ -70,11 +89,18 @@ export const ArabicText: React.FC<ArabicTextProps> = ({
             <span
               key={idx}
               onClick={() => onWordClick?.(idx)}
+              role={onWordClick ? 'button' : undefined}
+              tabIndex={onWordClick ? 0 : undefined}
+              aria-current={isActive ? 'true' : undefined}
+              onKeyDown={(event) => {
+                if (onWordClick && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onWordClick(idx); }
+              }}
               className={`inline-block mx-0.5 px-1.5 py-0.5 rounded-xl transition-all duration-150 cursor-pointer ${
                 isActive
                   ? 'bg-[#FFD83E] text-[#164C68] scale-105 shadow-sm font-bold ring-2 ring-amber-400'
-                  : 'hover:bg-[#EEF8FF]'
+                  : wordStatus ? statusClass : 'hover:bg-[#EEF8FF]'
               }`}
+              title={wordStatus === 'matched' ? 'Kata terdeteksi cocok' : wordStatus === 'missing' ? 'Kata perlu diperiksa' : wordStatus === 'substitution' ? 'Kata terdengar berbeda' : wordStatus === 'repeated' ? 'Kata terdeteksi diulang' : undefined}
             >
               {w.arabic}
             </span>
@@ -93,6 +119,7 @@ export const ArabicText: React.FC<ArabicTextProps> = ({
   return (
     <p
       dir="rtl"
+      lang="ar"
       className={`w-full text-right ${fontClass} ${sizeClasses[fontSize]} text-[#164C68] tracking-normal ${className}`}
     >
       <span>{arabicText}</span>

@@ -42,6 +42,7 @@ interface MurojaahModuleProps {
   childId: string;
   initialSurahNumber?: number;
   initialBlockNumber?: number;
+  initialAyahNumber?: number;
   onFinishMurojaah: () => void;
   onBack: () => void;
   accountTier?: 'guest' | 'free' | 'pro';
@@ -53,11 +54,13 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
   childId,
   initialSurahNumber = 1,
   initialBlockNumber = 1,
+  initialAyahNumber,
   onFinishMurojaah,
   accountTier = 'guest',
   onOpenRegisterModal,
   onOpenPlanModal,
 }) => {
+  const initialPositionAppliedRef = useRef(false);
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number>(initialSurahNumber);
   const [selectedBlockNumber, setSelectedBlockNumber] = useState<number>(initialBlockNumber);
   const [currentAyahIndex, setCurrentAyahIndex] = useState<number>(0);
@@ -123,6 +126,15 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
     [blocks, selectedBlockNumber]
   );
 
+  useEffect(() => {
+    if (!initialPositionAppliedRef.current && initialAyahNumber && blocks.length > 0) {
+      const match = blocks.find((b) => initialAyahNumber >= b.startAyah && initialAyahNumber <= b.endAyah);
+      if (match && match.blockNumber !== selectedBlockNumber) {
+        setSelectedBlockNumber(match.blockNumber);
+      }
+    }
+  }, [initialAyahNumber, blocks, selectedBlockNumber]);
+
   // Initialize Player once on mount
   useEffect(() => {
     const player = new QuranAudioPlayer();
@@ -149,6 +161,9 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
       if (source && playerRef.current && source === playerRef.current) {
         return;
       }
+      if (playerRef.current) {
+        playerRef.current.pause();
+      }
       setPlaybackState('IDLE');
     });
 
@@ -173,14 +188,19 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
         (a) => a.ayahNumber >= activeBlock.startAyah && a.ayahNumber <= activeBlock.endAyah
       );
       setAyahs(filtered);
-      setCurrentAyahIndex(0);
+      const targetIndex = !initialPositionAppliedRef.current && initialAyahNumber
+        ? filtered.findIndex((ayah) => ayah.ayahNumber === initialAyahNumber)
+        : -1;
+      initialPositionAppliedRef.current = true;
+      setCurrentAyahIndex(targetIndex >= 0 ? targetIndex : 0);
       setRevealedWordIndices(new Set());
 
       if (playerRef.current && filtered.length > 0) {
+        const startAyah = targetIndex >= 0 ? initialAyahNumber! : activeBlock.startAyah;
         playerRef.current.setConfiguration({
           reciterId,
           surahNumber: selectedSurahNumber,
-          startAyah: activeBlock.startAyah,
+          startAyah,
           endAyah: activeBlock.endAyah,
           ayahRepeats: 1,
           blockRepeats: 1,
@@ -596,6 +616,8 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
             <button
               onClick={() => {
                 if (!voiceIsRecording) {
+                  playerRef.current?.pause();
+                  GlobalAudioManager.stopAll();
                   setVoiceIsRecording(true);
                   setVoiceTimer(0);
                   setVoiceSuccess(null);
@@ -624,6 +646,8 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
                     } catch (e) {
                       console.warn('STT start error:', e);
                     }
+                  } else {
+                    setVoiceFeedbackMsg('Browser ini belum mendukung Web Speech Recognition langsung. Gunakan Chrome/Edge atau latihan dengan Tilawah Coach.');
                   }
 
                   voiceIntervalRef.current = setInterval(() => {
@@ -803,7 +827,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
         <div className="flex items-center gap-3">
           <button
             onClick={handlePrev}
-            disabled={currentAyahIndex === 0}
+            disabled={currentAyahIndex === 0 || voiceIsRecording}
             className="w-11 h-11 rounded-2xl bg-[#EEF8FF] text-[#164C68] disabled:opacity-40 flex items-center justify-center hover:bg-[#d8eefc] active:scale-95 transition-all cursor-pointer"
           >
             <SkipBack size={20} />
@@ -811,14 +835,15 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
 
           <button
             onClick={handlePlayPause}
-            className="w-14 h-14 rounded-full bg-[#B797F6] text-white flex items-center justify-center shadow-lg shadow-purple-400/30 hover:bg-[#a682ec] active:scale-95 transition-all cursor-pointer"
+            disabled={voiceIsRecording}
+            className="w-14 h-14 rounded-full bg-[#B797F6] text-white disabled:opacity-40 flex items-center justify-center shadow-lg shadow-purple-400/30 hover:bg-[#a682ec] active:scale-95 transition-all cursor-pointer"
           >
             {playbackState === 'PLAYING' ? <Pause size={24} className="fill-white" /> : <Play size={24} className="fill-white ml-0.5" />}
           </button>
 
           <button
             onClick={handleNext}
-            disabled={currentAyahIndex === ayahs.length - 1}
+            disabled={currentAyahIndex === ayahs.length - 1 || voiceIsRecording}
             className="w-11 h-11 rounded-2xl bg-[#EEF8FF] text-[#164C68] disabled:opacity-40 flex items-center justify-center hover:bg-[#d8eefc] active:scale-95 transition-all cursor-pointer"
           >
             <SkipForward size={20} />

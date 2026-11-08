@@ -258,7 +258,7 @@ export const WeeklyProgressCharts: React.FC<WeeklyProgressChartsProps> = ({ repo
                   Tren Akurasi & Kelancaran
                 </h4>
                 <p className="text-[11px] text-[#8C9BA7]">
-                  Tingkat kemutqinan pelafalan, tajwid, dan kelancaran setoran
+                  Tren kecocokan teks dan kelancaran setoran; tajwid/makhraj belum dinilai AI
                 </p>
               </div>
               <span className="text-xs font-black text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">

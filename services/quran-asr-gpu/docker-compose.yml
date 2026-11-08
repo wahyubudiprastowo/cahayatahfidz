@@ -1,0 +1,21 @@
+services:
+  quran-asr:
+    build:
+      context: .
+      args:
+        MODEL_ID: Abdou/quran-asr-small
+        MODEL_REVISION: 5d36fbd
+    ports:
+      - "8000:8000"
+    environment:
+      QURAN_ASR_SERVICE_TOKEN: ${QURAN_ASR_SERVICE_TOKEN:?set QURAN_ASR_SERVICE_TOKEN}
+      QURAN_ASR_PROVIDER: cuda
+      QURAN_ASR_NUM_THREADS: "4"
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import os, urllib.request; request = urllib.request.Request('http://127.0.0.1:8000/ready', headers={'Authorization': 'Bearer ' + os.environ['QURAN_ASR_SERVICE_TOKEN']}); urllib.request.urlopen(request, timeout=3)\""]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    gpus: all
+    restart: unless-stopped

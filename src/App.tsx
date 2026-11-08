@@ -3,59 +3,89 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useLayoutEffect } from 'react';
-import { NavigationTab, ChildProfile, UserAccount, MemorizationBlock, BroadcastAnnouncement } from './types';
+import React, { useState, useEffect, useLayoutEffect, useCallback } from 'react';
+import { NavigationTab, ChildProfile, ChildAyahProgress, UserAccount, MemorizationBlock, BroadcastAnnouncement } from './types';
+import { getVerifiedAccountTier } from './services/accountAccess';
 import { StorageService } from './services/storageService';
-import { BroadcastNoticeModal } from './components/broadcast/BroadcastNoticeModal';
-import { SantriProgressCalendarModal } from './components/calendar/SantriProgressCalendarModal';
 import { Header } from './components/common/Header';
 import { BottomNavigation } from './components/common/BottomNavigation';
-import { BerandaHome } from './components/beranda/BerandaHome';
-import { TahfizHome } from './components/tahfiz/TahfizHome';
-import { DengarModule } from './components/tahfiz/DengarModule';
-import { LatihanMenu } from './components/tahfiz/LatihanMenu';
-import { ZiadahModule } from './components/tahfiz/ZiadahModule';
-import { ZiadahPlayer } from './components/tahfiz/ZiadahPlayer';
-import { MurojaahModule } from './components/tahfiz/MurojaahModule';
-import { HafalanModule } from './components/tahfiz/HafalanModule';
-import { AlQuranHub, AlQuranSubmodule } from './components/alQuran/AlQuranHub';
-import { IqraModule } from './components/alQuran/IqraModule';
-import { TajwidModule } from './components/alQuran/TajwidModule';
-import { TilawahModule } from './components/alQuran/TilawahModule';
-import { BahasaQuranModule } from './components/alQuran/BahasaQuranModule';
-import { TafsirModule } from './components/alQuran/TafsirModule';
-import { AsbabNuzulModule } from './components/alQuran/AsbabNuzulModule';
-import { GameHub } from './components/game/GameHub';
-import { AkunHome } from './components/akun/AkunHome';
-import { ChildProfileModal } from './components/akun/ChildProfileModal';
-import { QuickChildSwitcherModal } from './components/akun/QuickChildSwitcherModal';
-import { AuthModal } from './components/auth/AuthModal';
-import { ProVsFreeModal } from './components/subscription/ProVsFreeModal';
-import { PaymentCheckoutModal } from './components/subscription/PaymentCheckoutModal';
-import { AiTokenTopupModal } from './components/subscription/AiTokenTopupModal';
-import { StarShopModal } from './components/subscription/StarShopModal';
+import type { AlQuranSubmodule } from './components/alQuran/AlQuranHub';
 import { CompanionService } from './services/companionService';
 import { GlobalAudioManager } from './services/audioService';
 import { getBlocksForSurah } from './data/blocksData';
 import { SURAHS_METADATA } from './data/surahsMetadata';
 import { FloatingSocialShareDock } from './components/common/FloatingSocialShareDock';
-import { ShareModal, SharePayload } from './components/common/ShareModal';
-import { PusatIbadahDoaModal } from './components/ibadah/PusatIbadahDoaModal';
+import type { SharePayload } from './components/common/ShareModal';
 import { NotificationService, ReminderSchedule } from './services/notificationService';
-import { AdminDashboard } from './components/admin/AdminDashboard';
 import { isAdminRoute } from './services/adminAccess';
-import { X } from 'lucide-react';
+import { Share2, X } from 'lucide-react';
 import { useAppAuth } from './components/auth/ClerkAuthContext';
+import { ClerkAccountBridge } from './components/auth/ClerkAccountBridge';
+import { AndroidInstallPrompt } from './components/common/AndroidInstallPrompt';
+
+const BerandaHome = React.lazy(() => import('./components/beranda/BerandaHome').then((module) => ({ default: module.BerandaHome })));
+const TahfizHome = React.lazy(() => import('./components/tahfiz/TahfizHome').then((module) => ({ default: module.TahfizHome })));
+const DengarModule = React.lazy(() => import('./components/tahfiz/DengarModule').then((module) => ({ default: module.DengarModule })));
+const LatihanMenu = React.lazy(() => import('./components/tahfiz/LatihanMenu').then((module) => ({ default: module.LatihanMenu })));
+const ZiadahModule = React.lazy(() => import('./components/tahfiz/ZiadahModule').then((module) => ({ default: module.ZiadahModule })));
+const ZiadahPlayer = React.lazy(() => import('./components/tahfiz/ZiadahPlayer').then((module) => ({ default: module.ZiadahPlayer })));
+const MurojaahModule = React.lazy(() => import('./components/tahfiz/MurojaahModule').then((module) => ({ default: module.MurojaahModule })));
+const HafalanModule = React.lazy(() => import('./components/tahfiz/HafalanModule').then((module) => ({ default: module.HafalanModule })));
+const AlQuranHub = React.lazy(() => import('./components/alQuran/AlQuranHub').then((module) => ({ default: module.AlQuranHub })));
+const IqraModule = React.lazy(() => import('./components/alQuran/IqraModule').then((module) => ({ default: module.IqraModule })));
+const TajwidModule = React.lazy(() => import('./components/alQuran/TajwidModule').then((module) => ({ default: module.TajwidModule })));
+const TilawahModule = React.lazy(() => import('./components/alQuran/TilawahModule').then((module) => ({ default: module.TilawahModule })));
+const BahasaQuranModule = React.lazy(() => import('./components/alQuran/BahasaQuranModule').then((module) => ({ default: module.BahasaQuranModule })));
+const TafsirModule = React.lazy(() => import('./components/alQuran/TafsirModule').then((module) => ({ default: module.TafsirModule })));
+const AsbabNuzulModule = React.lazy(() => import('./components/alQuran/AsbabNuzulModule').then((module) => ({ default: module.AsbabNuzulModule })));
+const GameHub = React.lazy(() => import('./components/game/GameHub').then((module) => ({ default: module.GameHub })));
+const AkunHome = React.lazy(() => import('./components/akun/AkunHome').then((module) => ({ default: module.AkunHome })));
+const PusatIbadahDoaModal = React.lazy(() => import('./components/ibadah/PusatIbadahDoaModal').then((module) => ({ default: module.PusatIbadahDoaModal })));
+const AdminDashboard = React.lazy(() => import('./components/admin/AdminDashboard').then((module) => ({ default: module.AdminDashboard })));
+const TeacherDashboard = React.lazy(() => import('./components/teacher/TeacherDashboard').then((module) => ({ default: module.TeacherDashboard })));
+const BroadcastNoticeModal = React.lazy(() => import('./components/broadcast/BroadcastNoticeModal').then((module) => ({ default: module.BroadcastNoticeModal })));
+const SantriProgressCalendarModal = React.lazy(() => import('./components/calendar/SantriProgressCalendarModal').then((module) => ({ default: module.SantriProgressCalendarModal })));
+const ChildProfileModal = React.lazy(() => import('./components/akun/ChildProfileModal').then((module) => ({ default: module.ChildProfileModal })));
+const QuickChildSwitcherModal = React.lazy(() => import('./components/akun/QuickChildSwitcherModal').then((module) => ({ default: module.QuickChildSwitcherModal })));
+const AuthModal = React.lazy(() => import('./components/auth/AuthModal').then((module) => ({ default: module.AuthModal })));
+const ProVsFreeModal = React.lazy(() => import('./components/subscription/ProVsFreeModal').then((module) => ({ default: module.ProVsFreeModal })));
+const PaymentCheckoutModal = React.lazy(() => import('./components/subscription/PaymentCheckoutModal').then((module) => ({ default: module.PaymentCheckoutModal })));
+const AiTokenTopupModal = React.lazy(() => import('./components/subscription/AiTokenTopupModal').then((module) => ({ default: module.AiTokenTopupModal })));
+const StarShopModal = React.lazy(() => import('./components/subscription/StarShopModal').then((module) => ({ default: module.StarShopModal })));
+const ShareModal = React.lazy(() => import('./components/common/ShareModal').then((module) => ({ default: module.ShareModal })));
+
+type NavigationRoute = {
+  tab: NavigationTab;
+  subView?: string;
+};
+
+function readNavigationRoute(): NavigationRoute {
+  if (typeof window === 'undefined') return { tab: 'beranda' };
+  const raw = window.location.hash.toLowerCase().replace(/^#\/?/, '');
+  const [section, subView] = raw.split('/');
+  const tabs: NavigationTab[] = ['beranda', 'tahfiz', 'alquran', 'ibadah', 'game', 'akun'];
+  if (!tabs.includes(section as NavigationTab)) return { tab: 'beranda' };
+  return { tab: section as NavigationTab, subView: subView || undefined };
+}
+
+function routeHashFor(tab: NavigationTab, subView?: string | null): string {
+  return `#/${tab}${subView ? `/${subView}` : ''}`;
+}
 
 export default function App() {
   // Navigation Tabs
-  const [activeTab, setActiveTab] = useState<NavigationTab>('beranda');
+  const initialRoute = readNavigationRoute();
+  const [activeTab, setActiveTab] = useState<NavigationTab>(initialRoute.tab);
+  const [parentDashboardRequest, setParentDashboardRequest] = useState(0);
 
   // Tahfiz Sub-State: 'home' | 'dengar' | 'latihan_menu' | 'ziadah_config' | 'ziadah_player' | 'murojaah' | 'hafalan'
-  const [tahfizSubView, setTahfizSubView] = useState<string>('home');
+  const [tahfizSubView, setTahfizSubView] = useState<string>(initialRoute.tab === 'tahfiz' ? initialRoute.subView || 'home' : 'home');
+  const [reviewTargetAyah, setReviewTargetAyah] = useState<number | undefined>();
 
   // Al-Quran Submodule
-  const [alQuranSubView, setAlQuranSubView] = useState<AlQuranSubmodule>(null);
+  const [alQuranSubView, setAlQuranSubView] = useState<AlQuranSubmodule>(initialRoute.tab === 'alquran' ? (initialRoute.subView as AlQuranSubmodule || null) : null);
+  const [tilawahTarget, setTilawahTarget] = useState<{ surahNumber: number; ayahNumber: number; mode: 'correction' } | null>(null);
+  const [hafalanTarget, setHafalanTarget] = useState<{ surahNumber: number; ayahNumber?: number; mode?: 'follow_along' | 'search' | 'detection' | 'correction' | 'test' } | null>(null);
 
   // Sub-tab for Game / World Map ('map' | 'games' | 'room' | 'collection' | 'leaderboard')
   const [gameSubTab, setGameSubTab] = useState<'map' | 'games' | 'room' | 'collection' | 'leaderboard'>('map');
@@ -64,7 +94,41 @@ export default function App() {
   const [userAccount, setUserAccount] = useState<UserAccount>(() => StorageService.getUserAccount());
   const [childrenList, setChildrenList] = useState<ChildProfile[]>(() => StorageService.getChildren());
   const [activeChild, setActiveChild] = useState<ChildProfile>(() => StorageService.getActiveChild());
-  const { isSignedIn } = useAppAuth();
+  const { isSignedIn, userId: clerkUserId } = useAppAuth();
+  const accountTier = getVerifiedAccountTier(isSignedIn, clerkUserId, userAccount);
+  const presentationAccount = React.useMemo<UserAccount>(() => accountTier === 'pro' ? userAccount : {
+    ...userAccount,
+    planTier: accountTier === 'guest' ? 'free' : accountTier,
+    entitlement: accountTier,
+    serverTier: accountTier === 'free' ? 'free' : undefined,
+    isRegistered: accountTier !== 'guest',
+  }, [accountTier, userAccount]);
+
+  useEffect(() => {
+    StorageService.runAutoCleanupRecordings();
+  }, []);
+
+  const handleAccountSynced = useCallback((account: UserAccount) => {
+    setUserAccount(account);
+    setChildrenList(StorageService.getChildren());
+    setActiveChild(StorageService.getActiveChild());
+  }, []);
+
+  // ClerkAccountBridge can finish its first sync before a sibling App effect
+  // receives the custom event. Retry the local projection briefly so the UI
+  // cannot remain in Guest mode after a successful Clerk session.
+  useEffect(() => {
+    if (!isSignedIn) return;
+    const refreshAccountProjection = () => {
+      const account = StorageService.getUserAccount();
+      if (!account.isRegistered) return;
+      setUserAccount(account);
+      setChildrenList(StorageService.getChildren());
+      setActiveChild(StorageService.getActiveChild());
+    };
+    const timers = [0, 250, 800, 1600].map((delay) => window.setTimeout(refreshAccountProjection, delay));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [isSignedIn]);
 
   useEffect(() => {
     const referralCode = StorageService.captureReferralFromLocation();
@@ -86,17 +150,18 @@ export default function App() {
     });
   }, []);
 
-  // Registration collects contact data first, then asks who will learn after
-  // Clerk authentication succeeds. This keeps OAuth focused and avoids
-  // mixing child-profile fields into the login form.
+  // Every authenticated account must create its first learner profile before
+  // using the workspace. Registration sets the flag, while ordinary email or
+  // Google login is covered by the data check below as well.
   useEffect(() => {
-    if (!isSignedIn || sessionStorage.getItem('cahaya_needs_profile_setup') !== '1') return;
+    const hasRealChild = childrenList.some((child) => child.id !== 'guest-child');
+    if (!isSignedIn || !userAccount.isRegistered || hasRealChild) return;
     const timer = window.setTimeout(() => {
       sessionStorage.removeItem('cahaya_needs_profile_setup');
       setShowAddChildModal(true);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [isSignedIn]);
+  }, [childrenList, isSignedIn, userAccount.isRegistered]);
 
   // Child-specific Progress State
   const [blockProgressList, setBlockProgressList] = useState(() =>
@@ -132,11 +197,12 @@ export default function App() {
   const [ibadahInitialTab, setIbadahInitialTab] = useState<'jadwal' | 'adab' | 'doa' | 'tasbih' | 'notifikasi'>('jadwal');
   const [activeInAppReminder, setActiveInAppReminder] = useState<ReminderSchedule | null>(null);
   const [activeBroadcastNotice, setActiveBroadcastNotice] = useState<BroadcastAnnouncement | null>(null);
-  const [unreadBroadcasts, setUnreadBroadcasts] = useState<BroadcastAnnouncement[]>(() =>
-    StorageService.getUnreadBroadcasts()
-  );
+  const [unreadBroadcasts, setUnreadBroadcasts] = useState<BroadcastAnnouncement[]>([]);
   const [showAdminPortal, setShowAdminPortal] = useState<boolean>(() => {
     return isAdminRoute();
+  });
+  const [showTeacherPortal, setShowTeacherPortal] = useState<boolean>(() => {
+    return typeof window !== 'undefined' && ['#/guru', '#teacher'].includes(window.location.hash.toLowerCase());
   });
   const [showCalendarModal, setShowCalendarModal] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -146,6 +212,43 @@ export default function App() {
     }
     return false;
   });
+
+  // Published announcements are served by Neon so every device receives the
+  // same production content. localStorage is used only for this browser's
+  // dismissed/read marker, never as the source of the announcement itself.
+  useEffect(() => {
+    void fetch('/api/broadcasts')
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || 'Broadcast unavailable');
+        const readIds = JSON.parse(localStorage.getItem('cahaya_tahfiz_read_broadcast_ids') || '[]') as string[];
+        const broadcasts: BroadcastAnnouncement[] = (payload.broadcasts || []).map((item: any) => ({
+          id: item.id,
+          title: item.title,
+          category: item.category,
+          audience: item.audience,
+          content: item.content,
+          badge: item.badge || undefined,
+          priority: item.priority || 'normal',
+          mediaType: item.media_type || 'none',
+          mediaUrl: item.media_url || undefined,
+          mediaCaption: item.media_caption || undefined,
+          actionLabel: item.action_label || undefined,
+          actionTarget: item.action_target || undefined,
+          isPushNotification: Boolean(item.is_push_notification),
+          createdAt: item.created_at,
+          sentAt: item.sent_at || undefined,
+          status: item.status,
+          impressionsCount: 0,
+          clicksCount: 0,
+          authorAdmin: item.author_admin || 'Admin',
+        }));
+        setUnreadBroadcasts(broadcasts.filter((item) => !readIds.includes(item.id)));
+      })
+      .catch(() => {
+        // An unavailable notification feed must not block the application.
+      });
+  }, []);
   const [calendarInitialTab, setCalendarInitialTab] = useState<'smart_goal' | 'rekap' | 'adab' | 'target' | 'ujian'>('smart_goal');
   const [calendarOpenWizard, setCalendarOpenWizard] = useState<boolean>(false);
 
@@ -162,13 +265,29 @@ export default function App() {
     const handleUrlRoute = () => {
       const h = window.location.hash.toLowerCase();
       const q = window.location.search.toLowerCase();
+      const route = readNavigationRoute();
+      if (route.tab === 'tahfiz') {
+        setActiveTab('tahfiz');
+        setTahfizSubView(route.subView || 'home');
+      } else if (route.tab === 'alquran') {
+        setActiveTab('alquran');
+        setAlQuranSubView((route.subView as AlQuranSubmodule) || null);
+      } else if (route.tab !== 'beranda') {
+        setActiveTab(route.tab);
+      } else if (h === '#/beranda' || h === '#beranda') {
+        setActiveTab('beranda');
+      }
       if (isAdminRoute()) {
         setShowAdminPortal(true);
+      }
+      if (['#/guru', '#teacher'].includes(h)) {
+        setShowTeacherPortal(true);
       }
       if (h === '#/calendar' || h === '#calendar' || q.includes('tab=calendar')) {
         setShowCalendarModal(true);
       }
     };
+    handleUrlRoute();
     window.addEventListener('hashchange', handleUrlRoute);
     window.addEventListener('popstate', handleUrlRoute);
     return () => {
@@ -176,6 +295,21 @@ export default function App() {
       window.removeEventListener('popstate', handleUrlRoute);
     };
   }, []);
+
+  // Keep the visible learning location shareable and restorable after refresh.
+  // Admin, teacher, calendar, and payment overlays retain their own routes.
+  useEffect(() => {
+    if (showAdminPortal || showTeacherPortal || showCalendarModal) return;
+    const nextHash = routeHashFor(
+      activeTab,
+      activeTab === 'tahfiz' && tahfizSubView !== 'home'
+        ? tahfizSubView
+        : activeTab === 'alquran' ? alQuranSubView : null
+    );
+    if (window.location.hash.toLowerCase() !== nextHash.toLowerCase()) {
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
+    }
+  }, [activeTab, tahfizSubView, alQuranSubView, showAdminPortal, showTeacherPortal, showCalendarModal]);
 
   const handleOpenIbadah = (tab?: 'jadwal' | 'adab' | 'doa' | 'tasbih' | 'notifikasi') => {
     GlobalAudioManager.stopAll();
@@ -201,6 +335,18 @@ export default function App() {
       setCompanion(updatedComp);
     }
   }, [activeChild?.id]);
+
+  // Keep the PRO parental daily study-time budget backed by local usage data.
+  // The timer is deliberately paused while the account/settings screen is open.
+  useEffect(() => {
+    if (!activeChild?.id || accountTier !== 'pro') return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && activeTab !== 'akun') {
+        StorageService.addDailyStudyMinute(activeChild.id);
+      }
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [activeChild?.id, activeTab, accountTier]);
 
   // Emotive Expression: Thoughtful when exploring Al-Qur'an modules
   useEffect(() => {
@@ -268,6 +414,8 @@ export default function App() {
 
   const navigateTahfiz = (subView: string) => {
     GlobalAudioManager.stopAll();
+    setReviewTargetAyah(undefined);
+    if (subView !== 'hafalan') setHafalanTarget(null);
     setTahfizSubView(subView);
   };
 
@@ -282,6 +430,7 @@ export default function App() {
 
   const navigateAlQuran = (subView: AlQuranSubmodule) => {
     GlobalAudioManager.stopAll();
+    if (subView !== 'tilawah') setTilawahTarget(null);
     if (subView !== 'tafsir') {
       setTafsirTarget(null);
     }
@@ -321,7 +470,7 @@ export default function App() {
     refreshChildData(active.id);
   };
 
-  const isPro = userAccount.planTier === 'pro' || userAccount.entitlement === 'active' || userAccount.entitlement === 'trial';
+  const isPro = accountTier === 'pro';
 
   const handleNavigateToModule = (actionType: string) => {
     GlobalAudioManager.stopAll();
@@ -474,10 +623,22 @@ export default function App() {
     headerSubtitle = 'Profil Santri, Orang Tua & Pengaturan';
   }
 
-  const weakAyahsCount = ayahProgressList.filter((a) => a.needsReview).length;
+  const reviewAyahs = ayahProgressList.filter((a) => a.needsReview);
+  const weakAyahsCount = reviewAyahs.length;
+
+  const openReviewAyah = (target: ChildAyahProgress) => {
+    const surah = SURAHS_METADATA.find((item) => item.number === target.surahNumber);
+    if (!surah) return;
+    const block = getBlocksForSurah(surah.number, surah.ayahCount).find((item) => target.ayahNumber >= item.startAyah && target.ayahNumber <= item.endAyah);
+    setLastSession((previous: any) => ({ ...previous, surahNumber: surah.number, surahName: surah.nameLatin, blockNumber: block?.blockNumber || 1, startAyah: block?.startAyah || target.ayahNumber, endAyah: block?.endAyah || target.ayahNumber }));
+    navigateTahfiz('murojaah');
+    setReviewTargetAyah(target.ayahNumber);
+  };
 
   return (
     <div className="min-h-screen bg-[#D8EDF8] flex justify-center text-[#292742]">
+      <ClerkAccountBridge onAccountSynced={handleAccountSynced} />
+      <AndroidInstallPrompt />
       {/* Responsive Container Shell (Adaptive phone canvas on mobile, expansive rich web layout on tablet & desktop) */}
       <div className="w-full max-w-md md:max-w-4xl lg:max-w-6xl xl:max-w-7xl min-h-screen bg-[#EEF8FF] shadow-2xl relative border-x border-[#C9E1ED]/50 flex flex-col transition-all duration-300">
         {/* Top Header with Responsive Desktop Navbar */}
@@ -489,13 +650,17 @@ export default function App() {
           childrenList={childrenList}
           onSwitchChild={handleSwitchChild}
           onOpenAddChild={() => setShowAddChildModal(true)}
-          userAccount={userAccount}
+          userAccount={presentationAccount}
           onOpenAuth={(mode) => {
             setAuthModalMode(mode);
             setShowAuthModal(true);
           }}
           onOpenPlanModal={() => setShowPlanModal(true)}
-          onOpenParentDashboard={() => navigateToTab('akun')}
+          onOpenParentDashboard={() => {
+            setParentDashboardRequest(value => value + 1);
+            navigateToTab('akun');
+          }}
+          onOpenTeacherDashboard={() => setShowTeacherPortal(true)}
           onOpenAiTokens={() => setShowAiTokenModal(true)}
           activeTab={activeTab}
           onTabChange={navigateToTab}
@@ -507,7 +672,7 @@ export default function App() {
         />
 
         {/* Mode Tamu (Guest) Info Banner with 1-Tap Registration */}
-        {StorageService.getAccountTier(userAccount) === 'guest' && (
+        {accountTier === 'guest' && (
           <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-3.5 sm:px-5 py-2 flex items-center justify-between text-xs font-bold shadow-xs border-b border-amber-600/30">
             <div className="flex items-center gap-2 truncate">
               <span className="text-sm shrink-0">✨</span>
@@ -521,7 +686,7 @@ export default function App() {
                   setAuthModalMode('register');
                   setShowAuthModal(true);
                 }}
-                className="px-3 py-1 rounded-xl bg-white text-orange-950 font-black text-[11px] hover:bg-orange-50 active:scale-95 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
+                className="min-h-11 px-3 py-1 rounded-xl bg-white text-orange-950 font-black text-xs hover:bg-orange-50 active:scale-95 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
               >
                 Daftar Gratis (1-Klik)
               </button>
@@ -625,7 +790,28 @@ export default function App() {
         )}
 
         {/* Scrollable Content Container */}
-        <main className="flex-1 px-4 sm:px-6 pt-3 md:pb-8 overflow-y-auto">
+        <main className="flex-1 px-4 sm:px-6 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] xl:pb-8 overflow-y-auto">
+          {activeTab !== 'alquran' && (
+            <div className="mb-3 flex justify-end xl:hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  setSharePayload({
+                    title: "Cahaya Tahfiz - Belajar & Hafalan Al-Qur'an Anak Berbasis AI",
+                    text: "Dampingi anak belajar dan menghafal Al-Qur'an bersama Cahaya Tahfiz.",
+                    url: window.location.href,
+                    category: 'Aplikasi Edukasi Tahfiz',
+                  });
+                  setShowShareModal(true);
+                }}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#C9E1ED] bg-white px-3 text-sm font-bold text-[#164C68] shadow-xs"
+                aria-label="Bagikan halaman ini"
+              >
+                <Share2 size={18} aria-hidden="true" /> Bagikan
+              </button>
+            </div>
+          )}
+          <React.Suspense fallback={<div role="status" className="rounded-2xl border border-cyan-200 bg-white p-5 text-sm font-semibold text-[#164C68]">Menyiapkan halaman…</div>}>
           {/* TAB 1: BERANDA */}
           {activeTab === 'beranda' && (
             <BerandaHome
@@ -647,7 +833,7 @@ export default function App() {
               onOpenWorldMap={() => navigateGame('map')}
               onRefreshCompanion={() => refreshChildData(activeChild.id)}
               onNavigateToModule={handleNavigateToModule}
-              userAccount={userAccount}
+              userAccount={presentationAccount}
               onOpenAuth={(mode) => {
                 setAuthModalMode(mode);
                 setShowAuthModal(true);
@@ -667,6 +853,8 @@ export default function App() {
                 <TahfizHome
                   activeChild={activeChild}
                   lastSession={lastSession}
+                  reviewAyahs={reviewAyahs}
+                  onOpenReview={openReviewAyah}
                   onSelectStep={(step) => {
                     navigateTahfiz(step === 'latihan' ? 'latihan_menu' : step);
                   }}
@@ -692,7 +880,7 @@ export default function App() {
                 <DengarModule
                   initialSurahNumber={lastSession.surahNumber}
                   initialBlockNumber={lastSession.blockNumber}
-                  accountTier={StorageService.getAccountTier(userAccount)}
+                  accountTier={accountTier}
                   onOpenRegisterModal={() => {
                     setAuthModalMode('register');
                     setShowAuthModal(true);
@@ -719,7 +907,7 @@ export default function App() {
               {tahfizSubView === 'ziadah_config' && (
                 <ZiadahModule
                   childId={activeChild.id}
-                  accountTier={StorageService.getAccountTier(userAccount)}
+                  accountTier={accountTier}
                   blockProgressList={blockProgressList}
                   onStartPractice={handleStartPractice}
                   onMarkBlocksMemorized={handleMarkBlocksMemorized}
@@ -749,11 +937,12 @@ export default function App() {
 
               {tahfizSubView === 'murojaah' && (
                 <MurojaahModule
-                  key={activeChild.id}
+                  key={`${activeChild.id}-${lastSession.surahNumber}-${reviewTargetAyah || 'default'}`}
                   childId={activeChild.id}
-                  accountTier={StorageService.getAccountTier(userAccount)}
+                  accountTier={accountTier}
                   initialSurahNumber={lastSession.surahNumber}
                   initialBlockNumber={lastSession.blockNumber}
+                  initialAyahNumber={reviewTargetAyah}
                   onOpenRegisterModal={() => {
                     setAuthModalMode('register');
                     setShowAuthModal(true);
@@ -769,13 +958,38 @@ export default function App() {
 
               {tahfizSubView === 'hafalan' && (
                 <HafalanModule
-                  key={activeChild.id}
+                  key={`${activeChild.id}-${hafalanTarget?.surahNumber || lastSession.surahNumber}-${hafalanTarget?.ayahNumber || lastSession.startAyah || 1}-${hafalanTarget?.mode || ''}`}
                   childId={activeChild.id}
-                  initialSurahNumber={lastSession.surahNumber}
-                  userAccount={userAccount}
+                  initialSurahNumber={hafalanTarget?.surahNumber || lastSession.surahNumber}
+                  initialAyahNumber={hafalanTarget?.ayahNumber || lastSession.startAyah}
+                  initialCoachMode={hafalanTarget?.mode}
+                  userAccount={presentationAccount}
                   onFinishHafalan={() => {
                     refreshChildData(activeChild.id);
                     navigateTahfiz('home');
+                  }}
+                  onMurojaahWeakAyahs={(surahNum, weakNums) => {
+                    const firstAyah = weakNums[0] || 1;
+                    const meta = SURAHS_METADATA.find((s) => s.number === surahNum);
+                    const blocks = meta ? getBlocksForSurah(meta.number, meta.ayahCount) : [];
+                    const matchBlock = blocks.find((b) => firstAyah >= b.startAyah && firstAyah <= b.endAyah);
+                    const blockNumber = matchBlock?.blockNumber || 1;
+                    const surahName = meta?.nameLatin || `Surah ${surahNum}`;
+                    const targetSession = {
+                      ...StorageService.getLastSession(activeChild.id),
+                      surahNumber: surahNum,
+                      surahName,
+                      blockNumber,
+                      startAyah: firstAyah,
+                      endAyah: firstAyah,
+                      mode: 'murojaah',
+                      timestamp: new Date().toISOString(),
+                    };
+                    StorageService.setLastSession(activeChild.id, targetSession);
+                    setLastSession(targetSession);
+                    refreshChildData(activeChild.id);
+                    setReviewTargetAyah(firstAyah);
+                    navigateTahfiz('murojaah');
                   }}
                   onBack={() => navigateTahfiz('home')}
                   onOpenPlanModal={() => setShowPlanModal(true)}
@@ -804,7 +1018,7 @@ export default function App() {
                 <IqraModule
                   childId={activeChild.id}
                   onBack={() => navigateAlQuran(null)}
-                  userAccount={userAccount}
+                  userAccount={presentationAccount}
                   onOpenUpgradeModal={() => setShowPlanModal(true)}
                   onOpenRegisterModal={() => {
                     setAuthModalMode('register');
@@ -813,17 +1027,28 @@ export default function App() {
                 />
               )}
               {alQuranSubView === 'tajwid' && (
-                <TajwidModule childId={activeChild.id} accountTier={StorageService.getAccountTier(userAccount)} onBack={() => navigateAlQuran(null)} />
+                <TajwidModule childId={activeChild.id} accountTier={accountTier} onBack={() => navigateAlQuran(null)} />
               )}
               {alQuranSubView === 'tilawah' && (
                 <TilawahModule
                   childId={activeChild.id}
-                  accountTier={StorageService.getAccountTier(userAccount)}
-                  onOpenRegisterModal={() => {
-                    setAuthModalMode('register');
+                  initialSurahNumber={tilawahTarget?.surahNumber}
+                  initialAyahNumber={tilawahTarget?.ayahNumber}
+                  initialCoachMode={tilawahTarget?.mode}
+                  accountTier={accountTier}
+                  onOpenLoginModal={() => {
+                    setAuthModalMode('login');
                     setShowAuthModal(true);
                   }}
                   onOpenPlanModal={() => setShowPlanModal(true)}
+                  onOpenHafalan={(surahNum, ayahNum, mode) => {
+                    GlobalAudioManager.stopAll();
+                    if (surahNum) {
+                      setHafalanTarget({ surahNumber: surahNum, ayahNumber: ayahNum, mode: mode || 'correction' });
+                    }
+                    setActiveTab('tahfiz');
+                    navigateTahfiz('hafalan');
+                  }}
                   onBack={() => navigateAlQuran(null)}
                   onOpenTafsir={(surah, ayah) => handleOpenTafsir(surah, ayah)}
                 />
@@ -831,7 +1056,7 @@ export default function App() {
               {alQuranSubView === 'bahasa' && (
                 <BahasaQuranModule
                   childId={activeChild.id}
-                  accountTier={StorageService.getAccountTier(userAccount)}
+                  accountTier={accountTier}
                   onOpenRegisterModal={() => {
                     setAuthModalMode('register');
                     setShowAuthModal(true);
@@ -851,7 +1076,7 @@ export default function App() {
                   }}
                   initialSurahNumber={tafsirTarget?.surahNumber}
                   initialAyahNumber={tafsirTarget?.ayahNumber}
-                  accountTier={StorageService.getAccountTier(userAccount)}
+                  accountTier={accountTier}
                   onOpenRegisterModal={() => {
                     setAuthModalMode('register');
                     setShowAuthModal(true);
@@ -860,7 +1085,7 @@ export default function App() {
                 />
               )}
               {alQuranSubView === 'asbab' && (
-                <AsbabNuzulModule childId={activeChild.id} accountTier={StorageService.getAccountTier(userAccount)} onBack={() => navigateAlQuran(null)} />
+                <AsbabNuzulModule childId={activeChild.id} accountTier={accountTier} onBack={() => navigateAlQuran(null)} />
               )}
             </>
           )}
@@ -882,7 +1107,7 @@ export default function App() {
             <GameHub
               childId={activeChild.id}
               initialTab={gameSubTab}
-              userAccount={userAccount}
+              userAccount={presentationAccount}
               onOpenUpgradeModal={() => setShowPlanModal(true)}
               onOpenRegisterModal={() => {
                 setAuthModalMode('register');
@@ -904,7 +1129,9 @@ export default function App() {
           {/* TAB 5: AKUN */}
           {activeTab === 'akun' && (
             <AkunHome
-              userAccount={userAccount}
+              parentDashboardRequest={parentDashboardRequest}
+              onParentDashboardOpened={() => setParentDashboardRequest(0)}
+              userAccount={presentationAccount}
               activeChild={activeChild}
               childrenList={childrenList}
               onSwitchChild={handleSwitchChild}
@@ -913,8 +1140,29 @@ export default function App() {
                 setUserAccount(StorageService.getUserAccount());
                 setChildrenList(StorageService.getChildren());
               }}
+              onOpenCalendar={() => handleOpenCalendar('rekap')}
+              onOpenTilawahAyah={(surahNumber, ayahNumber) => {
+                GlobalAudioManager.stopAll();
+                const surahName = SURAHS_METADATA.find((surah) => surah.number === surahNumber)?.nameLatin || `Surah ${surahNumber}`;
+                const targetSession = {
+                  ...StorageService.getLastSession(activeChild.id),
+                  surahNumber,
+                  surahName,
+                  blockNumber: 1,
+                  startAyah: ayahNumber,
+                  endAyah: ayahNumber,
+                  mode: 'hafalan',
+                  timestamp: new Date().toISOString(),
+                };
+                StorageService.setLastSession(activeChild.id, targetSession);
+                setLastSession(targetSession);
+                setHafalanTarget({ surahNumber, ayahNumber, mode: 'correction' });
+                setActiveTab('tahfiz');
+                navigateTahfiz('hafalan');
+              }}
             />
           )}
+          </React.Suspense>
         </main>
 
         {/* Fixed Mobile Bottom Navigation */}
@@ -933,7 +1181,8 @@ export default function App() {
         />
 
         {/* Quick Child Switcher Modal */}
-        <QuickChildSwitcherModal
+        <React.Suspense fallback={<div role="status" aria-live="polite" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4"><span className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#164C68]">Menyiapkan jendela…</span></div>}>
+        {showQuickChildSwitcher && <QuickChildSwitcherModal
           isOpen={showQuickChildSwitcher}
           onClose={() => setShowQuickChildSwitcher(false)}
           childrenList={childrenList}
@@ -954,14 +1203,17 @@ export default function App() {
             setShowQuickChildSwitcher(false);
             setShowAddChildModal(true);
           }}
-        />
+        />}
 
         {/* Add Child Profile Modal */}
-        <ChildProfileModal
+        {showAddChildModal && <ChildProfileModal
           isOpen={showAddChildModal}
           onClose={() => setShowAddChildModal(false)}
+          isRequired={Boolean(isSignedIn && userAccount.isRegistered && !childrenList.some((child) => child.id !== 'guest-child'))}
           isPro={isPro}
-          existingChildrenCount={childrenList.length}
+          // Santri Baru is only the guest placeholder and must not consume the
+          // one free learner-profile slot after the first authenticated login.
+          existingChildrenCount={childrenList.filter((child) => child.id !== 'guest-child').length}
           onOpenUpgradeModal={() => {
             setShowAddChildModal(false);
             setShowPlanModal(true);
@@ -970,10 +1222,10 @@ export default function App() {
             handleSwitchChild(newChild.id);
             setShowAddChildModal(false);
           }}
-        />
+        />}
 
         {/* Star Shop (Beli Bintang, Makan Pet & Dekorasi) Modal */}
-        <StarShopModal
+        {showStarShopModal && <StarShopModal
           isOpen={showStarShopModal}
           onClose={() => setShowStarShopModal(false)}
           child={activeChild}
@@ -982,10 +1234,10 @@ export default function App() {
             refreshChildData(activeChild.id);
             setChildrenList(StorageService.getChildren());
           }}
-        />
+        />}
 
         {/* Pro vs Free Classification Modal */}
-        <ProVsFreeModal
+        {showPlanModal && <ProVsFreeModal
           isOpen={showPlanModal}
           onClose={() => setShowPlanModal(false)}
           userAccount={userAccount}
@@ -1000,10 +1252,10 @@ export default function App() {
             setShowPlanModal(false);
             setShowAiTokenModal(true);
           }}
-        />
+        />}
 
         {/* Payment Checkout Modal */}
-        <PaymentCheckoutModal
+        {showCheckoutModal && <PaymentCheckoutModal
           isOpen={showCheckoutModal}
           onClose={() => setShowCheckoutModal(false)}
           selectedPlanId={checkoutPlanId}
@@ -1012,10 +1264,10 @@ export default function App() {
             setUserAccount(updated);
             setShowCheckoutModal(false);
           }}
-        />
+        />}
 
         {/* AI Token Top-Up Modal (Flexible Pay-as-you-go) */}
-        <AiTokenTopupModal
+        {showAiTokenModal && <AiTokenTopupModal
           isOpen={showAiTokenModal}
           onClose={() => setShowAiTokenModal(false)}
           userAccount={userAccount}
@@ -1026,10 +1278,10 @@ export default function App() {
             setShowAiTokenModal(false);
             setShowPlanModal(true);
           }}
-        />
+        />}
 
         {/* Hijalearn-style Auth & Registration Modal */}
-        <AuthModal
+        {showAuthModal && <AuthModal
           isOpen={showAuthModal}
           initialMode={authModalMode}
           onClose={() => setShowAuthModal(false)}
@@ -1039,9 +1291,10 @@ export default function App() {
             setChildrenList(StorageService.getChildren());
             setActiveChild(StorageService.getActiveChild());
           }}
-        />
+        />}
+        </React.Suspense>
 
-        {/* Floating Social Share Dock (Collapsible, Parroto-style) - hidden during focused Qur'an/Iqra study */}
+        {/* Desktop share dock; mobile has one inline action above page content. */}
         {activeTab !== 'alquran' && (
           <FloatingSocialShareDock
             onOpenShareModal={(payload) => {
@@ -1059,14 +1312,14 @@ export default function App() {
         )}
 
         {/* Global Share Modal */}
-        <ShareModal
+        <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4"><span className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#164C68]">Menyiapkan berbagi…</span></div>}>{showShareModal && <ShareModal
           isOpen={showShareModal}
           onClose={() => setShowShareModal(false)}
           payload={sharePayload}
-        />
+        />}</React.Suspense>
 
         {/* Dedicated Admin Portal, opened only through the configured route. */}
-        <AdminDashboard
+        {showAdminPortal && <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 text-white">Menyiapkan portal admin…</div>}><AdminDashboard
           isOpen={showAdminPortal}
           onClose={() => {
             setShowAdminPortal(false);
@@ -1075,10 +1328,20 @@ export default function App() {
             }
           }}
           currentUser={userAccount}
-        />
+        /></React.Suspense>}
+
+        {showTeacherPortal && <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 text-white">Menyiapkan ruang guru…</div>}><TeacherDashboard
+          isOpen={showTeacherPortal}
+          onClose={() => {
+            setShowTeacherPortal(false);
+            if (['#/guru', '#teacher'].includes(window.location.hash.toLowerCase())) {
+              history.replaceState(null, '', window.location.pathname);
+            }
+          }}
+        /></React.Suspense>}
 
         {/* Global Broadcast Announcement & Daily Push Notification Modal */}
-        <BroadcastNoticeModal
+        <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4"><span className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#164C68]">Menyiapkan pengumuman…</span></div>}>{activeBroadcastNotice && <BroadcastNoticeModal
           isOpen={!!activeBroadcastNotice}
           onClose={() => setActiveBroadcastNotice(null)}
           broadcast={activeBroadcastNotice}
@@ -1098,10 +1361,10 @@ export default function App() {
               setActiveTab('akun');
             }
           }}
-        />
+        />}</React.Suspense>
 
         {/* Kalender Interaktif: Murojaah, Daily Task Adab, Target Custom, & Jadwal Ujian Hafalan */}
-        {activeChild && (
+        <React.Suspense fallback={<div role="status" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4"><span className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#164C68]">Menyiapkan kalender…</span></div>}>{activeChild && showCalendarModal && (
           <SantriProgressCalendarModal
             isOpen={showCalendarModal}
             onClose={() => {
@@ -1116,6 +1379,8 @@ export default function App() {
             onSwitchChild={handleSwitchChild}
             initialTab={calendarInitialTab}
             initialOpenWizard={calendarOpenWizard}
+            isPro={isPro}
+            onOpenUpgrade={() => setShowPlanModal(true)}
             onNavigateToMurojaah={() => {
               setShowCalendarModal(false);
               setActiveTab('tahfiz');
@@ -1139,7 +1404,7 @@ export default function App() {
               navigateTahfiz('ziadah_config');
             }}
           />
-        )}
+        )}</React.Suspense>
       </div>
     </div>
   );
