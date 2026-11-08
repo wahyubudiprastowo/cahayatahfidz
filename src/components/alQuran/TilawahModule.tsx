@@ -57,6 +57,8 @@ interface TilawahModuleProps {
   initialCoachMode?: TilawahCoachMode;
 }
 
+export type TilawahRecallMode = 'visible' | 'timbul' | 'menghilang' | '30%' | '0%';
+
 type TilawahFeedback = {
   state: 'observed' | 'finalized' | 'rejected';
   storageReady: boolean;
@@ -215,7 +217,7 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
   const [practiceAyahNumber, setPracticeAyahNumber] = useState<number>(1);
   const [practiceScope, setPracticeScope] = useState<'ayah' | 'surah'>('ayah');
   const [coachMode, setCoachMode] = useState<TilawahCoachMode>('follow_along');
-  const [tilawahRecallMode, setTilawahRecallMode] = useState<'visible' | '30%' | '0%'>('visible');
+  const [tilawahRecallMode, setTilawahRecallMode] = useState<TilawahRecallMode>('visible');
   const [revealedTilawahWords, setRevealedTilawahWords] = useState<Record<string, Set<number>>>({});
   const [recordingEnabled, setRecordingEnabled] = useState(false);
   const [recordingSettingLoading, setRecordingSettingLoading] = useState(true);
@@ -715,7 +717,23 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
       setLiveTranscript(transcript);
       setLiveEvent(sequenceAlert ? 'word_mismatch' : committed && eventType === 'in_order' ? 'in_order' : 'low_confidence');
       const marker = resolveTilawahMarker(payload.alignment);
-      if (marker) updateLiveMarker(marker);
+      if (marker) {
+        updateLiveMarker(marker);
+        // Follow up active ayah state in real-time across verses
+        if (practiceAyahNumber !== marker.ayah) {
+          setPracticeAyahNumber(marker.ayah);
+        }
+        // Auto-reveal words in real-time as the reader recites in Quran recall mode
+        const key = `${activeSurah.number}:${marker.ayah}`;
+        setRevealedTilawahWords((current) => {
+          const existingSet = current[key] ? new Set(current[key]) : new Set<number>();
+          if (!existingSet.has(marker.wordIndex)) {
+            existingSet.add(marker.wordIndex);
+            return { ...current, [key]: existingSet };
+          }
+          return current;
+        });
+      }
       if (marker && committed) saveReadingPosition(activeSurah.number, marker.ayah);
     };
 
@@ -1442,25 +1460,35 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
                   {coachMode === 'search' ? 'Mencari posisi jika bacaan dimulai dari bagian lain.' : coachMode === 'detection' ? 'Mencari posisi bacaan dengan penanda minimal; cocok untuk mulai dari tengah.' : coachMode === 'correction' ? 'Mengulang ayat yang memiliki kata atau urutan yang perlu diperiksa.' : coachMode === 'test' ? 'Fokus hafalan; hasil tetap observasi, bukan nilai resmi.' : 'Mengikuti posisi dari ayat yang dipilih.'}
                 </span>
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 p-2" role="group" aria-label="Mode tampilan hafalan Tilawah">
+              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 p-2.5" role="group" aria-label="Mode tampilan hafalan Tilawah">
                 <span className="text-xs font-black text-indigo-900">Mode teks:</span>
                 {([
-                  ['visible', 'Teks lengkap'],
-                  ['30%', 'Uji ingatan'],
-                  ['0%', 'Tanpa teks'],
-                ] as const).map(([mode, label]) => (
+                  ['visible', '📖 Teks Lengkap', 'Teks ayat terbuka penuh di Mushaf'],
+                  ['timbul', '🔒 Timbul Saat Dibaca', 'Ayat tertutup masker, otomatis tampil seketika saat dilafalkan'],
+                  ['menghilang', '👻 Menghilang Saat Dibaca', 'Ayat terbuka, otomatis menghilang seketika saat dilafalkan'],
+                  ['30%', '🌱 Uji Ingatan (30%)', 'Hanya 30% kata awal tampak, kelanjutannya tampil saat dibaca'],
+                ] as const).map(([mode, label, title]) => (
                   <button
                     key={mode}
                     type="button"
+                    title={title}
                     aria-pressed={tilawahRecallMode === mode}
                     disabled={practiceState === 'RECORDING' || sessionBusy}
                     onClick={() => { setTilawahRecallMode(mode); setRevealedTilawahWords({}); }}
-                    className={`min-h-10 rounded-lg px-3 py-1.5 text-xs font-black transition-colors disabled:opacity-50 ${tilawahRecallMode === mode ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-900 hover:bg-indigo-100'}`}
+                    className={`min-h-10 rounded-xl px-3 py-1.5 text-xs font-black transition-all cursor-pointer disabled:opacity-50 ${tilawahRecallMode === mode ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-indigo-900 ring-1 ring-indigo-200 hover:bg-indigo-100'}`}
                   >
                     {label}
                   </button>
                 ))}
-                {tilawahRecallMode !== 'visible' && <span className="text-[11px] font-semibold text-indigo-800">Sentuh kata bertitik untuk bantuan.</span>}
+                {tilawahRecallMode !== 'visible' && (
+                  <span className="text-[11px] font-semibold text-indigo-800">
+                    {tilawahRecallMode === 'timbul'
+                      ? 'Ayat tertutup masker; lafalkan bacaan, ayat akan otomatis tampil seketika.'
+                      : tilawahRecallMode === 'menghilang'
+                        ? 'Ayat terbuka; lafalkan bacaan, kata akan otomatis menghilang.'
+                        : 'Sentuh kata bertitik jika memerlukan intip bantuan.'}
+                  </span>
+                )}
               </div>
               {practiceScope === 'ayah' && (
               <select
@@ -1706,13 +1734,13 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
               </div>
               <div className="min-w-0">
                 <p className="truncate text-xs font-black text-rose-700">
-                  {liveMarker ? `Merekam · posisi terakhir Ayat ${liveMarker.ayah}` : `Merekam · mulai Ayat ${practiceAyahNumber}`}
+                  {liveMarker ? `Merekam · Mengikuti Ayat ${liveMarker.ayah}` : `Merekam · mulai Ayat ${practiceAyahNumber}`}
                 </p>
                 <p className="truncate text-[10px] text-slate-500">
                   {audioVolume < 5
                     ? 'Mendengarkan... Mulailah melafalkan ayat'
                     : liveMarker
-                      ? `Kata ${liveMarker.wordIndex + 1} terakhir terkonfirmasi`
+                      ? `Ayat ${liveMarker.ayah} · Kata ${liveMarker.wordIndex + 1} sedang dibaca`
                       : 'Suara terdeteksi, mencocokkan ayat...'}
                 </p>
               </div>
@@ -1803,15 +1831,31 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
               const isWrongAyah = accountTier === 'pro' && coachWrongAyahs.includes(ayah.ayahNumber);
               const isBookmarked = bookmarkedAyahs.has(ayah.ayahNumber);
               const isTilawahMasking = accountTier === 'pro' && tilawahRecallMode !== 'visible';
-              const hiddenTilawahWords = isTilawahMasking
-                ? getDeterministicHiddenIndices(
-                  `${childId}-${activeSurah.number}-${ayah.ayahNumber}-${tilawahRecallMode}`,
-                  ayah.words?.length || 0,
-                  tilawahRecallMode === '0%' ? 0 : 30,
-                )
-                : new Set<number>();
+              const totalAyahWords = ayah.words?.length || 0;
               const revealedWordsForAyah = revealedTilawahWords[`${activeSurah.number}:${ayah.ayahNumber}`] || new Set<number>();
-              const visibleHiddenTilawahWords = new Set([...hiddenTilawahWords].filter((index) => !revealedWordsForAyah.has(index)));
+              const visibleHiddenTilawahWords = (() => {
+                if (!isTilawahMasking || totalAyahWords === 0) return new Set<number>();
+                const hidden = new Set<number>();
+                if (tilawahRecallMode === 'timbul' || tilawahRecallMode === '0%') {
+                  for (let i = 0; i < totalAyahWords; i++) {
+                    if (!revealedWordsForAyah.has(i)) hidden.add(i);
+                  }
+                } else if (tilawahRecallMode === 'menghilang') {
+                  for (let i = 0; i < totalAyahWords; i++) {
+                    if (revealedWordsForAyah.has(i)) hidden.add(i);
+                  }
+                } else if (tilawahRecallMode === '30%') {
+                  const baseHidden = getDeterministicHiddenIndices(
+                    `${childId}-${activeSurah.number}-${ayah.ayahNumber}-30%`,
+                    totalAyahWords,
+                    30,
+                  );
+                  for (const idx of baseHidden) {
+                    if (!revealedWordsForAyah.has(idx)) hidden.add(idx);
+                  }
+                }
+                return hidden;
+              })();
 
               return (
                 <div
@@ -1840,15 +1884,25 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
                   {/* Ayah Header Row */}
                   <div className="flex flex-wrap items-center gap-3 pb-3 mb-3 border-b border-slate-100">
                     <div className="flex items-center gap-2">
-                      <span
-                        className={`w-8 h-8 rounded-full border text-xs font-black flex items-center justify-center font-heading ${
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (practiceState === 'RECORDING') return;
+                          setPracticeAyahNumber(ayah.ayahNumber);
+                          updateLiveMarker(null);
+                        }}
+                        className={`w-8 h-8 rounded-full border text-xs font-black flex items-center justify-center font-heading transition-all cursor-pointer ${
                           isPlaying
                             ? 'bg-[#08B9EF] text-white border-[#08B9EF]'
-                            : 'bg-[#EEF8FF] border-[#C9E1ED] text-[#164C68]'
+                            : practiceAyahNumber === ayah.ayahNumber
+                              ? 'bg-amber-400 text-amber-950 border-amber-500 font-extrabold ring-2 ring-amber-200 shadow-xs'
+                              : 'bg-[#EEF8FF] border-[#C9E1ED] text-[#164C68] hover:bg-[#d8eefc]'
                         }`}
+                        title="Atur sebagai target awal tilawah"
+                        aria-label={`Pilih ayat ${ayah.ayahNumber} sebagai target tilawah`}
                       >
                         {ayah.ayahNumber}
-                      </span>
+                      </button>
                       <button
                         onClick={() => handlePlayAyah(ayah.ayahNumber)}
                         className={`min-w-11 min-h-11 rounded-full flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -1964,10 +2018,17 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
                         if (tilawahRevealEventsRef.current.length < 200) {
                           tilawahRevealEventsRef.current.push({ ayah: ayah.ayahNumber, wordIndex: index, revealedAt: new Date().toISOString() });
                         }
-                        setRevealedTilawahWords((current) => ({
-                          ...current,
-                          [`${activeSurah.number}:${ayah.ayahNumber}`]: new Set([...(current[`${activeSurah.number}:${ayah.ayahNumber}`] || []), index]),
-                        }));
+                        const key = `${activeSurah.number}:${ayah.ayahNumber}`;
+                        setRevealedTilawahWords((current) => {
+                          const existingSet = current[key] ? new Set(current[key]) : new Set<number>();
+                          if (tilawahRecallMode === 'menghilang') {
+                            if (existingSet.has(index)) existingSet.delete(index);
+                            else existingSet.add(index);
+                          } else {
+                            existingSet.add(index);
+                          }
+                          return { ...current, [key]: existingSet };
+                        });
                       } : undefined}
                       mode={activeWordIndex >= 0 || replayWordIndex >= 0 || matchedWordIndex >= 0 || hasDiagnosticWordStatuses || isTilawahMasking ? 'words' : undefined}
                       fontSize={fontSize}

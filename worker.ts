@@ -2042,7 +2042,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         const requestedCoachPractice = body.coachPractice && typeof body.coachPractice === 'object' ? body.coachPractice : {};
         const allowedCoachMode = ['follow_along', 'search', 'detection', 'correction', 'test'].includes(String(requestedCoachPractice.mode))
           ? String(requestedCoachPractice.mode) : null;
-        const allowedRecallMode = ['visible', '20%', '30%', '0%'].includes(String(requestedCoachPractice.recallMode))
+        const allowedRecallMode = ['visible', '20%', '30%', '0%', 'timbul', 'menghilang', 'hide_on_recite', 'awalan', 'sebagian', 'tertutup'].includes(String(requestedCoachPractice.recallMode))
           ? String(requestedCoachPractice.recallMode) : null;
         const coachPractice = {
           mode: allowedCoachMode,
