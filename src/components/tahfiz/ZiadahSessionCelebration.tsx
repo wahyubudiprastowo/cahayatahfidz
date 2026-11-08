@@ -100,7 +100,7 @@ export const ZiadahSessionCelebration: React.FC<ZiadahSessionCelebrationProps> =
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.9, y: 15 }}
           transition={{ type: 'spring', damping: 20, stiffness: 280 }}
-          className="bg-white border-2 border-amber-300 rounded-3xl max-w-sm sm:max-w-md w-full shadow-2xl text-center relative overflow-hidden font-sans p-6 sm:p-7 space-y-4.5"
+          className="bg-white border-2 border-amber-300 rounded-3xl max-w-sm sm:max-w-md w-full shadow-2xl text-center relative overflow-hidden font-sans p-6 sm:p-7 space-y-4.5 max-h-[90dvh] overflow-y-auto"
         >
           {/* Animated Background Glow Orbs */}
           <div className="absolute -top-14 -left-14 w-36 h-36 bg-amber-200/50 rounded-full blur-3xl pointer-events-none animate-pulse" />

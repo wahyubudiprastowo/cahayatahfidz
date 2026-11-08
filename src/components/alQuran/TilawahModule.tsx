@@ -1897,7 +1897,7 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
                           setPracticeAyahNumber(ayah.ayahNumber);
                           updateLiveMarker(null);
                         }}
-                        className={`w-8 h-8 rounded-full border text-xs font-black flex items-center justify-center font-heading transition-all cursor-pointer ${
+                        className={`w-9 h-9 min-w-[36px] min-h-[36px] rounded-full border text-xs font-black flex items-center justify-center font-heading transition-all cursor-pointer ${
                           isPlaying
                             ? 'bg-[#08B9EF] text-white border-[#08B9EF]'
                             : practiceAyahNumber === ayah.ayahNumber
@@ -2278,15 +2278,15 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
             }}
             className="w-full bg-white border border-[#C9E1ED] hover:border-[#08B9EF] rounded-2xl p-4 shadow-xs hover:shadow-md transition-all flex items-center justify-between cursor-pointer select-none group text-left"
           >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[#EEF8FF] border border-[#C9E1ED] flex items-center justify-center font-black text-xs text-[#164C68] font-heading group-hover:bg-[#08B9EF] group-hover:text-white transition-colors">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-[#EEF8FF] border border-[#C9E1ED] flex items-center justify-center font-black text-xs text-[#164C68] font-heading group-hover:bg-[#08B9EF] group-hover:text-white transition-colors shrink-0">
                 {surah.number}
               </div>
-              <div>
-                <h3 className="text-sm font-black text-[#164C68] font-heading group-hover:text-[#08B9EF] transition-colors">
+              <div className="min-w-0">
+                <h3 className="text-sm font-black text-[#164C68] font-heading group-hover:text-[#08B9EF] transition-colors truncate">
                   {surah.nameLatin}
                 </h3>
-                <p className="text-[11px] text-[#8C9BA7] font-medium">
+                <p className="text-[11px] text-[#8C9BA7] font-medium truncate">
                   {surah.translation} • {surah.ayahCount} ayat • Juz {surah.juzNumber}
                 </p>
               </div>

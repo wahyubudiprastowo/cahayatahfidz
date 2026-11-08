@@ -232,7 +232,7 @@ export const AffiliateDashboardModal: React.FC<AffiliateDashboardModalProps> = (
         initial={{ opacity: 0, scale: 0.96, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 15 }}
-        className="bg-white rounded-3xl border border-[#C9E1ED] shadow-2xl max-w-2xl w-full overflow-hidden my-4 relative font-sans text-left"
+        className="bg-white rounded-3xl border border-[#C9E1ED] shadow-2xl max-w-2xl w-full overflow-y-auto max-h-[90dvh] my-4 relative font-sans text-left"
       >
         {/* Close Button */}
         <button

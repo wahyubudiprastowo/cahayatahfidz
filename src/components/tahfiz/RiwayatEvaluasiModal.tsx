@@ -635,13 +635,13 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                   className="bg-[#F8FCFE] border border-[#C9E1ED] rounded-2xl p-4 space-y-3 transition-all hover:border-[#08B9EF]/50 shadow-2xs"
                 >
                   {/* Top Bar: Ayat, Date, Evaluation Status, Action Buttons */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="w-7 h-7 rounded-xl bg-[#08B9EF] text-white text-xs font-black flex items-center justify-center font-heading">
+                        <span className="w-7 h-7 rounded-xl bg-[#08B9EF] text-white text-xs font-black flex items-center justify-center font-heading shrink-0">
                           {rec.ayahNumber}
                         </span>
-                        <h4 className="font-heading font-black text-xs text-[#164C68]">
+                        <h4 className="font-heading font-black text-xs text-[#164C68] truncate">
                           {rec.surahName || `Surah ${rec.surahNumber}`} • Ayat {rec.ayahNumber} ({rec.durationSeconds} Detik)
                         </h4>
                       </div>
@@ -656,7 +656,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-auto flex-wrap">
                       {isEvaluated ? (
                         <span
                           className={`text-[11px] font-black px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
@@ -683,7 +683,8 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                       {/* Download to Device button */}
                       <button
                         onClick={() => handleDownloadToDevice(rec)}
-                        className="p-1.5 rounded-xl bg-white border border-[#C9E1ED] hover:bg-slate-100 text-[#164C68] transition-colors cursor-pointer"
+                        aria-label="Unduh rekaman audio"
+                        className="min-h-9 min-w-9 p-2 rounded-xl bg-white border border-[#C9E1ED] hover:bg-slate-100 text-[#164C68] transition-colors cursor-pointer flex items-center justify-center"
                         title="Simpan / Download audio ke perangkat lokal (HP / Laptop)"
                       >
                         <Download size={14} />
@@ -692,7 +693,8 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                       {/* Backup to Google Drive modal trigger */}
                       <button
                         onClick={() => setShowDriveGuideModal(rec)}
-                        className="p-1.5 rounded-xl bg-white border border-[#C9E1ED] hover:bg-slate-100 text-sky-600 transition-colors cursor-pointer"
+                        aria-label="Simpan ke Google Drive"
+                        className="min-h-9 min-w-9 p-2 rounded-xl bg-white border border-[#C9E1ED] hover:bg-slate-100 text-sky-600 transition-colors cursor-pointer flex items-center justify-center"
                         title="Simpan atau upload rekaman ke Google Drive"
                       >
                         <ExternalLink size={14} />
@@ -701,7 +703,8 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                       {/* Delete button */}
                       <button
                         onClick={() => handleDeleteSingle(rec)}
-                        className="p-1.5 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-500 hover:text-rose-700 transition-colors cursor-pointer"
+                        aria-label="Hapus rekaman ini"
+                        className="min-h-9 min-w-9 p-2 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-500 hover:text-rose-700 transition-colors cursor-pointer flex items-center justify-center"
                         title="Hapus rekaman ini dari database perangkat"
                       >
                         <Trash2 size={14} />
@@ -720,10 +723,10 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                   )}
 
                   {/* Dual Audio Player */}
-                  <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
                     <button
                       onClick={() => handlePlayRecording(rec)}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer border shadow-2xs ${
+                      className={`flex min-h-11 items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer border shadow-2xs ${
                         isRecPlaying
                           ? 'bg-[#08B9EF] text-white border-[#08B9EF]'
                           : 'bg-white text-[#164C68] border-[#C9E1ED] hover:bg-[#EEF8FF]'
@@ -735,7 +738,7 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
 
                     <button
                       onClick={() => handlePlayQari(rec.surahNumber, rec.ayahNumber)}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer border shadow-2xs ${
+                      className={`flex min-h-11 items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer border shadow-2xs ${
                         isQariPlaying
                           ? 'bg-purple-600 text-white border-purple-600'
                           : 'bg-white text-purple-700 border-purple-200 hover:bg-purple-50'

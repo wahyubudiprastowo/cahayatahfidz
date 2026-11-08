@@ -417,7 +417,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
         initial={{ opacity: 0, scale: 0.96, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 15 }}
-        className="bg-white rounded-3xl border border-[#C9E1ED] shadow-2xl max-w-4xl w-full overflow-hidden my-4 flex flex-col font-sans"
+        className="bg-white rounded-3xl border border-[#C9E1ED] shadow-2xl max-w-4xl w-full overflow-hidden max-h-[90dvh] my-4 flex flex-col font-sans"
       >
         {/* Top Header */}
         <div className="bg-[#164C68] text-white p-4 sm:p-5 flex items-center justify-between">

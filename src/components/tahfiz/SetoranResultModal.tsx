@@ -130,7 +130,7 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-5 sm:p-6 max-w-md w-full shadow-2xl relative my-8 animate-in zoom-in-95 duration-200">
+      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-5 sm:p-6 max-w-md w-full shadow-2xl relative my-8 max-h-[90dvh] overflow-y-auto animate-in zoom-in-95 duration-200">
         {/* Share Button & Close Button */}
         <div className="absolute top-4 right-4 flex items-center gap-1.5 z-10">
           <CardShareButton
@@ -138,14 +138,15 @@ export const SetoranResultModal: React.FC<SetoranResultModalProps> = ({
             size="md"
             onShare={() => setIsShareModalOpen(true)}
             title="Bagikan Hasil Setoran"
-            className="w-9 h-9 bg-[#EEF8FF] text-[#164C68] hover:bg-[#08B9EF] hover:text-white border border-[#C9E1ED]"
+            className="w-10 h-10 min-w-[40px] min-h-[40px] bg-[#EEF8FF] text-[#164C68] hover:bg-[#08B9EF] hover:text-white border border-[#C9E1ED]"
           />
           <button
             onClick={() => {
               stopAllAudio();
               onClose();
             }}
-            className="w-9 h-9 rounded-full bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-slate-200 transition-colors cursor-pointer"
+            aria-label="Tutup hasil setoran"
+            className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-slate-200 transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>

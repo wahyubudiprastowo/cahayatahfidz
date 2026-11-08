@@ -2853,7 +2853,7 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
                           : 'border-[#C9E1ED] bg-white hover:bg-[#EEF8FF]'
                       }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <div
                           className={`w-9 h-9 rounded-xl font-black text-xs flex items-center justify-center shrink-0 ${
                             isSelected
@@ -2866,28 +2866,28 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
                           {!isUnlocked ? <Lock size={14} className="text-amber-700" /> : surah.number}
                         </div>
 
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-extrabold text-sm text-[#164C68] font-heading">
+                            <span className="font-extrabold text-sm text-[#164C68] font-heading truncate">
                               {surah.nameLatin}
                             </span>
                             {!isUnlocked ? (
-                              <span className="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                              <span className="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
                                 {accountTier === 'guest' ? '🔒 Daftar' : '👑 PRO'}
                               </span>
                             ) : recordingsCount > 0 ? (
-                              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">
                                 {recordingsCount} rekaman
                               </span>
                             ) : null}
                           </div>
-                          <span className="text-xs text-[#8C9BA7]">
+                          <span className="text-xs text-[#8C9BA7] truncate block">
                             {surah.translation} • {surah.ayahCount} ayat • Juz {surah.juzNumber}
                           </span>
                         </div>
                       </div>
 
-                      <div className="text-right">
+                      <div className="text-right shrink-0 ml-2">
                         <span className="font-quran text-lg text-[#164C68] block">
                           {surah.nameArabic}
                         </span>
