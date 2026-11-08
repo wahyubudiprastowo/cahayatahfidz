@@ -681,17 +681,17 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                 {/* Account Type Tabs */}
                 <div className="grid grid-cols-3 gap-1.5">
                   {[
-                    { id: 'gmail', label: 'Gmail / Google', icon: '🌐' },
+                    { id: 'gmail', label: 'Gmail', icon: '🌐' },
                     { id: 'whatsapp', label: 'WhatsApp', icon: '💬' },
-                    { id: 'email', label: 'Email Lain', icon: '📧' },
+                    { id: 'email', label: 'Email', icon: '📧' },
                   ].map((ch) => (
                     <button
                       key={ch.id}
                       type="button"
                       onClick={() => setPayerChannel(ch.id as any)}
-                      className={`py-1.5 px-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer border ${
+                      className={`min-h-11 py-1.5 px-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer border ${
                         payerChannel === ch.id
-                          ? 'border-[#08B9EF] bg-cyan-50 text-[#08B9EF] shadow-2xs'
+                          ? 'border-[#08B9EF] bg-cyan-50 text-[#08B9EF] shadow-2xs font-black'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
                       }`}
                     >
@@ -822,7 +822,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                         key={b.id}
                         type="button"
                         onClick={() => setSelectedBank(b.id as any)}
-                        className={`py-1 px-2 rounded-xl text-xs font-black transition-all cursor-pointer border ${
+                        className={`min-h-11 py-1.5 px-2 rounded-xl text-xs font-black transition-all cursor-pointer border flex items-center justify-center ${
                           selectedBank === b.id
                             ? 'bg-[#164C68] text-white border-[#164C68] shadow-2xs'
                             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -876,7 +876,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                         key={ew.id}
                         type="button"
                         onClick={() => setSelectedEwallet(ew.id as any)}
-                        className={`py-1.5 px-2 rounded-xl text-xs font-black transition-all cursor-pointer border ${
+                        className={`min-h-11 py-1.5 px-2 rounded-xl text-xs font-black transition-all cursor-pointer border flex items-center justify-center ${
                           selectedEwallet === ew.id
                             ? 'bg-purple-700 text-white border-purple-700 shadow-2xs'
                             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -935,7 +935,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                   <button
                     type="button"
                     onClick={handleApplyReferral}
-                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer transition-colors"
+                    className="min-h-11 px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer transition-colors active:scale-95"
                   >
                     Gunakan
                   </button>
