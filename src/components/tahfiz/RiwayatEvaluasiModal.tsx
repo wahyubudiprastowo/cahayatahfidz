@@ -955,8 +955,8 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
 
         {/* GOOGLE DRIVE & LOCAL SAVE GUIDE MODAL */}
         {showDriveGuideModal && (
-          <div className="fixed inset-0 z-60 bg-black/50 flex items-center justify-center p-3 animate-in fade-in">
-            <div className="bg-white rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl border border-[#C9E1ED]">
+          <div className="fixed inset-0 z-60 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in">
+            <div className="bg-white rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl border border-[#C9E1ED] max-h-[90dvh] overflow-y-auto my-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-xl bg-sky-500 text-white flex items-center justify-center">
@@ -968,7 +968,8 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
                 </div>
                 <button
                   onClick={() => setShowDriveGuideModal(null)}
-                  className="text-slate-400 hover:text-slate-600"
+                  aria-label="Tutup panduan penyimpanan"
+                  className="w-8 h-8 min-w-[32px] min-h-[32px] rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-700 transition-colors cursor-pointer"
                 >
                   <X size={18} />
                 </button>
@@ -1019,8 +1020,8 @@ export const RiwayatEvaluasiModal: React.FC<RiwayatEvaluasiModalProps> = ({
 
         {/* Custom In-App Delete Confirmation Dialog (Safe in Iframes) */}
         {deleteConfirmation && (
-          <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-            <div className="bg-white rounded-3xl border border-rose-200 max-w-sm w-full p-5 space-y-4 shadow-2xl text-left">
+          <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in">
+            <div className="bg-white rounded-3xl border border-rose-200 max-w-sm w-full p-5 space-y-4 shadow-2xl text-left max-h-[90dvh] overflow-y-auto my-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                   <Trash2 size={20} />

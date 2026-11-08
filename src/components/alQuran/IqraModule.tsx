@@ -1975,13 +1975,13 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
             <motion.div
               initial={{ scale: 0.95, y: 15 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 15 }}
-              className="bg-white rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200"
+              className="bg-white rounded-3xl max-w-lg w-full max-h-[85dvh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 my-4"
             >
               {/* Header */}
               <div className="p-4 border-b border-slate-100 flex items-center justify-between">
@@ -1995,7 +1995,8 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
                 </div>
                 <button
                   onClick={() => setShowPagePicker(false)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  aria-label="Tutup pemilih halaman"
+                  className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors"
                 >
                   <X size={18} />
                 </button>
@@ -2084,16 +2085,16 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
             <motion.div
               initial={{ scale: 0.92, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.92, y: 20 }}
-              className="bg-white rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border-2 border-amber-300"
+              className="bg-white rounded-3xl max-w-lg w-full max-h-[85dvh] flex flex-col overflow-hidden shadow-2xl border-2 border-amber-300 my-4"
             >
               {/* Header */}
-              <div className="p-5 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-amber-950 flex items-center justify-between">
+              <div className="p-4 sm:p-5 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-amber-950 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-white/90 text-amber-900 flex items-center justify-center text-2xl shadow-sm">
                     🏆
@@ -2109,7 +2110,8 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
                 </div>
                 <button
                   onClick={() => setShowBadgeModal(false)}
-                  className="p-2 rounded-xl bg-black/10 hover:bg-black/20 text-amber-950 cursor-pointer"
+                  aria-label="Tutup prestasi Iqra"
+                  className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-black/10 hover:bg-black/20 text-amber-950 flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <X size={18} />
                 </button>
@@ -2275,13 +2277,13 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
             <motion.div
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="bg-white rounded-3xl max-w-md w-full p-6 text-center space-y-4 shadow-2xl border-2 border-amber-300"
+              className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 text-center space-y-4 max-h-[90dvh] overflow-y-auto my-4 shadow-2xl border-2 border-amber-300"
             >
               <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-amber-400 to-amber-500 text-amber-950 mx-auto flex items-center justify-center text-3xl shadow-lg shadow-amber-400/40 animate-bounce">
                 👑
@@ -2427,11 +2429,11 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
       {/* PRO JILID 2-6 RESTRICTION MODAL */}
       {showProRestrictionModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs overflow-y-auto animate-in fade-in"
           onClick={() => setShowProRestrictionModal(false)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-3xl border-2 border-amber-300 shadow-2xl p-6 text-center space-y-4 animate-in zoom-in-95 font-sans"
+            className="w-full max-w-md bg-white rounded-3xl border-2 border-amber-300 shadow-2xl p-5 sm:p-6 text-center space-y-4 max-h-[90dvh] overflow-y-auto my-4 animate-in zoom-in-95 font-sans"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-amber-400 to-yellow-400 text-white flex items-center justify-center text-3xl mx-auto shadow-md">

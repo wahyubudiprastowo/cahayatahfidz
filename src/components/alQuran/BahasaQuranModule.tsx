@@ -1894,8 +1894,8 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
       {/* AUDIT OTOMATIS MUFRODAT REPORT MODAL                     */}
       {/* ======================================================== */}
       {showAuditModal && currentAyahAudit && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border-2 border-emerald-200 overflow-hidden animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90dvh] flex flex-col shadow-2xl border-2 border-emerald-200 overflow-hidden my-4 animate-in zoom-in-95">
             {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-emerald-100 bg-gradient-to-r from-emerald-50 via-teal-50 to-cyan-50 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -1916,7 +1916,8 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
               </div>
               <button
                 onClick={() => setShowAuditModal(false)}
-                className="text-slate-400 hover:text-slate-700 p-1.5 rounded-xl hover:bg-white/80 transition-all cursor-pointer"
+                aria-label="Tutup laporan audit mufrodat"
+                className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full text-slate-400 hover:text-slate-700 hover:bg-white/80 flex items-center justify-center transition-all cursor-pointer"
               >
                 <X size={20} />
               </button>
@@ -2099,8 +2100,8 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
       {/* SURAH PICKER MODAL (ALL 114 SURAHS WITH SEARCH)          */}
       {/* ======================================================== */}
       {showSurahModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full max-h-[85vh] flex flex-col shadow-2xl border-2 border-[#C9E1ED] overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[85dvh] flex flex-col shadow-2xl border-2 border-[#C9E1ED] overflow-hidden my-4">
             {/* Modal Header */}
             <div className="p-4 border-b border-slate-100 flex items-center justify-between">
               <h3 className="text-sm font-black text-[#164C68] font-heading">
@@ -2108,7 +2109,8 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
               </h3>
               <button
                 onClick={() => setShowSurahModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                aria-label="Tutup pemilih surah"
+                className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>

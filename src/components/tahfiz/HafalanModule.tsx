@@ -2780,8 +2780,8 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
 
       {/* SURAH PICKER MODAL (Full 114 Surahs, Juz 30, and Popular Short Surahs) */}
       {isSurahPickerOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl w-full max-w-lg max-h-[85dvh] flex flex-col shadow-2xl overflow-hidden border border-[#C9E1ED]">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl w-full max-w-lg max-h-[85dvh] flex flex-col shadow-2xl overflow-hidden border border-[#C9E1ED] my-4">
             {/* Modal Header */}
             <div className="p-4 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2970,8 +2970,8 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
 
       {/* Delete Confirmation In-App Modal (Safe in Iframes) */}
       {deleteConfirmRec && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl border border-rose-200 max-w-sm w-full p-5 space-y-4 shadow-2xl text-left">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in">
+          <div className="bg-white rounded-3xl border border-rose-200 max-w-sm w-full p-5 space-y-4 shadow-2xl text-left max-h-[90dvh] overflow-y-auto my-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                 <Trash2 size={20} />
@@ -3046,11 +3046,11 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
       {/* PRO SURAH RESTRICTION MODAL */}
       {showProSurahModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs overflow-y-auto animate-in fade-in"
           onClick={() => setShowProSurahModal(false)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-3xl border-2 border-amber-300 shadow-2xl p-6 text-center space-y-4 animate-in zoom-in-95 font-sans"
+            className="w-full max-w-md bg-white rounded-3xl border-2 border-amber-300 shadow-2xl p-5 sm:p-6 text-center space-y-4 max-h-[90dvh] overflow-y-auto my-4 animate-in zoom-in-95 font-sans"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-amber-400 to-yellow-400 text-white flex items-center justify-center text-3xl mx-auto shadow-md">
