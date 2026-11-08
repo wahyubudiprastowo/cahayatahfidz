@@ -124,8 +124,8 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-6 max-w-sm w-full shadow-2xl relative animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-4 sm:p-6 max-w-sm w-full max-h-[90dvh] overflow-y-auto shadow-2xl relative animate-in zoom-in-95 duration-200">
         {!isRequired && (
           <button
             onClick={onClose}

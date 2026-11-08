@@ -31,11 +31,11 @@ export const GuestRestrictionModal: React.FC<GuestRestrictionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-white rounded-3xl border-2 border-emerald-200 shadow-2xl overflow-hidden p-6 text-center space-y-4 animate-in zoom-in-95 duration-200 relative font-sans"
+        className="w-full max-w-md bg-white rounded-3xl border-2 border-emerald-200 shadow-2xl p-5 sm:p-6 text-center space-y-4 max-h-[90dvh] overflow-y-auto my-4 animate-in zoom-in-95 duration-200 relative font-sans"
         onClick={(e) => e.stopPropagation()}
       >
         <button

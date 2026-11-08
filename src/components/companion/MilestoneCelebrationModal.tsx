@@ -32,8 +32,8 @@ export const MilestoneCelebrationModal: React.FC<MilestoneCelebrationModalProps>
       : '✨ LEVEL UP! MAKIN MAHIR!';
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-sm bg-gradient-to-b from-white via-cyan-50/50 to-white rounded-3xl p-6 shadow-2xl border-4 border-[#FFD83E] text-center space-y-4 animate-in zoom-in-95 duration-200 relative overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
+      <div className="w-full max-w-sm bg-gradient-to-b from-white via-cyan-50/50 to-white rounded-3xl p-5 sm:p-6 shadow-2xl border-4 border-[#FFD83E] text-center space-y-4 max-h-[90dvh] overflow-y-auto my-4 animate-in zoom-in-95 duration-200 relative">
         {/* Decorative rays */}
         <div className="absolute -top-12 -left-12 w-32 h-32 bg-amber-300/20 rounded-full blur-2xl pointer-events-none" />
         <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-cyan-300/20 rounded-full blur-2xl pointer-events-none" />

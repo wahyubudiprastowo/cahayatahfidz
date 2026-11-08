@@ -185,11 +185,11 @@ export function TeacherDashboard({ isOpen, onClose }: { isOpen: boolean; onClose
 
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[28px] bg-slate-50 shadow-2xl">
-        <header className="flex items-center justify-between bg-gradient-to-r from-cyan-700 to-indigo-700 px-6 py-5 text-white">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-2 sm:p-4 backdrop-blur-sm">
+      <div className="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-[28px] bg-slate-50 shadow-2xl">
+        <header className="flex items-center justify-between bg-gradient-to-r from-cyan-700 to-indigo-700 px-4 sm:px-6 py-4 sm:py-5 text-white">
           <div className="flex items-center gap-3"><GraduationCap size={32} /><div><h2 className="text-xl font-black">Ruang Guru</h2><p className="text-sm text-cyan-100">Review nilai, progres, dan evaluasi santri</p></div></div>
-          <button onClick={onClose} className="rounded-full bg-white/15 p-2 hover:bg-white/25" aria-label="Tutup"><X size={22} /></button>
+          <button onClick={onClose} className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors cursor-pointer" aria-label="Tutup"><X size={22} /></button>
         </header>
         <div className="grid min-h-0 flex-1 gap-4 overflow-auto p-5 lg:grid-cols-[320px_1fr]">
           <section className="rounded-2xl bg-white p-4 shadow-sm">

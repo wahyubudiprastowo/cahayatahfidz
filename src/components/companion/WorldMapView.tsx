@@ -1146,14 +1146,14 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-3"
+            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 overflow-y-auto"
           >
             <motion.div
               initial={{ scale: 0.92, y: 30, opacity: 0 }}
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.92, y: 30, opacity: 0 }}
               transition={{ type: 'spring', damping: 22, stiffness: 320 }}
-              className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border-2 border-[#C9E1ED] space-y-4"
+              className="w-full max-w-sm bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border-2 border-[#C9E1ED] space-y-4 max-h-[90dvh] overflow-y-auto my-2"
             >
               <div className="flex items-center justify-between">
                 <div
@@ -1211,13 +1211,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
             <motion.div
               initial={{ scale: 0.94, y: 20, opacity: 0 }}
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.94, y: 20, opacity: 0 }}
-              className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border-2 border-amber-300 space-y-4 text-center relative overflow-hidden"
+              className="w-full max-w-md bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border-2 border-amber-300 space-y-4 text-center relative max-h-[90dvh] overflow-y-auto my-4"
             >
               <div className="w-16 h-16 rounded-3xl bg-amber-100 text-amber-900 border-2 border-amber-300 flex items-center justify-center text-3xl mx-auto shadow-sm">
                 👑

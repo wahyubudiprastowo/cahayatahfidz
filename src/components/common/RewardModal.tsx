@@ -85,8 +85,8 @@ export const RewardModal: React.FC<RewardModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center relative overflow-hidden animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
+      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-5 sm:p-6 max-w-sm w-full max-h-[90dvh] overflow-y-auto shadow-2xl text-center relative my-4 animate-in zoom-in-95 duration-200">
         {/* Soft Background glow */}
         <div className="absolute -top-16 -left-16 w-32 h-32 bg-yellow-100 rounded-full blur-2xl opacity-60 pointer-events-none" />
         <div className="absolute -bottom-16 -right-16 w-32 h-32 bg-cyan-100 rounded-full blur-2xl opacity-60 pointer-events-none" />

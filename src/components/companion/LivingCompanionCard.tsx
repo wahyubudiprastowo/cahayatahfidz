@@ -1095,13 +1095,13 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
             <motion.div
               initial={{ scale: 0.92, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.92, y: 20 }}
-              className="bg-white rounded-3xl p-6 max-w-sm w-full border-2 border-[#C9E1ED] shadow-2xl space-y-4"
+              className="bg-white rounded-3xl p-5 sm:p-6 max-w-sm w-full border-2 border-[#C9E1ED] shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto my-4"
             >
               <div className="flex items-center justify-between">
                 <div>
@@ -1211,13 +1211,13 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           >
             <motion.div
               initial={{ scale: 0.92, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.92, y: 20 }}
-              className="bg-white rounded-3xl p-6 max-w-sm w-full border-2 border-[#C9E1ED] shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto"
+              className="bg-white rounded-3xl p-5 sm:p-6 max-w-sm w-full border-2 border-[#C9E1ED] shadow-2xl space-y-4 max-h-[85dvh] overflow-y-auto my-4"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">

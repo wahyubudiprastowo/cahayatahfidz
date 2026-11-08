@@ -65,8 +65,8 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-5 max-w-sm w-full shadow-2xl relative animate-in zoom-in-95 duration-200 space-y-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-4 sm:p-5 max-w-sm w-full max-h-[90dvh] overflow-y-auto shadow-2xl relative animate-in zoom-in-95 duration-200 space-y-4">
         {/* Close Button */}
         <button
           onClick={onClose}
@@ -181,7 +181,7 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
                           ? `Hapus profil ${c.name}`
                           : 'Minimal 1 profil anak harus tetap ada'
                       }
-                      className={`w-7 h-7 rounded-xl flex items-center justify-center transition-colors ${
+                      className={`w-9 h-9 min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center transition-colors ${
                         canDelete
                           ? 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer'
                           : 'text-slate-200 cursor-not-allowed opacity-50'

@@ -312,7 +312,7 @@ export const IqraMilestoneGameModal: React.FC<IqraMilestoneGameModalProps> = ({
           initial={{ scale: 0.92, y: 20 }}
           animate={{ scale: 1, y: 0 }}
           exit={{ scale: 0.92, y: 20 }}
-          className="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border-2 border-indigo-300 relative"
+          className="bg-white rounded-3xl max-w-xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl border-2 border-indigo-300 relative"
         >
           {/* Top Banner Header */}
           <div className="p-4 sm:p-5 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white flex items-center justify-between shrink-0 shadow-sm">

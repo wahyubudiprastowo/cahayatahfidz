@@ -1562,7 +1562,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-[#F8FAFC] border-2 border-slate-700/90 rounded-3xl w-full max-w-7xl max-h-[96vh] flex flex-col shadow-2xl overflow-visible text-slate-800">
+      <div className="bg-[#F8FAFC] border-2 border-slate-700/90 rounded-3xl w-full max-w-7xl max-h-[96dvh] flex flex-col shadow-2xl overflow-visible text-slate-800">
         
         {/* HEADER BAR */}
         <div className="bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0F172A] text-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-700 shrink-0">

@@ -2183,12 +2183,12 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
         {/* ========================================================================= */}
         <AnimatePresence>
           {showAddTaskModal && (
-            <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
+            <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4"
+                className="w-full max-w-md bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 my-4 max-h-[90dvh] overflow-y-auto"
               >
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
@@ -2196,7 +2196,8 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
                   </h4>
                   <button
                     onClick={() => setShowAddTaskModal(false)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                    aria-label="Tutup form tambah adab"
+                    className="w-8 h-8 min-w-[32px] min-h-[32px] rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
                   >
                     ✕
                   </button>
@@ -2282,12 +2283,12 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
         {/* ========================================================================= */}
         <AnimatePresence>
           {showAddTargetModal && (
-            <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
+            <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4"
+                className="w-full max-w-md bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 my-4 max-h-[90dvh] overflow-y-auto"
               >
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
@@ -2295,7 +2296,8 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
                   </h4>
                   <button
                     onClick={() => setShowAddTargetModal(false)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                    aria-label="Tutup form buat target"
+                    className="w-8 h-8 min-w-[32px] min-h-[32px] rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
                   >
                     ✕
                   </button>
@@ -2388,12 +2390,12 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
         {/* ========================================================================= */}
         <AnimatePresence>
           {showAddExamModal && (
-            <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
+            <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4"
+                className="w-full max-w-md bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 my-4 max-h-[90dvh] overflow-y-auto"
               >
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
@@ -2401,7 +2403,8 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
                   </h4>
                   <button
                     onClick={() => setShowAddExamModal(false)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                    aria-label="Tutup form agendakan ujian"
+                    className="w-8 h-8 min-w-[32px] min-h-[32px] rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
                   >
                     ✕
                   </button>
@@ -2489,12 +2492,12 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
         {/* ========================================================================= */}
         <AnimatePresence>
           {gradingExam && (
-            <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
+            <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4"
+                className="w-full max-w-md bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 my-4 max-h-[90dvh] overflow-y-auto"
               >
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
@@ -2505,7 +2508,8 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
                   </div>
                   <button
                     onClick={() => setGradingExam(null)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                    aria-label="Tutup form penilaian ujian"
+                    className="w-8 h-8 min-w-[32px] min-h-[32px] rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
                   >
                     ✕
                   </button>
