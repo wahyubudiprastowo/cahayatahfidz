@@ -791,7 +791,7 @@ export const GameHub: React.FC<GameHubProps> = ({
         <div className="flex items-center justify-between">
           <button
             onClick={() => setActiveGame(null)}
-            className="flex items-center gap-1.5 text-xs font-bold text-[#164C68] hover:text-[#08B9EF] bg-white border border-[#C9E1ED] px-3 py-1.5 rounded-2xl shadow-xs cursor-pointer"
+            className="flex min-h-11 items-center gap-1.5 text-xs font-bold text-[#164C68] hover:text-[#08B9EF] bg-white border border-[#C9E1ED] px-3 py-1.5 rounded-2xl shadow-xs cursor-pointer active:scale-95 transition-all"
           >
             <ArrowLeft size={16} />
             <span>Pilih Game Lain</span>
@@ -859,7 +859,7 @@ export const GameHub: React.FC<GameHubProps> = ({
                     key={idx}
                     onClick={() => handleSelectSambung(idx, continueAyahItems[currentQuestionIndex])}
                     disabled={sambungFeedback !== null}
-                    className={`p-4 rounded-2xl border-2 text-right transition-all cursor-pointer shadow-xs ${cardStyle}`}
+                    className={`min-h-[64px] p-4 rounded-2xl border-2 text-right transition-all cursor-pointer shadow-xs flex items-center justify-end select-none ${cardStyle}`}
                   >
                     <p dir="rtl" className="font-quran text-2xl font-bold">
                       ... {opt}
@@ -970,7 +970,7 @@ export const GameHub: React.FC<GameHubProps> = ({
                 <div className="flex items-center gap-1.5">
                   <button
                     onClick={handleShuffleArrangeWords}
-                    className="px-2.5 py-1 rounded-xl bg-white border border-[#C9E1ED] text-[11px] font-bold text-[#164C68] hover:bg-slate-100 flex items-center gap-1 cursor-pointer transition-all active:scale-95"
+                    className="min-h-9 px-3 py-1 rounded-xl bg-white border border-[#C9E1ED] text-[11px] font-bold text-[#164C68] hover:bg-slate-100 flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-2xs"
                     title="Acak posisi kata yang tersedia"
                   >
                     <Shuffle size={12} />
@@ -978,7 +978,7 @@ export const GameHub: React.FC<GameHubProps> = ({
                   </button>
                   <button
                     onClick={() => handleResetArrangeWords(arrangeAyahItems[currentQuestionIndex])}
-                    className="px-2.5 py-1 rounded-xl bg-white border border-[#C9E1ED] text-[11px] font-bold text-rose-700 hover:bg-rose-50 flex items-center gap-1 cursor-pointer transition-all active:scale-95"
+                    className="min-h-9 px-3 py-1 rounded-xl bg-white border border-[#C9E1ED] text-[11px] font-bold text-rose-700 hover:bg-rose-50 flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-2xs"
                     title="Kembalikan semua kata ke bank pilihan"
                   >
                     <RotateCcw size={12} />
