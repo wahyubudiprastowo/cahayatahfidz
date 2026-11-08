@@ -247,6 +247,7 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
   const [coachWordDiagnostics, setCoachWordDiagnostics] = useState<HafalanCoachFeedback['wordDiagnostics']>([]);
   const [revealedHafalanWords, setRevealedHafalanWords] = useState<Record<number, Set<number>>>({});
   const [peekedWordIndices, setPeekedWordIndices] = useState<Set<number>>(new Set());
+  const recordingStartTimeRef = useRef<number>(0);
 
   // Rekam Suara Database & Evaluation states
   const [studentNote, setStudentNote] = useState<string>('');
@@ -391,6 +392,12 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
     };
     recorder.onVolumeChange = (vol) => setAudioVolume(vol);
     recorder.onLifecycleChange = (event) => {
+      if (event.type === 'foreground_recovered') {
+        tilawahRealtimeRef.current?.reconnectNow();
+        if (recordingStartTimeRef.current > 0) {
+          setRecordingDuration(Math.max(0, Math.floor((Date.now() - recordingStartTimeRef.current) / 1000)));
+        }
+      }
       if (event.type === 'background' || event.type === 'foreground_recovered') setSaveToast(event.message);
       if (event.type === 'microphone_interrupted' || event.type === 'page_exit') setMicErrorMessage(event.message);
     };
@@ -1014,9 +1021,10 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
 
       const started = await recorderRef.current.startRecording(forceSim);
       if (started) {
+        recordingStartTimeRef.current = Date.now();
         if (timerRef.current) clearInterval(timerRef.current);
         timerRef.current = setInterval(() => {
-          setRecordingDuration((prev) => prev + 1);
+          setRecordingDuration(Math.max(0, Math.floor((Date.now() - recordingStartTimeRef.current) / 1000)));
         }, 1000);
       } else {
         if (recorderRef.current.errorMessage) {
@@ -1056,6 +1064,7 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
   const handleStopRecording = async () => {
     if (!recorderRef.current) return;
     if (timerRef.current) clearInterval(timerRef.current);
+    recordingStartTimeRef.current = 0;
     const coachSessionId = tilawahSessionRef.current;
     const coachSessionToken = tilawahSessionTokenRef.current;
 
@@ -1420,6 +1429,7 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
     tilawahLivePendingRef.current.clear();
     tilawahLiveSucceededRef.current = 0;
     recorderRef.current?.cancelRecording();
+    recordingStartTimeRef.current = 0;
     setPreviewBlobUrl(null);
     setRecordingDuration(0);
     setIsSavedToDb(false);

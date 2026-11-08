@@ -200,6 +200,17 @@ export class TilawahRealtimeClient {
     }
   }
 
+  /** Immediately attempt to reconnect on foreground recovery, resetting backoff delay. */
+  reconnectNow() {
+    if (this.closed || this.isReady()) return;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.reconnectAttempts = 0;
+    void this.connect();
+  }
+
   close() {
     this.closed = true;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);

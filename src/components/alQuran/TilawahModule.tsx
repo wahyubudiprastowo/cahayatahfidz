@@ -651,6 +651,9 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
     recorder.onStateChange = setPracticeState;
     recorder.onVolumeChange = (vol) => setAudioVolume(vol);
     recorder.onLifecycleChange = (event) => {
+      if (event.type === 'foreground_recovered') {
+        tilawahRealtimeRef.current?.reconnectNow();
+      }
       if (event.type === 'background' || event.type === 'foreground_recovered') setCoachConnection(event.message);
       if (event.type === 'microphone_interrupted' || event.type === 'page_exit') setPracticeError(event.message);
     };

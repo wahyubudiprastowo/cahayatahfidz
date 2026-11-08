@@ -97,8 +97,15 @@ export class AudioRecordingService {
     }
 
     void this.audioContext?.resume().catch(() => {});
+    if (this.mediaRecorder && this.mediaRecorder.state === 'paused') {
+      try {
+        this.mediaRecorder.resume();
+      } catch (err) {
+        console.warn('Failed to resume MediaRecorder on foreground:', err);
+      }
+    }
     void this.acquireWakeLock();
-    const trackIsLive = this.audioStream?.getAudioTracks().some((track) => track.readyState === 'live') === true;
+    const trackIsLive = this.isSimulated || this.audioStream?.getAudioTracks().some((track) => track.readyState === 'live') === true;
     this.onLifecycleChange?.(trackIsLive
       ? { type: 'foreground_recovered', message: 'Aplikasi aktif kembali dan mikrofon masih tersambung.' }
       : { type: 'microphone_interrupted', message: 'Mikrofon berhenti saat aplikasi di latar belakang. Akhiri sesi dan mulai rekaman baru.' });
