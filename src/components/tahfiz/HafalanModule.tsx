@@ -1774,7 +1774,7 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
         <div
           role="tablist"
           aria-label={`Pilih ayat Surah ${surahMeta.nameLatin}`}
-          className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 pt-1 [-webkit-overflow-scrolling:touch]"
+          className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 pt-1 no-scrollbar [-webkit-overflow-scrolling:touch]"
         >
           {ayahs.map((a, idx) => {
             const isRecorded = recordedAyahs.has(a.ayahNumber);
@@ -2111,17 +2111,17 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
             <button
               onClick={() => handleStartRecording(false)}
-              className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer transition-colors"
+              className="min-h-11 px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer transition-colors flex items-center justify-center"
             >
               Coba Lagi Izin Mikrofon
             </button>
 
             <button
               onClick={() => handleStartRecording(true)}
-              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors"
+              className="min-h-11 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors flex items-center justify-center"
             >
               Gunakan Mode Latihan Mandiri (Simulasi Rekaman)
             </button>
@@ -2132,7 +2132,7 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
       {/* Existing Saved Recording Card from Database */}
       {existingSavedRecording && !previewBlobUrl && recordingState !== 'RECORDING' && (
         <div className="bg-gradient-to-r from-teal-50/80 to-emerald-50/80 border border-emerald-200 rounded-3xl p-4 space-y-3 text-left shadow-2xs">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
               <CheckCircle className="text-emerald-600" size={16} />
               Rekaman Ayat {currentAyah?.ayahNumber} Tersimpan · Retensi 3 Hari
@@ -2175,7 +2175,7 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
           <div className="flex items-center gap-2 pt-1">
             <button
               onClick={() => handlePlaySavedAudio(existingSavedRecording)}
-              className="flex-1 py-2 px-3 rounded-2xl bg-white border border-[#C9E1ED] hover:bg-slate-50 text-xs font-bold text-[#164C68] flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+              className="flex-1 min-h-11 py-2 px-3 rounded-2xl bg-white border border-[#C9E1ED] hover:bg-slate-50 text-xs font-bold text-[#164C68] flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
             >
               {isPlayingSavedAudio ? <Pause size={14} /> : <Play size={14} className="fill-current text-[#08B9EF]" />}
               <span>{isPlayingSavedAudio ? 'Jeda Audio' : `Putar Suara (${existingSavedRecording.durationSeconds}s)`}</span>
@@ -2183,7 +2183,8 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
 
             <button
               onClick={() => AudioDatabaseService.downloadAudioFile(existingSavedRecording)}
-              className="p-2 rounded-2xl bg-white border border-[#C9E1ED] hover:bg-slate-50 text-[#164C68] cursor-pointer shadow-2xs"
+              aria-label="Unduh file rekaman audio"
+              className="min-h-11 min-w-11 p-2 rounded-2xl bg-white border border-[#C9E1ED] hover:bg-slate-50 text-[#164C68] flex items-center justify-center cursor-pointer shadow-2xs"
               title="Unduh file rekaman audio ke perangkat lokal"
             >
               <Download size={15} />
@@ -2191,7 +2192,8 @@ export const HafalanModule: React.FC<HafalanModuleProps> = ({
 
             <button
               onClick={() => handleDeleteExistingRecording(existingSavedRecording)}
-              className="p-2 rounded-2xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-500 hover:text-rose-700 cursor-pointer shadow-2xs"
+              aria-label="Hapus rekaman ayat ini"
+              className="min-h-11 min-w-11 p-2 rounded-2xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-500 hover:text-rose-700 flex items-center justify-center cursor-pointer shadow-2xs"
               title="Hapus rekaman ayat ini dari perangkat"
             >
               <Trash2 size={15} />

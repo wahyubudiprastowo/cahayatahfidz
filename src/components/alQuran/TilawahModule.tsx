@@ -1504,11 +1504,15 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
               </select>
               )}
               {practiceState === 'RECORDING' ? (
-                <button onClick={handleStopTilawahPractice} className="flex min-h-11 items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-sm font-black text-white shadow-sm hover:bg-rose-600">
+                <button onClick={handleStopTilawahPractice} className="flex min-h-11 w-full sm:w-auto justify-center items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-sm font-black text-white shadow-sm hover:bg-rose-600">
                   <Square size={13} fill="currentColor" /> Selesai merekam
                 </button>
               ) : (
-                <button onClick={handleStartTilawahPractice} disabled={!authLoaded || !isSignedIn || !recordingEnabled || recordingSettingLoading || sessionBusy || isLoadingAyahs || ayahs.length === 0} className="flex min-h-11 items-center gap-1.5 rounded-xl bg-[#08B9EF] px-3 py-2 text-sm font-black text-white shadow-sm hover:bg-[#079fce] disabled:cursor-not-allowed disabled:opacity-50">
+                <button
+                  onClick={!isSignedIn ? onOpenLoginModal : handleStartTilawahPractice}
+                  disabled={!authLoaded || (isSignedIn && (!recordingEnabled || recordingSettingLoading || sessionBusy || isLoadingAyahs || ayahs.length === 0))}
+                  className="flex min-h-11 w-full sm:w-auto justify-center items-center gap-1.5 rounded-xl bg-[#08B9EF] px-3 py-2 text-sm font-black text-white shadow-sm hover:bg-[#079fce] disabled:cursor-not-allowed disabled:opacity-50"
+                >
                   <Mic size={14} /> {!authLoaded ? 'Memeriksa akun…' : !isSignedIn ? 'Masuk untuk merekam' : sessionBusy ? 'Menyiapkan sesi…' : 'Rekam bersama Coach'}
                 </button>
               )}
@@ -1727,7 +1731,7 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
         )}
 
         {accountTier === 'pro' && practiceState === 'RECORDING' && (
-          <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-white/95 px-3 py-2.5 shadow-2xl backdrop-blur-md">
+          <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-white/95 px-3 py-2.5 shadow-2xl backdrop-blur-md">
             <div className="flex min-w-0 items-center gap-2">
               <div className="flex items-end gap-0.5 h-4 px-1 shrink-0" title={`Volume mikrofon: ${audioVolume}%`}>
                 <span className="w-1 bg-rose-500 rounded-full transition-all duration-75" style={{ height: `${Math.max(4, Math.min(16, 4 + audioVolume * 0.12))}px` }} />

@@ -7,6 +7,12 @@
     --font-quran: 'Noto Naskh Arabic', 'Amiri', serif;
   }
 
+  html, body {
+    overflow-x: hidden;
+    width: 100%;
+    min-height: 100%;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #EEF8FF;
@@ -150,6 +156,15 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #08B9EF;
+}
+
+/* Hide scrollbar for clean horizontal tabs on mobile */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Print Styles for Official Receipt (Kwitansi) & Raport Santri */
