@@ -820,7 +820,8 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
         try {
           const audioDataUrl = await blobToDataUrl(chunk);
           const idempotencyKey = `${sessionId}:${chunkIndex}:${chunk.size}:${timing.startMs}:${timing.endMs}`;
-          const targetAyahForChunk = practiceScope === 'surah' ? (liveMarkerRef.current?.ayah ?? practiceAyahNumber) : practiceAyahNumber;
+          const isMultiAyahMode = coachMode === 'follow_along' || coachMode === 'search' || coachMode === 'detection' || practiceScope === 'surah';
+          const targetAyahForChunk = isMultiAyahMode ? (liveMarkerRef.current?.ayah ?? practiceAyahNumber) : practiceAyahNumber;
           const { payload } = await postTilawahChunk(
             `/api/tilawah/sessions/${encodeURIComponent(sessionId)}/chunks`,
             uploadToken,
@@ -909,7 +910,8 @@ export const TilawahModule: React.FC<TilawahModuleProps> = ({
         if (realtimeClient && !realtimeClient.isClosed() && tilawahSessionRef.current && token) {
           dispatch = chunk.arrayBuffer().then((audio) => {
             const idempotencyKey = `${tilawahSessionRef.current}:${sequence}:${chunk.size}:${timing.startMs}:${timing.endMs}`;
-            const targetAyahForChunk = practiceScope === 'surah' ? (liveMarkerRef.current?.ayah ?? practiceAyahNumber) : practiceAyahNumber;
+            const isMultiAyahMode = coachMode === 'follow_along' || coachMode === 'search' || coachMode === 'detection' || practiceScope === 'surah';
+          const targetAyahForChunk = isMultiAyahMode ? (liveMarkerRef.current?.ayah ?? practiceAyahNumber) : practiceAyahNumber;
             return realtimeClient.sendWindow({
               sequence,
               idempotencyKey,
