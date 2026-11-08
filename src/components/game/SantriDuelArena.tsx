@@ -475,38 +475,38 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
         </div>
 
         {/* Tabs: Tanding Kilat, Buat Ruang, Gabung Ruang, Papan Peringkat */}
-        <div className="grid grid-cols-4 gap-1.5 bg-slate-100 p-1.5 rounded-2xl text-xs font-bold text-slate-600">
+        <div className="grid grid-cols-4 gap-1 sm:gap-1.5 bg-slate-100 p-1.5 rounded-2xl text-[11px] sm:text-xs font-bold text-slate-600">
           <button
             onClick={() => setLobbySubTab('quick')}
-            className={`py-2 px-1 rounded-xl text-center cursor-pointer transition-all ${
+            className={`py-2 px-1 rounded-xl text-center cursor-pointer transition-all min-w-0 ${
               lobbySubTab === 'quick' ? 'bg-white text-cyan-700 shadow-xs font-black' : 'hover:bg-white/60'
             }`}
           >
-            ⚡ Tanding
+            <span className="truncate block">⚡ Tanding</span>
           </button>
           <button
             onClick={() => setLobbySubTab('create')}
-            className={`py-2 px-1 rounded-xl text-center cursor-pointer transition-all ${
+            className={`py-2 px-1 rounded-xl text-center cursor-pointer transition-all min-w-0 ${
               lobbySubTab === 'create' ? 'bg-white text-cyan-700 shadow-xs font-black' : 'hover:bg-white/60'
             }`}
           >
-            ➕ Buat Ruang
+            <span className="truncate block">➕ Buat</span>
           </button>
           <button
             onClick={() => setLobbySubTab('join')}
-            className={`py-2 px-1 rounded-xl text-center cursor-pointer transition-all ${
+            className={`py-2 px-1 rounded-xl text-center cursor-pointer transition-all min-w-0 ${
               lobbySubTab === 'join' ? 'bg-white text-cyan-700 shadow-xs font-black' : 'hover:bg-white/60'
             }`}
           >
-            🔑 Gabung
+            <span className="truncate block">🔑 Gabung</span>
           </button>
           <button
             onClick={() => setLobbySubTab('leaderboard')}
-            className={`py-2 px-1 rounded-xl text-center cursor-pointer transition-all ${
+            className={`py-2 px-1 rounded-xl text-center cursor-pointer transition-all min-w-0 ${
               lobbySubTab === 'leaderboard' ? 'bg-white text-amber-700 shadow-xs font-black' : 'hover:bg-white/60'
             }`}
           >
-            🏆 Peringkat
+            <span className="truncate block">🏆 Peringkat</span>
           </button>
         </div>
 
@@ -1033,12 +1033,13 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
           {/* Emote in battle */}
           <div className="pt-2 flex items-center justify-between border-t border-slate-100 text-xs">
             <span className="text-[10px] text-slate-400 font-medium">Kirim Reaksi:</span>
-            <div className="flex gap-1">
+            <div className="flex gap-1.5">
               {['⚔️', '🌟', '🤲', '💪'].map((emoji, eIdx) => (
                 <button
                   key={eIdx}
                   onClick={() => handleSendEmote(emoji)}
-                  className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-sm cursor-pointer"
+                  aria-label={`Kirim reaksi ${emoji}`}
+                  className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-base cursor-pointer transition-colors"
                 >
                   {emoji}
                 </button>
