@@ -469,7 +469,7 @@ export const IqraMilestoneGameModal: React.FC<IqraMilestoneGameModalProps> = ({
                           disabled={isAnswered}
                           whileHover={!isAnswered ? { scale: 1.02 } : {}}
                           whileTap={!isAnswered ? { scale: 0.98 } : {}}
-                          className={`p-4 rounded-2xl border-2 text-center transition-all cursor-pointer select-none relative overflow-hidden ${cardStyle}`}
+                          className={`p-4 rounded-2xl border-2 text-center transition-all cursor-pointer select-none relative overflow-hidden min-h-[72px] flex flex-col items-center justify-center ${cardStyle}`}
                         >
                           {/* Chest Icon for Mystery Mode */}
                           {activeMode === 'mystery' && !isAnswered && (
@@ -533,7 +533,7 @@ export const IqraMilestoneGameModal: React.FC<IqraMilestoneGameModalProps> = ({
                           onClick={() => handlePuzzlePartClick(part)}
                           whileHover={{ scale: 1.08 }}
                           whileTap={{ scale: 0.94 }}
-                          className="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-quran text-3xl font-bold shadow-md shadow-indigo-600/30 border-2 border-indigo-400 cursor-pointer"
+                          className="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-quran text-3xl font-bold shadow-md shadow-indigo-600/30 border-2 border-indigo-400 cursor-pointer min-w-[56px] min-h-[56px] flex items-center justify-center"
                         >
                           {part}
                         </motion.button>
@@ -543,7 +543,7 @@ export const IqraMilestoneGameModal: React.FC<IqraMilestoneGameModalProps> = ({
                     <div className="text-center pt-2">
                       <button
                         onClick={() => setAssembledParts([])}
-                        className="text-xs font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1 mx-auto cursor-pointer"
+                        className="text-xs font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1 mx-auto cursor-pointer min-h-11 px-3 py-1.5 rounded-xl active:scale-95 transition-all"
                       >
                         <RotateCcw size={13} />
                         <span>Reset Susunan Huruf</span>

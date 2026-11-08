@@ -1014,7 +1014,7 @@ Catatan Reviewer: ${f.notes || '-'}
           {/* Control Filter Bar */}
           <div className="p-4 sm:p-5 bg-white border-b border-[#E8DFC9] space-y-3">
             {/* Jilid Tabs */}
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
               {(['1', '2', '3', '4', '5', '6', 'A'] as const).map((jilid) => {
                 const isSelected = selectedJilid === jilid;
                 return (
@@ -1199,7 +1199,7 @@ Catatan Reviewer: ${f.notes || '-'}
                         <button
                           type="button"
                           onClick={() => handlePlayVoice(item, 'female')}
-                          className={`px-3 py-2 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-xs border ${
+                          className={`min-h-11 px-3 py-2 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-xs border ${
                             isItemPlaying && playingGender === 'female'
                               ? 'bg-pink-600 text-white border-pink-700 ring-2 ring-pink-300 scale-102'
                               : 'bg-pink-50 hover:bg-pink-100 text-pink-900 border-pink-200'
@@ -1223,7 +1223,7 @@ Catatan Reviewer: ${f.notes || '-'}
                         <button
                           type="button"
                           onClick={() => handlePlayVoice(item, 'male')}
-                          className={`px-3 py-2 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-xs border ${
+                          className={`min-h-11 px-3 py-2 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-xs border ${
                             isItemPlaying && playingGender === 'male'
                               ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-300 scale-102'
                               : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-200'
@@ -1247,7 +1247,7 @@ Catatan Reviewer: ${f.notes || '-'}
                         <button
                           type="button"
                           onClick={() => handleABTest(item)}
-                          className={`px-3 py-2 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-xs border ${
+                          className={`min-h-11 px-3 py-2 rounded-2xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer shadow-xs border ${
                             isABTestingId === item.id
                               ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-purple-700 animate-pulse'
                               : 'bg-[#EEF8FF] hover:bg-[#d8eefc] text-[#164C68] border-[#C9E1ED]'
@@ -1263,7 +1263,8 @@ Catatan Reviewer: ${f.notes || '-'}
                           <button
                             type="button"
                             onClick={() => handleMarkVerified(item)}
-                            className={`p-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                            aria-label="Tandai pelafalan sudah sesuai & akurat"
+                            className={`min-w-[36px] min-h-[36px] p-2 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center justify-center ${
                               flag?.status === 'verified'
                                 ? 'bg-emerald-500 text-white border-emerald-600 shadow-2xs'
                                 : 'bg-white hover:bg-emerald-50 text-emerald-700 border-[#DDD0B7]'
@@ -1276,7 +1277,8 @@ Catatan Reviewer: ${f.notes || '-'}
                           <button
                             type="button"
                             onClick={() => handleOpenReviewEditor(item)}
-                            className={`p-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                            aria-label="Buka form catatan evaluasi lafal"
+                            className={`min-w-[36px] min-h-[36px] p-2 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center justify-center ${
                               flag?.status === 'needs_review'
                                 ? 'bg-amber-500 text-amber-950 border-amber-600 shadow-2xs'
                                 : 'bg-white hover:bg-amber-50 text-amber-800 border-[#DDD0B7]'

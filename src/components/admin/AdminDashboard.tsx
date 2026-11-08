@@ -3175,7 +3175,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       />
                     </div>
 
-                    <div className="flex items-center gap-2 overflow-x-auto">
+                    <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
                       <select
                         value={paymentStatusFilter}
                         onChange={(e) => setPaymentStatusFilter(e.target.value as any)}
@@ -4484,7 +4484,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           />
                         </div>
 
-                        <div className="flex items-center gap-2 overflow-x-auto">
+                        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
                           <select
                             value={santriLevelFilter}
                             onChange={(e) => setSantriLevelFilter(e.target.value as any)}

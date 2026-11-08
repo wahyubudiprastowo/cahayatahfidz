@@ -737,7 +737,8 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
             </span>
             <button
               onClick={copyRoomCode}
-              className="p-2.5 rounded-2xl bg-cyan-600 hover:bg-cyan-700 text-white cursor-pointer shadow-xs transition-colors"
+              aria-label="Salin Kode Ruangan"
+              className="min-h-11 min-w-11 rounded-2xl bg-cyan-600 hover:bg-cyan-700 text-white cursor-pointer shadow-xs transition-colors flex items-center justify-center shrink-0"
               title="Salin Kode"
             >
               {isCopied ? <Check size={18} /> : <Copy size={18} />}
@@ -1020,7 +1021,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
                   key={idx}
                   onClick={() => handleSelectOption(idx)}
                   disabled={selectedOption !== null}
-                  className={`p-3.5 rounded-2xl border-2 text-left font-bold text-xs transition-all flex items-center justify-between cursor-pointer select-none ${btnStyle}`}
+                  className={`min-h-12 p-3.5 rounded-2xl border-2 text-left font-bold text-xs transition-all flex items-center justify-between cursor-pointer select-none ${btnStyle}`}
                 >
                   <span className="font-arabic text-sm">{opt}</span>
                   {selectedOption !== null && isCorrectAnswer && <CheckCircle2 size={16} />}
