@@ -188,6 +188,54 @@ async function startServer() {
     res.json({ ok: database === 'ok' || database === 'not_configured', database });
   });
 
+  const serverWorld3DPlayers = new Map<string, any>();
+  app.all('/api/world3d/presence', (req, res) => {
+    const now = Date.now();
+    for (const [pid, p] of serverWorld3DPlayers.entries()) {
+      if (now - p.lastSeen > 12000) {
+        serverWorld3DPlayers.delete(pid);
+      }
+    }
+    if (req.method === 'POST') {
+      const body = req.body || {};
+      const playerId = String(body.id || '').trim();
+      if (playerId) {
+        serverWorld3DPlayers.set(playerId, {
+          id: playerId,
+          name: String(body.name || 'Santri').slice(0, 24),
+          avatar: String(body.avatar || '👦').slice(0, 8),
+          city: String(body.city || 'Indonesia').slice(0, 24),
+          x: Number(body.x) || 0,
+          z: Number(body.z) || 0,
+          rotY: Number(body.rotY) || 0,
+          isJumping: Boolean(body.isJumping),
+          salam: body.salam ? String(body.salam).slice(0, 80) : undefined,
+          lastSeen: now,
+        });
+      }
+    }
+    const peersList: any[] = [];
+    for (const p of serverWorld3DPlayers.values()) {
+      peersList.push({
+        id: p.id,
+        name: p.name,
+        avatar: p.avatar,
+        city: p.city,
+        x: p.x,
+        z: p.z,
+        rotY: p.rotY,
+        isJumping: p.isJumping,
+        salam: p.salam,
+      });
+    }
+    return res.json({
+      ok: true,
+      onlineCount: peersList.length,
+      peers: peersList,
+      serverTime: now,
+    });
+  });
+
   app.get('/api/pricing/plans', async (_req, res) => {
     try {
       if (!neonConfigured) return res.status(503).json({ error: 'Harga paket belum tersedia' });

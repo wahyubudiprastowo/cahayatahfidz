@@ -1022,6 +1022,20 @@ function constantTimeEqual(a: string, b: string): boolean {
   return result === 0;
 }
 
+interface World3DPlayerPresence {
+  id: string;
+  name: string;
+  avatar: string;
+  city: string;
+  x: number;
+  z: number;
+  rotY: number;
+  isJumping: boolean;
+  salam?: string;
+  lastSeen: number;
+}
+const globalWorld3DPlayers = new Map<string, World3DPlayerPresence>();
+
 async function api(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -1053,6 +1067,56 @@ async function api(request: Request, env: Env): Promise<Response | null> {
           phoneticScoring: PHONETIC_SCORING_VALIDATED && env.PHONETIC_ENGINE_URL && env.PHONETIC_ENGINE_TOKEN ? 'configured' : 'not_scored',
           tashkeelScoring: 'not_scored',
         },
+      });
+    }
+
+    if (path === '/api/world3d/presence') {
+      const now = Date.now();
+      for (const [pid, p] of globalWorld3DPlayers.entries()) {
+        if (now - p.lastSeen > 12000) {
+          globalWorld3DPlayers.delete(pid);
+        }
+      }
+
+      if (method === 'POST') {
+        const body = (await readJson(request)) as Record<string, unknown>;
+        const playerId = String(body.id || '').trim();
+        if (playerId) {
+          globalWorld3DPlayers.set(playerId, {
+            id: playerId,
+            name: String(body.name || 'Santri').slice(0, 24),
+            avatar: String(body.avatar || '👦').slice(0, 8),
+            city: String(body.city || 'Indonesia').slice(0, 24),
+            x: Number(body.x) || 0,
+            z: Number(body.z) || 0,
+            rotY: Number(body.rotY) || 0,
+            isJumping: Boolean(body.isJumping),
+            salam: body.salam ? String(body.salam).slice(0, 80) : undefined,
+            lastSeen: now,
+          });
+        }
+      }
+
+      const peersList: Array<Omit<World3DPlayerPresence, 'lastSeen'>> = [];
+      for (const p of globalWorld3DPlayers.values()) {
+        peersList.push({
+          id: p.id,
+          name: p.name,
+          avatar: p.avatar,
+          city: p.city,
+          x: p.x,
+          z: p.z,
+          rotY: p.rotY,
+          isJumping: p.isJumping,
+          salam: p.salam,
+        });
+      }
+
+      return json({
+        ok: true,
+        onlineCount: peersList.length,
+        peers: peersList,
+        serverTime: now,
       });
     }
 

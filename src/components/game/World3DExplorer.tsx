@@ -17,6 +17,7 @@ import {
   X,
   Play,
   CheckCircle2,
+  Zap,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ChildProfile, UserAccount } from '../../types';
@@ -47,7 +48,12 @@ interface PeerPlayer {
   isJumping: boolean;
   mesh?: THREE.Group;
   lastUpdate: number;
-  activeSalam?: { text: string; expiresAt: number };
+  salamText?: string;
+  salamTimer?: number;
+  // Interpolation targets for smooth 60fps networking
+  targetX: number;
+  targetZ: number;
+  targetRotY: number;
 }
 
 interface CollectibleStar {
@@ -58,22 +64,81 @@ interface CollectibleStar {
   collected: boolean;
 }
 
+interface TrampolinePad {
+  x: number;
+  z: number;
+  mesh?: THREE.Mesh;
+}
+
 const SIMULATED_SANTRI_PEERS: Array<{ id: string; name: string; avatar: string; city: string; x: number; z: number }> = [
-  { id: 'peer-1', name: 'Fatimah', avatar: '🧕', city: 'Surabaya', x: -14, z: 12 },
-  { id: 'peer-2', name: 'Zaid', avatar: '👦', city: 'Bandung', x: 18, z: -15 },
-  { id: 'peer-3', name: 'Aisyah', avatar: '👧', city: 'Jakarta', x: -22, z: -18 },
-  { id: 'peer-4', name: 'Umar', avatar: '👳', city: 'Yogyakarta', x: 12, z: 24 },
-  { id: 'peer-5', name: 'Hasan', avatar: '🧒', city: 'Medan', x: -8, z: -28 },
-  { id: 'peer-6', name: 'Maryam', avatar: '🌸', city: 'Solo', x: 26, z: 8 },
+  { id: 'peer-sim-1', name: 'Fatimah', avatar: '🧕', city: 'Surabaya', x: -14, z: 12 },
+  { id: 'peer-sim-2', name: 'Zaid', avatar: '👦', city: 'Bandung', x: 18, z: -15 },
+  { id: 'peer-sim-3', name: 'Aisyah', avatar: '👧', city: 'Jakarta', x: -22, z: -18 },
+  { id: 'peer-sim-4', name: 'Umar', avatar: '👳', city: 'Yogyakarta', x: 12, z: 24 },
+  { id: 'peer-sim-5', name: 'Hasan', avatar: '🧒', city: 'Medan', x: -8, z: -28 },
+  { id: 'peer-sim-6', name: 'Maryam', avatar: '🌸', city: 'Solo', x: 26, z: 8 },
 ];
 
 const QUICK_SALAM_LIST = [
   'Assalamu’alaikum! 🌟',
   'Alhamdulillah! 🤲',
   'Ayo Murojaah bareng! 📖',
-  'Siapa mau kuis bareng? ⚔️',
+  'Siapa mau kuis sambung ayat? ⚔️',
   'Barakallahu fiik! ✨',
   'Semangat belajar Al-Qur’an! 🕌',
+  'Yuk kumpulkan bintang ilmu! ⭐',
+  'Masya Allah indah sekali! 🌈',
+];
+
+const JEMBATAN_QUIZ_POOL = [
+  {
+    prompt: 'إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ',
+    choices: ['فَصَلِّ لِرَبِّكَ وَانْحَرْ', 'قُلْ هُوَ اللَّهُ أَحَدٌ', 'مِن شَرِّ مَا خَلَقَ'],
+    correctIndex: 0,
+    surahInfo: 'QS. Al-Kausar (Ayat 1-2)',
+  },
+  {
+    prompt: 'قُلْ هُوَ اللَّهُ أَحَدٌ',
+    choices: ['اللَّهُ الصَّمَدُ', 'لَمْ يَلِدْ وَلَمْ يُولَدْ', 'مَالِكِ يَوْمِ الدِّينِ'],
+    correctIndex: 0,
+    surahInfo: 'QS. Al-Ikhlas (Ayat 1-2)',
+  },
+  {
+    prompt: 'قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ',
+    choices: ['مِن شَرِّ مَا خَلَقَ', 'وَانْحَرْ', 'فِي جِيدِهَا حَبْلٌ مِّن مَّسَدٍ'],
+    correctIndex: 0,
+    surahInfo: 'QS. Al-Falaq (Ayat 1-2)',
+  },
+  {
+    prompt: 'قُلْ أَعُوذُ بِرَبِّ النَّاسِ',
+    choices: ['مَلِكِ النَّاسِ', 'إِلَهِ النَّاسِ', 'مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ'],
+    correctIndex: 0,
+    surahInfo: 'QS. An-Nas (Ayat 1-2)',
+  },
+  {
+    prompt: 'أَرَأَيْتَ الَّذِي يُكَذِّبُ بِالدِّينِ',
+    choices: ['فَذَٰلِكَ الَّذِي يَدُعُّ الْيَتِيمَ', 'وَلَا يَحُضُّ عَلَىٰ طَعَامِ الْمِسْكِينِ', 'فَوَيْلٌ لِّلْمُصَلِّينَ'],
+    correctIndex: 0,
+    surahInfo: 'QS. Al-Ma\'un (Ayat 1-2)',
+  },
+  {
+    prompt: 'لِإِيلَافِ قُرَيْشٍ',
+    choices: ['إِيلَافِهِمْ رِحْلَةَ الشِّتَاءِ وَالصَّيْفِ', 'فَلْيَعْبُدُوا رَبَّ هَٰذَا الْبَيْتِ', 'الَّذِي أَطْعَمَهُم مِّن جُوعٍ'],
+    correctIndex: 0,
+    surahInfo: 'QS. Quraysh (Ayat 1-2)',
+  },
+  {
+    prompt: 'إِذَا جَاءَ نَصْرُ اللَّهِ وَالْفَتْحُ',
+    choices: ['وَرَأَيْتَ النَّاسَ يَدْخُلُونَ فِي دِينِ اللَّهِ أَفْوَاجًا', 'فَسَبِّحْ بِحَمْدِ رَبِّكَ وَاسْتَغْفِرْهُ', 'إِنَّهُ كَانَ تَوَّابًا'],
+    correctIndex: 0,
+    surahInfo: 'QS. An-Nasr (Ayat 1-2)',
+  },
+  {
+    prompt: 'أَلَمْ تَرَ كَيْفَ فَعَلَ رَبُّكَ بِأَصْحَابِ الْفِيلِ',
+    choices: ['أَلَمْ يَجْعَلْ كَيْدَهُمْ فِي تَضْلِيلٍ', 'وَأَرْسَلَ عَلَيْهِمْ طَيْرًا أَبَابِيلَ', 'تَرْمِيهِم بِحِجَارَةٍ'],
+    correctIndex: 0,
+    surahInfo: 'QS. Al-Fil (Ayat 1-2)',
+  },
 ];
 
 export const World3DExplorer: React.FC<World3DExplorerProps> = ({
@@ -110,7 +175,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
   const [jembatanFeedback, setJembatanFeedback] = useState<'correct' | 'wrong' | null>(null);
 
   // Player state refs (to avoid recreation inside Three loop)
-  const playerPosRef = useRef({ x: 0, y: 0, z: 0 });
+  const playerPosRef = useRef({ x: 0, y: 0, z: 5 });
   const playerRotRef = useRef(0);
   const playerVelRef = useRef({ x: 0, y: 0, z: 0 });
   const isGroundedRef = useRef(true);
@@ -120,6 +185,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const peersMapRef = useRef<Map<string, PeerPlayer>>(new Map());
   const starsListRef = useRef<CollectibleStar[]>([]);
+  const trampolinesRef = useRef<TrampolinePad[]>([]);
   const landmarkObjectsRef = useRef<Array<{ land: WorldLand; x: number; z: number; ringMesh: THREE.Mesh }>>([]);
 
   // Toggle Fullscreen
@@ -158,32 +224,41 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       channel.close();
     } catch {}
 
-    // Simulated peer replies politely
+    // Also push to HTTP multiplayer presence
+    fetch('/api/world3d/presence', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: child.id,
+        name: child.name,
+        avatar: child.avatar,
+        city: 'Online',
+        x: playerPosRef.current.x,
+        z: playerPosRef.current.z,
+        rotY: playerRotRef.current,
+        isJumping: !isGroundedRef.current,
+        salam: salamText,
+      }),
+    }).catch(() => {});
+
+    // Friendly simulated peer replies
     setTimeout(() => {
       const randomPeer = SIMULATED_SANTRI_PEERS[Math.floor(Math.random() * SIMULATED_SANTRI_PEERS.length)];
-      const replies = ['Wa’alaikumussalam! 🙏', 'Alhamdulillah berkah! ✨', 'Ayo kita ke Hutan Tajwid! 🌳', 'Semangat murojaah! 📖'];
+      const replies = ['Wa’alaikumussalam! 🙏', 'Alhamdulillah berkah! ✨', 'Ayo kita ke Hutan Tajwid! 🌳', 'Semangat murojaah! 📖', 'Masya Allah semangat! 🌟'];
       const reply = replies[Math.floor(Math.random() * replies.length)];
       setLiveChatLogs((prev) => [
         { id: `reply-${Date.now()}`, sender: randomPeer.name, text: reply },
         ...prev.slice(0, 5),
       ]);
-    }, 2000);
+    }, 1800);
 
     setShowSalamMenu(false);
   };
 
-  // Start built-in Jembatan 3D minigame
+  // Start built-in Jembatan 3D minigame with dynamic question selection
   const handleOpenJembatanQuiz = () => {
-    setActiveJembatanQuiz({
-      prompt: 'Sambung ayat berikut: "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ"',
-      choices: [
-        'فَصَلِّ لِرَبِّكَ وَانْحَرْ',
-        'قُلْ هُوَ اللَّهُ أَحَدٌ',
-        'مِن شَرِّ مَا خَلَقَ',
-      ],
-      correctIndex: 0,
-      surahInfo: 'QS. Al-Kausar (Ayat 1-2)',
-    });
+    const randomQuestion = JEMBATAN_QUIZ_POOL[Math.floor(Math.random() * JEMBATAN_QUIZ_POOL.length)];
+    setActiveJembatanQuiz(randomQuestion);
     setJembatanFeedback(null);
   };
 
@@ -224,10 +299,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     // 1. Scene, Camera, Renderer
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#98d7f2');
-    scene.fog = new THREE.FogExp2('#b6e5f5', 0.009);
+    scene.background = new THREE.Color('#78cbf2');
+    scene.fog = new THREE.FogExp2('#a2dbf4', 0.0075);
 
-    const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 400);
+    const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 450);
 
     const renderer = new THREE.WebGLRenderer({
       canvas,
@@ -240,122 +315,187 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     // 2. Lighting (Golden Islamic Morning Sky)
-    const sunLight = new THREE.DirectionalLight('#fff5dd', 1.3);
-    sunLight.position.set(45, 80, 45);
+    const sunLight = new THREE.DirectionalLight('#fffbeb', 1.4);
+    sunLight.position.set(50, 90, 50);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 1024;
     sunLight.shadow.mapSize.height = 1024;
     sunLight.shadow.camera.near = 0.5;
-    sunLight.shadow.camera.far = 180;
-    sunLight.shadow.camera.left = -60;
-    sunLight.shadow.camera.right = 60;
-    sunLight.shadow.camera.top = 60;
-    sunLight.shadow.camera.bottom = -60;
+    sunLight.shadow.camera.far = 200;
+    sunLight.shadow.camera.left = -70;
+    sunLight.shadow.camera.right = 70;
+    sunLight.shadow.camera.top = 70;
+    sunLight.shadow.camera.bottom = -70;
     scene.add(sunLight);
 
-    const ambientLight = new THREE.AmbientLight('#b3e5fc', 0.65);
+    const ambientLight = new THREE.AmbientLight('#bae6fd', 0.75);
     scene.add(ambientLight);
 
-    const hemiLight = new THREE.HemisphereLight('#e1f5fe', '#81c784', 0.4);
+    const hemiLight = new THREE.HemisphereLight('#f0f9ff', '#86efac', 0.45);
     scene.add(hemiLight);
 
-    // 3. Ground Island (Emerald Grass Island)
-    const groundGeo = new THREE.CylinderGeometry(70, 75, 4, 48);
-    const groundMat = new THREE.MeshLambertMaterial({ color: '#5ca353' });
+    // 3. Floating Stylized Puffy Clouds (ZuperVerse aesthetic)
+    const cloudsGroup = new THREE.Group();
+    const cloudGeo = new THREE.DodecahedronGeometry(2.4);
+    const cloudMat = new THREE.MeshLambertMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.9,
+    });
+    const cloudsList: Array<{ group: THREE.Group; speed: number }> = [];
+
+    for (let c = 0; c < 14; c++) {
+      const cGroup = new THREE.Group();
+      const puffCount = 3 + Math.floor(Math.random() * 3);
+      for (let p = 0; p < puffCount; p++) {
+        const puff = new THREE.Mesh(cloudGeo, cloudMat);
+        puff.position.set((p - puffCount / 2) * 2.2, Math.sin(p) * 0.8, (Math.random() - 0.5) * 1.5);
+        puff.scale.set(1 + Math.random() * 0.4, 0.8 + Math.random() * 0.3, 1);
+        cGroup.add(puff);
+      }
+      const cx = (Math.random() - 0.5) * 240;
+      const cy = 35 + Math.random() * 25;
+      const cz = (Math.random() - 0.5) * 240;
+      cGroup.position.set(cx, cy, cz);
+      cloudsGroup.add(cGroup);
+      cloudsList.push({ group: cGroup, speed: 1.2 + Math.random() * 1.8 });
+    }
+    scene.add(cloudsGroup);
+
+    // 4. Ground Island (Floating Emerald Paradise Island)
+    const groundGeo = new THREE.CylinderGeometry(72, 77, 4.5, 48);
+    const groundMat = new THREE.MeshLambertMaterial({ color: '#4ade80' });
     const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.position.y = -2;
+    ground.position.y = -2.25;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // Central Cobblestone Plaza (Octagon Plaza)
-    const plazaGeo = new THREE.CylinderGeometry(15, 15, 0.1, 8);
-    const plazaMat = new THREE.MeshLambertMaterial({ color: '#f3efe6' });
+    // Island Earth base rock underside
+    const rockBaseGeo = new THREE.ConeGeometry(76, 22, 24);
+    rockBaseGeo.rotateX(Math.PI);
+    const rockBaseMat = new THREE.MeshLambertMaterial({ color: '#78716c' });
+    const rockBase = new THREE.Mesh(rockBaseGeo, rockBaseMat);
+    rockBase.position.y = -15.5;
+    scene.add(rockBase);
+
+    // Central Cobblestone Plaza (Octagon Plaza with Islamic star inlay)
+    const plazaGeo = new THREE.CylinderGeometry(16, 16, 0.12, 8);
+    const plazaMat = new THREE.MeshLambertMaterial({ color: '#fef08a' });
     const plaza = new THREE.Mesh(plazaGeo, plazaMat);
     plaza.position.y = 0.06;
     plaza.receiveShadow = true;
     scene.add(plaza);
 
     // Radiating paths to all landmarks
-    const pathMat = new THREE.MeshLambertMaterial({ color: '#e8dcbe' });
+    const pathMat = new THREE.MeshLambertMaterial({ color: '#fed7aa' });
     for (let i = 0; i < 10; i++) {
       const angle = (i / 10) * Math.PI * 2;
-      const pathGeo = new THREE.PlaneGeometry(3.6, 42);
+      const pathGeo = new THREE.PlaneGeometry(3.8, 44);
       pathGeo.rotateX(-Math.PI / 2);
       const pathMesh = new THREE.Mesh(pathGeo, pathMat);
-      pathMesh.position.set(Math.sin(angle) * 28, 0.07, Math.cos(angle) * 28);
+      pathMesh.position.set(Math.sin(angle) * 30, 0.08, Math.cos(angle) * 30);
       pathMesh.rotation.y = angle;
       pathMesh.receiveShadow = true;
       scene.add(pathMesh);
     }
 
-    // 4. Central Mosque Dome: Kubah Cahaya (Center Landmark)
+    // 5. Central Mosque Dome: Kubah Cahaya (Plaza Central Landmark)
     const centerGroup = new THREE.Group();
-    // 8 Pillars
+    // 8 Classical Marble Pillars
     for (let p = 0; p < 8; p++) {
       const a = (p / 8) * Math.PI * 2;
-      const pillarGeo = new THREE.CylinderGeometry(0.3, 0.35, 4.5, 12);
-      const pillarMat = new THREE.MeshLambertMaterial({ color: '#f8fafc' });
+      const pillarGeo = new THREE.CylinderGeometry(0.35, 0.4, 5, 12);
+      const pillarMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
       const pillar = new THREE.Mesh(pillarGeo, pillarMat);
-      pillar.position.set(Math.sin(a) * 4.8, 2.25, Math.cos(a) * 4.8);
+      pillar.position.set(Math.sin(a) * 5.2, 2.5, Math.cos(a) * 5.2);
       pillar.castShadow = true;
       centerGroup.add(pillar);
     }
     // Dome Base
     const domeBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.2, 5.4, 0.8, 16),
-      new THREE.MeshLambertMaterial({ color: '#0891b2' })
+      new THREE.CylinderGeometry(5.6, 5.8, 0.9, 16),
+      new THREE.MeshLambertMaterial({ color: '#0284c7' })
     );
-    domeBase.position.y = 4.8;
+    domeBase.position.y = 5.3;
     centerGroup.add(domeBase);
 
-    // Golden Dome (Kubah Emas)
-    const domeGeo = new THREE.SphereGeometry(4.8, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5);
+    // Golden Dome (Kubah Emas Agung)
+    const domeGeo = new THREE.SphereGeometry(5.2, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5);
     const domeMat = new THREE.MeshStandardMaterial({
       color: '#f59e0b',
-      metalness: 0.6,
-      roughness: 0.25,
+      metalness: 0.65,
+      roughness: 0.2,
     });
     const dome = new THREE.Mesh(domeGeo, domeMat);
-    dome.position.y = 5.2;
+    dome.position.y = 5.75;
     centerGroup.add(dome);
 
-    // Crescent Finial (Hilal Bulan Sabit)
-    const crescentGeo = new THREE.TorusGeometry(0.55, 0.12, 8, 16, Math.PI * 1.5);
+    // Crescent Finial (Hilal Bulan Sabit Emas)
+    const crescentGeo = new THREE.TorusGeometry(0.65, 0.14, 8, 16, Math.PI * 1.5);
     const crescent = new THREE.Mesh(
       crescentGeo,
-      new THREE.MeshStandardMaterial({ color: '#fef08a', metalness: 0.8, roughness: 0.1 })
+      new THREE.MeshStandardMaterial({ color: '#fef08a', metalness: 0.85, roughness: 0.1 })
     );
-    crescent.position.set(0, 10.4, 0);
+    crescent.position.set(0, 11.2, 0);
     crescent.rotation.z = Math.PI * 0.25;
     centerGroup.add(crescent);
 
-    // Central Zamzam Fountain Ring
+    // Central Zamzam Fountain Ring with animated water surface
     const fountainBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(2, 2.2, 0.7, 16),
+      new THREE.CylinderGeometry(2.2, 2.4, 0.8, 16),
       new THREE.MeshLambertMaterial({ color: '#e0f2fe' })
     );
-    fountainBase.position.y = 0.35;
+    fountainBase.position.y = 0.4;
     centerGroup.add(fountainBase);
 
-    const waterSurface = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.7, 1.7, 0.75, 16),
+    const zamzamWater = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.9, 1.9, 0.85, 16),
       new THREE.MeshStandardMaterial({
         color: '#06b6d4',
-        roughness: 0.1,
+        roughness: 0.08,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.88,
       })
     );
-    waterSurface.position.y = 0.4;
-    centerGroup.add(waterSurface);
+    zamzamWater.position.y = 0.45;
+    centerGroup.add(zamzamWater);
 
     scene.add(centerGroup);
 
-    // 5. Build 10 3D Landmark Biomes from WORLD_LANDS
+    // 6. Flying Magic Carpet (Permadani Terbang Cahaya) orbiting the plaza
+    const carpetGroup = new THREE.Group();
+    const carpetGeo = new THREE.BoxGeometry(2.4, 0.08, 3.8);
+    const carpetMat = new THREE.MeshLambertMaterial({ color: '#dc2626' });
+    const carpet = new THREE.Mesh(carpetGeo, carpetMat);
+    carpetGroup.add(carpet);
+
+    // Gold fringe borders
+    const fringeMat = new THREE.MeshLambertMaterial({ color: '#facc15' });
+    const fringe1 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 0.2), fringeMat);
+    fringe1.position.z = 1.9;
+    const fringe2 = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.1, 0.2), fringeMat);
+    fringe2.position.z = -1.9;
+    carpetGroup.add(fringe1);
+    carpetGroup.add(fringe2);
+
+    // Glowing Lantern on Carpet
+    const lanternMesh = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.35),
+      new THREE.MeshStandardMaterial({
+        color: '#fef08a',
+        emissive: '#eab308',
+        emissiveIntensity: 0.8,
+      })
+    );
+    lanternMesh.position.y = 0.5;
+    carpetGroup.add(lanternMesh);
+    scene.add(carpetGroup);
+
+    // 7. Handcrafted 3D Landmarks for All 10 Biomes (WORLD_LANDS)
     const landmarks: Array<{ land: WorldLand; x: number; z: number; ringMesh: THREE.Mesh }> = [];
     WORLD_LANDS.forEach((land, idx) => {
       const angle = (idx / WORLD_LANDS.length) * Math.PI * 2;
-      const dist = 45;
+      const dist = 46;
       const lx = Math.sin(angle) * dist;
       const lz = Math.cos(angle) * dist;
 
@@ -363,77 +503,196 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       landGroup.position.set(lx, 0, lz);
 
       // Glowing Portal Pad on Floor
-      const portalGeo = new THREE.RingGeometry(2.4, 3.2, 24);
+      const portalGeo = new THREE.RingGeometry(2.5, 3.4, 24);
       portalGeo.rotateX(-Math.PI / 2);
       const portalMat = new THREE.MeshBasicMaterial({
         color: idx % 2 === 0 ? '#08b9ef' : '#10b981',
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.75,
+        opacity: 0.8,
       });
       const portalRing = new THREE.Mesh(portalGeo, portalMat);
       portalRing.position.y = 0.1;
       landGroup.add(portalRing);
 
-      // Unique Structure based on Biome
+      // Distinctive 3D Models for Every Biome:
       if (land.id === 'iqra_village') {
-        // Wooden Pavilion + Giant Floating Hijaiyah
-        const houseGeo = new THREE.BoxGeometry(5, 4, 5);
-        const houseMat = new THREE.MeshLambertMaterial({ color: '#f59e0b' });
-        const house = new THREE.Mesh(houseGeo, houseMat);
+        // 1. Desa Iqra: Wooden Santri House + Hijaiyah Monument
+        const houseGeo = new THREE.BoxGeometry(5.2, 4, 5.2);
+        const house = new THREE.Mesh(houseGeo, new THREE.MeshLambertMaterial({ color: '#d97706' }));
         house.position.y = 2;
         house.castShadow = true;
         landGroup.add(house);
 
-        const roofGeo = new THREE.ConeGeometry(4.2, 2.5, 4);
+        const roofGeo = new THREE.ConeGeometry(4.4, 2.6, 4);
         roofGeo.rotateY(Math.PI / 4);
-        const roofMat = new THREE.MeshLambertMaterial({ color: '#b45309' });
-        const roof = new THREE.Mesh(roofGeo, roofMat);
-        roof.position.y = 5.25;
+        const roof = new THREE.Mesh(roofGeo, new THREE.MeshLambertMaterial({ color: '#92400e' }));
+        roof.position.y = 5.3;
         landGroup.add(roof);
+
+        // Giant Hijaiyah 'Alif' stone monolith
+        const alifStone = new THREE.Mesh(
+          new THREE.BoxGeometry(0.5, 3.5, 0.5),
+          new THREE.MeshStandardMaterial({ color: '#fef08a', metalness: 0.5 })
+        );
+        alifStone.position.set(3.2, 1.75, 2);
+        landGroup.add(alifStone);
       } else if (land.id === 'tajwid_forest') {
-        // Tajwid Grove with 4 Colored Lantern Trees
+        // 2. Hutan Tajwid: 4 Glowing Colored Lantern Trees
+        const tajwidColors = ['#ef4444', '#22c55e', '#eab308', '#3b82f6']; // Idgham, Ikhfa, Iqlab, Izhar
         for (let t = 0; t < 4; t++) {
           const ta = (t / 4) * Math.PI * 2;
-          const tx = Math.sin(ta) * 2.5;
-          const tz = Math.cos(ta) * 2.5;
-          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 3, 6), new THREE.MeshLambertMaterial({ color: '#78350f' }));
-          trunk.position.set(tx, 1.5, tz);
+          const tx = Math.sin(ta) * 2.8;
+          const tz = Math.cos(ta) * 2.8;
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 3.2, 6), new THREE.MeshLambertMaterial({ color: '#78350f' }));
+          trunk.position.set(tx, 1.6, tz);
           landGroup.add(trunk);
-          const leaves = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2), new THREE.MeshLambertMaterial({ color: '#16a34a' }));
-          leaves.position.set(tx, 3.2, tz);
+
+          const leaves = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(1.4),
+            new THREE.MeshStandardMaterial({
+              color: tajwidColors[t],
+              emissive: tajwidColors[t],
+              emissiveIntensity: 0.35,
+            })
+          );
+          leaves.position.set(tx, 3.5, tz);
           landGroup.add(leaves);
         }
       } else if (land.id === 'recitation_lake') {
-        // Crystal Water Basin
+        // 3. Danau Tilawah: Crystal Lake + Hexagonal Recitation Gazebo
         const lake = new THREE.Mesh(
-          new THREE.CylinderGeometry(4.5, 4.5, 0.3, 24),
-          new THREE.MeshStandardMaterial({ color: '#0ea5e9', roughness: 0.1, transparent: true, opacity: 0.85 })
+          new THREE.CylinderGeometry(5.2, 5.2, 0.3, 24),
+          new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.08, transparent: true, opacity: 0.88 })
         );
         lake.position.y = 0.15;
         landGroup.add(lake);
+
+        // Wooden Jetty
+        const jetty = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.2, 4.5), new THREE.MeshLambertMaterial({ color: '#b45309' }));
+        jetty.position.set(0, 0.25, 2.5);
+        landGroup.add(jetty);
+
+        // Gazebo
+        const gazebo = new THREE.Mesh(
+          new THREE.ConeGeometry(2.6, 2, 6),
+          new THREE.MeshLambertMaterial({ color: '#047857' })
+        );
+        gazebo.position.set(0, 2.8, 0);
+        landGroup.add(gazebo);
       } else if (land.id === 'memory_mountain') {
-        // Stepped Rock Pyramid (Bukit Ziadah)
+        // 4. Bukit Ziadah: Stepped Golden Limestone Pyramid
         for (let s = 0; s < 3; s++) {
           const step = new THREE.Mesh(
-            new THREE.BoxGeometry(6 - s * 1.6, 1.4, 6 - s * 1.6),
+            new THREE.BoxGeometry(7 - s * 1.8, 1.4, 7 - s * 1.8),
             new THREE.MeshLambertMaterial({ color: s === 2 ? '#f59e0b' : '#78716c' })
           );
-          step.position.y = 0.7 + s * 1.2;
+          step.position.y = 0.7 + s * 1.3;
           step.castShadow = true;
           landGroup.add(step);
         }
+        // Peak Obelisk
+        const obelisk = new THREE.Mesh(new THREE.ConeGeometry(0.8, 2.5, 4), new THREE.MeshLambertMaterial({ color: '#fbbf24' }));
+        obelisk.position.y = 5.2;
+        landGroup.add(obelisk);
       } else if (land.id === 'echo_cave') {
-        // Crystal Cavern Arch
+        // 5. Gua Gema: Crystal Cavern Arch + Resonating Stalagmites
         const caveArch = new THREE.Mesh(
-          new THREE.TorusGeometry(3.2, 1.2, 8, 16, Math.PI),
-          new THREE.MeshLambertMaterial({ color: '#475569' })
+          new THREE.TorusGeometry(3.6, 1.4, 8, 16, Math.PI),
+          new THREE.MeshLambertMaterial({ color: '#334155' })
         );
-        caveArch.position.set(0, 1.6, 0);
+        caveArch.position.set(0, 1.8, 0);
         caveArch.rotation.z = Math.PI;
         landGroup.add(caveArch);
+
+        // Acoustic crystal spires
+        const crysMat = new THREE.MeshStandardMaterial({ color: '#a855f7', emissive: '#7e22ce', emissiveIntensity: 0.4 });
+        const crys1 = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2, 5), crysMat);
+        crys1.position.set(-1.6, 1, 0);
+        const crys2 = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.4, 5), crysMat);
+        crys2.position.set(1.6, 1.2, 0);
+        landGroup.add(crys1);
+        landGroup.add(crys2);
+      } else if (land.id === 'mushaf_river') {
+        // 6. Sungai Mushaf: Blue Water Stream + Stone Arched Bridge + Floating Holy Mushaf
+        const stream = new THREE.Mesh(
+          new THREE.BoxGeometry(8, 0.2, 3),
+          new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.1, transparent: true, opacity: 0.9 })
+        );
+        stream.position.y = 0.12;
+        landGroup.add(stream);
+
+        const bridge = new THREE.Mesh(
+          new THREE.TorusGeometry(2.5, 0.6, 6, 12, Math.PI),
+          new THREE.MeshLambertMaterial({ color: '#94a3b8' })
+        );
+        bridge.position.set(0, 0.4, 0);
+        bridge.rotation.z = Math.PI;
+        landGroup.add(bridge);
+
+        // Giant Open Holy Quran Book (Mushaf)
+        const mushafGroup = new THREE.Group();
+        mushafGroup.position.set(0, 3.2, 0);
+        const page1 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 1.2), new THREE.MeshLambertMaterial({ color: '#ffffff' }));
+        page1.position.x = -0.8;
+        page1.rotation.z = 0.25;
+        const page2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 1.2), new THREE.MeshLambertMaterial({ color: '#ffffff' }));
+        page2.position.x = 0.8;
+        page2.rotation.z = -0.25;
+        mushafGroup.add(page1);
+        mushafGroup.add(page2);
+        landGroup.add(mushafGroup);
+      } else if (land.id === 'vocab_garden') {
+        // 7. Kebun Bahasa: Flowerbeds + Mufradat Palm Grove
+        for (let fb = 0; fb < 5; fb++) {
+          const fa = (fb / 5) * Math.PI * 2;
+          const flower = new THREE.Mesh(
+            new THREE.SphereGeometry(0.7, 8, 8),
+            new THREE.MeshLambertMaterial({ color: fb % 2 === 0 ? '#f43f5e' : '#fbbf24' })
+          );
+          flower.position.set(Math.sin(fa) * 2.6, 0.6, Math.cos(fa) * 2.6);
+          landGroup.add(flower);
+        }
+        const centerPalm = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 4, 6), new THREE.MeshLambertMaterial({ color: '#78350f' }));
+        centerPalm.position.y = 2;
+        landGroup.add(centerPalm);
+        const palmLeaves = new THREE.Mesh(new THREE.DodecahedronGeometry(1.8), new THREE.MeshLambertMaterial({ color: '#15803d' }));
+        palmLeaves.position.y = 4.2;
+        landGroup.add(palmLeaves);
+      } else if (land.id === 'wisdom_library') {
+        // 8. Perpustakaan Hikmah: Neoclassical Pillars + Emerald Dome
+        const libBase = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1, 4.8), new THREE.MeshLambertMaterial({ color: '#f8fafc' }));
+        libBase.position.y = 0.5;
+        landGroup.add(libBase);
+
+        for (let col = -2; col <= 2; col += 2) {
+          const cMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 3.4, 8), new THREE.MeshLambertMaterial({ color: '#ffffff' }));
+          cMesh.position.set(col, 2.2, 1.8);
+          landGroup.add(cMesh);
+        }
+        const emDome = new THREE.Mesh(
+          new THREE.SphereGeometry(2.4, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+          new THREE.MeshStandardMaterial({ color: '#059669', metalness: 0.3 })
+        );
+        emDome.position.y = 3.8;
+        landGroup.add(emDome);
+      } else if (land.id === 'prophet_tent') {
+        // 9. Tenda Kisah: Bedouin Striped Desert Tent + Campfire
+        const tentGeo = new THREE.ConeGeometry(3.6, 3.2, 6);
+        const tentMat = new THREE.MeshLambertMaterial({ color: '#b91c1c' });
+        const tent = new THREE.Mesh(tentGeo, tentMat);
+        tent.position.y = 1.6;
+        landGroup.add(tent);
+
+        // Campfire stones
+        const fire = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.6),
+          new THREE.MeshStandardMaterial({ color: '#f97316', emissive: '#ea580c', emissiveIntensity: 0.8 })
+        );
+        fire.position.set(0, 0.4, 3.2);
+        landGroup.add(fire);
       } else {
-        // Standard Mosque / Pavilion
+        // Standard Dome Biome
         const pavBase = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.8, 1, 12), new THREE.MeshLambertMaterial({ color: '#f1f5f9' }));
         pavBase.position.y = 0.5;
         landGroup.add(pavBase);
@@ -445,13 +704,13 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         landGroup.add(pavDome);
       }
 
-      // Overhead Floating Title Billboard
+      // Overhead Floating 3D Title Billboard
       const titleCanvas = document.createElement('canvas');
       titleCanvas.width = 384;
       titleCanvas.height = 128;
       const ctx = titleCanvas.getContext('2d');
       if (ctx) {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
         ctx.roundRect(10, 10, 364, 108, 20);
         ctx.fill();
         ctx.strokeStyle = '#38bdf8';
@@ -465,13 +724,13 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         ctx.fillText(`${land.icon} ${land.name.split(' (')[0]}`, 192, 54);
 
         ctx.fillStyle = '#7dd3fc';
-        ctx.font = 'bold 20px sans-serif';
-        ctx.fillText(land.arabicName || 'بِسْمِ اللَّهِ', 192, 92);
+        ctx.font = 'bold 22px sans-serif';
+        ctx.fillText(land.arabicName || 'بِسْمِ اللَّهِ', 192, 94);
       }
       const titleTex = new THREE.CanvasTexture(titleCanvas);
       const titleSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: titleTex }));
-      titleSprite.position.set(0, 7.5, 0);
-      titleSprite.scale.set(6, 2, 1);
+      titleSprite.position.set(0, 7.8, 0);
+      titleSprite.scale.set(6.2, 2.1, 1);
       landGroup.add(titleSprite);
 
       scene.add(landGroup);
@@ -479,7 +738,29 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     });
     landmarkObjectsRef.current = landmarks;
 
-    // 6. Scattered Collectible Stars (Bintang Emas 3D)
+    // 8. Trampoline Bounce Pads (Bintang Pelontar)
+    const trampolines: TrampolinePad[] = [];
+    const trampPositions = [
+      { x: 18, z: 18 },
+      { x: -18, z: 18 },
+      { x: 18, z: -18 },
+      { x: -18, z: -18 },
+    ];
+    trampPositions.forEach((tp) => {
+      const padGeo = new THREE.CylinderGeometry(1.6, 1.8, 0.35, 16);
+      const padMat = new THREE.MeshStandardMaterial({
+        color: '#f59e0b',
+        emissive: '#d97706',
+        emissiveIntensity: 0.4,
+      });
+      const pad = new THREE.Mesh(padGeo, padMat);
+      pad.position.set(tp.x, 0.18, tp.z);
+      scene.add(pad);
+      trampolines.push({ x: tp.x, z: tp.z, mesh: pad });
+    });
+    trampolinesRef.current = trampolines;
+
+    // 9. Scattered Collectible Stars (Bintang Emas 3D)
     const stars: CollectibleStar[] = [];
     const starGeo = new THREE.OctahedronGeometry(0.55, 0);
     const starMat = new THREE.MeshStandardMaterial({
@@ -503,15 +784,15 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     }
     starsListRef.current = stars;
 
-    // 7. Decorative Natural Elements (Palms & Cypress Trees)
+    // 10. Decorative Cypress and Palm Trees with gentle wind sway
+    const treesList: THREE.Group[] = [];
     for (let tr = 0; tr < 45; tr++) {
       const dist = 18 + Math.random() * 45;
       const ang = Math.random() * Math.PI * 2;
       const tx = Math.sin(ang) * dist;
       const tz = Math.cos(ang) * dist;
 
-      // Don't spawn on top of landmarks or center
-      const nearLandmark = landmarks.some((l) => Math.hypot(l.x - tx, l.z - tz) < 7);
+      const nearLandmark = landmarks.some((l) => Math.hypot(l.x - tx, l.z - tz) < 7.5);
       if (nearLandmark || dist < 12) continue;
 
       const tree = new THREE.Group();
@@ -530,9 +811,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       tree.add(foliage);
 
       scene.add(tree);
+      treesList.push(tree);
     }
 
-    // 8. Player 3D Avatar (Santri Cilik)
+    // 11. Player 3D Avatar (Santri Cilik)
     const playerGroup = new THREE.Group();
     playerGroup.position.set(0, 0, 5);
 
@@ -543,7 +825,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     torso.castShadow = true;
     playerGroup.add(torso);
 
-    // Sarung (Green/Teal Sarung Santri)
+    // Sarung (Green Sarung Santri)
     const sarungMat = new THREE.MeshLambertMaterial({ color: '#047857' });
     const sarung = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.75, 1.1, 8), sarungMat);
     sarung.position.y = 0.6;
@@ -595,7 +877,6 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     );
     lumiGroup.add(lumiBody);
 
-    // Lumi Wings
     const wingGeo = new THREE.ConeGeometry(0.18, 0.4, 4);
     wingGeo.rotateZ(Math.PI / 3);
     const wingMat = new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.8 });
@@ -606,7 +887,6 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     rightWing.rotation.z = -Math.PI / 1.5;
     lumiGroup.add(leftWing);
     lumiGroup.add(rightWing);
-
     playerGroup.add(lumiGroup);
 
     // Overhead Player Nameplate
@@ -615,8 +895,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     nameCanvas.height = 64;
     const nameCtx = nameCanvas.getContext('2d');
     if (nameCtx) {
-      nameCtx.fillStyle = 'rgba(8, 185, 239, 0.9)';
-      nameCtx.roundRect(8, 8, 240, 48, 12);
+      nameCtx.fillStyle = 'rgba(8, 185, 239, 0.92)';
+      nameCtx.roundRect(8, 8, 240, 48, 14);
       nameCtx.fill();
       nameCtx.fillStyle = '#ffffff';
       nameCtx.font = 'bold 24px sans-serif';
@@ -630,13 +910,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     scene.add(playerGroup);
 
-    // 9. Create Peer Meshes for Simulated Online Santri
+    // 12. Create Peer Meshes Group
     const peersGroup = new THREE.Group();
     scene.add(peersGroup);
 
-    SIMULATED_SANTRI_PEERS.forEach((sp) => {
+    // Helper to spawn a 3D peer avatar
+    const createPeerMesh = (name: string, avatar: string, city: string, x: number, z: number): THREE.Group => {
       const pMesh = new THREE.Group();
-      pMesh.position.set(sp.x, 0, sp.z);
+      pMesh.position.set(x, 0, z);
 
       const pTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.6, 1.4, 8), new THREE.MeshLambertMaterial({ color: '#f8fafc' }));
       pTorso.position.y = 1.3;
@@ -654,19 +935,18 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       pPeci.position.y = 2.55;
       pMesh.add(pPeci);
 
-      // Overhead Peer Label
       const pCanvas = document.createElement('canvas');
       pCanvas.width = 256;
       pCanvas.height = 64;
       const pCtx = pCanvas.getContext('2d');
       if (pCtx) {
-        pCtx.fillStyle = 'rgba(15, 23, 42, 0.75)';
-        pCtx.roundRect(8, 8, 240, 48, 12);
+        pCtx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+        pCtx.roundRect(8, 8, 240, 48, 14);
         pCtx.fill();
         pCtx.fillStyle = '#67e8f9';
         pCtx.font = 'bold 22px sans-serif';
         pCtx.textAlign = 'center';
-        pCtx.fillText(`${sp.avatar} ${sp.name} (${sp.city})`, 128, 40);
+        pCtx.fillText(`${avatar} ${name} (${city})`, 128, 40);
       }
       const pSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(pCanvas) }));
       pSprite.position.set(0, 3.2, 0);
@@ -674,22 +954,32 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       pMesh.add(pSprite);
 
       peersGroup.add(pMesh);
+      return pMesh;
+    };
+
+    // Initialize simulated santri peers
+    SIMULATED_SANTRI_PEERS.forEach((sp) => {
+      const pMesh = createPeerMesh(sp.name, sp.avatar, sp.city, sp.x, sp.z);
       peersMapRef.current.set(sp.id, {
         ...sp,
         rotY: 0,
         isJumping: false,
         mesh: pMesh,
         lastUpdate: Date.now(),
+        targetX: sp.x,
+        targetZ: sp.z,
+        targetRotY: 0,
       });
     });
 
-    // 10. Input Handlers (Keyboard for PC)
+    // 13. Input Handlers (Keyboard PC)
     const handleKeyDown = (e: KeyboardEvent) => {
       const code = e.code;
       keysPressedRef.current[code] = true;
       if (code === 'Space' && isGroundedRef.current) {
         playerVelRef.current.y = 7.5;
         isGroundedRef.current = false;
+        if (!isAudioMuted) SoundEffects.playRewardSound();
         e.preventDefault();
       }
     };
@@ -701,7 +991,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
 
-    // Mouse drag for camera orbit
+    // Mouse drag for camera orbit & mouse wheel zoom
     let isMouseDown = false;
     let prevMouseX = 0;
     let prevMouseY = 0;
@@ -727,11 +1017,16 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       isMouseDown = false;
     };
 
+    const handleWheel = (e: WheelEvent) => {
+      cameraAngleRef.current.distance = Math.max(4.5, Math.min(18, cameraAngleRef.current.distance + e.deltaY * 0.01));
+    };
+
     canvas.addEventListener('mousedown', handleMouseDown);
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
+    canvas.addEventListener('wheel', handleWheel, { passive: true });
 
-    // Touch Swipe for Mobile Camera Pan (right side of screen)
+    // Touch Swipe for Mobile Camera Pan (right half of screen)
     const handleTouchStart = (e: TouchEvent) => {
       for (let i = 0; i < e.touches.length; i++) {
         const t = e.touches[i];
@@ -766,7 +1061,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     canvas.addEventListener('touchmove', handleTouchMove, { passive: true });
     canvas.addEventListener('touchend', handleTouchEnd);
 
-    // 11. Cross-Tab Live Multiplayer Sync (BroadcastChannel)
+    // 14. Real-Time Online Multiplayer Synchronization Engine
+    // A. Local Cross-Tab Sync via BroadcastChannel
     let syncChannel: BroadcastChannel | null = null;
     try {
       syncChannel = new BroadcastChannel('cahaya_tahfidz_3d_world');
@@ -775,17 +1071,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         if (data.type === 'MOVE' && data.id !== child.id) {
           let peer = peersMapRef.current.get(data.id);
           if (!peer) {
-            // New peer joined
-            const pMesh = new THREE.Group();
-            pMesh.position.set(data.x, 0, data.z);
-            const pTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.6, 1.4, 8), new THREE.MeshLambertMaterial({ color: '#f8fafc' }));
-            pTorso.position.y = 1.3;
-            pMesh.add(pTorso);
-            const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), new THREE.MeshLambertMaterial({ color: '#fed7aa' }));
-            pHead.position.y = 2.2;
-            pMesh.add(pHead);
-            peersGroup.add(pMesh);
-
+            const pMesh = createPeerMesh(data.name, data.avatar || '👦', 'Tab Lawan', data.x, data.z);
             peer = {
               id: data.id,
               name: data.name,
@@ -794,16 +1080,20 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               x: data.x,
               z: data.z,
               rotY: data.rotY || 0,
-              isJumping: false,
+              isJumping: Boolean(data.isJumping),
               mesh: pMesh,
               lastUpdate: Date.now(),
+              targetX: data.x,
+              targetZ: data.z,
+              targetRotY: data.rotY || 0,
             };
             peersMapRef.current.set(data.id, peer);
             setOnlineCount(peersMapRef.current.size + 1);
           } else {
-            peer.x = data.x;
-            peer.z = data.z;
-            peer.rotY = data.rotY;
+            peer.targetX = data.x;
+            peer.targetZ = data.z;
+            peer.targetRotY = data.rotY;
+            peer.isJumping = Boolean(data.isJumping);
             peer.lastUpdate = Date.now();
           }
         } else if (data.type === 'SALAM') {
@@ -815,7 +1105,76 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       };
     } catch {}
 
-    // 12. Main 60 FPS Render & Animation Loop
+    // B. Server HTTP Polling Heartbeat for Cross-Device Realtime Multiplayer
+    const syncServerPresence = async () => {
+      if (isDisposed) return;
+      try {
+        const res = await fetch('/api/world3d/presence', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: child.id,
+            name: child.name,
+            avatar: child.avatar,
+            city: 'Online',
+            x: playerPosRef.current.x,
+            z: playerPosRef.current.z,
+            rotY: playerRotRef.current,
+            isJumping: !isGroundedRef.current,
+          }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.peers && Array.isArray(json.peers)) {
+            const now = Date.now();
+            json.peers.forEach((sp: any) => {
+              if (sp.id === child.id) return;
+              let peer = peersMapRef.current.get(sp.id);
+              if (!peer) {
+                const pMesh = createPeerMesh(sp.name, sp.avatar, sp.city, sp.x, sp.z);
+                peer = {
+                  id: sp.id,
+                  name: sp.name,
+                  avatar: sp.avatar,
+                  city: sp.city,
+                  x: sp.x,
+                  z: sp.z,
+                  rotY: sp.rotY,
+                  isJumping: sp.isJumping,
+                  mesh: pMesh,
+                  lastUpdate: now,
+                  targetX: sp.x,
+                  targetZ: sp.z,
+                  targetRotY: sp.rotY,
+                };
+                peersMapRef.current.set(sp.id, peer);
+              } else {
+                peer.targetX = sp.x;
+                peer.targetZ = sp.z;
+                peer.targetRotY = sp.rotY;
+                peer.isJumping = sp.isJumping;
+                peer.lastUpdate = now;
+              }
+            });
+
+            // Prune expired peers (> 12s no update)
+            peersMapRef.current.forEach((peer, peerId) => {
+              if (!peerId.startsWith('peer-sim-') && now - peer.lastUpdate > 12000) {
+                if (peer.mesh) peersGroup.remove(peer.mesh);
+                peersMapRef.current.delete(peerId);
+              }
+            });
+
+            setOnlineCount(peersMapRef.current.size + 1);
+          }
+        }
+      } catch {}
+    };
+
+    const serverPresenceInterval = setInterval(syncServerPresence, 1600);
+    syncServerPresence();
+
+    // 15. Main 60 FPS Render & Animation Loop
     const clock = new THREE.Clock();
     let walkCycle = 0;
     let broadcastTimer = 0;
@@ -846,7 +1205,6 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       const isMoving = Math.abs(moveForward) > 0.05 || Math.abs(moveRight) > 0.05;
 
       if (isMoving) {
-        // Calculate movement relative to camera angle
         const camYaw = cameraAngleRef.current.yaw;
         const moveAngle = Math.atan2(moveRight, moveForward);
         const targetWorldAngle = camYaw + moveAngle;
@@ -888,12 +1246,23 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         isGroundedRef.current = true;
       }
 
-      // Constrain player within island radius (65m)
+      // Trampoline check: Launch high into the air!
+      trampolinesRef.current.forEach((tp) => {
+        const td = Math.hypot(playerPosRef.current.x - tp.x, playerPosRef.current.z - tp.z);
+        if (td < 1.8 && isGroundedRef.current) {
+          playerVelRef.current.y = 13.5;
+          isGroundedRef.current = false;
+          if (!isAudioMuted) SoundEffects.playRewardSound();
+          confetti({ particleCount: 25, spread: 50, origin: { y: 0.7 } });
+        }
+      });
+
+      // Constrain player within island radius (66m)
       const distFromCenter = Math.hypot(playerPosRef.current.x, playerPosRef.current.z);
-      if (distFromCenter > 64) {
+      if (distFromCenter > 66) {
         const angle = Math.atan2(playerPosRef.current.z, playerPosRef.current.x);
-        playerPosRef.current.x = Math.cos(angle) * 64;
-        playerPosRef.current.z = Math.sin(angle) * 64;
+        playerPosRef.current.x = Math.cos(angle) * 66;
+        playerPosRef.current.z = Math.sin(angle) * 66;
       }
 
       playerGroup.position.set(playerPosRef.current.x, playerPosRef.current.y, playerPosRef.current.z);
@@ -902,6 +1271,27 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       lumiGroup.position.y = 2.2 + Math.sin(time * 3.5) * 0.15;
       leftWing.rotation.x = Math.sin(time * 12) * 0.35;
       rightWing.rotation.x = Math.sin(time * 12) * 0.35;
+
+      // Animate Puffy Clouds Drifting
+      cloudsList.forEach((cl) => {
+        cl.group.position.x += dt * cl.speed;
+        if (cl.group.position.x > 140) {
+          cl.group.position.x = -140;
+        }
+      });
+
+      // Animate Zamzam water ripple & fountain
+      zamzamWater.rotation.y = time * 0.5;
+
+      // Animate Flying Magic Carpet orbiting the plaza
+      const carpetAngle = time * 0.4;
+      carpetGroup.position.set(Math.sin(carpetAngle) * 32, 6.5 + Math.sin(time * 2) * 0.4, Math.cos(carpetAngle) * 32);
+      carpetGroup.rotation.y = carpetAngle + Math.PI / 2;
+
+      // Animate Trees with gentle wind sway
+      treesList.forEach((tree, idx) => {
+        tree.rotation.z = Math.sin(time * 1.5 + idx) * 0.04;
+      });
 
       // Camera Follows Player (Smooth 3rd Person View)
       const camYaw = cameraAngleRef.current.yaw;
@@ -963,20 +1353,25 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       setActiveNearbyLand(nearest);
       setNearbyDistance(Math.round(minD));
 
-      // Update Simulated Peer Movements
+      // Update Peer Movements (Smooth Lerp Interpolation for 60fps networking)
       peersMapRef.current.forEach((peer, peerId) => {
-        if (peerId.startsWith('peer-')) {
-          // Autonomous gentle patrolling between landmarks
-          const patrolAngle = (parseInt(peerId.replace('peer-', ''), 10) * 1.1) + time * 0.15;
-          const patrolRadius = 24 + Math.sin(time * 0.2 + parseInt(peerId.replace('peer-', ''), 10)) * 14;
-          peer.x = Math.sin(patrolAngle) * patrolRadius;
-          peer.z = Math.cos(patrolAngle) * patrolRadius;
-          if (peer.mesh) {
-            peer.mesh.position.set(peer.x, 0, peer.z);
-            peer.mesh.rotation.y = patrolAngle + Math.PI / 2;
-          }
-        } else if (peer.mesh) {
-          peer.mesh.position.set(peer.x, 0, peer.z);
+        if (peerId.startsWith('peer-sim-')) {
+          // Autonomous gentle patrolling for simulated peers
+          const idx = parseInt(peerId.replace('peer-sim-', ''), 10);
+          const patrolAngle = (idx * 1.1) + time * 0.15;
+          const patrolRadius = 24 + Math.sin(time * 0.2 + idx) * 14;
+          peer.targetX = Math.sin(patrolAngle) * patrolRadius;
+          peer.targetZ = Math.cos(patrolAngle) * patrolRadius;
+          peer.targetRotY = patrolAngle + Math.PI / 2;
+        }
+
+        // Interpolate smooth movement
+        peer.x = THREE.MathUtils.lerp(peer.x, peer.targetX, dt * 7);
+        peer.z = THREE.MathUtils.lerp(peer.z, peer.targetZ, dt * 7);
+        peer.rotY = THREE.MathUtils.lerp(peer.rotY, peer.targetRotY, dt * 8);
+
+        if (peer.mesh) {
+          peer.mesh.position.set(peer.x, peer.isJumping ? 1.5 : 0, peer.z);
           peer.mesh.rotation.y = peer.rotY;
         }
       });
@@ -994,11 +1389,12 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             x: playerPosRef.current.x,
             z: playerPosRef.current.z,
             rotY: playerRotRef.current,
+            isJumping: !isGroundedRef.current,
           });
         } catch {}
       }
 
-      // --- 13. RENDER 2D MINIMAP RADAR ---
+      // --- 16. RENDER 2D MINIMAP RADAR ---
       if (minimapCanvasRef.current) {
         const mmCanvas = minimapCanvasRef.current;
         const mmCtx = mmCanvas.getContext('2d');
@@ -1007,11 +1403,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           const h = mmCanvas.height;
           const cx = w / 2;
           const cy = h / 2;
-          const mmScale = 1.1; // scale meters to canvas pixels
+          const mmScale = 1.05;
 
           mmCtx.clearRect(0, 0, w, h);
 
-          // Draw radar circle with clip
           mmCtx.save();
           mmCtx.beginPath();
           mmCtx.arc(cx, cy, cx - 2, 0, Math.PI * 2);
@@ -1052,7 +1447,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             }
           });
 
-          // Draw other online peers
+          // Draw online peers
           peersMapRef.current.forEach((p) => {
             const px = (p.x - playerPosRef.current.x) * mmScale;
             const pz = (p.z - playerPosRef.current.z) * mmScale;
@@ -1064,7 +1459,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
           mmCtx.restore();
 
-          // Draw player arrow in center (always pointing forward relative to radar)
+          // Draw player arrow in center (pointing forward relative to radar)
           mmCtx.fillStyle = '#ffffff';
           mmCtx.beginPath();
           mmCtx.moveTo(cx, cy - 6);
@@ -1104,12 +1499,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     return () => {
       isDisposed = true;
       cancelAnimationFrame(animFrameId);
+      clearInterval(serverPresenceInterval);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       canvas.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
+      canvas.removeEventListener('wheel', handleWheel);
       canvas.removeEventListener('touchstart', handleTouchStart);
       canvas.removeEventListener('touchmove', handleTouchMove);
       canvas.removeEventListener('touchend', handleTouchEnd);
@@ -1183,7 +1580,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
       {/* TOP HUD BAR */}
       <div className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-4 flex items-center justify-between pointer-events-none z-20">
-        {/* Left: Back & Level Info */}
+        {/* Left: Back, Profile & Level Info */}
         <div className="flex items-center gap-2 pointer-events-auto">
           {onBackTo2DMap && (
             <button
@@ -1399,6 +1796,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
                 <p className="text-slate-300">• <strong>WASD / Tombol Panah:</strong> Berjalan & Berlari</p>
                 <p className="text-slate-300">• <strong>Spasi:</strong> Lompat</p>
                 <p className="text-slate-300">• <strong>Tahan & Geser Mouse:</strong> Putar sudut pandang 360°</p>
+                <p className="text-slate-300">• <strong>Scroll Mouse:</strong> Zoom kamera mendekat / menjauh</p>
               </div>
 
               <div className="p-2.5 rounded-2xl bg-white/5 border border-white/10 space-y-1">
@@ -1406,6 +1804,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
                 <p className="text-slate-300">• <strong>Joystick Kiri:</strong> Sentuh dan arahkan untuk berjalan</p>
                 <p className="text-slate-300">• <strong>Geser Layar Kanan:</strong> Memutar kamera</p>
                 <p className="text-slate-300">• <strong>Tombol Lompat:</strong> Di kanan bawah</p>
+                <p className="text-slate-300">• <strong>Bintang Pelontar:</strong> Injak untuk melompat tinggi!</p>
               </div>
             </div>
 
