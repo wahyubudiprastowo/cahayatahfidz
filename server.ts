@@ -227,10 +227,11 @@ async function startServer() {
         isJumping: p.isJumping,
         salam: p.salam,
       });
+      if (peersList.length >= 250) break;
     }
     return res.json({
       ok: true,
-      onlineCount: peersList.length,
+      onlineCount: serverWorld3DPlayers.size,
       peers: peersList,
       serverTime: now,
     });

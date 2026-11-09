@@ -1110,11 +1110,12 @@ async function api(request: Request, env: Env): Promise<Response | null> {
           isJumping: p.isJumping,
           salam: p.salam,
         });
+        if (peersList.length >= 250) break;
       }
 
       return json({
         ok: true,
-        onlineCount: peersList.length,
+        onlineCount: globalWorld3DPlayers.size,
         peers: peersList,
         serverTime: now,
       });

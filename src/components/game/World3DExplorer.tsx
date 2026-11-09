@@ -48,6 +48,9 @@ interface PeerPlayer {
   rotY: number;
   isJumping: boolean;
   mesh?: THREE.Group;
+  detailedGroup?: THREE.Group;
+  lodMesh?: THREE.Mesh;
+  markerMesh?: THREE.Mesh;
   lastUpdate: number;
   salamText?: string;
   salamTimer?: number;
@@ -78,6 +81,7 @@ interface IslandChallengeQuestion {
   hint?: string;
 }
 
+// 25 Active Indonesian Santri Bots distributed across islands and central plaza
 const SIMULATED_SANTRI_PEERS: Array<{ id: string; name: string; avatar: string; city: string; x: number; z: number }> = [
   { id: 'peer-sim-1', name: 'Fatimah', avatar: '🧕', city: 'Surabaya', x: -14, z: 12 },
   { id: 'peer-sim-2', name: 'Zaid', avatar: '👦', city: 'Bandung', x: 18, z: -15 },
@@ -85,6 +89,25 @@ const SIMULATED_SANTRI_PEERS: Array<{ id: string; name: string; avatar: string; 
   { id: 'peer-sim-4', name: 'Umar', avatar: '👳', city: 'Yogyakarta', x: 12, z: 24 },
   { id: 'peer-sim-5', name: 'Hasan', avatar: '🧒', city: 'Medan', x: -8, z: -28 },
   { id: 'peer-sim-6', name: 'Maryam', avatar: '🌸', city: 'Solo', x: 26, z: 8 },
+  { id: 'peer-sim-7', name: 'Ibrahim', avatar: '🧑', city: 'Makassar', x: -32, z: 2 },
+  { id: 'peer-sim-8', name: 'Khadijah', avatar: '🧕', city: 'Padang', x: 4, z: -35 },
+  { id: 'peer-sim-9', name: 'Bilal', avatar: '👳', city: 'Aceh', x: 30, z: -26 },
+  { id: 'peer-sim-10', name: 'Zahra', avatar: '👧', city: 'Palembang', x: -26, z: 28 },
+  { id: 'peer-sim-11', name: 'Hamzah', avatar: '👦', city: 'Semarang', x: 8, z: 36 },
+  { id: 'peer-sim-12', name: 'Nuha', avatar: '🌸', city: 'Malang', x: -38, z: -12 },
+  { id: 'peer-sim-13', name: 'Yusuf', avatar: '🧒', city: 'Banjarmasin', x: 20, z: 32 },
+  { id: 'peer-sim-14', name: 'Salma', avatar: '🧕', city: 'Pontianak', x: -18, z: -36 },
+  { id: 'peer-sim-15', name: 'Ali', avatar: '👦', city: 'Samarinda', x: 35, z: 16 },
+  { id: 'peer-sim-16', name: 'Safiyyah', avatar: '👧', city: 'Balikpapan', x: -4, z: 42 },
+  { id: 'peer-sim-17', name: 'Thariq', avatar: '👳', city: 'Mataram', x: -42, z: 18 },
+  { id: 'peer-sim-18', name: 'Hafsah', avatar: '🌸', city: 'Denpasar', x: 28, z: -38 },
+  { id: 'peer-sim-19', name: 'Lukman', avatar: '🧑', city: 'Manado', x: -12, z: 44 },
+  { id: 'peer-sim-20', name: 'Ruqayyah', avatar: '🧕', city: 'Ambon', x: 38, z: -6 },
+  { id: 'peer-sim-21', name: 'Idris', avatar: '🧒', city: 'Jayapura', x: -36, z: -24 },
+  { id: 'peer-sim-22', name: 'Zainab', avatar: '👧', city: 'Cirebon', x: 16, z: -44 },
+  { id: 'peer-sim-23', name: 'Salman', avatar: '👦', city: 'Banda Aceh', x: -28, z: -40 },
+  { id: 'peer-sim-24', name: 'Halimah', avatar: '🌸', city: 'Bogor', x: 42, z: 22 },
+  { id: 'peer-sim-25', name: 'Raihan', avatar: '👳', city: 'Surakarta', x: -6, z: 6 },
 ];
 
 const QUICK_SALAM_LIST = [
@@ -1149,49 +1172,96 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     scene.add(playerGroup);
 
+    // Ground Drop Shadow for Player (Roblox Style)
+    const shadowGeo = new THREE.CircleGeometry(0.75, 16);
+    shadowGeo.rotateX(-Math.PI / 2);
+    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32 });
+    const playerShadow = new THREE.Mesh(shadowGeo, shadowMat);
+    playerShadow.position.y = 0.03;
+    scene.add(playerShadow);
+
     // 12. Create Peer Meshes Group for Online Santri
     const peersGroup = new THREE.Group();
     scene.add(peersGroup);
 
-    const createPeerMesh = (name: string, avatar: string, city: string, x: number, z: number): THREE.Group => {
-      const isPeerFemale = ['👧', '🧕', '👩', '🌸'].includes(avatar);
-      const pMesh = new THREE.Group();
-      pMesh.position.set(x, 0, z);
+    // Reusable Shared Geometries & Materials for 200+ Concurrency Optimization
+    const sharedTorsoGeo = new THREE.CylinderGeometry(0.48, 0.6, 1.4, 8);
+    const sharedLowerFemaleGeo = new THREE.CylinderGeometry(0.65, 0.78, 1.1, 8);
+    const sharedLowerMaleGeo = new THREE.CylinderGeometry(0.6, 0.7, 1.1, 8);
+    const sharedHeadGeo = new THREE.SphereGeometry(0.46, 10, 8);
+    const sharedHijabGeo = new THREE.SphereGeometry(0.52, 10, 8);
+    const sharedPeciGeo = new THREE.CylinderGeometry(0.44, 0.46, 0.4, 10);
+    const sharedDropShadowGeo = new THREE.CircleGeometry(0.65, 12);
+    sharedDropShadowGeo.rotateX(-Math.PI / 2);
 
-      const pTorso = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.48, 0.6, 1.4, 8),
-        new THREE.MeshLambertMaterial({ color: isPeerFemale ? '#fdf4ff' : '#f8fafc' })
-      );
+    // LOD Level 1 (Distance 26m - 60m): Lightweight low-poly cylinder
+    const sharedLodGeo = new THREE.CylinderGeometry(0.48, 0.62, 2.3, 6);
+    // LOD Level 2 (Distance 60m - 115m): Ultra-low single octahedron beacon
+    const sharedMarkerGeo = new THREE.OctahedronGeometry(0.45);
+
+    // Reusable Palette Materials
+    const sharedFemaleTorsoMat = new THREE.MeshLambertMaterial({ color: 0xfdf4ff });
+    const sharedMaleTorsoMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+    const sharedFemaleLowerMat = new THREE.MeshLambertMaterial({ color: 0x0f766e });
+    const sharedMaleLowerMat = new THREE.MeshLambertMaterial({ color: 0x0369a1 });
+    const sharedHeadMat = new THREE.MeshLambertMaterial({ color: 0xfed7aa });
+    const sharedHijabMat = new THREE.MeshLambertMaterial({ color: 0x2dd4bf });
+    const sharedPeciMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const sharedPeerShadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 });
+    const sharedLodFemaleMat = new THREE.MeshLambertMaterial({ color: 0x14b8a6 });
+    const sharedLodMaleMat = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
+    const sharedMarkerMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    const createPeerMesh = (name: string, avatar: string, city: string, x: number, z: number): {
+      rootGroup: THREE.Group;
+      detailedGroup: THREE.Group;
+      lodMesh: THREE.Mesh;
+      markerMesh: THREE.Mesh;
+    } => {
+      const isPeerFemale = ['👧', '🧕', '👩', '🌸'].includes(avatar);
+      const rootGroup = new THREE.Group();
+      rootGroup.position.set(x, 0, z);
+
+      // Detailed Tier (< 26m)
+      const detailedGroup = new THREE.Group();
+
+      const pTorso = new THREE.Mesh(sharedTorsoGeo, isPeerFemale ? sharedFemaleTorsoMat : sharedMaleTorsoMat);
       pTorso.position.y = 1.3;
-      pMesh.add(pTorso);
+      detailedGroup.add(pTorso);
 
       const pLower = new THREE.Mesh(
-        new THREE.CylinderGeometry(isPeerFemale ? 0.65 : 0.6, isPeerFemale ? 0.78 : 0.7, 1.1, 8),
-        new THREE.MeshLambertMaterial({ color: isPeerFemale ? '#0f766e' : '#0369a1' })
+        isPeerFemale ? sharedLowerFemaleGeo : sharedLowerMaleGeo,
+        isPeerFemale ? sharedFemaleLowerMat : sharedMaleLowerMat
       );
       pLower.position.y = 0.6;
-      pMesh.add(pLower);
+      detailedGroup.add(pLower);
 
-      const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), new THREE.MeshLambertMaterial({ color: '#fed7aa' }));
+      const pHead = new THREE.Mesh(sharedHeadGeo, sharedHeadMat);
       pHead.position.y = 2.2;
-      pMesh.add(pHead);
+      detailedGroup.add(pHead);
 
       if (isPeerFemale) {
-        const pHijab = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10), new THREE.MeshLambertMaterial({ color: '#2dd4bf' }));
+        const pHijab = new THREE.Mesh(sharedHijabGeo, sharedHijabMat);
         pHijab.position.y = 2.25;
-        pMesh.add(pHijab);
+        detailedGroup.add(pHijab);
       } else {
-        const pPeci = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.46, 0.4, 12), new THREE.MeshLambertMaterial({ color: '#1e293b' }));
+        const pPeci = new THREE.Mesh(sharedPeciGeo, sharedPeciMat);
         pPeci.position.y = 2.55;
-        pMesh.add(pPeci);
+        detailedGroup.add(pPeci);
       }
 
+      // Drop shadow disc for peer
+      const pShadow = new THREE.Mesh(sharedDropShadowGeo, sharedPeerShadowMat);
+      pShadow.position.y = 0.02;
+      detailedGroup.add(pShadow);
+
+      // Nametag sprite
       const pCanvas = document.createElement('canvas');
       pCanvas.width = 256;
       pCanvas.height = 64;
       const pCtx = pCanvas.getContext('2d');
       if (pCtx) {
-        pCtx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+        pCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
         pCtx.roundRect(8, 8, 240, 48, 14);
         pCtx.fill();
         pCtx.fillStyle = isPeerFemale ? '#f472b6' : '#67e8f9';
@@ -1202,26 +1272,50 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       const pSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(pCanvas) }));
       pSprite.position.set(0, 3.2, 0);
       pSprite.scale.set(3, 0.75, 1);
-      pMesh.add(pSprite);
+      detailedGroup.add(pSprite);
 
-      peersGroup.add(pMesh);
-      return pMesh;
+      rootGroup.add(detailedGroup);
+
+      // LOD Tier 1 (26m - 60m)
+      const lodMesh = new THREE.Mesh(sharedLodGeo, isPeerFemale ? sharedLodFemaleMat : sharedLodMaleMat);
+      lodMesh.position.y = 1.15;
+      lodMesh.visible = false;
+      rootGroup.add(lodMesh);
+
+      // LOD Tier 2 (60m - 115m)
+      const markerMesh = new THREE.Mesh(sharedMarkerGeo, sharedMarkerMat);
+      markerMesh.position.y = 1.6;
+      markerMesh.visible = false;
+      rootGroup.add(markerMesh);
+
+      peersGroup.add(rootGroup);
+
+      return {
+        rootGroup,
+        detailedGroup,
+        lodMesh,
+        markerMesh,
+      };
     };
 
-    // Initialize simulated santri peers
+    // Initialize 25 active Indonesian santri bot peers
     SIMULATED_SANTRI_PEERS.forEach((sp) => {
       const pMesh = createPeerMesh(sp.name, sp.avatar, sp.city, sp.x, sp.z);
       peersMapRef.current.set(sp.id, {
         ...sp,
         rotY: 0,
         isJumping: false,
-        mesh: pMesh,
+        mesh: pMesh.rootGroup,
+        detailedGroup: pMesh.detailedGroup,
+        lodMesh: pMesh.lodMesh,
+        markerMesh: pMesh.markerMesh,
         lastUpdate: Date.now(),
         targetX: sp.x,
         targetZ: sp.z,
         targetRotY: 0,
       });
     });
+    setOnlineCount(SIMULATED_SANTRI_PEERS.length + 1);
 
     // 13. Input Handlers (Keyboard PC)
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1277,8 +1371,19 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     window.addEventListener('mouseup', handleMouseUp);
     canvas.addEventListener('wheel', handleWheel, { passive: true });
 
-    // Touch Swipe for Mobile Camera Pan (right half of screen)
+    // Touch Swipe & Pinch-to-Zoom for Mobile Camera (Roblox Style)
+    let initialPinchDist: number | null = null;
+    let initialCamDist: number = 9;
+
     const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        initialPinchDist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+        initialCamDist = cameraAngleRef.current.distance;
+        touchStartRef.current = null;
+        return;
+      }
       for (let i = 0; i < e.touches.length; i++) {
         const t = e.touches[i];
         if (t.clientX > window.innerWidth * 0.45) {
@@ -1289,6 +1394,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     };
 
     const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && initialPinchDist !== null) {
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        const curDist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+        const ratio = initialPinchDist / Math.max(1, curDist);
+        cameraAngleRef.current.distance = Math.max(4.5, Math.min(18, initialCamDist * ratio));
+        return;
+      }
       if (!touchStartRef.current) return;
       for (let i = 0; i < e.touches.length; i++) {
         const t = e.touches[i];
@@ -1297,15 +1410,20 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           const dy = t.clientY - touchStartRef.current.y;
           touchStartRef.current = { x: t.clientX, y: t.clientY };
 
-          cameraAngleRef.current.yaw -= dx * 0.008;
-          cameraAngleRef.current.pitch = Math.max(0.1, Math.min(1.2, cameraAngleRef.current.pitch + dy * 0.006));
+          cameraAngleRef.current.yaw -= dx * 0.007;
+          cameraAngleRef.current.pitch = Math.max(0.1, Math.min(1.25, cameraAngleRef.current.pitch + dy * 0.005));
           break;
         }
       }
     };
 
-    const handleTouchEnd = () => {
-      touchStartRef.current = null;
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        initialPinchDist = null;
+      }
+      if (e.touches.length === 0) {
+        touchStartRef.current = null;
+      }
     };
 
     canvas.addEventListener('touchstart', handleTouchStart, { passive: true });
@@ -1331,7 +1449,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               z: data.z,
               rotY: data.rotY || 0,
               isJumping: Boolean(data.isJumping),
-              mesh: pMesh,
+              mesh: pMesh.rootGroup,
+              detailedGroup: pMesh.detailedGroup,
+              lodMesh: pMesh.lodMesh,
+              markerMesh: pMesh.markerMesh,
               lastUpdate: Date.now(),
               targetX: data.x,
               targetZ: data.z,
@@ -1391,7 +1512,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
                   z: sp.z,
                   rotY: sp.rotY,
                   isJumping: sp.isJumping,
-                  mesh: pMesh,
+                  mesh: pMesh.rootGroup,
+                  detailedGroup: pMesh.detailedGroup,
+                  lodMesh: pMesh.lodMesh,
+                  markerMesh: pMesh.markerMesh,
                   lastUpdate: now,
                   targetX: sp.x,
                   targetZ: sp.z,
@@ -1427,6 +1551,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     const clock = new THREE.Clock();
     let walkCycle = 0;
     let broadcastTimer = 0;
+    let botSalamTimer = 0;
 
     const animate = () => {
       if (isDisposed) return;
@@ -1435,7 +1560,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       const dt = Math.min(clock.getDelta(), 0.1);
       const time = clock.getElapsedTime();
 
-      // --- PLAYER MOVEMENT LOGIC ---
+      // --- PLAYER MOVEMENT LOGIC (Camera-Relative & Roblox Physics) ---
       let moveForward = 0;
       let moveRight = 0;
 
@@ -1449,37 +1574,43 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         moveRight += joystickDirRef.current.x;
       }
 
-      const isMoving = Math.abs(moveForward) > 0.05 || Math.abs(moveRight) > 0.05;
+      const inputMagnitude = Math.min(1, Math.hypot(moveForward, moveRight));
+      const isMoving = inputMagnitude > 0.05;
 
+      const camYaw = cameraAngleRef.current.yaw;
       if (isMoving) {
-        const camYaw = cameraAngleRef.current.yaw;
         const moveAngle = Math.atan2(moveRight, moveForward);
         const targetWorldAngle = camYaw + moveAngle;
 
-        playerRotRef.current = THREE.MathUtils.lerp(playerRotRef.current, targetWorldAngle, dt * 10);
+        playerRotRef.current = THREE.MathUtils.lerp(playerRotRef.current, targetWorldAngle, dt * 14);
         playerGroup.rotation.y = playerRotRef.current;
 
-        const speed = 11.5;
-        playerVelRef.current.x = Math.sin(targetWorldAngle) * speed;
-        playerVelRef.current.z = Math.cos(targetWorldAngle) * speed;
+        const maxSpeed = 12.0;
+        const targetVx = Math.sin(targetWorldAngle) * maxSpeed * inputMagnitude;
+        const targetVz = Math.cos(targetWorldAngle) * maxSpeed * inputMagnitude;
 
-        walkCycle += dt * 12;
+        const accelRate = isGroundedRef.current ? 14 : 9;
+        playerVelRef.current.x = THREE.MathUtils.lerp(playerVelRef.current.x, targetVx, dt * accelRate);
+        playerVelRef.current.z = THREE.MathUtils.lerp(playerVelRef.current.z, targetVz, dt * accelRate);
+
+        walkCycle += dt * 13;
         leftLeg.rotation.x = Math.sin(walkCycle) * 0.55;
         rightLeg.rotation.x = -Math.sin(walkCycle) * 0.55;
         leftArm.rotation.x = -Math.sin(walkCycle) * 0.45;
         rightArm.rotation.x = Math.sin(walkCycle) * 0.45;
       } else {
-        playerVelRef.current.x = THREE.MathUtils.lerp(playerVelRef.current.x, 0, dt * 10);
-        playerVelRef.current.z = THREE.MathUtils.lerp(playerVelRef.current.z, 0, dt * 10);
+        const brakeRate = isGroundedRef.current ? 14 : 7;
+        playerVelRef.current.x = THREE.MathUtils.lerp(playerVelRef.current.x, 0, dt * brakeRate);
+        playerVelRef.current.z = THREE.MathUtils.lerp(playerVelRef.current.z, 0, dt * brakeRate);
         leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, 0, dt * 10);
         rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, 0, dt * 10);
         leftArm.rotation.x = THREE.MathUtils.lerp(leftArm.rotation.x, 0, dt * 10);
         rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, 0, dt * 10);
       }
 
-      // Gravity & Jumping
+      // Gravity & Jumping (Snappy Roblox Feel)
       if (!isGroundedRef.current) {
-        playerVelRef.current.y -= 18 * dt;
+        playerVelRef.current.y -= 20 * dt;
       }
       playerPosRef.current.x += playerVelRef.current.x * dt;
       playerPosRef.current.z += playerVelRef.current.z * dt;
@@ -1491,11 +1622,17 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         isGroundedRef.current = true;
       }
 
+      // Ground Drop Shadow (Roblox Style)
+      playerShadow.position.set(playerPosRef.current.x, 0.02, playerPosRef.current.z);
+      const groundScale = Math.max(0.35, 1 - playerPosRef.current.y * 0.12);
+      playerShadow.scale.set(groundScale, groundScale, groundScale);
+      shadowMat.opacity = 0.32 * groundScale;
+
       // Trampoline check
       trampolinesRef.current.forEach((tp) => {
         const td = Math.hypot(playerPosRef.current.x - tp.x, playerPosRef.current.z - tp.z);
         if (td < 1.8 && isGroundedRef.current) {
-          playerVelRef.current.y = 13.5;
+          playerVelRef.current.y = 14.5;
           isGroundedRef.current = false;
           if (!isAudioMuted) SoundEffects.playRewardSound();
           confetti({ particleCount: 25, spread: 50, origin: { y: 0.7 } });
@@ -1540,7 +1677,6 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       });
 
       // Camera Follows Player (Smooth 3rd Person View)
-      const camYaw = cameraAngleRef.current.yaw;
       const camPitch = cameraAngleRef.current.pitch;
       const camDist = cameraAngleRef.current.distance;
 
@@ -1598,15 +1734,26 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       setActiveNearbyLand(nearest);
       setNearbyDistance(Math.round(minD));
 
-      // Update Peer Movements (Smooth Lerp Interpolation for 60fps networking)
+      // Update Peer Movements & Dynamic Level of Detail (LOD) for 200+ Concurrency
+      const px = playerPosRef.current.x;
+      const pz = playerPosRef.current.z;
+
       peersMapRef.current.forEach((peer, peerId) => {
         if (peerId.startsWith('peer-sim-')) {
-          const idx = parseInt(peerId.replace('peer-sim-', ''), 10);
-          const patrolAngle = (idx * 1.1) + time * 0.15;
-          const patrolRadius = 24 + Math.sin(time * 0.2 + idx) * 14;
+          const idx = parseInt(peerId.replace('peer-sim-', ''), 10) || 1;
+          const patrolSpeed = 0.10 + (idx % 5) * 0.025;
+          const patrolRadius = 16 + (idx % 7) * 6;
+          const patrolAngle = (idx * 0.78) + time * patrolSpeed;
           peer.targetX = Math.sin(patrolAngle) * patrolRadius;
           peer.targetZ = Math.cos(patrolAngle) * patrolRadius;
           peer.targetRotY = patrolAngle + Math.PI / 2;
+
+          // Occasional jump on patrol
+          if (Math.sin(time * 1.5 + idx * 2.3) > 0.94) {
+            peer.isJumping = true;
+          } else {
+            peer.isJumping = false;
+          }
         }
 
         peer.x = THREE.MathUtils.lerp(peer.x, peer.targetX, dt * 7);
@@ -1614,10 +1761,50 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         peer.rotY = THREE.MathUtils.lerp(peer.rotY, peer.targetRotY, dt * 8);
 
         if (peer.mesh) {
-          peer.mesh.position.set(peer.x, peer.isJumping ? 1.5 : 0, peer.z);
+          const dist = Math.hypot(peer.x - px, peer.z - pz);
+          if (dist > 115) {
+            // Distance culling: turn off completely (0 draw calls)
+            peer.mesh.visible = false;
+          } else if (dist > 60) {
+            // Far beacon tier (1 draw call)
+            peer.mesh.visible = true;
+            if (peer.detailedGroup) peer.detailedGroup.visible = false;
+            if (peer.lodMesh) peer.lodMesh.visible = false;
+            if (peer.markerMesh) peer.markerMesh.visible = true;
+          } else if (dist > 26) {
+            // Mid LOD tier (1 lightweight cylinder draw call)
+            peer.mesh.visible = true;
+            if (peer.detailedGroup) peer.detailedGroup.visible = false;
+            if (peer.lodMesh) peer.lodMesh.visible = true;
+            if (peer.markerMesh) peer.markerMesh.visible = false;
+          } else {
+            // Near full detail tier
+            peer.mesh.visible = true;
+            if (peer.detailedGroup) peer.detailedGroup.visible = true;
+            if (peer.lodMesh) peer.lodMesh.visible = false;
+            if (peer.markerMesh) peer.markerMesh.visible = false;
+          }
+
+          peer.mesh.position.set(peer.x, peer.isJumping ? 1.4 : 0, peer.z);
           peer.mesh.rotation.y = peer.rotY;
         }
       });
+
+      // Autonomous periodic bot salam in live chat (every ~11s)
+      botSalamTimer += dt;
+      if (botSalamTimer > 11) {
+        botSalamTimer = 0;
+        const randomBot = SIMULATED_SANTRI_PEERS[Math.floor(Math.random() * SIMULATED_SANTRI_PEERS.length)];
+        const randomSalam = QUICK_SALAM_LIST[Math.floor(Math.random() * QUICK_SALAM_LIST.length)];
+        setLiveChatLogs((prev) => [
+          {
+            id: `bot-chat-${Date.now()}`,
+            sender: `${randomBot.name} (${randomBot.city})`,
+            text: randomSalam,
+          },
+          ...prev.slice(0, 5),
+        ]);
+      }
 
       // Broadcast position to other tabs every 150ms
       broadcastTimer += dt;
@@ -1749,54 +1936,80 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     };
   }, [child.id, child.name, child.avatar, companion.species, isAudioMuted]);
 
-  // Virtual Touch Joystick Handlers
-  const joystickContainerRef = useRef<HTMLDivElement>(null);
+  // Roblox Dynamic Floating Touch Joystick State
+  const [joystickActive, setJoystickActive] = useState(false);
+  const [joystickOrigin, setJoystickOrigin] = useState({ x: 0, y: 0 });
   const [joystickKnobPos, setJoystickKnobPos] = useState({ x: 0, y: 0 });
+  const activeTouchIdRef = useRef<number | null>(null);
 
-  const handleJoystickTouchStart = (e: React.TouchEvent) => {
-    e.stopPropagation();
-    joystickDirRef.current.active = true;
-    updateJoystickPos(e.touches[0]);
+  const handleDynamicTouchStart = (e: React.TouchEvent) => {
+    if (activeTouchIdRef.current !== null) return;
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+    activeTouchIdRef.current = touch.identifier;
+
+    const rect = containerRef.current?.getBoundingClientRect();
+    const relX = rect ? touch.clientX - rect.left : touch.clientX;
+    const relY = rect ? touch.clientY - rect.top : touch.clientY;
+
+    setJoystickOrigin({ x: relX, y: relY });
+    setJoystickKnobPos({ x: 0, y: 0 });
+    setJoystickActive(true);
+    joystickDirRef.current = { x: 0, y: 0, active: true };
   };
 
-  const handleJoystickTouchMove = (e: React.TouchEvent) => {
-    e.stopPropagation();
-    if (joystickDirRef.current.active) {
-      updateJoystickPos(e.touches[0]);
+  const handleDynamicTouchMove = (e: React.TouchEvent) => {
+    if (activeTouchIdRef.current === null) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const touch = e.changedTouches[i];
+      if (touch.identifier === activeTouchIdRef.current) {
+        const rect = containerRef.current?.getBoundingClientRect();
+        const curX = rect ? touch.clientX - rect.left : touch.clientX;
+        const curY = rect ? touch.clientY - rect.top : touch.clientY;
+
+        const dx = curX - joystickOrigin.x;
+        const dy = curY - joystickOrigin.y;
+        const dist = Math.hypot(dx, dy);
+        const maxR = 46;
+
+        if (dist < 4) {
+          setJoystickKnobPos({ x: 0, y: 0 });
+          joystickDirRef.current = { x: 0, y: 0, active: true };
+        } else {
+          const clamped = Math.min(dist, maxR);
+          const angle = Math.atan2(dy, dx);
+          const kx = Math.cos(angle) * clamped;
+          const ky = Math.sin(angle) * clamped;
+
+          setJoystickKnobPos({ x: kx, y: ky });
+          joystickDirRef.current = {
+            x: kx / maxR,
+            y: ky / maxR,
+            active: true,
+          };
+        }
+        break;
+      }
     }
   };
 
-  const handleJoystickTouchEnd = (e: React.TouchEvent) => {
-    e.stopPropagation();
-    joystickDirRef.current = { x: 0, y: 0, active: false };
-    setJoystickKnobPos({ x: 0, y: 0 });
-  };
-
-  const updateJoystickPos = (touch: React.Touch) => {
-    if (!joystickContainerRef.current) return;
-    const rect = joystickContainerRef.current.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-
-    const dx = touch.clientX - centerX;
-    const dy = touch.clientY - centerY;
-    const dist = Math.hypot(dx, dy);
-    const maxR = rect.width / 2 - 10;
-
-    const clampedR = Math.min(dist, maxR);
-    const angle = Math.atan2(dy, dx);
-    const knobX = Math.cos(angle) * clampedR;
-    const knobY = Math.sin(angle) * clampedR;
-
-    setJoystickKnobPos({ x: knobX, y: knobY });
-    joystickDirRef.current.x = knobX / maxR;
-    joystickDirRef.current.y = knobY / maxR;
-    joystickDirRef.current.active = true;
+  const handleDynamicTouchEnd = (e: React.TouchEvent) => {
+    if (activeTouchIdRef.current === null) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const touch = e.changedTouches[i];
+      if (touch.identifier === activeTouchIdRef.current) {
+        activeTouchIdRef.current = null;
+        setJoystickActive(false);
+        setJoystickKnobPos({ x: 0, y: 0 });
+        joystickDirRef.current = { x: 0, y: 0, active: false };
+        break;
+      }
+    }
   };
 
   const handleVirtualJump = () => {
     if (isGroundedRef.current) {
-      playerVelRef.current.y = 7.5;
+      playerVelRef.current.y = 8.5; // Snappy Roblox jump impulse
       isGroundedRef.current = false;
       if (!isAudioMuted) SoundEffects.playRewardSound();
     }
@@ -1982,31 +2195,46 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         </div>
       )}
 
-      {/* MOBILE TOUCH VIRTUAL JOYSTICK & JUMP BUTTON */}
-      <div className="sm:hidden pointer-events-none">
-        {/* Virtual Joystick (Bottom Left) */}
+      {/* MOBILE TOUCH VIRTUAL JOYSTICK & JUMP BUTTON (ROBLOX STYLE) */}
+      <div className="sm:hidden">
+        {/* Dynamic Left Touch Zone for Floating Joystick */}
         <div
-          ref={joystickContainerRef}
-          onTouchStart={handleJoystickTouchStart}
-          onTouchMove={handleJoystickTouchMove}
-          onTouchEnd={handleJoystickTouchEnd}
-          className="absolute bottom-6 left-5 w-24 h-24 rounded-full bg-slate-950/60 border-2 border-cyan-400/50 backdrop-blur-md flex items-center justify-center pointer-events-auto touch-none z-30"
+          onTouchStart={handleDynamicTouchStart}
+          onTouchMove={handleDynamicTouchMove}
+          onTouchEnd={handleDynamicTouchEnd}
+          onTouchCancel={handleDynamicTouchEnd}
+          className="absolute top-14 bottom-0 left-0 w-1/2 z-30 touch-none select-none pointer-events-auto"
+        />
+
+        {/* Floating Joystick Base (spawns under thumb when touched, or rests quietly at bottom-left when idle) */}
+        <div
+          style={{
+            left: joystickActive ? `${joystickOrigin.x}px` : '4.5rem',
+            top: joystickActive ? `${joystickOrigin.y}px` : 'calc(100% - 6rem)',
+            transform: 'translate(-50%, -50%)',
+            opacity: joystickActive ? 1 : 0.45,
+          }}
+          className="absolute w-24 h-24 rounded-full bg-slate-950/70 border-2 border-cyan-400/60 backdrop-blur-md flex items-center justify-center transition-opacity pointer-events-none shadow-2xl z-30"
         >
+          {/* Outer Direction Ring */}
+          <div className="absolute inset-1 rounded-full border border-cyan-300/30" />
+          {/* Knob */}
           <div
             style={{
               transform: `translate(${joystickKnobPos.x}px, ${joystickKnobPos.y}px)`,
             }}
-            className="w-10 h-10 rounded-full bg-gradient-to-tr from-cyan-400 to-teal-400 border-2 border-white shadow-lg pointer-events-none"
+            className="w-11 h-11 rounded-full bg-gradient-to-tr from-cyan-400 to-teal-400 border-2 border-white shadow-lg pointer-events-none"
           />
         </div>
 
         {/* Virtual Jump Button (Bottom Right) */}
         <button
           onTouchStart={handleVirtualJump}
-          className="absolute bottom-7 right-5 w-16 h-16 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 border-2 border-white shadow-2xl flex flex-col items-center justify-center text-white font-black pointer-events-auto active:scale-90 transition-transform z-30 cursor-pointer"
+          onClick={handleVirtualJump}
+          className="absolute bottom-7 right-5 w-16 h-16 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 border-2 border-white shadow-2xl flex flex-col items-center justify-center text-white font-black pointer-events-auto active:scale-90 transition-transform z-35 cursor-pointer select-none"
         >
-          <span className="text-lg">⬆️</span>
-          <span className="text-[9px] uppercase tracking-wider font-bold">Lompat</span>
+          <span className="text-xl">⬆️</span>
+          <span className="text-[9px] uppercase tracking-wider font-extrabold">Lompat</span>
         </button>
       </div>
 
@@ -2017,7 +2245,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             <div className="flex items-center justify-between pb-2 border-b border-white/10">
               <div className="flex items-center gap-2">
                 <span className="text-2xl">🎮</span>
-                <h3 className="font-black text-sm text-cyan-300">Panduan Kontrol 3D</h3>
+                <h3 className="font-black text-sm text-cyan-300">Panduan Kontrol 3D Roblox Style</h3>
               </div>
               <button onClick={() => setShowControlsGuide(false)} className="text-slate-400 hover:text-white p-1">
                 <X size={18} />
@@ -2027,17 +2255,18 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             <div className="space-y-2 text-xs">
               <div className="p-2.5 rounded-2xl bg-white/5 border border-white/10 space-y-1">
                 <span className="font-bold text-amber-300 block">🖥️ Laptop / Komputer (PC):</span>
-                <p className="text-slate-300">• <strong>WASD / Tombol Panah:</strong> Berjalan & Berlari</p>
-                <p className="text-slate-300">• <strong>Spasi:</strong> Lompat</p>
-                <p className="text-slate-300">• <strong>Tahan & Geser Mouse:</strong> Putar sudut pandang 360°</p>
+                <p className="text-slate-300">• <strong>WASD / Tombol Panah:</strong> Berjalan & Berlari Sesuai Sudut Kamera</p>
+                <p className="text-slate-300">• <strong>Spasi:</strong> Lompat & Kontrol Arah di Udara</p>
+                <p className="text-slate-300">• <strong>Tahan & Geser Mouse:</strong> Putar sudut pandang kamera 360°</p>
                 <p className="text-slate-300">• <strong>Scroll Mouse:</strong> Zoom kamera mendekat / menjauh</p>
               </div>
 
               <div className="p-2.5 rounded-2xl bg-white/5 border border-white/10 space-y-1">
-                <span className="font-bold text-cyan-300 block">📱 Ponsel & Tablet (Mobile):</span>
-                <p className="text-slate-300">• <strong>Joystick Kiri:</strong> Sentuh dan arahkan untuk berjalan</p>
-                <p className="text-slate-300">• <strong>Geser Layar Kanan:</strong> Memutar kamera</p>
-                <p className="text-slate-300">• <strong>Tombol Lompat:</strong> Di kanan bawah</p>
+                <span className="font-bold text-cyan-300 block">📱 Ponsel & Tablet (Mobile - Roblox Style):</span>
+                <p className="text-slate-300">• <strong>Floating Joystick (Kiri):</strong> Sentuh di mana saja di area kiri layar untuk menggerakkan karakter</p>
+                <p className="text-slate-300">• <strong>Geser Layar Kanan:</strong> Memutar kamera 360°</p>
+                <p className="text-slate-300">• <strong>Cubitan 2 Jari (Pinch):</strong> Zoom kamera mendekat / menjauh</p>
+                <p className="text-slate-300">• <strong>Tombol Lompat:</strong> Di kanan bawah dengan kelincahan Roblox</p>
                 <p className="text-slate-300">• <strong>Bintang Pelontar:</strong> Injak untuk melompat tinggi!</p>
               </div>
             </div>
