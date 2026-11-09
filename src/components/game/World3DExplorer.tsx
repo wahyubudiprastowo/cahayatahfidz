@@ -303,49 +303,46 @@ const ISLAND_SPECIFIC_CHALLENGES: Record<string, IslandChallengeQuestion[]> = {
 export const getTerrainElevation = (x: number, z: number): number => {
   let elevation = 0;
 
-  // Hill Plateau 1 (North-West Lookout Ridge - 2 Stepped Tiers)
+  // Central Plaza Gazebo & Zamzam Fountain area (radius < 12)
+  const distCenter = Math.hypot(x, z);
+  if (distCenter < 12) {
+    elevation = Math.max(elevation, 0.08);
+  }
+
+  // Hill 1: Watchtower knoll at (-26, 18)
   const dHill1 = Math.hypot(x - (-26), z - 18);
-  if (dHill1 < 12) {
-    elevation = Math.max(elevation, 3.7);
-  } else if (dHill1 < 16) {
-    const t = (16 - dHill1) / 4;
-    elevation = Math.max(elevation, 2.0 + t * 1.7);
-  } else if (dHill1 < 18) {
-    elevation = Math.max(elevation, 2.0);
-  } else if (dHill1 < 22) {
-    const t = (22 - dHill1) / 4;
-    elevation = Math.max(elevation, t * 2.0);
+  if (dHill1 < 6.5) {
+    elevation = Math.max(elevation, 1.2);
+  } else if (dHill1 < 9.5) {
+    elevation = Math.max(elevation, ((9.5 - dHill1) / 3.0) * 1.2);
   }
 
-  // Hill Plateau 2 (North-East Pine Forest Ridge)
-  const dHill2 = Math.hypot(x - 24, z - (-22));
-  if (dHill2 < 16) {
-    elevation = Math.max(elevation, 2.2);
-  } else if (dHill2 < 20) {
-    const t = (20 - dHill2) / 4;
-    elevation = Math.max(elevation, t * 2.2);
+  // Hill 2: Pine knoll at (26, -24)
+  const dHill2 = Math.hypot(x - 26, z - (-24));
+  if (dHill2 < 6.0) {
+    elevation = Math.max(elevation, 1.0);
+  } else if (dHill2 < 9.0) {
+    elevation = Math.max(elevation, ((9.0 - dHill2) / 3.0) * 1.0);
   }
 
-  // Hill Plateau 3 (South-East Whispering Terraces)
-  const dHill3 = Math.hypot(x - 28, z - 22);
-  if (dHill3 < 15) {
-    elevation = Math.max(elevation, 1.8);
-  } else if (dHill3 < 19) {
-    const t = (19 - dHill3) / 4;
-    elevation = Math.max(elevation, t * 1.8);
+  // Hill 3: Whispering terrace at (30, 22)
+  const dHill3 = Math.hypot(x - 30, z - 22);
+  if (dHill3 < 6.0) {
+    elevation = Math.max(elevation, 1.0);
+  } else if (dHill3 < 9.0) {
+    elevation = Math.max(elevation, ((9.0 - dHill3) / 3.0) * 1.0);
   }
 
-  // 10 Biome Island Pedestals (dist = 46)
+  // 10 Biome Island Pedestals (radius = 46)
   for (let idx = 0; idx < 10; idx++) {
     const angle = (idx / 10) * Math.PI * 2;
     const lx = Math.sin(angle) * 46;
     const lz = Math.cos(angle) * 46;
     const dLand = Math.hypot(x - lx, z - lz);
-    if (dLand < 8.8) {
-      elevation = Math.max(elevation, 0.45);
-    } else if (dLand < 9.6) {
-      const t = (9.6 - dLand) / 0.8;
-      elevation = Math.max(elevation, t * 0.45);
+    if (dLand < 8.2) {
+      elevation = Math.max(elevation, 0.42);
+    } else if (dLand < 9.2) {
+      elevation = Math.max(elevation, ((9.2 - dLand) / 1.0) * 0.42);
     }
   }
 
@@ -596,45 +593,37 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     rockBase.position.y = -17.5;
     scene.add(rockBase);
 
-    // Polyfork Stepped Hill Plateaus (Tiered Polygonal Elevation)
-    // Hill Plateau 1 (North-West Lookout Ridge - 2 Stepped Tiers)
-    const hill1Tier1 = new THREE.Mesh(
-      new THREE.CylinderGeometry(18, 22, 2.0, 7),
+    // Polyfork Stepped Hill Knolls (Compact Proportional Diorama Elevation)
+    // Hill Plateau 1 (North-West Lookout Ridge under Watchtower)
+    const hill1 = new THREE.Mesh(
+      new THREE.CylinderGeometry(6.5, 9.5, 1.2, 7),
       new THREE.MeshLambertMaterial({ color: '#65a30d', flatShading: true })
     );
-    hill1Tier1.position.set(-26, 1.0, 18);
-    hill1Tier1.receiveShadow = true;
-    scene.add(hill1Tier1);
-
-    const hill1Tier2 = new THREE.Mesh(
-      new THREE.CylinderGeometry(12, 16, 1.8, 6),
-      new THREE.MeshLambertMaterial({ color: '#4d7c0f', flatShading: true })
-    );
-    hill1Tier2.position.set(-26, 2.8, 18);
-    hill1Tier2.receiveShadow = true;
-    scene.add(hill1Tier2);
+    hill1.position.set(-26, 0.6, 18);
+    hill1.receiveShadow = true;
+    scene.add(hill1);
 
     // Hill Plateau 2 (North-East Pine Forest Ridge)
     const hill2 = new THREE.Mesh(
-      new THREE.CylinderGeometry(16, 20, 2.2, 7),
+      new THREE.CylinderGeometry(6.0, 9.0, 1.0, 7),
       new THREE.MeshLambertMaterial({ color: '#84cc16', flatShading: true })
     );
-    hill2.position.set(24, 1.1, -22);
+    hill2.position.set(26, 0.5, -24);
     hill2.receiveShadow = true;
     scene.add(hill2);
 
     // Hill Plateau 3 (South-East Whispering Terraces)
     const hill3 = new THREE.Mesh(
-      new THREE.CylinderGeometry(15, 19, 1.8, 6),
+      new THREE.CylinderGeometry(6.0, 9.0, 1.0, 6),
       new THREE.MeshLambertMaterial({ color: '#65a30d', flatShading: true })
     );
-    hill3.position.set(28, 0.9, 22);
+    hill3.position.set(30, 0.5, 22);
     hill3.receiveShadow = true;
     scene.add(hill3);
 
     // Polyfork Diorama Feature: Wooden Lookout Watchtower perched on Hill Plateau 1
     const towerGroup = new THREE.Group();
-    towerGroup.position.set(-26, 3.7, 18);
+    towerGroup.position.set(-26, 1.2, 18);
     const stiltMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
     for (let c = -1; c <= 1; c += 2) {
       for (let r = -1; r <= 1; r += 2) {
@@ -2796,19 +2785,22 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         rightLegPivot.rotation.x = THREE.MathUtils.lerp(rightLegPivot.rotation.x, -0.4, dt * 16);
       }
 
-      // Gravity & Jumping (Snappy Roblox Feel)
-      if (!isGroundedRef.current) {
-        playerVelRef.current.y -= 20 * dt;
-      }
+      // Continuous Responsive Roblox Physics & Gravity
       playerPosRef.current.x += playerVelRef.current.x * dt;
       playerPosRef.current.z += playerVelRef.current.z * dt;
-      playerPosRef.current.y += playerVelRef.current.y * dt;
 
       const currentGroundY = getTerrainElevation(playerPosRef.current.x, playerPosRef.current.z);
+
+      // Continuous gravity pulling down toward terrain
+      playerVelRef.current.y -= 26 * dt;
+      playerPosRef.current.y += playerVelRef.current.y * dt;
+
       if (playerPosRef.current.y <= currentGroundY) {
         playerPosRef.current.y = currentGroundY;
         playerVelRef.current.y = 0;
         isGroundedRef.current = true;
+      } else {
+        isGroundedRef.current = false;
       }
 
       // Ground Drop Shadow (Roblox Style - matches terrain elevation)
