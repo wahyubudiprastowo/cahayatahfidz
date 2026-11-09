@@ -525,21 +525,271 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     }
     scene.add(cloudsGroup);
 
-    // 4. Ground Island (Floating Emerald Paradise Island)
-    const groundGeo = new THREE.CylinderGeometry(72, 77, 4.5, 48);
-    const groundMat = new THREE.MeshLambertMaterial({ color: '#4ade80' });
+    // 4. Ground Island (Polyfork Stylized Low-Poly Paper-Cut Floating Diorama Island)
+    const groundGeo = new THREE.CylinderGeometry(76, 82, 5, 24);
+    const groundMat = new THREE.MeshLambertMaterial({ color: '#557a2b', flatShading: true });
     const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.position.y = -2.25;
+    ground.position.y = -2.5;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // Island Earth base rock underside
-    const rockBaseGeo = new THREE.ConeGeometry(76, 22, 24);
+    // Island Earth base rock underside (Low-Poly Mountain Bedrock)
+    const rockBaseGeo = new THREE.ConeGeometry(80, 26, 18);
     rockBaseGeo.rotateX(Math.PI);
-    const rockBaseMat = new THREE.MeshLambertMaterial({ color: '#78716c' });
+    const rockBaseMat = new THREE.MeshLambertMaterial({ color: '#684a28', flatShading: true });
     const rockBase = new THREE.Mesh(rockBaseGeo, rockBaseMat);
-    rockBase.position.y = -15.5;
+    rockBase.position.y = -17.5;
     scene.add(rockBase);
+
+    // Polyfork Stepped Hill Plateaus (Tiered Polygonal Elevation)
+    // Hill Plateau 1 (North-West Lookout Ridge - 2 Stepped Tiers)
+    const hill1Tier1 = new THREE.Mesh(
+      new THREE.CylinderGeometry(18, 22, 2.0, 7),
+      new THREE.MeshLambertMaterial({ color: '#65a30d', flatShading: true })
+    );
+    hill1Tier1.position.set(-26, 1.0, 18);
+    hill1Tier1.receiveShadow = true;
+    scene.add(hill1Tier1);
+
+    const hill1Tier2 = new THREE.Mesh(
+      new THREE.CylinderGeometry(12, 16, 1.8, 6),
+      new THREE.MeshLambertMaterial({ color: '#4d7c0f', flatShading: true })
+    );
+    hill1Tier2.position.set(-26, 2.8, 18);
+    hill1Tier2.receiveShadow = true;
+    scene.add(hill1Tier2);
+
+    // Hill Plateau 2 (North-East Pine Forest Ridge)
+    const hill2 = new THREE.Mesh(
+      new THREE.CylinderGeometry(16, 20, 2.2, 7),
+      new THREE.MeshLambertMaterial({ color: '#84cc16', flatShading: true })
+    );
+    hill2.position.set(24, 1.1, -22);
+    hill2.receiveShadow = true;
+    scene.add(hill2);
+
+    // Hill Plateau 3 (South-East Whispering Terraces)
+    const hill3 = new THREE.Mesh(
+      new THREE.CylinderGeometry(15, 19, 1.8, 6),
+      new THREE.MeshLambertMaterial({ color: '#65a30d', flatShading: true })
+    );
+    hill3.position.set(28, 0.9, 22);
+    hill3.receiveShadow = true;
+    scene.add(hill3);
+
+    // Polyfork Diorama Feature: Wooden Lookout Watchtower perched on Hill Plateau 1
+    const towerGroup = new THREE.Group();
+    towerGroup.position.set(-26, 3.7, 18);
+    const stiltMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+    for (let c = -1; c <= 1; c += 2) {
+      for (let r = -1; r <= 1; r += 2) {
+        const stilt = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5.2, 0.3), stiltMat);
+        stilt.position.set(c * 1.5, 2.6, r * 1.5);
+        towerGroup.add(stilt);
+      }
+    }
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.22, 3.6), new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true }));
+    deck.position.y = 5.2;
+    towerGroup.add(deck);
+
+    // Timber railing around deck
+    for (let s = -1; s <= 1; s += 2) {
+      const railH = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.12, 0.12), stiltMat);
+      railH.position.set(0, 5.8, s * 1.7);
+      towerGroup.add(railH);
+      const railV = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 3.6), stiltMat);
+      railV.position.set(s * 1.7, 5.8, 0);
+      towerGroup.add(railV);
+    }
+
+    const towerRoof = new THREE.Mesh(new THREE.ConeGeometry(2.7, 1.9, 4), new THREE.MeshLambertMaterial({ color: '#92400e', flatShading: true }));
+    towerRoof.position.y = 7.1;
+    towerRoof.rotation.y = Math.PI / 4;
+    towerGroup.add(towerRoof);
+    scene.add(towerGroup);
+
+    // Polyfork Diorama Feature: Cozy Timber Log Cabin (Polyfork Campground & Lake reference)
+    const cabinGroup = new THREE.Group();
+    cabinGroup.position.set(-15, 0, 8);
+    cabinGroup.rotation.y = 0.35;
+
+    // Timber porch deck with steps
+    const cabinDeck = new THREE.Mesh(
+      new THREE.BoxGeometry(6.6, 0.35, 5.8),
+      new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true })
+    );
+    cabinDeck.position.y = 0.18;
+    cabinGroup.add(cabinDeck);
+
+    // Cabin main log body
+    const cabinWalls = new THREE.Mesh(
+      new THREE.BoxGeometry(5.4, 3.4, 4.4),
+      new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
+    );
+    cabinWalls.position.set(0, 1.9, -0.4);
+    cabinWalls.castShadow = true;
+    cabinGroup.add(cabinWalls);
+
+    // Pitched gabled paper roof
+    const cabinRoof = new THREE.Mesh(
+      new THREE.ConeGeometry(4.4, 2.4, 4),
+      new THREE.MeshLambertMaterial({ color: '#92400e', flatShading: true })
+    );
+    cabinRoof.position.set(0, 4.5, -0.4);
+    cabinRoof.rotation.y = Math.PI / 4;
+    cabinGroup.add(cabinRoof);
+
+    // Dormer roof window
+    const dormer = new THREE.Mesh(
+      new THREE.BoxGeometry(1.2, 0.9, 1.0),
+      new THREE.MeshLambertMaterial({ color: '#fffbeb', flatShading: true })
+    );
+    dormer.position.set(0, 4.2, 1.2);
+    cabinGroup.add(dormer);
+
+    // Front porch timber railings & posts
+    const porchRailL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 1.6), stiltMat);
+    porchRailL.position.set(-2.5, 0.8, 1.8);
+    cabinGroup.add(porchRailL);
+
+    const porchRailR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 1.6), stiltMat);
+    porchRailR.position.set(2.5, 0.8, 1.8);
+    cabinGroup.add(porchRailR);
+
+    // Stone Chimney with low-poly smoke puff
+    const chimney = new THREE.Mesh(
+      new THREE.BoxGeometry(0.8, 4.2, 0.8),
+      new THREE.MeshLambertMaterial({ color: '#64748b', flatShading: true })
+    );
+    chimney.position.set(-1.8, 3.4, -1.8);
+    cabinGroup.add(chimney);
+
+    const smoke1 = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.35, 0),
+      new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, flatShading: true })
+    );
+    smoke1.position.set(-1.8, 5.8, -1.8);
+    cabinGroup.add(smoke1);
+
+    const smoke2 = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.48, 0),
+      new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.70, flatShading: true })
+    );
+    smoke2.position.set(-1.6, 6.7, -1.8);
+    cabinGroup.add(smoke2);
+
+    // Stacked firewood logs beside porch
+    const firewoodMat = new THREE.MeshLambertMaterial({ color: '#451a03', flatShading: true });
+    for (let fw = 0; fw < 4; fw++) {
+      const woodLog = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 5), firewoodMat);
+      woodLog.position.set(3.1, 0.35 + (fw % 2) * 0.22, -0.6 + Math.floor(fw / 2) * 0.28);
+      woodLog.rotation.z = Math.PI / 2;
+      cabinGroup.add(woodLog);
+    }
+    scene.add(cabinGroup);
+
+    // Polyfork Diorama Feature: Retro Santri Safari Camper Van (Polyfork reference style)
+    const vanGroup = new THREE.Group();
+    vanGroup.position.set(8.5, 0, 5.5);
+    vanGroup.rotation.y = -0.45;
+
+    // Van lower body (Sage Green)
+    const vanLower = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 1.0, 4.2),
+      new THREE.MeshLambertMaterial({ color: '#65a30d', flatShading: true })
+    );
+    vanLower.position.y = 0.85;
+    vanLower.castShadow = true;
+    vanGroup.add(vanLower);
+
+    // Van upper body with windows (Warm Cream)
+    const vanUpper = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 0.9, 3.9),
+      new THREE.MeshLambertMaterial({ color: '#fffbeb', flatShading: true })
+    );
+    vanUpper.position.y = 1.75;
+    vanGroup.add(vanUpper);
+
+    // Pop-up roof camper tent top (Tan/Amber)
+    const vanRoofPop = new THREE.Mesh(
+      new THREE.BoxGeometry(1.9, 0.35, 2.8),
+      new THREE.MeshLambertMaterial({ color: '#d97706', flatShading: true })
+    );
+    vanRoofPop.position.set(0, 2.35, -0.2);
+    vanGroup.add(vanRoofPop);
+
+    // Windshield (Dark Sky Blue Glass)
+    const windshield = new THREE.Mesh(
+      new THREE.BoxGeometry(1.95, 0.65, 0.12),
+      new THREE.MeshLambertMaterial({ color: '#0284c7', flatShading: true })
+    );
+    windshield.position.set(0, 1.75, 1.95);
+    vanGroup.add(windshield);
+
+    // 4 Wheels
+    const tireMat = new THREE.MeshLambertMaterial({ color: '#1e293b', flatShading: true });
+    const hubMat = new THREE.MeshLambertMaterial({ color: '#fef08a', flatShading: true });
+    [
+      [-1.15, 0.38, 1.2],
+      [1.15, 0.38, 1.2],
+      [-1.15, 0.38, -1.2],
+      [1.15, 0.38, -1.2],
+    ].forEach(([wx, wy, wz]) => {
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.28, 8), tireMat);
+      tire.rotation.z = Math.PI / 2;
+      tire.position.set(wx, wy, wz);
+      vanGroup.add(tire);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.30, 7), hubMat);
+      hub.rotation.z = Math.PI / 2;
+      hub.position.set(wx, wy, wz);
+      vanGroup.add(hub);
+    });
+
+    // Front Round Headlights (Glowing Golden)
+    for (let hl = -1; hl <= 1; hl += 2) {
+      const headlight = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.18, 0.1, 7),
+        new THREE.MeshStandardMaterial({
+          color: '#fef08a',
+          emissive: '#f59e0b',
+          emissiveIntensity: 0.8,
+          flatShading: true,
+        })
+      );
+      headlight.rotation.x = Math.PI / 2;
+      headlight.position.set(hl * 0.75, 0.85, 2.12);
+      vanGroup.add(headlight);
+    }
+    scene.add(vanGroup);
+
+    // Polyfork Diorama Feature: Timber Picnic Table & Attached Benches
+    const picnicGroup = new THREE.Group();
+    picnicGroup.position.set(-5, 0, 12);
+    picnicGroup.rotation.y = 0.25;
+
+    const picnicTableTop = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.12, 1.3),
+      new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
+    );
+    picnicTableTop.position.y = 0.95;
+    picnicGroup.add(picnicTableTop);
+
+    const tableLegs = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 0.9, 0.16),
+      new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true })
+    );
+    tableLegs.position.y = 0.45;
+    picnicGroup.add(tableLegs);
+
+    for (let bn = -1; bn <= 1; bn += 2) {
+      const bench = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 0.09, 0.45),
+        new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
+      );
+      bench.position.set(0, 0.52, bn * 1.05);
+      picnicGroup.add(bench);
+    }
+    scene.add(picnicGroup);
 
     // Central Grand Plaza (Polyfork Stylized Low-Poly Paper-Cut Diorama Plaza)
     const plazaBase = new THREE.Mesh(
@@ -676,26 +926,6 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       stoneMesh.rotation.set(st * 0.4, st * 0.7, st * 0.2);
       scene.add(stoneMesh);
     }
-
-    // Polyfork Diorama Feature: Wooden Lookout Watchtower on Stilts (Child Safety & Protective Awareness)
-    const towerGroup = new THREE.Group();
-    towerGroup.position.set(-26, 0, 18);
-    const stiltMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
-    for (let c = -1; c <= 1; c += 2) {
-      for (let r = -1; r <= 1; r += 2) {
-        const stilt = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5.5, 0.3), stiltMat);
-        stilt.position.set(c * 1.5, 2.75, r * 1.5);
-        towerGroup.add(stilt);
-      }
-    }
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.2, 3.6), new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true }));
-    deck.position.y = 5.4;
-    towerGroup.add(deck);
-    const towerRoof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.8, 4), new THREE.MeshLambertMaterial({ color: '#92400e', flatShading: true }));
-    towerRoof.position.y = 7.2;
-    towerRoof.rotation.y = Math.PI / 4;
-    towerGroup.add(towerRoof);
-    scene.add(towerGroup);
 
     // Polyfork Diorama Feature: Cozy Study Campfire encircled by river stones
     const campfireGroup = new THREE.Group();
@@ -1623,46 +1853,63 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     const playerKokoTex = createPaperKokoTexture(isFemaleAvatar, isFemaleAvatar ? '#fdf4ff' : '#fffbeb');
     const playerSarungTex = createPaperSarungTexture(isFemaleAvatar, isFemaleAvatar ? '#0f766e' : '#047857');
 
-    // Torso (Low-Poly Papercraft Folded Baju Koko)
+    // Torso: Tapered 6-Faceted Low-Poly Papercraft Baju Koko
     const torsoPlainMat = new THREE.MeshLambertMaterial({
       color: isFemaleAvatar ? '#fdf4ff' : '#fffbeb',
       flatShading: true,
     });
-    const torsoFrontMat = new THREE.MeshLambertMaterial({
-      map: playerKokoTex,
-      flatShading: true,
-    });
-    const torsoMaterials = [torsoPlainMat, torsoPlainMat, torsoPlainMat, torsoPlainMat, torsoFrontMat, torsoPlainMat];
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.35, 0.64), torsoMaterials);
+    const torso = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.50, 0.64, 1.30, 6),
+      torsoPlainMat
+    );
     torso.position.y = 1.35;
     torso.castShadow = true;
     playerGroup.add(torso);
 
-    // Head: 100% Faceless Character without Mouth and Eyes (Dignified Paper-Cut Modesty & Reflective Storybook Realism)
+    // Koko Placket / Collar Trim
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.52, 0.52, 0.16, 6),
+      new THREE.MeshLambertMaterial({ color: '#fef08a', flatShading: true })
+    );
+    collar.position.y = 2.0;
+    playerGroup.add(collar);
+
+    // Waist Sash / Ikat Pinggang
+    const waistSash = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.66, 0.66, 0.14, 6),
+      new THREE.MeshLambertMaterial({ color: '#d97706', flatShading: true })
+    );
+    waistSash.position.y = 0.72;
+    playerGroup.add(waistSash);
+
+    // Head: 7-Faceted Low-Poly Faceless Head (Without Mouth and Eyes - Dignified Modesty & Storybook Realism)
     const headMat = new THREE.MeshLambertMaterial({
       color: playerSkinColor,
       flatShading: true,
     });
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.84, 0.8), headMat);
+    const head = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.48, 0.44, 0.82, 7),
+      headMat
+    );
     head.position.y = 2.45;
     head.castShadow = true;
     playerGroup.add(head);
 
     // Headwear: 3D Black Velvet Peci / Songkok vs 3D Hijab Syar'i vs Sorban
     if (isFemaleAvatar) {
-      // 3D Hijab Syar'i (Fitted Cap + Shoulder Mantle Khimar)
+      // 3D Hijab Syar'i (Faceted Cone Cap + Shoulder Mantle Khimar)
       const hijabCap = new THREE.Mesh(
-        new THREE.BoxGeometry(0.92, 0.9, 0.86),
+        new THREE.ConeGeometry(0.65, 1.15, 7),
         new THREE.MeshLambertMaterial({ color: '#0d9488', flatShading: true })
       );
-      hijabCap.position.set(0, 2.48, -0.04);
+      hijabCap.position.set(0, 2.75, -0.04);
       playerGroup.add(hijabCap);
 
       const hijabMantle = new THREE.Mesh(
-        new THREE.BoxGeometry(1.34, 0.72, 0.78),
+        new THREE.CylinderGeometry(0.70, 0.88, 0.65, 7),
         new THREE.MeshLambertMaterial({ color: '#0f766e', flatShading: true })
       );
-      hijabMantle.position.set(0, 1.82, 0.04);
+      hijabMantle.position.set(0, 1.82, 0.02);
       playerGroup.add(hijabMantle);
     } else if (isTurban) {
       const turban = new THREE.Mesh(
@@ -1673,16 +1920,16 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       turban.rotation.x = Math.PI / 2;
       playerGroup.add(turban);
     } else {
-      // 3D Peci Hitam Beludru Santri with Gold Trim Ribbon
+      // 3D Peci Hitam Beludru Santri (Faceted 8-sided Cylinder with Gold Trim)
       const peci = new THREE.Mesh(
-        new THREE.BoxGeometry(0.88, 0.42, 0.84),
+        new THREE.CylinderGeometry(0.48, 0.50, 0.40, 8),
         new THREE.MeshLambertMaterial({ color: '#0f172a', flatShading: true })
       );
-      peci.position.set(0, 2.86, 0);
+      peci.position.set(0, 2.85, 0);
       playerGroup.add(peci);
 
       const peciRim = new THREE.Mesh(
-        new THREE.BoxGeometry(0.90, 0.08, 0.86),
+        new THREE.CylinderGeometry(0.50, 0.51, 0.08, 8),
         new THREE.MeshLambertMaterial({ color: '#f59e0b', flatShading: true })
       );
       peciRim.position.set(0, 2.68, 0);
@@ -1695,67 +1942,82 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     // Left Arm Pivot & Meshes
     const leftArmPivot = new THREE.Group();
-    leftArmPivot.position.set(-0.80, 1.95, 0);
-    const leftSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.95, 0.38), armPlainMat);
+    leftArmPivot.position.set(-0.72, 1.95, 0);
+    const leftSleeve = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.22, 0.95, 5),
+      armPlainMat
+    );
     leftSleeve.position.set(0, -0.48, 0);
     leftSleeve.castShadow = true;
-    const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.34), handMat);
-    leftHand.position.set(0, -1.04, 0);
+    const leftHand = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.16, 0),
+      handMat
+    );
+    leftHand.position.set(0, -1.02, 0);
     leftArmPivot.add(leftSleeve);
     leftArmPivot.add(leftHand);
     playerGroup.add(leftArmPivot);
 
     // Right Arm Pivot & Meshes
     const rightArmPivot = new THREE.Group();
-    rightArmPivot.position.set(0.80, 1.95, 0);
-    const rightSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.95, 0.38), armPlainMat);
+    rightArmPivot.position.set(0.72, 1.95, 0);
+    const rightSleeve = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.22, 0.95, 5),
+      armPlainMat
+    );
     rightSleeve.position.set(0, -0.48, 0);
     rightSleeve.castShadow = true;
-    const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.34), handMat);
-    rightHand.position.set(0, -1.04, 0);
+    const rightHand = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.16, 0),
+      handMat
+    );
+    rightHand.position.set(0, -1.02, 0);
     rightArmPivot.add(rightSleeve);
     rightArmPivot.add(rightHand);
     playerGroup.add(rightArmPivot);
 
-    // Legs: Articulated Limbs with Hip Pivot Groups + Sarung Textures + Santri Shoes
+    // Legs / Sarung: Flared 7-Faceted Low-Poly Sarung Skirt + Stepping Sandals
     const sarungPlainMat = new THREE.MeshLambertMaterial({
       color: isFemaleAvatar ? '#0f766e' : '#047857',
       flatShading: true,
     });
-    const sarungFrontMat = new THREE.MeshLambertMaterial({
-      map: playerSarungTex,
-      flatShading: true,
-    });
-    const legMats = [sarungPlainMat, sarungPlainMat, sarungPlainMat, sarungPlainMat, sarungFrontMat, sarungPlainMat];
-    const shoeMat = new THREE.MeshLambertMaterial({ color: '#1e293b', flatShading: true });
+    const sarungMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.64, 0.82, 1.15, 7),
+      sarungPlainMat
+    );
+    sarungMesh.position.y = 0.58;
+    sarungMesh.castShadow = true;
+    playerGroup.add(sarungMesh);
 
-    // Left Leg Pivot
+    // Golden Tumpal Hem Ring
+    const sarungGoldHem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.83, 0.84, 0.08, 7),
+      new THREE.MeshLambertMaterial({ color: '#f59e0b', flatShading: true })
+    );
+    sarungGoldHem.position.y = 0.06;
+    playerGroup.add(sarungGoldHem);
+
+    const shoeMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+
+    // Left Leg Pivot (Santri Leather Sandal taking steps inside Sarung)
     const leftLegPivot = new THREE.Group();
-    leftLegPivot.position.set(-0.30, 0.72, 0);
-    const leftLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.0, 0.42), legMats);
-    leftLegMesh.position.set(0, -0.48, 0);
-    leftLegMesh.castShadow = true;
-    const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.50), shoeMat);
-    leftShoe.position.set(0, -1.06, 0.04);
-    leftLegPivot.add(leftLegMesh);
+    leftLegPivot.position.set(-0.25, 0.72, 0);
+    const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.20, 0.44), shoeMat);
+    leftShoe.position.set(0, -0.66, 0.04);
     leftLegPivot.add(leftShoe);
     playerGroup.add(leftLegPivot);
 
-    // Right Leg Pivot
+    // Right Leg Pivot (Santri Leather Sandal taking steps inside Sarung)
     const rightLegPivot = new THREE.Group();
-    rightLegPivot.position.set(0.30, 0.72, 0);
-    const rightLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.0, 0.42), legMats);
-    rightLegMesh.position.set(0, -0.48, 0);
-    rightLegMesh.castShadow = true;
-    const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.50), shoeMat);
-    rightShoe.position.set(0, -1.06, 0.04);
-    rightLegPivot.add(rightLegMesh);
+    rightLegPivot.position.set(0.25, 0.72, 0);
+    const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.20, 0.44), shoeMat);
+    rightShoe.position.set(0, -0.66, 0.04);
     rightLegPivot.add(rightShoe);
     playerGroup.add(rightLegPivot);
 
-    // DYNAMIC COMPANION PET 3D (Lumi, Buraq, or Fajr based on companion.species)
+    // DYNAMIC COMPANION PET 3D (Floating gently to upper-right shoulder, NOT blocking character)
     const petGroup = new THREE.Group();
-    petGroup.position.set(1.2, 2.4, 0.4);
+    petGroup.position.set(1.15, 2.2, -0.45);
 
     const petSpecies = companion.species || 'lumi';
     let petLeftWing: THREE.Mesh;
@@ -1921,15 +2183,15 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     const sharedBoySarungTex = createPaperSarungTexture(false, '#0369a1');
     const sharedGirlSarungTex = createPaperSarungTexture(true, '#0f766e');
 
-    // Reusable Shared Geometries
-    const sharedTorsoGeo = new THREE.BoxGeometry(1.15, 1.3, 0.62);
-    const sharedHeadGeo = new THREE.BoxGeometry(0.84, 0.84, 0.8);
-    const sharedPeciGeo = new THREE.BoxGeometry(0.88, 0.42, 0.84);
-    const sharedPeciRimGeo = new THREE.BoxGeometry(0.9, 0.08, 0.86);
-    const sharedHijabCapGeo = new THREE.BoxGeometry(0.9, 0.88, 0.84);
-    const sharedHijabMantleGeo = new THREE.BoxGeometry(1.28, 0.65, 0.76);
-    const sharedArmGeo = new THREE.BoxGeometry(0.36, 1.1, 0.36);
-    const sharedLegGeo = new THREE.BoxGeometry(0.40, 1.1, 0.40);
+    // Reusable Shared Geometries (Faceted Low-Poly Papercraft Figures)
+    const sharedTorsoGeo = new THREE.CylinderGeometry(0.50, 0.64, 1.30, 6);
+    const sharedHeadGeo = new THREE.CylinderGeometry(0.48, 0.44, 0.82, 7);
+    const sharedPeciGeo = new THREE.CylinderGeometry(0.48, 0.50, 0.40, 8);
+    const sharedPeciRimGeo = new THREE.CylinderGeometry(0.50, 0.51, 0.08, 8);
+    const sharedHijabCapGeo = new THREE.ConeGeometry(0.65, 1.15, 7);
+    const sharedHijabMantleGeo = new THREE.CylinderGeometry(0.70, 0.88, 0.65, 7);
+    const sharedArmGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.95, 5);
+    const sharedLegGeo = new THREE.CylinderGeometry(0.20, 0.24, 0.95, 5);
     const sharedDropShadowGeo = new THREE.CircleGeometry(0.65, 12);
     sharedDropShadowGeo.rotateX(-Math.PI / 2);
 
@@ -1983,7 +2245,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       // Detailed Tier (< 28m) - Authentic Faceless Low-Poly Papercraft Model
       const detailedGroup = new THREE.Group();
 
-      const pTorso = new THREE.Mesh(sharedTorsoGeo, isPeerFemale ? sharedGirlTorsoMats : sharedBoyTorsoMats);
+      const pTorso = new THREE.Mesh(sharedTorsoGeo, isPeerFemale ? sharedGirlPlainTorsoMat : sharedBoyPlainTorsoMat);
       pTorso.position.y = 1.35;
       detailedGroup.add(pTorso);
 
