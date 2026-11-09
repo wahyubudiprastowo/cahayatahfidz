@@ -695,18 +695,21 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                     <div className="w-1.5 h-3 bg-[#78350F] rounded-b-xs shadow-xs" />
                     <div className="w-4 h-1 bg-[#451A03] rounded-full opacity-60 -mt-0.5" />
 
-                    {/* Sleek Island Title Pill Badge (No clutter, single crisp line) */}
-                    <div
-                      className={`mt-1 px-2 py-0.5 rounded-full text-[9.5px] font-black border shadow-md whitespace-nowrap transition-all ${
-                        isSelected
-                          ? 'bg-amber-400 text-amber-950 border-white scale-105 shadow-amber-500/25 ring-2 ring-amber-300'
-                          : isLocked
-                          ? 'bg-slate-900/85 text-slate-300 border-slate-700'
-                          : 'bg-slate-900/85 text-cyan-200 border-cyan-400/40 hover:border-cyan-300'
-                      }`}
-                    >
-                      #{idx + 1} {land.name.split(' (')[0]}
-                    </div>
+                    {/* Sleek Island Title Pill Badge — Shown on active selection and hover to eliminate clutter & double text overlap */}
+                    {isSelected && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -4, scale: 0.9 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        className="mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border border-white bg-amber-400 text-amber-950 scale-105 shadow-lg shadow-amber-500/25 ring-2 ring-amber-300 whitespace-nowrap"
+                      >
+                        #{idx + 1} {land.name.split(' (')[0]}
+                      </motion.div>
+                    )}
+                    {!isSelected && (
+                      <div className="opacity-0 group-hover:opacity-100 transition-opacity mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-900/90 text-cyan-200 border border-cyan-400/40 shadow-md whitespace-nowrap pointer-events-none">
+                        #{idx + 1} {land.name.split(' (')[0]}
+                      </div>
+                    )}
                   </motion.button>
                 </div>
               </div>

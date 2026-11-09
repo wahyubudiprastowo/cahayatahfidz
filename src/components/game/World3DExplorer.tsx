@@ -1190,6 +1190,28 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     scene.add(centerGroup);
 
+    // Floating Golden Noor Dust & Motes of Light across Archipelago (Reference Turnaround Aesthetic)
+    const particleCount = 75;
+    const particleGeo = new THREE.BufferGeometry();
+    const particlePositions = new Float32Array(particleCount * 3);
+    for (let p = 0; p < particleCount; p++) {
+      const pAngle = Math.random() * Math.PI * 2;
+      const pDist = 5 + Math.random() * 54;
+      particlePositions[p * 3] = Math.sin(pAngle) * pDist;
+      particlePositions[p * 3 + 1] = 1.0 + Math.random() * 5.2;
+      particlePositions[p * 3 + 2] = Math.cos(pAngle) * pDist;
+    }
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+    const particleMat = new THREE.PointsMaterial({
+      color: 0xfef08a,
+      size: 0.32,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending,
+    });
+    const noorParticles = new THREE.Points(particleGeo, particleMat);
+    scene.add(noorParticles);
+
     // 6. Flying Magic Carpet (Permadani Terbang Cahaya) orbiting the plaza
     const carpetGroup = new THREE.Group();
     const carpetGeo = new THREE.BoxGeometry(2.4, 0.08, 3.8);
@@ -1432,6 +1454,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         );
         pLeaves.position.set(-0.35, 3.4, 0);
         palmGroup.add(pLeaves);
+
+        // Hanging Coconuts under Palm Fronds (Reference Image)
+        const coconutMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+        [[-0.2, 3.1, 0.2], [-0.4, 3.1, -0.2], [-0.1, 3.0, 0]].forEach(([cx, cy, cz]) => {
+          const coco = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), coconutMat);
+          coco.position.set(cx, cy, cz);
+          palmGroup.add(coco);
+        });
         landGroup.add(palmGroup);
 
       } else if (land.id === 'tajwid_forest') {
@@ -1940,6 +1970,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         candle.position.set(0.3, 1.55, 0.5);
         landGroup.add(candle);
 
+        // Crystalline Cave Reflection Pool with Cyan Water (Reference Image)
+        const cavePool = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.4, 2.6, 0.18, 12),
+          new THREE.MeshStandardMaterial({ color: '#818cf8', roughness: 0.15, transparent: true, opacity: 0.88, flatShading: true })
+        );
+        cavePool.position.set(0, 0.12, -0.6);
+        landGroup.add(cavePool);
+
       } else if (land.id === 'quran_river') {
         // 7. Sungai Mushaf: Aliran Sungai Biru + Jembatan Kayu + GIANT 3D REHAL AL-QUR'AN DENGAN MUSHAF TERBUKA + Kincir Air
         // Azure river bed cutting across the island
@@ -2146,6 +2184,27 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           bench.position.set(bx, 0.45, bz);
           landGroup.add(bench);
         });
+
+        // Wooden Garden Pergola Arch with Hanging Vines (Reference Image)
+        const pergolaGroup = new THREE.Group();
+        pergolaGroup.position.set(0, 0, 3.2);
+        const pPostMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+        [-1.4, 1.4].forEach((px) => {
+          const pPost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.6, 0.16), pPostMat);
+          pPost.position.set(px, 1.3, 0);
+          pergolaGroup.add(pPost);
+        });
+        const pBeam = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 0.28), pPostMat);
+        pBeam.position.set(0, 2.65, 0);
+        pergolaGroup.add(pBeam);
+
+        const vineMat = new THREE.MeshLambertMaterial({ color: '#16a34a', flatShading: true });
+        for (let v = 0; v < 5; v++) {
+          const vine = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5 + (v % 3) * 0.2, 0.12), vineMat);
+          vine.position.set(-1.2 + v * 0.6, 2.2, 0);
+          pergolaGroup.add(vine);
+        }
+        landGroup.add(pergolaGroup);
 
       } else if (land.id === 'wisdom_library') {
         // 9. Perpustakaan Hikmah: Paviliun Marmer Putih Klasik + Kubah Zamrud Kertas + 2 Rak Buku Kayu Penuh Kitab + Meja Belajar
@@ -3783,6 +3842,9 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
       // Animate Zamzam water ripple & fountain
       zamzamWater.rotation.y = time * 0.5;
+
+      // Animate Floating Noor particles across celestial archipelago
+      noorParticles.rotation.y = time * 0.04;
 
       // Animate Flying Magic Carpet orbiting the plaza
       const carpetAngle = time * 0.4;
