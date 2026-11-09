@@ -82,10 +82,10 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
             👨‍👧‍👦
           </div>
           <h3 className="text-base font-black text-[#164C68] font-heading">
-            Pilih & Kelola Profil Anak
+            Pilih & Kelola Profil Belajar
           </h3>
           <p className="text-xs text-[#8C9BA7] font-medium mt-0.5">
-            Ganti santri untuk melanjutkan hafalan & catatan masing-masing
+            Ganti profil santri atau orang tua untuk melanjutkan hafalan & catatan masing-masing
           </p>
           <div className="pt-1">
             <span
@@ -95,22 +95,40 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
                   : 'bg-slate-100 text-slate-700'
               }`}
             >
-              {isPro ? '👑 PRO: Multi-Anak Aktif' : 'Free: Maks. 1 Anak'}
+              {isPro ? '👑 PRO: Multi-Profil Aktif' : 'Free: Maks. 1 Profil'}
             </span>
           </div>
         </div>
 
-        {/* Children List */}
+        {/* Children & Parent Profiles List */}
         <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
           {childrenList.map((c) => {
             const isSelected = c.id === activeChildId;
             const canDelete = realChildrenCount > 1;
+            const isParentProfile =
+              c.avatar === '🧑' ||
+              c.avatar === '🧕' ||
+              c.avatar === '🧔' ||
+              c.avatar === '👩' ||
+              c.avatar === '👨' ||
+              c.avatar === '🧓' ||
+              c.avatar === '🕌' ||
+              c.name.toLowerCase().includes('ayah') ||
+              c.name.toLowerCase().includes('bunda') ||
+              c.name.toLowerCase().includes('umi') ||
+              c.name.toLowerCase().includes('abi') ||
+              c.name.toLowerCase().includes('orang tua') ||
+              c.name.toLowerCase().includes('wali');
 
             return (
               <div
                 key={c.id}
                 className={`w-full p-3 rounded-2xl border-2 transition-all flex items-center justify-between text-left ${
-                  isSelected
+                  isParentProfile
+                    ? isSelected
+                      ? 'border-cyan-400 bg-gradient-to-r from-slate-900/90 via-[#0d2e40]/95 to-slate-900/90 text-white shadow-md ring-2 ring-cyan-400/30'
+                      : 'border-cyan-500/30 bg-gradient-to-r from-slate-900/70 via-[#0e2736]/75 to-slate-900/70 text-slate-100 hover:border-cyan-400/60 backdrop-blur-xs'
+                    : isSelected
                     ? 'border-[#08B9EF] bg-cyan-50/50 shadow-xs'
                     : 'border-[#C9E1ED] hover:border-slate-300 bg-white'
                 }`}
@@ -125,10 +143,15 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
                 >
                   <span className="text-3xl shrink-0">{c.avatar}</span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <h4 className="text-sm font-black text-[#164C68] font-heading truncate">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h4 className={`text-sm font-black font-heading truncate ${isParentProfile ? 'text-white' : 'text-[#164C68]'}`}>
                         {c.name}
                       </h4>
+                      {isParentProfile && (
+                        <span className="bg-gradient-to-r from-cyan-400 to-teal-400 text-slate-950 text-[9px] font-black px-1.5 py-0.2 rounded-full shadow-xs">
+                          Wali / Orang Tua
+                        </span>
+                      )}
                       {isSelected && (
                         <span className="bg-[#08B9EF] text-white text-[9px] font-black px-1.5 py-0.2 rounded-full">
                           Aktif
@@ -136,16 +159,18 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#8C9BA7] font-semibold mt-0.5">
-                      <span className="bg-[#EEF8FF] text-[#164C68] px-1.5 py-0.5 rounded-md font-bold">
-                        {c.age
+                    <div className={`flex flex-wrap items-center gap-1.5 text-[11px] font-semibold mt-0.5 ${isParentProfile ? 'text-slate-300' : 'text-[#8C9BA7]'}`}>
+                      <span className={`px-1.5 py-0.5 rounded-md font-bold ${isParentProfile ? 'bg-cyan-500/20 text-cyan-200' : 'bg-[#EEF8FF] text-[#164C68]'}`}>
+                        {isParentProfile
+                          ? 'Wali'
+                          : c.age
                           ? `${c.age} thn`
                           : c.birthYear
                           ? `${new Date().getFullYear() - c.birthYear} thn`
                           : 'Santri'}
                       </span>
                       <span>•</span>
-                      <span className="text-amber-600 flex items-center gap-0.5 font-bold">
+                      <span className="text-amber-500 flex items-center gap-0.5 font-bold">
                         <Star size={11} className="fill-amber-400 text-amber-500" />
                         {c.totalStars}
                       </span>
@@ -154,7 +179,7 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
                     </div>
 
                     {c.targetSurahName && (
-                      <div className="text-[10px] text-[#08B9EF] font-black mt-1 flex items-center gap-1">
+                      <div className={`text-[10px] font-black mt-1 flex items-center gap-1 ${isParentProfile ? 'text-cyan-300' : 'text-[#08B9EF]'}`}>
                         <span>📖</span>
                         <span className="truncate">
                           Surah {c.targetSurahName} • Ayat {c.lastPracticedAyah || 1}
@@ -214,7 +239,7 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
           })}
         </div>
 
-        {/* Action Button: Add New Child */}
+        {/* Action Button: Add New Child / Parent */}
         <div className="pt-2 border-t border-slate-100">
           <Button
             variant="outline"
@@ -230,8 +255,8 @@ export const QuickChildSwitcherModal: React.FC<QuickChildSwitcherModalProps> = (
             }
           >
             {!isPro && realChildrenCount >= 1
-              ? 'Tambah Anak Kedua (Fitur PRO 👑)'
-              : 'Tambah Profil Anak Baru'}
+              ? 'Tambah Profil Baru (Fitur PRO 👑)'
+              : 'Tambah Profil Baru (Anak / Orang Tua)'}
           </Button>
         </div>
 
