@@ -39,6 +39,22 @@ interface World3DExplorerProps {
   userAccount?: UserAccount;
 }
 
+interface WorldWaypoint {
+  x: number;
+  z: number;
+  name: string;
+  isTrampoline?: boolean;
+}
+
+interface BotAIState {
+  mode: 'walking' | 'idle' | 'bouncing';
+  waypoint: WorldWaypoint;
+  idleTimer: number;
+  bounceTimer: number;
+  bouncesRemaining: number;
+  speed: number;
+}
+
 interface PeerPlayer {
   id: string;
   name: string;
@@ -62,6 +78,7 @@ interface PeerPlayer {
   targetX: number;
   targetZ: number;
   targetRotY: number;
+  aiState?: BotAIState;
 }
 
 interface CollectibleStar {
@@ -76,6 +93,7 @@ interface TrampolinePad {
   x: number;
   z: number;
   mesh?: THREE.Mesh;
+  squashScale?: number;
 }
 
 interface IslandChallengeQuestion {
@@ -113,6 +131,48 @@ const SIMULATED_SANTRI_PEERS: Array<{ id: string; name: string; avatar: string; 
   { id: 'peer-sim-23', name: 'Salman', avatar: '👦', city: 'Banda Aceh', x: -28, z: -40 },
   { id: 'peer-sim-24', name: 'Halimah', avatar: '🌸', city: 'Bogor', x: 42, z: 22 },
   { id: 'peer-sim-25', name: 'Raihan', avatar: '👳', city: 'Surakarta', x: -6, z: 6 },
+];
+
+// 32 Curated World Exploration Waypoints across all biomes, paths, and landmarks
+const WORLD_EXPLORATION_WAYPOINTS: WorldWaypoint[] = [
+  // 10 Island Biome Entrances & Discovery Plazas (Radius ~38m)
+  { x: 0, z: 38, name: 'Danau Tilawah' },
+  { x: 22.3, z: 30.7, name: 'Bukit Ziadah' },
+  { x: 36.1, z: 11.7, name: 'Lembah Murojaah' },
+  { x: 36.1, z: -11.7, name: 'Gua Gema' },
+  { x: 22.3, z: -30.7, name: 'Desa Iqra' },
+  { x: 0, z: -38, name: 'Hutan Tajwid' },
+  { x: -22.3, z: -30.7, name: 'Sungai Mushaf' },
+  { x: -36.1, z: -11.7, name: 'Kebun Bahasa' },
+  { x: -36.1, z: 11.7, name: 'Perpustakaan Hikmah' },
+  { x: -22.3, z: 30.7, name: 'Tenda Kisah' },
+  // Central Plaza & Grand Mosque Dome
+  { x: 0, z: 4, name: 'Plaza Utara' },
+  { x: 4, z: 0, name: 'Plaza Timur' },
+  { x: 0, z: -4, name: 'Plaza Selatan' },
+  { x: -4, z: 0, name: 'Plaza Barat' },
+  { x: 3.5, z: 3.5, name: 'Pancuran Zamzam' },
+  { x: -3.5, z: -3.5, name: 'Taman Pelataran' },
+  // Sector 54 deg: Scenic Meadow Pond & Footbridge
+  { x: 18, z: 13, name: 'Jembatan Danau' },
+  { x: 15, z: 11, name: 'Tepi Danau Rumput' },
+  { x: 21, z: 15, name: 'Batu Sungai Sejuk' },
+  // Sector 126 deg: Hill 2 Campground
+  { x: 24.0, z: -12.5, name: 'Api Unggun Santri' },
+  { x: 18.5, z: -13.5, name: 'Meja Piknik Kayu' },
+  { x: 23.5, z: -18.0, name: 'Teras Kabin Cemara' },
+  { x: 28.5, z: -21.0, name: 'Van Safari Santri' },
+  // Sector 306 deg: Hill 3 Watchtower Knoll
+  { x: -22.65, z: 16.46, name: 'Menara Pandang' },
+  { x: -18.5, z: 13.5, name: 'Kaki Bukit Menara' },
+  // Sector 18 deg: Hill 1 Whispering Terraces
+  { x: 8.65, z: 26.63, name: 'Teras Dzikir' },
+  { x: 11.5, z: 23.5, name: 'Gazebo Puncak' },
+  // 4 Dedicated Trampoline Playgrounds (Isolated in clear meadows)
+  { x: 22.0, z: 0.0, name: 'Bintang Pelontar Timur', isTrampoline: true },
+  { x: 13.5, z: -18.5, name: 'Bintang Pelontar Selatan', isTrampoline: true },
+  { x: -18.5, z: -13.5, name: 'Bintang Pelontar Barat Daya', isTrampoline: true },
+  { x: -22.0, z: 0.0, name: 'Bintang Pelontar Barat', isTrampoline: true },
 ];
 
 const QUICK_SALAM_LIST = [
@@ -385,6 +445,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     question: IslandChallengeQuestion;
   } | null>(null);
   const [challengeFeedback, setChallengeFeedback] = useState<'correct' | 'wrong' | null>(null);
+  const [nearCarpet, setNearCarpet] = useState(false);
+  const [isRidingCarpet, setIsRidingCarpet] = useState(false);
+  const nearCarpetRef = useRef(false);
+  const isRidingCarpetRef = useRef(false);
 
   // Player state refs (to avoid recreation inside Three loop)
   const playerPosRef = useRef({ x: 0, y: 0, z: 5 });
@@ -398,7 +462,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
   const peersMapRef = useRef<Map<string, PeerPlayer>>(new Map());
   const starsListRef = useRef<CollectibleStar[]>([]);
   const trampolinesRef = useRef<TrampolinePad[]>([]);
-  const landmarkObjectsRef = useRef<Array<{ land: WorldLand; x: number; z: number; ringMesh: THREE.Mesh; titleSprite: THREE.Sprite }>>([]);
+  const landmarkObjectsRef = useRef<Array<{ land: WorldLand; x: number; z: number; ringMesh: THREE.Mesh; titleSprite: THREE.Object3D }>>([]);
 
   // Toggle Fullscreen
   const handleToggleFullscreen = () => {
@@ -666,7 +730,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     // Polyfork Diorama Feature: Cozy Timber Log Cabin on Hill Plateau 2
     const cabinGroup = new THREE.Group();
-    cabinGroup.position.set(22.65, 1.0, -16.46);
+    cabinGroup.position.set(23.5, 1.0, -18.0);
     cabinGroup.rotation.y = -2.2; // Facing toward plaza
 
     // Timber porch deck with steps
@@ -746,7 +810,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     // Polyfork Diorama Feature: Retro Santri Safari Camper Van (Parked near Hill 2)
     const vanGroup = new THREE.Group();
-    vanGroup.position.set(28.0, 0, -18.0);
+    vanGroup.position.set(28.5, 0, -21.0);
     vanGroup.rotation.y = -2.1;
 
     // Van lower body (Sage Green)
@@ -820,7 +884,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     // Polyfork Diorama Feature: Timber Picnic Table on Hill 2 Campground
     const picnicGroup = new THREE.Group();
-    picnicGroup.position.set(20.5, 1.0, -12.5);
+    picnicGroup.position.set(18.5, 1.0, -13.5);
     picnicGroup.rotation.y = -2.1;
 
     const picnicTableTop = new THREE.Mesh(
@@ -985,7 +1049,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     // Polyfork Diorama Feature: Cozy Study Campfire encircled by river stones on Hill 2
     const campfireGroup = new THREE.Group();
-    campfireGroup.position.set(24.5, 1.0, -13.0);
+    campfireGroup.position.set(24.0, 1.0, -12.5);
     for (let cs = 0; cs < 8; cs++) {
       const csa = (cs / 8) * Math.PI * 2;
       const csMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), stoneMat);
@@ -1114,7 +1178,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     scene.add(carpetGroup);
 
     // 7. Handcrafted 3D Landmarks for All 10 Biomes (Strictly Matching WORLD_LANDS IDs)
-    const landmarks: Array<{ land: WorldLand; x: number; z: number; ringMesh: THREE.Mesh; titleSprite: THREE.Sprite }> = [];
+    const landmarks: Array<{ land: WorldLand; x: number; z: number; ringMesh: THREE.Mesh; titleSprite: THREE.Object3D }> = [];
     WORLD_LANDS.forEach((land, idx) => {
       const angle = (idx / WORLD_LANDS.length) * Math.PI * 2;
       const dist = 46;
@@ -1647,7 +1711,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       }
 
       // Polyfork Rustic Wooden Signpost planted at Biome Entrance (Eye-level y=1.65 - Zero HUD Overlap)
-      const entranceR = 39.8;
+      const entranceR = 36.5;
       const postX = Math.sin(angle) * entranceR + Math.cos(angle) * 2.2;
       const postZ = Math.cos(angle) * entranceR - Math.sin(angle) * 2.2;
       const postElevation = getTerrainElevation(postX, postZ);
@@ -1669,14 +1733,6 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.16, 0.18), signPostMat);
       crossBeam.position.set(0, 2.15, 0);
       signpostGroup.add(crossBeam);
-
-      // Carved wooden board
-      const boardMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(2.5, 1.25, 0.12),
-        new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
-      );
-      boardMesh.position.set(0, 1.45, 0);
-      signpostGroup.add(boardMesh);
 
       // High-resolution storybook parchment sign canvas
       const boardCanvas = document.createElement('canvas');
@@ -1709,10 +1765,24 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         bCtx.fillText('★ ★ ★', 160, 130);
       }
       const boardTex = new THREE.CanvasTexture(boardCanvas);
-      const signSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: boardTex, transparent: true }));
-      signSprite.position.set(0, 1.45, 0.08);
-      signSprite.scale.set(2.4, 1.2, 1);
-      signpostGroup.add(signSprite);
+
+      // Solid 3D timber sign board with texture firmly mapped to front face (Never floats off or detaches)
+      const signFrontMat = new THREE.MeshLambertMaterial({ map: boardTex, flatShading: true });
+      const signWoodMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+      const boardMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 1.25, 0.14),
+        [
+          signWoodMat, // right
+          signWoodMat, // left
+          signWoodMat, // top
+          signWoodMat, // bottom
+          signFrontMat, // front
+          signWoodMat, // back
+        ]
+      );
+      boardMesh.position.set(0, 1.45, 0);
+      boardMesh.castShadow = true;
+      signpostGroup.add(boardMesh);
 
       // Warm paper-cut lantern hanging from right bracket
       const lanternArm = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.1), signPostMat);
@@ -1734,17 +1804,17 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       scene.add(signpostGroup);
 
       scene.add(landGroup);
-      landmarks.push({ land, x: lx, z: lz, ringMesh: portalRing, titleSprite: signSprite });
+      landmarks.push({ land, x: lx, z: lz, ringMesh: portalRing, titleSprite: boardMesh });
     });
     landmarkObjectsRef.current = landmarks;
 
-    // 8. Trampoline Bounce Pads (Bintang Pelontar di Padang Rumput Bebas Hambatan)
+    // 8. Trampoline Bounce Pads (Bintang Pelontar di Padang Rumput Bebas Hambatan - 100% De-Cluttered)
     const trampolines: TrampolinePad[] = [];
     const trampPositions = [
-      { x: 16.18, z: 11.76 },  // Sector 54 deg (between Path 1 & 2)
-      { x: -6.18, z: -19.02 }, // Sector 198 deg (between Path 5 & 6)
-      { x: -20.0, z: 0.0 },    // Sector 270 deg (between Path 7 & 8)
-      { x: 20.0, z: 0.0 },     // Sector 90 deg (between Path 2 & 3)
+      { x: 22.0, z: 0.0 },     // Sector 90 deg (East meadow clearing)
+      { x: 13.5, z: -18.5 },   // Sector 126 deg (South-East clearing south of campground)
+      { x: -18.5, z: -13.5 },  // Sector 234 deg (South-West clearing)
+      { x: -22.0, z: 0.0 },    // Sector 270 deg (West clearing)
     ];
     trampPositions.forEach((tp) => {
       const padGeo = new THREE.CylinderGeometry(1.6, 1.8, 0.35, 16);
@@ -1757,7 +1827,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       const padElevation = getTerrainElevation(tp.x, tp.z);
       pad.position.set(tp.x, padElevation + 0.12, tp.z);
       scene.add(pad);
-      trampolines.push({ x: tp.x, z: tp.z, mesh: pad });
+      trampolines.push({ x: tp.x, z: tp.z, mesh: pad, squashScale: 1.0 });
     });
     trampolinesRef.current = trampolines;
 
@@ -2029,7 +2099,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       scene.add(flowerCluster);
     }
 
-    // 11. DYNAMIC FACELESS LOW-POLY PAPERCRAFT PLAYER AVATAR (Without mouth and eyes)
+    // 11. DYNAMIC AUTHENTIC ROBLOX BLOCKY SANTRI PLAYER AVATAR (Faceless, No Cones, Pure Blocky Style)
     const isFemaleAvatar = ['👧', '🧕', '👩', '🌸'].includes(child.avatar);
     const isParentMode = ['🧑', '🧔', '🧓', '👩', '👨'].includes(child.avatar);
     const isTurban = child.avatar === '👳';
@@ -2037,93 +2107,108 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     const playerGroup = new THREE.Group();
     playerGroup.position.set(0, 0, 5);
 
-    // Warm beige & soft skin tone for faceless papercraft aesthetic
+    // Warm beige & soft skin tone for faceless storybook aesthetic
     const playerSkinColor = isFemaleAvatar ? '#fed7aa' : '#fef08a';
-    const playerKokoTex = createPaperKokoTexture(isFemaleAvatar, isFemaleAvatar ? '#fdf4ff' : '#fffbeb');
-    const playerSarungTex = createPaperSarungTexture(isFemaleAvatar, isFemaleAvatar ? '#0f766e' : '#047857');
 
-    // Torso: Tapered 6-Faceted Low-Poly Papercraft Baju Koko
-    const torsoPlainMat = new THREE.MeshLambertMaterial({
-      color: isFemaleAvatar ? '#fdf4ff' : '#fffbeb',
-      flatShading: true,
-    });
-    const torso = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.50, 0.64, 1.30, 6),
-      torsoPlainMat
-    );
-    torso.position.y = 1.35;
-    torso.castShadow = true;
-    playerGroup.add(torso);
-
-    // Koko Placket / Collar Trim
-    const collar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.52, 0.52, 0.16, 6),
-      new THREE.MeshLambertMaterial({ color: '#fef08a', flatShading: true })
-    );
-    collar.position.y = 2.0;
-    playerGroup.add(collar);
-
-    // Waist Sash / Ikat Pinggang
-    const waistSash = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.66, 0.66, 0.14, 6),
-      new THREE.MeshLambertMaterial({ color: '#d97706', flatShading: true })
-    );
-    waistSash.position.y = 0.72;
-    playerGroup.add(waistSash);
-
-    // Head: 7-Faceted Low-Poly Faceless Head (Without Mouth and Eyes - Dignified Modesty & Storybook Realism)
+    // Head: Clean Rectangular Blocky Head (0.82 x 0.82 x 0.80)
     const headMat = new THREE.MeshLambertMaterial({
       color: playerSkinColor,
       flatShading: true,
     });
     const head = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.48, 0.44, 0.82, 7),
+      new THREE.BoxGeometry(0.82, 0.82, 0.80),
       headMat
     );
     head.position.y = 2.45;
     head.castShadow = true;
     playerGroup.add(head);
 
-    // Headwear: 3D Black Velvet Peci / Songkok vs 3D Hijab Syar'i vs Sorban
+    // Headwear: Authentic Indonesian Peci Hitam Beludru / Hijab Syar'i (ZERO POINTY CONES)
     if (isFemaleAvatar) {
-      // 3D Hijab Syar'i (Faceted Cone Cap + Shoulder Mantle Khimar)
-      const hijabCap = new THREE.Mesh(
-        new THREE.ConeGeometry(0.65, 1.15, 7),
-        new THREE.MeshLambertMaterial({ color: '#0d9488', flatShading: true })
-      );
-      hijabCap.position.set(0, 2.75, -0.04);
-      playerGroup.add(hijabCap);
+      // Authentic Roblox Hijab Syar'i (Blocky Hood Box + Soft Face Window + Shoulder Draped Mantle)
+      const hijabMat = new THREE.MeshLambertMaterial({ color: '#0d9488', flatShading: true });
+      const mantleMat = new THREE.MeshLambertMaterial({ color: '#0f766e', flatShading: true });
 
-      const hijabMantle = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.70, 0.88, 0.65, 7),
-        new THREE.MeshLambertMaterial({ color: '#0f766e', flatShading: true })
+      const hijabHood = new THREE.Mesh(
+        new THREE.BoxGeometry(0.92, 0.90, 0.88),
+        hijabMat
       );
-      hijabMantle.position.set(0, 1.82, 0.02);
+      hijabHood.position.set(0, 2.50, -0.02);
+      hijabHood.castShadow = true;
+      playerGroup.add(hijabHood);
+
+      // Face opening reveal
+      const faceWindow = new THREE.Mesh(
+        new THREE.BoxGeometry(0.70, 0.68, 0.12),
+        headMat
+      );
+      faceWindow.position.set(0, 2.44, 0.40);
+      playerGroup.add(faceWindow);
+
+      // Shoulder Draped Khimar Mantle
+      const hijabMantle = new THREE.Mesh(
+        new THREE.BoxGeometry(1.22, 0.42, 0.78),
+        mantleMat
+      );
+      hijabMantle.position.set(0, 1.86, 0.02);
+      hijabMantle.castShadow = true;
       playerGroup.add(hijabMantle);
     } else if (isTurban) {
       const turban = new THREE.Mesh(
-        new THREE.TorusGeometry(0.48, 0.16, 6, 12),
+        new THREE.BoxGeometry(0.92, 0.38, 0.90),
         new THREE.MeshLambertMaterial({ color: '#f8fafc', flatShading: true })
       );
-      turban.position.set(0, 2.88, 0);
-      turban.rotation.x = Math.PI / 2;
+      turban.position.set(0, 2.82, 0);
       playerGroup.add(turban);
     } else {
-      // 3D Peci Hitam Beludru Santri (Faceted 8-sided Cylinder with Gold Trim)
+      // 3D Indonesian Peci Hitam Beludru Santri (Rectangular Box with Gold Trim)
+      const peciMat = new THREE.MeshLambertMaterial({ color: '#0f172a', flatShading: true });
+      const peciRimMat = new THREE.MeshLambertMaterial({ color: '#f59e0b', flatShading: true });
+
       const peci = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.48, 0.50, 0.40, 8),
-        new THREE.MeshLambertMaterial({ color: '#0f172a', flatShading: true })
+        new THREE.BoxGeometry(0.86, 0.36, 0.84),
+        peciMat
       );
-      peci.position.set(0, 2.85, 0);
+      peci.position.set(0, 2.84, 0);
+      peci.castShadow = true;
       playerGroup.add(peci);
 
       const peciRim = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.50, 0.51, 0.08, 8),
-        new THREE.MeshLambertMaterial({ color: '#f59e0b', flatShading: true })
+        new THREE.BoxGeometry(0.88, 0.08, 0.86),
+        peciRimMat
       );
-      peciRim.position.set(0, 2.68, 0);
+      peciRim.position.set(0, 2.67, 0);
       playerGroup.add(peciRim);
     }
+
+    // Torso: Clean Rectangular Baju Koko (1.08 x 1.22 x 0.58)
+    const torsoPlainMat = new THREE.MeshLambertMaterial({
+      color: isFemaleAvatar ? '#fdf4ff' : '#fffbeb',
+      flatShading: true,
+    });
+    const torso = new THREE.Mesh(
+      new THREE.BoxGeometry(1.08, 1.22, 0.58),
+      torsoPlainMat
+    );
+    torso.position.y = 1.45;
+    torso.castShadow = true;
+    playerGroup.add(torso);
+
+    // Koko Placket / Golden Embroidery Buttons
+    const placket = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 1.10, 0.04),
+      new THREE.MeshLambertMaterial({ color: isFemaleAvatar ? '#cbd5e1' : '#f59e0b', flatShading: true })
+    );
+    placket.position.set(0, 1.45, 0.30);
+    playerGroup.add(placket);
+
+    // Waist Sash
+    const waistSash = new THREE.Mesh(
+      new THREE.BoxGeometry(1.12, 0.16, 0.62),
+      new THREE.MeshLambertMaterial({ color: '#d97706', flatShading: true })
+    );
+    waistSash.position.y = 0.92;
+    playerGroup.add(waistSash);
 
     // Arms: Articulated Limbs with Shoulder Pivot Groups for Walking Animation
     const armPlainMat = torsoPlainMat;
@@ -2132,76 +2217,80 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     // Left Arm Pivot & Meshes
     const leftArmPivot = new THREE.Group();
     leftArmPivot.position.set(-0.72, 1.95, 0);
-    const leftSleeve = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.22, 0.95, 5),
+    const leftArmMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 1.05, 0.36),
       armPlainMat
     );
-    leftSleeve.position.set(0, -0.48, 0);
-    leftSleeve.castShadow = true;
-    const leftHand = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.16, 0),
+    leftArmMesh.position.set(0, -0.48, 0);
+    leftArmMesh.castShadow = true;
+    const leftHandMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.28, 0.32),
       handMat
     );
-    leftHand.position.set(0, -1.02, 0);
-    leftArmPivot.add(leftSleeve);
-    leftArmPivot.add(leftHand);
+    leftHandMesh.position.set(0, -1.02, 0);
+    leftArmPivot.add(leftArmMesh);
+    leftArmPivot.add(leftHandMesh);
     playerGroup.add(leftArmPivot);
 
     // Right Arm Pivot & Meshes
     const rightArmPivot = new THREE.Group();
     rightArmPivot.position.set(0.72, 1.95, 0);
-    const rightSleeve = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.22, 0.95, 5),
+    const rightArmMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 1.05, 0.36),
       armPlainMat
     );
-    rightSleeve.position.set(0, -0.48, 0);
-    rightSleeve.castShadow = true;
-    const rightHand = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.16, 0),
+    rightArmMesh.position.set(0, -0.48, 0);
+    rightArmMesh.castShadow = true;
+    const rightHandMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.28, 0.32),
       handMat
     );
-    rightHand.position.set(0, -1.02, 0);
-    rightArmPivot.add(rightSleeve);
-    rightArmPivot.add(rightHand);
+    rightHandMesh.position.set(0, -1.02, 0);
+    rightArmPivot.add(rightArmMesh);
+    rightArmPivot.add(rightHandMesh);
     playerGroup.add(rightArmPivot);
 
-    // Legs / Sarung: Flared 7-Faceted Low-Poly Sarung Skirt + Stepping Sandals
-    const sarungPlainMat = new THREE.MeshLambertMaterial({
+    // Legs: Two Distinct Articulated Block Legs (Roblox Style) with Hip Pivots
+    const legPlainMat = new THREE.MeshLambertMaterial({
       color: isFemaleAvatar ? '#0f766e' : '#047857',
       flatShading: true,
     });
-    const sarungMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.64, 0.82, 1.15, 7),
-      sarungPlainMat
-    );
-    sarungMesh.position.y = 0.58;
-    sarungMesh.castShadow = true;
-    playerGroup.add(sarungMesh);
-
-    // Golden Tumpal Hem Ring
-    const sarungGoldHem = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.83, 0.84, 0.08, 7),
-      new THREE.MeshLambertMaterial({ color: '#f59e0b', flatShading: true })
-    );
-    sarungGoldHem.position.y = 0.06;
-    playerGroup.add(sarungGoldHem);
-
     const shoeMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
 
-    // Left Leg Pivot (Santri Leather Sandal resting flush on terrain surface)
+    // Left Leg Pivot
     const leftLegPivot = new THREE.Group();
-    leftLegPivot.position.set(-0.25, 0.72, 0);
-    const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.20, 0.44), shoeMat);
-    leftShoe.position.set(0, -0.62, 0.04);
-    leftLegPivot.add(leftShoe);
+    leftLegPivot.position.set(-0.27, 0.92, 0);
+    const leftLegMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.92, 0.44),
+      legPlainMat
+    );
+    leftLegMesh.position.set(0, -0.46, 0);
+    leftLegMesh.castShadow = true;
+    const leftShoeMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.44, 0.18, 0.56),
+      shoeMat
+    );
+    leftShoeMesh.position.set(0, -0.88, 0.05);
+    leftLegPivot.add(leftLegMesh);
+    leftLegPivot.add(leftShoeMesh);
     playerGroup.add(leftLegPivot);
 
-    // Right Leg Pivot (Santri Leather Sandal resting flush on terrain surface)
+    // Right Leg Pivot
     const rightLegPivot = new THREE.Group();
-    rightLegPivot.position.set(0.25, 0.72, 0);
-    const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.20, 0.44), shoeMat);
-    rightShoe.position.set(0, -0.62, 0.04);
-    rightLegPivot.add(rightShoe);
+    rightLegPivot.position.set(0.27, 0.92, 0);
+    const rightLegMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.92, 0.44),
+      legPlainMat
+    );
+    rightLegMesh.position.set(0, -0.46, 0);
+    rightLegMesh.castShadow = true;
+    const rightShoeMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.44, 0.18, 0.56),
+      shoeMat
+    );
+    rightShoeMesh.position.set(0, -0.88, 0.05);
+    rightLegPivot.add(rightLegMesh);
+    rightLegPivot.add(rightShoeMesh);
     playerGroup.add(rightLegPivot);
 
     // DYNAMIC COMPANION PET 3D (Floating gently to upper-right shoulder, NOT blocking character)
@@ -2372,17 +2461,19 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     const sharedBoySarungTex = createPaperSarungTexture(false, '#0369a1');
     const sharedGirlSarungTex = createPaperSarungTexture(true, '#0f766e');
 
-    // Reusable Shared Geometries (Faceted Low-Poly Papercraft Figures)
-    const sharedTorsoGeo = new THREE.CylinderGeometry(0.50, 0.64, 1.30, 6);
-    const sharedHeadGeo = new THREE.CylinderGeometry(0.48, 0.44, 0.82, 7);
-    const sharedPeciGeo = new THREE.CylinderGeometry(0.48, 0.50, 0.40, 8);
-    const sharedPeciRimGeo = new THREE.CylinderGeometry(0.50, 0.51, 0.08, 8);
-    const sharedHijabCapGeo = new THREE.ConeGeometry(0.65, 1.15, 7);
-    const sharedHijabMantleGeo = new THREE.CylinderGeometry(0.70, 0.88, 0.65, 7);
-    const sharedArmGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.95, 5);
-    const sharedLegGeo = new THREE.CylinderGeometry(0.20, 0.24, 0.95, 5);
+    // Reusable Shared Geometries (Authentic Roblox Blocky Figurine Models - NO CONES)
+    const sharedTorsoGeo = new THREE.BoxGeometry(1.08, 1.22, 0.58);
+    const sharedHeadGeo = new THREE.BoxGeometry(0.82, 0.82, 0.80);
+    const sharedPeciGeo = new THREE.BoxGeometry(0.86, 0.36, 0.84);
+    const sharedPeciRimGeo = new THREE.BoxGeometry(0.88, 0.08, 0.86);
+    const sharedHijabHoodGeo = new THREE.BoxGeometry(0.92, 0.90, 0.88);
+    const sharedHijabMantleGeo = new THREE.BoxGeometry(1.22, 0.42, 0.78);
+    const sharedArmGeo = new THREE.BoxGeometry(0.36, 1.05, 0.36);
+    const sharedLegGeo = new THREE.BoxGeometry(0.42, 0.92, 0.44);
+    const sharedShoeGeo = new THREE.BoxGeometry(0.44, 0.18, 0.56);
     const sharedDropShadowGeo = new THREE.CircleGeometry(0.65, 12);
     sharedDropShadowGeo.rotateX(-Math.PI / 2);
+    const sharedShoeMat = new THREE.MeshLambertMaterial({ color: 0x78350f, flatShading: true });
 
     // LOD Level 1 (Distance 28m - 60m): Lightweight single box avatar
     const sharedLodGeo = new THREE.BoxGeometry(0.85, 2.2, 0.55);
@@ -2431,11 +2522,11 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       const rootGroup = new THREE.Group();
       rootGroup.position.set(x, 0, z);
 
-      // Detailed Tier (< 28m) - Authentic Faceless Low-Poly Papercraft Model
+      // Detailed Tier (< 28m) - Authentic Roblox Blocky Figurine Model
       const detailedGroup = new THREE.Group();
 
       const pTorso = new THREE.Mesh(sharedTorsoGeo, isPeerFemale ? sharedGirlPlainTorsoMat : sharedBoyPlainTorsoMat);
-      pTorso.position.y = 1.35;
+      pTorso.position.y = 1.45;
       detailedGroup.add(pTorso);
 
       // Faceless Head without mouth and eyes
@@ -2444,51 +2535,58 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       detailedGroup.add(pHead);
 
       if (isPeerFemale) {
-        const pHijab = new THREE.Mesh(sharedHijabCapGeo, sharedHijabMat);
-        pHijab.position.set(0, 2.48, -0.04);
+        // Blocky Hijab Hood (ZERO CONES)
+        const pHijab = new THREE.Mesh(sharedHijabHoodGeo, sharedHijabMat);
+        pHijab.position.set(0, 2.50, -0.02);
         detailedGroup.add(pHijab);
 
         const pMantle = new THREE.Mesh(sharedHijabMantleGeo, sharedHijabMantleMat);
-        pMantle.position.set(0, 1.82, 0.04);
+        pMantle.position.set(0, 1.86, 0.02);
         detailedGroup.add(pMantle);
       } else {
         const pPeci = new THREE.Mesh(sharedPeciGeo, sharedPeciMat);
-        pPeci.position.set(0, 2.86, 0);
+        pPeci.position.set(0, 2.84, 0);
         detailedGroup.add(pPeci);
 
         const pRim = new THREE.Mesh(sharedPeciRimGeo, sharedPeciRimMat);
-        pRim.position.set(0, 2.68, 0);
+        pRim.position.set(0, 2.67, 0);
         detailedGroup.add(pRim);
       }
 
       // Arms with Shoulder Joint Pivots for Walking Pendulum Animation
       const pLeftArmPivot = new THREE.Group();
-      pLeftArmPivot.position.set(-0.76, 1.9, 0);
+      pLeftArmPivot.position.set(-0.72, 1.95, 0);
       const pLeftArm = new THREE.Mesh(sharedArmGeo, isPeerFemale ? sharedGirlPlainTorsoMat : sharedBoyPlainTorsoMat);
-      pLeftArm.position.y = -0.52;
+      pLeftArm.position.y = -0.48;
       pLeftArmPivot.add(pLeftArm);
       detailedGroup.add(pLeftArmPivot);
 
       const pRightArmPivot = new THREE.Group();
-      pRightArmPivot.position.set(0.76, 1.9, 0);
+      pRightArmPivot.position.set(0.72, 1.95, 0);
       const pRightArm = new THREE.Mesh(sharedArmGeo, isPeerFemale ? sharedGirlPlainTorsoMat : sharedBoyPlainTorsoMat);
-      pRightArm.position.y = -0.52;
+      pRightArm.position.y = -0.48;
       pRightArmPivot.add(pRightArm);
       detailedGroup.add(pRightArmPivot);
 
       // Legs with Hip Joint Pivots for Walking Pendulum Animation (resting flush at y=0)
       const pLeftLegPivot = new THREE.Group();
-      pLeftLegPivot.position.set(-0.28, 0.95, 0);
+      pLeftLegPivot.position.set(-0.27, 0.92, 0);
       const pLeftLeg = new THREE.Mesh(sharedLegGeo, isPeerFemale ? sharedGirlLegMats : sharedBoyLegMats);
-      pLeftLeg.position.y = -0.475;
+      pLeftLeg.position.y = -0.46;
+      const pLeftShoe = new THREE.Mesh(sharedShoeGeo, sharedShoeMat);
+      pLeftShoe.position.set(0, -0.88, 0.05);
       pLeftLegPivot.add(pLeftLeg);
+      pLeftLegPivot.add(pLeftShoe);
       detailedGroup.add(pLeftLegPivot);
 
       const pRightLegPivot = new THREE.Group();
-      pRightLegPivot.position.set(0.28, 0.95, 0);
+      pRightLegPivot.position.set(0.27, 0.92, 0);
       const pRightLeg = new THREE.Mesh(sharedLegGeo, isPeerFemale ? sharedGirlLegMats : sharedBoyLegMats);
-      pRightLeg.position.y = -0.475;
+      pRightLeg.position.y = -0.46;
+      const pRightShoe = new THREE.Mesh(sharedShoeGeo, sharedShoeMat);
+      pRightShoe.position.set(0, -0.88, 0.05);
       pRightLegPivot.add(pRightLeg);
+      pRightLegPivot.add(pRightShoe);
       detailedGroup.add(pRightLegPivot);
 
       // Drop shadow disc for peer
@@ -2547,12 +2645,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       };
     };
 
-    // Initialize 25 active Indonesian santri bot peers
-    SIMULATED_SANTRI_PEERS.forEach((sp) => {
+    // Initialize 25 active Indonesian santri bot peers with Autonomous Waypoint Exploration
+    SIMULATED_SANTRI_PEERS.forEach((sp, idx) => {
       const pMesh = createPeerMesh(sp.name, sp.avatar, sp.city, sp.x, sp.z);
+      const initialWaypoint = WORLD_EXPLORATION_WAYPOINTS[(idx * 3 + 1) % WORLD_EXPLORATION_WAYPOINTS.length];
+      const botSpeed = 3.2 + (idx % 5) * 0.35;
       peersMapRef.current.set(sp.id, {
         ...sp,
-        rotY: 0,
+        rotY: Math.random() * Math.PI * 2,
         isJumping: false,
         mesh: pMesh.rootGroup,
         detailedGroup: pMesh.detailedGroup,
@@ -2563,9 +2663,17 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         leftLegPivot: pMesh.leftLegPivot,
         rightLegPivot: pMesh.rightLegPivot,
         lastUpdate: Date.now(),
-        targetX: sp.x,
-        targetZ: sp.z,
+        targetX: initialWaypoint.x,
+        targetZ: initialWaypoint.z,
         targetRotY: 0,
+        aiState: {
+          mode: idx % 3 === 0 ? 'idle' : 'walking',
+          waypoint: initialWaypoint,
+          idleTimer: 2.0 + (idx % 4) * 1.5,
+          bounceTimer: 0,
+          bouncesRemaining: 0,
+          speed: botSpeed,
+        },
       });
     });
     setOnlineCount(SIMULATED_SANTRI_PEERS.length + 1);
@@ -2578,11 +2686,31 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       }
       const code = e.code;
       keysPressedRef.current[code] = true;
-      if (code === 'Space' && isGroundedRef.current) {
-        playerVelRef.current.y = 8.8;
-        isGroundedRef.current = false;
-        if (!isAudioMuted) SoundEffects.playRewardSound();
+      if (code === 'Space') {
+        if (isRidingCarpetRef.current) {
+          isRidingCarpetRef.current = false;
+          setIsRidingCarpet(false);
+          playerVelRef.current.y = 8.5; // Smooth glider jump off carpet
+          isGroundedRef.current = false;
+        } else if (isGroundedRef.current) {
+          playerVelRef.current.y = 8.8;
+          isGroundedRef.current = false;
+          if (!isAudioMuted) SoundEffects.playRewardSound();
+        }
         e.preventDefault();
+      }
+      if (code === 'KeyE') {
+        if (isRidingCarpetRef.current) {
+          isRidingCarpetRef.current = false;
+          setIsRidingCarpet(false);
+          playerVelRef.current.y = 7.0;
+          isGroundedRef.current = false;
+        } else if (nearCarpetRef.current) {
+          isRidingCarpetRef.current = true;
+          setIsRidingCarpet(true);
+          confetti({ particleCount: 30, spread: 60, origin: { y: 0.6 } });
+          if (!isAudioMuted) SoundEffects.playRewardSound();
+        }
       }
     };
 
@@ -2923,16 +3051,42 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       playerShadow.scale.set(groundScale, groundScale, groundScale);
       shadowMat.opacity = 0.32 * groundScale;
 
-      // Trampoline check (Satisfying High Roblox Bounce)
+      // Trampoline check (Squash & Stretch High Roblox Bounce)
       trampolinesRef.current.forEach((tp) => {
+        // Recover pad squash scale smoothly
+        if (tp.mesh) {
+          tp.mesh.scale.y = THREE.MathUtils.lerp(tp.mesh.scale.y, 1.0, dt * 7);
+          tp.mesh.scale.x = THREE.MathUtils.lerp(tp.mesh.scale.x, 1.0, dt * 7);
+          tp.mesh.scale.z = THREE.MathUtils.lerp(tp.mesh.scale.z, 1.0, dt * 7);
+        }
+
         const td = Math.hypot(playerPosRef.current.x - tp.x, playerPosRef.current.z - tp.z);
-        if (td < 1.8 && isGroundedRef.current) {
-          playerVelRef.current.y = 16.5;
+        if (td < 1.8 && isGroundedRef.current && !isRidingCarpetRef.current) {
+          if (tp.mesh) {
+            tp.mesh.scale.set(1.35, 0.35, 1.35); // squash!
+          }
+          playerVelRef.current.y = 19.5; // massive high bounce!
           isGroundedRef.current = false;
           if (!isAudioMuted) SoundEffects.playRewardSound();
-          confetti({ particleCount: 30, spread: 60, origin: { y: 0.65 } });
+          confetti({ particleCount: 35, spread: 70, origin: { y: 0.65 } });
         }
       });
+
+      // Flying Magic Carpet Proximity & Smooth Aerial Ride
+      const dCarpet = Math.hypot(playerPosRef.current.x - carpetGroup.position.x, playerPosRef.current.z - carpetGroup.position.z);
+      const isNearCarpetNow = dCarpet < 3.5 && Math.abs(playerPosRef.current.y - carpetGroup.position.y) < 2.5;
+      if (isNearCarpetNow !== nearCarpetRef.current) {
+        nearCarpetRef.current = isNearCarpetNow;
+        setNearCarpet(isNearCarpetNow);
+      }
+
+      if (isRidingCarpetRef.current) {
+        playerPosRef.current.x = carpetGroup.position.x;
+        playerPosRef.current.y = carpetGroup.position.y + 0.45;
+        playerPosRef.current.z = carpetGroup.position.z;
+        playerVelRef.current.y = 0;
+        isGroundedRef.current = true;
+      }
 
       const distFromCenter = Math.hypot(playerPosRef.current.x, playerPosRef.current.z);
       if (distFromCenter > 66) {
@@ -2982,17 +3136,9 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       camera.position.set(camX, camY, camZ);
       camera.lookAt(playerPosRef.current.x, playerPosRef.current.y + 1.8, playerPosRef.current.z);
 
-      // Animate Glowing Portal Rings at Landmarks & Proximity-based Title Billboard
+      // Animate Glowing Portal Rings at Landmarks
       landmarks.forEach((l) => {
         l.ringMesh.rotation.z = time * 0.8;
-        const d = Math.hypot(playerPosRef.current.x - l.x, playerPosRef.current.z - l.z);
-        if (d < 24) {
-          l.titleSprite.visible = true;
-          const op = Math.max(0, Math.min(1, (24 - d) / 10));
-          (l.titleSprite.material as THREE.SpriteMaterial).opacity = op;
-        } else {
-          l.titleSprite.visible = false;
-        }
       });
 
       // Animate Rotating Collectible Stars
@@ -3037,51 +3183,111 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       setActiveNearbyLand(nearest);
       setNearbyDistance(Math.round(minD));
 
-      // Update Peer Movements & Dynamic Level of Detail (LOD) for 200+ Concurrency
+      // Autonomous Bot AI Waypoint Navigation & Dynamic LOD for 200+ Concurrency
       const px = playerPosRef.current.x;
       const pz = playerPosRef.current.z;
 
       peersMapRef.current.forEach((peer, peerId) => {
-        if (peerId.startsWith('peer-sim-')) {
+        if (peerId.startsWith('peer-sim-') && peer.aiState) {
+          const ai = peer.aiState;
           const idx = parseInt(peerId.replace('peer-sim-', ''), 10) || 1;
-          const patrolSpeed = 0.10 + (idx % 5) * 0.025;
-          const patrolRadius = 16 + (idx % 7) * 6;
-          const patrolAngle = (idx * 0.78) + time * patrolSpeed;
-          peer.targetX = Math.sin(patrolAngle) * patrolRadius;
-          peer.targetZ = Math.cos(patrolAngle) * patrolRadius;
-          peer.targetRotY = patrolAngle + Math.PI / 2;
 
-          // Occasional jump on patrol
-          if (Math.sin(time * 1.5 + idx * 2.3) > 0.94) {
-            peer.isJumping = true;
-          } else {
+          if (ai.mode === 'walking') {
+            const dx = ai.waypoint.x - peer.x;
+            const dz = ai.waypoint.z - peer.z;
+            const dist = Math.hypot(dx, dz);
+
+            if (dist > 1.2) {
+              const targetAngle = Math.atan2(dx, dz);
+              let angleDiff = targetAngle - peer.rotY;
+              while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+              while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+              peer.rotY += angleDiff * Math.min(1, dt * 5.5);
+
+              peer.x += Math.sin(peer.rotY) * ai.speed * dt;
+              peer.z += Math.cos(peer.rotY) * ai.speed * dt;
+              peer.isJumping = false;
+
+              // Animate Peer Limbs (Pendulum swing)
+              if (peer.leftLegPivot && peer.rightLegPivot && peer.leftArmPivot && peer.rightArmPivot) {
+                const peerWalk = time * 11 + idx * 1.3;
+                peer.leftLegPivot.rotation.x = Math.sin(peerWalk) * 0.65;
+                peer.rightLegPivot.rotation.x = -Math.sin(peerWalk) * 0.65;
+                peer.leftArmPivot.rotation.x = -Math.sin(peerWalk) * 0.55;
+                peer.rightArmPivot.rotation.x = Math.sin(peerWalk) * 0.55;
+              }
+            } else {
+              // Arrived at destination waypoint!
+              if (ai.waypoint.isTrampoline) {
+                ai.mode = 'bouncing';
+                ai.bouncesRemaining = 3 + (idx % 3);
+                ai.bounceTimer = 0;
+              } else {
+                ai.mode = 'idle';
+                ai.idleTimer = 3.5 + (idx % 5) * 1.2;
+              }
+            }
+          } else if (ai.mode === 'idle') {
+            ai.idleTimer -= dt;
+            peer.rotY += Math.sin(time * 1.5 + idx) * 0.015; // subtle looking around
             peer.isJumping = false;
+
+            if (peer.leftLegPivot && peer.rightLegPivot && peer.leftArmPivot && peer.rightArmPivot) {
+              peer.leftLegPivot.rotation.x = THREE.MathUtils.lerp(peer.leftLegPivot.rotation.x, 0, dt * 8);
+              peer.rightLegPivot.rotation.x = THREE.MathUtils.lerp(peer.rightLegPivot.rotation.x, 0, dt * 8);
+              peer.leftArmPivot.rotation.x = THREE.MathUtils.lerp(peer.leftArmPivot.rotation.x, 0, dt * 8);
+              peer.rightArmPivot.rotation.x = THREE.MathUtils.lerp(peer.rightArmPivot.rotation.x, 0, dt * 8);
+            }
+
+            if (ai.idleTimer <= 0) {
+              let nextWp = WORLD_EXPLORATION_WAYPOINTS[Math.floor(Math.random() * WORLD_EXPLORATION_WAYPOINTS.length)];
+              while (nextWp.name === ai.waypoint.name) {
+                nextWp = WORLD_EXPLORATION_WAYPOINTS[Math.floor(Math.random() * WORLD_EXPLORATION_WAYPOINTS.length)];
+              }
+              ai.waypoint = nextWp;
+              ai.mode = 'walking';
+            }
+          } else if (ai.mode === 'bouncing') {
+            ai.bounceTimer += dt * 4.5;
+            peer.isJumping = true;
+
+            if (peer.leftArmPivot && peer.rightArmPivot && peer.leftLegPivot && peer.rightLegPivot) {
+              peer.leftArmPivot.rotation.x = -2.5;
+              peer.rightArmPivot.rotation.x = -2.5;
+              peer.leftLegPivot.rotation.x = 0.35;
+              peer.rightLegPivot.rotation.x = -0.35;
+            }
+
+            if (ai.bounceTimer >= Math.PI) {
+              ai.bounceTimer = 0;
+              ai.bouncesRemaining--;
+              if (ai.bouncesRemaining <= 0) {
+                let nextWp = WORLD_EXPLORATION_WAYPOINTS[Math.floor(Math.random() * WORLD_EXPLORATION_WAYPOINTS.length)];
+                while (nextWp.isTrampoline) {
+                  nextWp = WORLD_EXPLORATION_WAYPOINTS[Math.floor(Math.random() * WORLD_EXPLORATION_WAYPOINTS.length)];
+                }
+                ai.waypoint = nextWp;
+                ai.mode = 'walking';
+              }
+            }
           }
         }
-
-        peer.x = THREE.MathUtils.lerp(peer.x, peer.targetX, dt * 7);
-        peer.z = THREE.MathUtils.lerp(peer.z, peer.targetZ, dt * 7);
-        peer.rotY = THREE.MathUtils.lerp(peer.rotY, peer.targetRotY, dt * 8);
 
         if (peer.mesh) {
           const dist = Math.hypot(peer.x - px, peer.z - pz);
           if (dist > 115) {
-            // Distance culling: turn off completely (0 draw calls)
             peer.mesh.visible = false;
           } else if (dist > 60) {
-            // Far beacon tier (1 draw call)
             peer.mesh.visible = true;
             if (peer.detailedGroup) peer.detailedGroup.visible = false;
             if (peer.lodMesh) peer.lodMesh.visible = false;
             if (peer.markerMesh) peer.markerMesh.visible = true;
           } else if (dist > 26) {
-            // Mid LOD tier (1 lightweight cylinder draw call)
             peer.mesh.visible = true;
             if (peer.detailedGroup) peer.detailedGroup.visible = false;
             if (peer.lodMesh) peer.lodMesh.visible = true;
             if (peer.markerMesh) peer.markerMesh.visible = false;
           } else {
-            // Near full detail tier
             peer.mesh.visible = true;
             if (peer.detailedGroup) peer.detailedGroup.visible = true;
             if (peer.lodMesh) peer.lodMesh.visible = false;
@@ -3089,33 +3295,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           }
 
           const botElevation = getTerrainElevation(peer.x, peer.z);
-          peer.mesh.position.set(peer.x, botElevation + (peer.isJumping ? 1.4 : 0), peer.z);
-          peer.mesh.rotation.y = peer.rotY;
-
-          // Animate Peer Limbs (Authentic Roblox Walking & Jumping)
-          if (peer.leftLegPivot && peer.rightLegPivot && peer.leftArmPivot && peer.rightArmPivot) {
-            const peerSpeed = Math.hypot(peer.targetX - peer.x, peer.targetZ - peer.z);
-            if (peerSpeed > 0.02) {
-              const botIdx = parseInt(peerId.replace('peer-sim-', ''), 10) || 1;
-              const peerWalk = time * 12 + botIdx * 1.5;
-              peer.leftLegPivot.rotation.x = Math.sin(peerWalk) * 0.65;
-              peer.rightLegPivot.rotation.x = -Math.sin(peerWalk) * 0.65;
-              peer.leftArmPivot.rotation.x = -Math.sin(peerWalk) * 0.55;
-              peer.rightArmPivot.rotation.x = Math.sin(peerWalk) * 0.55;
-            } else {
-              peer.leftLegPivot.rotation.x = THREE.MathUtils.lerp(peer.leftLegPivot.rotation.x, 0, dt * 8);
-              peer.rightLegPivot.rotation.x = THREE.MathUtils.lerp(peer.rightLegPivot.rotation.x, 0, dt * 8);
-              peer.leftArmPivot.rotation.x = THREE.MathUtils.lerp(peer.leftArmPivot.rotation.x, 0, dt * 8);
-              peer.rightArmPivot.rotation.x = THREE.MathUtils.lerp(peer.rightArmPivot.rotation.x, 0, dt * 8);
-            }
-
-            if (peer.isJumping) {
-              peer.leftArmPivot.rotation.x = -2.5;
-              peer.rightArmPivot.rotation.x = -2.5;
-              peer.leftLegPivot.rotation.x = 0.4;
-              peer.rightLegPivot.rotation.x = -0.4;
-            }
+          let bounceY = 0;
+          if (peer.aiState?.mode === 'bouncing') {
+            bounceY = Math.sin(peer.aiState.bounceTimer) * 4.2;
+          } else if (peer.isJumping) {
+            bounceY = 1.2;
           }
+          peer.mesh.position.set(peer.x, botElevation + bounceY, peer.z);
+          peer.mesh.rotation.y = peer.rotY;
         }
       });
 
@@ -3337,9 +3524,30 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
   };
 
   const handleVirtualJump = () => {
+    if (isRidingCarpetRef.current) {
+      isRidingCarpetRef.current = false;
+      setIsRidingCarpet(false);
+      playerVelRef.current.y = 8.5; // Smooth glider jump off carpet
+      isGroundedRef.current = false;
+      return;
+    }
     if (isGroundedRef.current) {
       playerVelRef.current.y = 8.8; // Snappy Roblox jump impulse
       isGroundedRef.current = false;
+      if (!isAudioMuted) SoundEffects.playRewardSound();
+    }
+  };
+
+  const handleToggleCarpetRide = () => {
+    if (isRidingCarpetRef.current) {
+      isRidingCarpetRef.current = false;
+      setIsRidingCarpet(false);
+      playerVelRef.current.y = 7.0;
+      isGroundedRef.current = false;
+    } else if (nearCarpetRef.current) {
+      isRidingCarpetRef.current = true;
+      setIsRidingCarpet(true);
+      confetti({ particleCount: 35, spread: 70, origin: { y: 0.6 } });
       if (!isAudioMuted) SoundEffects.playRewardSound();
     }
   };
@@ -3437,6 +3645,22 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           <div className="bg-gradient-to-r from-cyan-400 to-teal-400 text-slate-950 font-black text-xs px-4 py-2 rounded-2xl shadow-2xl border-2 border-white ring-2 ring-cyan-400/40">
             💬 {mySpeechBubble}
           </div>
+        </div>
+      )}
+
+      {/* MAGIC FLYING CARPET INTERACTIVE ACTION BUTTON */}
+      {(nearCarpet || isRidingCarpet) && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-35 pointer-events-auto animate-in zoom-in duration-150">
+          <button
+            onClick={handleToggleCarpetRide}
+            className={`min-h-11 px-4 py-2 rounded-2xl font-black text-xs shadow-2xl flex items-center gap-2 cursor-pointer active:scale-95 transition-all border ${
+              isRidingCarpet
+                ? 'bg-gradient-to-r from-rose-500 to-red-600 text-white border-rose-300 ring-2 ring-rose-400/40'
+                : 'bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 border-white ring-2 ring-amber-400/40 animate-bounce'
+            }`}
+          >
+            <span>{isRidingCarpet ? '🪂 Turun Permadani (Spasi)' : '✨ Naik Permadani Terbang (E)'}</span>
+          </button>
         </div>
       )}
 
@@ -3628,7 +3852,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               <div className="p-2.5 rounded-2xl bg-white/5 border border-white/10 space-y-1">
                 <span className="font-bold text-amber-300 block">🖥️ Laptop / Komputer (PC):</span>
                 <p className="text-slate-300">• <strong>WASD / Tombol Panah:</strong> Berjalan & Berlari Sesuai Sudut Kamera</p>
-                <p className="text-slate-300">• <strong>Spasi:</strong> Lompat & Kontrol Arah di Udara</p>
+                <p className="text-slate-300">• <strong>Spasi:</strong> Lompat & Kontrol Arah di Udara (atau Turun Permadani)</p>
+                <p className="text-slate-300">• <strong>Tombol E / Banner:</strong> Naik / Turun Permadani Terbang (saat dekat)</p>
                 <p className="text-slate-300">• <strong>Tahan & Geser Mouse:</strong> Putar sudut pandang kamera 360°</p>
                 <p className="text-slate-300">• <strong>Scroll Mouse:</strong> Zoom kamera mendekat / menjauh</p>
               </div>
