@@ -17,6 +17,7 @@ import {
   Map as MapIcon,
   LayoutList,
   Trophy,
+  Globe,
 } from 'lucide-react';
 import { ChildProfile, UserAccount } from '../../types';
 import {
@@ -48,6 +49,7 @@ import {
 import { CardShareButton } from '../common/CardShareButton';
 import { ShareModal, SharePayload } from '../common/ShareModal';
 import { LeaderboardAndActivityView } from '../game/LeaderboardAndActivityView';
+import { World3DExplorer } from '../game/World3DExplorer';
 import { getDecorationAssetSrc } from './assetCatalog';
 
 const renderDecorationVisual = (id: string, fallbackIcon: string, size = 42) => {
@@ -92,7 +94,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const [activeMainTab, setActiveMainTab] = useState<'map' | 'games' | 'room' | 'collection' | 'leaderboard'>(initialTab);
   const [selectedLand, setSelectedLand] = useState<WorldLand | null>(null);
   const [mapFilter, setMapFilter] = useState<'all' | 'tahfiz' | 'alquran'>('all');
-  const [mapViewMode, setMapViewMode] = useState<'trail' | 'cards'>('trail');
+  const [mapViewMode, setMapViewMode] = useState<'trail' | 'cards' | '3d'>('trail');
   const [collectionSubTab, setCollectionSubTab] = useState<'stages' | 'cards' | 'badges' | 'plants'>('stages');
   const [roomActionNotice, setRoomActionNotice] = useState<string | null>(null);
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
@@ -245,8 +247,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 </div>
               </div>
 
-              {/* View Mode Toggle: Interactive Trail vs Directory */}
-              <div className="pt-2 flex items-center gap-2">
+              {/* View Mode Toggle: Interactive Trail vs Directory vs 3D World */}
+              <div className="pt-2 flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setMapViewMode('trail')}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
@@ -256,7 +258,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   }`}
                 >
                   <MapIcon size={14} />
-                  <span>Jalur Petualangan (Game)</span>
+                  <span>Jalur Petualangan 2D</span>
                 </button>
                 <button
                   onClick={() => setMapViewMode('cards')}
@@ -268,6 +270,20 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 >
                   <LayoutList size={14} />
                   <span>Daftar Wilayah</span>
+                </button>
+                <button
+                  onClick={() => setMapViewMode('3d')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs ${
+                    mapViewMode === '3d'
+                      ? 'bg-[#81E850] text-[#164C68] shadow-md font-black ring-2 ring-emerald-300'
+                      : 'bg-emerald-500/30 text-white hover:bg-emerald-500/40 font-bold'
+                  }`}
+                >
+                  <Globe size={14} />
+                  <span>🌐 Jelajah 3D Online (ZuperVerse)</span>
+                  <span className="text-[9px] px-1.5 py-0.5 bg-emerald-700/90 text-white rounded-full font-black animate-pulse">
+                    LIVE 3D
+                  </span>
                 </button>
               </div>
             </div>
@@ -423,6 +439,27 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               </div>
             </motion.div>
           )}
+
+          {/* 3D Interactive World Explorer (Three.js WebGL + Live Multiplayer Sync) */}
+          {mapViewMode === '3d' && (
+            <motion.div
+              key="view-3d"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.25 }}
+            >
+              <World3DExplorer
+                child={child}
+                companion={companion}
+                onNavigateToLand={onNavigateToLand}
+                onLaunchMiniGame={onLaunchMiniGame}
+                onRefreshCompanion={onRefreshCompanion}
+                onBackTo2DMap={() => setMapViewMode('trail')}
+                userAccount={currentUserAccount}
+              />
+            </motion.div>
+          )}
         </motion.div>
       )}
 
@@ -505,6 +542,17 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
           {/* Games Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {[
+              {
+                id: 'world_3d',
+                title: 'Semesta 3D Santri (ZuperVerse) 🌐',
+                isProOnly: false,
+                defaultTag: '3D ONLINE MULTIPLAYER 🌐',
+                desc: 'Jelajah 10 Bioma Al-Qur\'an, kumpulkan bintang 3D emas, kirim salam online, dan kuis sambung ayat di pulau 3D!',
+                icon: '🕌',
+                badgeBg: 'bg-emerald-600',
+                bannerGradient: 'from-emerald-600 via-teal-600 to-cyan-600',
+                illustration: '🌐 🕌 ⭐',
+              },
               {
                 id: 'santri_duel',
                 title: 'Duel Kuis Santri ⚔️',
@@ -622,6 +670,11 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 <div
                   key={game.id}
                   onClick={() => {
+                    if (game.id === 'world_3d') {
+                      setActiveMainTab('map');
+                      setMapViewMode('3d');
+                      return;
+                    }
                     if (isGameLocked) {
                       setLockedGamePrompt({
                         title: game.title,
