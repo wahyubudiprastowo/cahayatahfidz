@@ -216,7 +216,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
         {/* Switch Child Profile Horizontal Bar */}
         <div className="bg-white border border-[#C9E1ED] rounded-3xl p-4 shadow-xs space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-[#647585]">
-            <span className="uppercase tracking-wider">Profil Belajar (Santri & Orang Tua)</span>
+            <span className="uppercase tracking-wider">Profil anak</span>
             <button
               onClick={() => {
                 const isPro = StorageService.isProAccount(userAccount);
@@ -231,8 +231,8 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
               <PlusCircle size={14} />
               <span>
                 {StorageService.isProAccount(userAccount) || realChildrenCount < 1
-                  ? 'Tambah Profil'
-                  : 'Tambah Profil (PRO 👑)'}
+                  ? 'Tambah Anak'
+                  : 'Tambah Anak (PRO 👑)'}
               </span>
             </button>
           </div>
@@ -240,50 +240,21 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
           <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
             {childrenList.map((c) => {
               const isSelected = c.id === activeChild.id;
-              const isParent =
-                c.avatar === '🧑' ||
-                c.avatar === '🧕' ||
-                c.avatar === '🧔' ||
-                c.avatar === '👩' ||
-                c.avatar === '👨' ||
-                c.avatar === '🧓' ||
-                c.avatar === '🕌' ||
-                c.name.toLowerCase().includes('ayah') ||
-                c.name.toLowerCase().includes('bunda') ||
-                c.name.toLowerCase().includes('umi') ||
-                c.name.toLowerCase().includes('abi') ||
-                c.name.toLowerCase().includes('orang tua') ||
-                c.name.toLowerCase().includes('wali');
 
               return (
                 <button
                   key={c.id}
                   onClick={() => onSwitchChild(c.id)}
                   className={`min-h-11 flex items-center gap-2 py-2 px-3.5 rounded-2xl border-2 transition-all cursor-pointer whitespace-nowrap ${
-                    isParent
-                      ? isSelected
-                        ? 'border-cyan-400 bg-gradient-to-r from-slate-900 via-[#0d2e40] to-slate-900 text-white shadow-md ring-2 ring-cyan-400/30'
-                        : 'border-cyan-500/30 bg-slate-900/70 text-slate-200 hover:border-cyan-400/60'
-                      : isSelected
+                    isSelected
                       ? 'border-[#08B9EF] bg-cyan-50/40 shadow-xs'
                       : 'border-[#C9E1ED] hover:border-slate-300'
                   }`}
                 >
                   <span className="text-xl">{c.avatar}</span>
                   <div className="text-left">
-                    <div className="flex items-center gap-1">
-                      <span className={`text-xs font-bold ${isParent ? (isSelected ? 'text-white' : 'text-slate-100') : 'text-[#164C68]'}`}>
-                        {c.name}
-                      </span>
-                      {isParent && (
-                        <span className="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-cyan-400/20 text-cyan-200 border border-cyan-400/30">
-                          Wali
-                        </span>
-                      )}
-                    </div>
-                    <div className={`text-[10px] ${isParent ? 'text-slate-400' : 'text-[#8C9BA7]'}`}>
-                      ⭐ {c.totalStars} • {c.learningLevel}
-                    </div>
+                    <div className="text-xs font-bold text-[#164C68]">{c.name}</div>
+                    <div className="text-[10px] text-[#8C9BA7]">⭐ {c.totalStars}</div>
                   </div>
                 </button>
               );
