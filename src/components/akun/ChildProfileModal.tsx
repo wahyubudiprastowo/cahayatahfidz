@@ -88,10 +88,11 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
         return;
       }
 
+      const resolvedBirthYear = isParent ? 1990 : (birthYear ? parseInt(birthYear, 10) : null);
       const response = await fetch('/api/children', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: enteredName, learningLevel: level, birthYear: birthYear ? parseInt(birthYear, 10) : null }),
+        body: JSON.stringify({ name: enteredName, learningLevel: level, birthYear: resolvedBirthYear }),
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
@@ -109,7 +110,7 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
         enteredName,
         avatar,
         level,
-        birthYear ? parseInt(birthYear, 10) : undefined,
+        resolvedBirthYear || undefined,
         114,
         'An-Nas',
         cloudChildId
