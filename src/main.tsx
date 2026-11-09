@@ -34,7 +34,8 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     navigator.serviceWorker
       .register('/sw.js')
       .then((reg) => {
-        // Registration successful
+        // Registration successful & actively check for newest version
+        reg.update();
         if (reg.installing) {
           console.log('Tahfiz Service Worker installing');
         } else if (reg.active) {

@@ -469,36 +469,6 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
             />
           </svg>
 
-          {/* 5. Start Harbor Dock Banner (Island 1) */}
-          <div
-            className="absolute z-20"
-            style={{
-              left: `${(ARCHIPELAGO_POINTS[0].x / MAP_WIDTH) * 100}%`,
-              top: `${((ARCHIPELAGO_POINTS[0].y + 44) / MAP_HEIGHT) * 100}%`,
-              transform: 'translateX(-50%)',
-            }}
-          >
-            <div className="bg-[#047857] text-[#FFFBEB] font-black text-[9px] sm:text-[10px] uppercase tracking-wider py-1 px-3 rounded-full shadow-lg border-2 border-[#FEF08A] flex items-center gap-1.5 whitespace-nowrap">
-              <span>⛵</span>
-              <span>PELABUHAN AWAL KHATAM</span>
-            </div>
-          </div>
-
-          {/* 6. Summit Crown Finish Banner (Island 10) */}
-          <div
-            className="absolute z-20"
-            style={{
-              left: `${(ARCHIPELAGO_POINTS[9].x / MAP_WIDTH) * 100}%`,
-              top: `${((ARCHIPELAGO_POINTS[9].y - 54) / MAP_HEIGHT) * 100}%`,
-              transform: 'translateX(-50%)',
-            }}
-          >
-            <div className="bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-[#78350F] font-black text-[9px] sm:text-[10px] uppercase tracking-wider py-1 px-3.5 rounded-full shadow-xl border-2 border-white flex items-center gap-1.5 whitespace-nowrap">
-              <span>👑</span>
-              <span>PUNCAK MAHKOTA HAFIZ</span>
-            </div>
-          </div>
-
           {/* 7. Interactive Bonus Treasure Chests along the Trail */}
           {/* Chest 1: Between Island 3 (Gua Gema) & 4 (Desa Iqra) */}
           <div

@@ -365,7 +365,7 @@ const ISLAND_SPECIFIC_CHALLENGES: Record<string, IslandChallengeQuestion[]> = {
 export const getTerrainElevation = (x: number, z: number): number => {
   let elevation = 0;
 
-  // Central Plaza Gazebo & Zamzam Fountain area (radius < 17)
+  // Central Celestial Hub Gazebo & Zamzam Fountain area (radius < 17.5)
   const distCenter = Math.hypot(x, z);
   if (distCenter < 2.4) {
     elevation = Math.max(elevation, 0.40);
@@ -375,28 +375,18 @@ export const getTerrainElevation = (x: number, z: number): number => {
     elevation = Math.max(elevation, 0.09);
   }
 
-  // Hill 1: Whispering Terraces at (8.65, 26.63) - Sector 18 deg
-  const dHill1 = Math.hypot(x - 8.65, z - 26.63);
-  if (dHill1 < 4.8) {
-    elevation = Math.max(elevation, 1.1);
-  } else if (dHill1 < 6.8) {
-    elevation = Math.max(elevation, ((6.8 - dHill1) / 2.0) * 1.1);
-  }
-
-  // Hill 2: Campground & Timber Cabin at (22.65, -16.46) - Sector 126 deg
-  const dHill2 = Math.hypot(x - 22.65, z - (-16.46));
-  if (dHill2 < 4.8) {
-    elevation = Math.max(elevation, 1.0);
-  } else if (dHill2 < 6.8) {
-    elevation = Math.max(elevation, ((6.8 - dHill2) / 2.0) * 1.0);
-  }
-
-  // Hill 3: Watchtower Knoll at (-22.65, 16.46) - Sector 306 deg
-  const dHill3 = Math.hypot(x - (-22.65), z - 16.46);
-  if (dHill3 < 5.0) {
-    elevation = Math.max(elevation, 1.2);
-  } else if (dHill3 < 7.2) {
-    elevation = Math.max(elevation, ((7.2 - dHill3) / 2.2) * 1.2);
+  // 10 Stepping Stone Pathways radiating to each island
+  for (let sp = 0; sp < 10; sp++) {
+    const spAngle = (sp / 10) * Math.PI * 2;
+    for (let sStep = 1; sStep <= 4; sStep++) {
+      const stepDist = 18 + sStep * 5.8;
+      const stepX = Math.sin(spAngle) * stepDist + Math.sin(sStep * 1.5) * 0.4;
+      const stepZ = Math.cos(spAngle) * stepDist + Math.cos(sStep * 1.5) * 0.4;
+      const dStep = Math.hypot(x - stepX, z - stepZ);
+      if (dStep < 1.45) {
+        elevation = Math.max(elevation, 0.14);
+      }
+    }
   }
 
   // 10 Biome Island Pedestals (radius = 46)
@@ -647,271 +637,63 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     }
     scene.add(cloudsGroup);
 
-    // 4. Ground Island (Polyfork Stylized Low-Poly Paper-Cut Floating Diorama Island)
-    const groundGeo = new THREE.CylinderGeometry(76, 82, 5, 24);
-    const groundMat = new THREE.MeshLambertMaterial({ color: '#557a2b', flatShading: true });
-    const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.position.y = -2.5;
-    ground.receiveShadow = true;
-    scene.add(ground);
+    // 4. Celestial Archipelago Ocean (Polyfork Stylized Low-Poly Paper-Cut Floating Diorama Ocean)
+    const oceanGeo = new THREE.CylinderGeometry(78, 84, 3, 32);
+    const oceanMat = new THREE.MeshStandardMaterial({
+      color: '#0891b2',
+      roughness: 0.18,
+      metalness: 0.12,
+      flatShading: true,
+      transparent: true,
+      opacity: 0.90,
+    });
+    const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+    ocean.position.y = -1.6;
+    ocean.receiveShadow = true;
+    scene.add(ocean);
+
+    // Outer Cloud Sea Rim (Paper-Cut Clouds floating around archipelago perimeter)
+    const cloudRimMat = new THREE.MeshLambertMaterial({ color: '#f8fafc', flatShading: true });
+    for (let cr = 0; cr < 24; cr++) {
+      const cra = (cr / 24) * Math.PI * 2;
+      const crDist = 72 + (cr % 3) * 3;
+      const cloudPuff = new THREE.Mesh(new THREE.DodecahedronGeometry(5.5 + (cr % 4) * 1.5, 0), cloudRimMat);
+      cloudPuff.position.set(Math.sin(cra) * crDist, -1.8 + (cr % 2) * 0.4, Math.cos(cra) * crDist);
+      cloudPuff.scale.set(1.4, 0.65, 1.4);
+      scene.add(cloudPuff);
+    }
 
     // Island Earth base rock underside (Low-Poly Mountain Bedrock)
-    const rockBaseGeo = new THREE.ConeGeometry(80, 26, 18);
+    const rockBaseGeo = new THREE.ConeGeometry(82, 28, 18);
     rockBaseGeo.rotateX(Math.PI);
-    const rockBaseMat = new THREE.MeshLambertMaterial({ color: '#684a28', flatShading: true });
+    const rockBaseMat = new THREE.MeshLambertMaterial({ color: '#443322', flatShading: true });
     const rockBase = new THREE.Mesh(rockBaseGeo, rockBaseMat);
-    rockBase.position.y = -17.5;
+    rockBase.position.y = -18.5;
     scene.add(rockBase);
 
-    // Polyfork Stepped Hill Knolls (Strategically Repositioned to Angular Bisectors to Never Obstruct Paths)
-    // Hill Plateau 1: Whispering Terraces (Sector 18 deg between Path 0 & Path 1)
-    const hill1 = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.8, 6.8, 1.1, 8),
-      new THREE.MeshLambertMaterial({ color: '#65a30d', flatShading: true })
-    );
-    hill1.position.set(8.65, 0.55, 26.63);
-    hill1.receiveShadow = true;
-    scene.add(hill1);
-
-    // Stone Bench & Flowering Grove on Hill 1
-    const terraceBench = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 0.35, 0.8),
-      new THREE.MeshLambertMaterial({ color: '#94a3b8', flatShading: true })
-    );
-    terraceBench.position.set(8.65, 1.25, 26.63);
-    scene.add(terraceBench);
-
-    // Hill Plateau 2: Campground & Lake Shore Knoll (Sector 126 deg between Path 3 & Path 4)
-    const hill2 = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.8, 6.8, 1.0, 8),
-      new THREE.MeshLambertMaterial({ color: '#84cc16', flatShading: true })
-    );
-    hill2.position.set(22.65, 0.50, -16.46);
-    hill2.receiveShadow = true;
-    scene.add(hill2);
-
-    // Hill Plateau 3: Watchtower Knoll (Sector 306 deg between Path 8 & Path 9)
-    const hill3 = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.0, 7.2, 1.2, 8),
-      new THREE.MeshLambertMaterial({ color: '#65a30d', flatShading: true })
-    );
-    hill3.position.set(-22.65, 0.60, 16.46);
-    hill3.receiveShadow = true;
-    scene.add(hill3);
-
-    // Polyfork Diorama Feature: Wooden Lookout Watchtower perched cleanly on Hill Plateau 3
-    const towerGroup = new THREE.Group();
-    towerGroup.position.set(-22.65, 1.2, 16.46);
-    const stiltMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
-    for (let c = -1; c <= 1; c += 2) {
-      for (let r = -1; r <= 1; r += 2) {
-        const stilt = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5.2, 0.3), stiltMat);
-        stilt.position.set(c * 1.5, 2.6, r * 1.5);
-        towerGroup.add(stilt);
+    // Floating Golden Stepping-Stone Pathways connecting Central Hub to 10 Biome Islands
+    const stepStoneGeo = new THREE.CylinderGeometry(1.35, 1.45, 0.28, 10);
+    const stepStoneMat = new THREE.MeshStandardMaterial({
+      color: '#f59e0b',
+      emissive: '#d97706',
+      emissiveIntensity: 0.45,
+      roughness: 0.3,
+      flatShading: true,
+    });
+    for (let sp = 0; sp < 10; sp++) {
+      const spAngle = (sp / 10) * Math.PI * 2;
+      for (let sStep = 1; sStep <= 4; sStep++) {
+        const stepDist = 18 + sStep * 5.8;
+        const stepMesh = new THREE.Mesh(stepStoneGeo, stepStoneMat);
+        stepMesh.position.set(
+          Math.sin(spAngle) * stepDist + Math.sin(sStep * 1.5) * 0.4,
+          0.14,
+          Math.cos(spAngle) * stepDist + Math.cos(sStep * 1.5) * 0.4
+        );
+        stepMesh.receiveShadow = true;
+        scene.add(stepMesh);
       }
     }
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.22, 3.6), new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true }));
-    deck.position.y = 5.2;
-    towerGroup.add(deck);
-
-    // Timber railing around deck
-    for (let s = -1; s <= 1; s += 2) {
-      const railH = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.12, 0.12), stiltMat);
-      railH.position.set(0, 5.8, s * 1.7);
-      towerGroup.add(railH);
-      const railV = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 3.6), stiltMat);
-      railV.position.set(s * 1.7, 5.8, 0);
-      towerGroup.add(railV);
-    }
-
-    const towerRoof = new THREE.Mesh(new THREE.ConeGeometry(2.7, 1.9, 4), new THREE.MeshLambertMaterial({ color: '#92400e', flatShading: true }));
-    towerRoof.position.y = 7.1;
-    towerRoof.rotation.y = Math.PI / 4;
-    towerGroup.add(towerRoof);
-    scene.add(towerGroup);
-
-    // Polyfork Diorama Feature: Cozy Timber Log Cabin on Hill Plateau 2
-    const cabinGroup = new THREE.Group();
-    cabinGroup.position.set(23.5, 1.0, -18.0);
-    cabinGroup.rotation.y = -2.2; // Facing toward plaza
-
-    // Timber porch deck with steps
-    const cabinDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(6.6, 0.35, 5.8),
-      new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true })
-    );
-    cabinDeck.position.y = 0.18;
-    cabinGroup.add(cabinDeck);
-
-    // Cabin main log body
-    const cabinWalls = new THREE.Mesh(
-      new THREE.BoxGeometry(5.4, 3.4, 4.4),
-      new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
-    );
-    cabinWalls.position.set(0, 1.9, -0.4);
-    cabinWalls.castShadow = true;
-    cabinGroup.add(cabinWalls);
-
-    // Pitched gabled paper roof
-    const cabinRoof = new THREE.Mesh(
-      new THREE.ConeGeometry(4.4, 2.4, 4),
-      new THREE.MeshLambertMaterial({ color: '#92400e', flatShading: true })
-    );
-    cabinRoof.position.set(0, 4.5, -0.4);
-    cabinRoof.rotation.y = Math.PI / 4;
-    cabinGroup.add(cabinRoof);
-
-    // Dormer roof window
-    const dormer = new THREE.Mesh(
-      new THREE.BoxGeometry(1.2, 0.9, 1.0),
-      new THREE.MeshLambertMaterial({ color: '#fffbeb', flatShading: true })
-    );
-    dormer.position.set(0, 4.2, 1.2);
-    cabinGroup.add(dormer);
-
-    // Front porch timber railings & posts
-    const porchRailL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 1.6), stiltMat);
-    porchRailL.position.set(-2.5, 0.8, 1.8);
-    cabinGroup.add(porchRailL);
-
-    const porchRailR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 1.6), stiltMat);
-    porchRailR.position.set(2.5, 0.8, 1.8);
-    cabinGroup.add(porchRailR);
-
-    // Stone Chimney with low-poly smoke puff
-    const chimney = new THREE.Mesh(
-      new THREE.BoxGeometry(0.8, 4.2, 0.8),
-      new THREE.MeshLambertMaterial({ color: '#64748b', flatShading: true })
-    );
-    chimney.position.set(-1.8, 3.4, -1.8);
-    cabinGroup.add(chimney);
-
-    const smoke1 = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.35, 0),
-      new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, flatShading: true })
-    );
-    smoke1.position.set(-1.8, 5.8, -1.8);
-    cabinGroup.add(smoke1);
-
-    const smoke2 = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.48, 0),
-      new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.70, flatShading: true })
-    );
-    smoke2.position.set(-1.6, 6.7, -1.8);
-    cabinGroup.add(smoke2);
-
-    // Stacked firewood logs beside porch
-    const firewoodMat = new THREE.MeshLambertMaterial({ color: '#451a03', flatShading: true });
-    for (let fw = 0; fw < 4; fw++) {
-      const woodLog = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 5), firewoodMat);
-      woodLog.position.set(3.1, 0.35 + (fw % 2) * 0.22, -0.6 + Math.floor(fw / 2) * 0.28);
-      woodLog.rotation.z = Math.PI / 2;
-      cabinGroup.add(woodLog);
-    }
-    scene.add(cabinGroup);
-
-    // Polyfork Diorama Feature: Retro Santri Safari Camper Van (Parked near Hill 2)
-    const vanGroup = new THREE.Group();
-    vanGroup.position.set(28.5, 0, -21.0);
-    vanGroup.rotation.y = -2.1;
-
-    // Van lower body (Sage Green)
-    const vanLower = new THREE.Mesh(
-      new THREE.BoxGeometry(2.2, 1.0, 4.2),
-      new THREE.MeshLambertMaterial({ color: '#65a30d', flatShading: true })
-    );
-    vanLower.position.y = 0.85;
-    vanLower.castShadow = true;
-    vanGroup.add(vanLower);
-
-    // Van upper body with windows (Warm Cream)
-    const vanUpper = new THREE.Mesh(
-      new THREE.BoxGeometry(2.1, 0.9, 3.9),
-      new THREE.MeshLambertMaterial({ color: '#fffbeb', flatShading: true })
-    );
-    vanUpper.position.y = 1.75;
-    vanGroup.add(vanUpper);
-
-    // Pop-up roof camper tent top (Tan/Amber)
-    const vanRoofPop = new THREE.Mesh(
-      new THREE.BoxGeometry(1.9, 0.35, 2.8),
-      new THREE.MeshLambertMaterial({ color: '#d97706', flatShading: true })
-    );
-    vanRoofPop.position.set(0, 2.35, -0.2);
-    vanGroup.add(vanRoofPop);
-
-    // Windshield (Dark Sky Blue Glass)
-    const windshield = new THREE.Mesh(
-      new THREE.BoxGeometry(1.95, 0.65, 0.12),
-      new THREE.MeshLambertMaterial({ color: '#0284c7', flatShading: true })
-    );
-    windshield.position.set(0, 1.75, 1.95);
-    vanGroup.add(windshield);
-
-    // 4 Wheels
-    const tireMat = new THREE.MeshLambertMaterial({ color: '#1e293b', flatShading: true });
-    const hubMat = new THREE.MeshLambertMaterial({ color: '#fef08a', flatShading: true });
-    [
-      [-1.15, 0.38, 1.2],
-      [1.15, 0.38, 1.2],
-      [-1.15, 0.38, -1.2],
-      [1.15, 0.38, -1.2],
-    ].forEach(([wx, wy, wz]) => {
-      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.28, 8), tireMat);
-      tire.rotation.z = Math.PI / 2;
-      tire.position.set(wx, wy, wz);
-      vanGroup.add(tire);
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.30, 7), hubMat);
-      hub.rotation.z = Math.PI / 2;
-      hub.position.set(wx, wy, wz);
-      vanGroup.add(hub);
-    });
-
-    // Front Round Headlights (Glowing Golden)
-    for (let hl = -1; hl <= 1; hl += 2) {
-      const headlight = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.18, 0.1, 7),
-        new THREE.MeshStandardMaterial({
-          color: '#fef08a',
-          emissive: '#f59e0b',
-          emissiveIntensity: 0.8,
-          flatShading: true,
-        })
-      );
-      headlight.rotation.x = Math.PI / 2;
-      headlight.position.set(hl * 0.75, 0.85, 2.12);
-      vanGroup.add(headlight);
-    }
-    scene.add(vanGroup);
-
-    // Polyfork Diorama Feature: Timber Picnic Table on Hill 2 Campground
-    const picnicGroup = new THREE.Group();
-    picnicGroup.position.set(18.5, 1.0, -13.5);
-    picnicGroup.rotation.y = -2.1;
-
-    const picnicTableTop = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 0.12, 1.3),
-      new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
-    );
-    picnicTableTop.position.y = 0.95;
-    picnicGroup.add(picnicTableTop);
-
-    const tableLegs = new THREE.Mesh(
-      new THREE.BoxGeometry(2.1, 0.9, 0.16),
-      new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true })
-    );
-    tableLegs.position.y = 0.45;
-    picnicGroup.add(tableLegs);
-
-    for (let bn = -1; bn <= 1; bn += 2) {
-      const bench = new THREE.Mesh(
-        new THREE.BoxGeometry(2.4, 0.09, 0.45),
-        new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
-      );
-      bench.position.set(0, 0.52, bn * 1.05);
-      picnicGroup.add(bench);
-    }
-    scene.add(picnicGroup);
 
     // Central Grand Plaza (Polyfork Stylized Low-Poly Paper-Cut Diorama Plaza)
     const plazaBase = new THREE.Mesh(
@@ -4033,14 +3815,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
         if (peer.mesh) {
           const dist = Math.hypot(peer.x - px, peer.z - pz);
-          if (dist > 115) {
+          if (dist > 140) {
             peer.mesh.visible = false;
-          } else if (dist > 60) {
+          } else if (dist > 100) {
             peer.mesh.visible = true;
             if (peer.detailedGroup) peer.detailedGroup.visible = false;
             if (peer.lodMesh) peer.lodMesh.visible = false;
             if (peer.markerMesh) peer.markerMesh.visible = true;
-          } else if (dist > 26) {
+          } else if (dist > 75) {
             peer.mesh.visible = true;
             if (peer.detailedGroup) peer.detailedGroup.visible = false;
             if (peer.lodMesh) peer.lodMesh.visible = true;

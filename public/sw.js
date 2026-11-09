@@ -1,5 +1,5 @@
 // Service Worker for Cahaya Tahfiz Anak (PWA & Android Launcher Background Push)
-const CACHE_NAME = 'tahfiz-anak-v4-ai-review';
+const CACHE_NAME = 'tahfiz-anak-v6-3d-archipelago';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -24,7 +24,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key.startsWith('tahfiz-anak-') && key !== CACHE_NAME) {
+          if (key !== CACHE_NAME) {
             return caches.delete(key);
           }
         })
