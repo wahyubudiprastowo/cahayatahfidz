@@ -303,34 +303,38 @@ const ISLAND_SPECIFIC_CHALLENGES: Record<string, IslandChallengeQuestion[]> = {
 export const getTerrainElevation = (x: number, z: number): number => {
   let elevation = 0;
 
-  // Central Plaza Gazebo & Zamzam Fountain area (radius < 12)
+  // Central Plaza Gazebo & Zamzam Fountain area (radius < 17)
   const distCenter = Math.hypot(x, z);
-  if (distCenter < 12) {
-    elevation = Math.max(elevation, 0.08);
+  if (distCenter < 2.4) {
+    elevation = Math.max(elevation, 0.40);
+  } else if (distCenter < 11) {
+    elevation = Math.max(elevation, 0.10);
+  } else if (distCenter < 17.5) {
+    elevation = Math.max(elevation, 0.09);
   }
 
-  // Hill 1: Watchtower knoll at (-26, 18)
-  const dHill1 = Math.hypot(x - (-26), z - 18);
-  if (dHill1 < 6.5) {
+  // Hill 1: Whispering Terraces at (8.65, 26.63) - Sector 18 deg
+  const dHill1 = Math.hypot(x - 8.65, z - 26.63);
+  if (dHill1 < 4.8) {
+    elevation = Math.max(elevation, 1.1);
+  } else if (dHill1 < 6.8) {
+    elevation = Math.max(elevation, ((6.8 - dHill1) / 2.0) * 1.1);
+  }
+
+  // Hill 2: Campground & Timber Cabin at (22.65, -16.46) - Sector 126 deg
+  const dHill2 = Math.hypot(x - 22.65, z - (-16.46));
+  if (dHill2 < 4.8) {
+    elevation = Math.max(elevation, 1.0);
+  } else if (dHill2 < 6.8) {
+    elevation = Math.max(elevation, ((6.8 - dHill2) / 2.0) * 1.0);
+  }
+
+  // Hill 3: Watchtower Knoll at (-22.65, 16.46) - Sector 306 deg
+  const dHill3 = Math.hypot(x - (-22.65), z - 16.46);
+  if (dHill3 < 5.0) {
     elevation = Math.max(elevation, 1.2);
-  } else if (dHill1 < 9.5) {
-    elevation = Math.max(elevation, ((9.5 - dHill1) / 3.0) * 1.2);
-  }
-
-  // Hill 2: Pine knoll at (26, -24)
-  const dHill2 = Math.hypot(x - 26, z - (-24));
-  if (dHill2 < 6.0) {
-    elevation = Math.max(elevation, 1.0);
-  } else if (dHill2 < 9.0) {
-    elevation = Math.max(elevation, ((9.0 - dHill2) / 3.0) * 1.0);
-  }
-
-  // Hill 3: Whispering terrace at (30, 22)
-  const dHill3 = Math.hypot(x - 30, z - 22);
-  if (dHill3 < 6.0) {
-    elevation = Math.max(elevation, 1.0);
-  } else if (dHill3 < 9.0) {
-    elevation = Math.max(elevation, ((9.0 - dHill3) / 3.0) * 1.0);
+  } else if (dHill3 < 7.2) {
+    elevation = Math.max(elevation, ((7.2 - dHill3) / 2.2) * 1.2);
   }
 
   // 10 Biome Island Pedestals (radius = 46)
@@ -593,37 +597,45 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     rockBase.position.y = -17.5;
     scene.add(rockBase);
 
-    // Polyfork Stepped Hill Knolls (Compact Proportional Diorama Elevation)
-    // Hill Plateau 1 (North-West Lookout Ridge under Watchtower)
+    // Polyfork Stepped Hill Knolls (Strategically Repositioned to Angular Bisectors to Never Obstruct Paths)
+    // Hill Plateau 1: Whispering Terraces (Sector 18 deg between Path 0 & Path 1)
     const hill1 = new THREE.Mesh(
-      new THREE.CylinderGeometry(6.5, 9.5, 1.2, 7),
+      new THREE.CylinderGeometry(4.8, 6.8, 1.1, 8),
       new THREE.MeshLambertMaterial({ color: '#65a30d', flatShading: true })
     );
-    hill1.position.set(-26, 0.6, 18);
+    hill1.position.set(8.65, 0.55, 26.63);
     hill1.receiveShadow = true;
     scene.add(hill1);
 
-    // Hill Plateau 2 (North-East Pine Forest Ridge)
+    // Stone Bench & Flowering Grove on Hill 1
+    const terraceBench = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.35, 0.8),
+      new THREE.MeshLambertMaterial({ color: '#94a3b8', flatShading: true })
+    );
+    terraceBench.position.set(8.65, 1.25, 26.63);
+    scene.add(terraceBench);
+
+    // Hill Plateau 2: Campground & Lake Shore Knoll (Sector 126 deg between Path 3 & Path 4)
     const hill2 = new THREE.Mesh(
-      new THREE.CylinderGeometry(6.0, 9.0, 1.0, 7),
+      new THREE.CylinderGeometry(4.8, 6.8, 1.0, 8),
       new THREE.MeshLambertMaterial({ color: '#84cc16', flatShading: true })
     );
-    hill2.position.set(26, 0.5, -24);
+    hill2.position.set(22.65, 0.50, -16.46);
     hill2.receiveShadow = true;
     scene.add(hill2);
 
-    // Hill Plateau 3 (South-East Whispering Terraces)
+    // Hill Plateau 3: Watchtower Knoll (Sector 306 deg between Path 8 & Path 9)
     const hill3 = new THREE.Mesh(
-      new THREE.CylinderGeometry(6.0, 9.0, 1.0, 6),
+      new THREE.CylinderGeometry(5.0, 7.2, 1.2, 8),
       new THREE.MeshLambertMaterial({ color: '#65a30d', flatShading: true })
     );
-    hill3.position.set(30, 0.5, 22);
+    hill3.position.set(-22.65, 0.60, 16.46);
     hill3.receiveShadow = true;
     scene.add(hill3);
 
-    // Polyfork Diorama Feature: Wooden Lookout Watchtower perched on Hill Plateau 1
+    // Polyfork Diorama Feature: Wooden Lookout Watchtower perched cleanly on Hill Plateau 3
     const towerGroup = new THREE.Group();
-    towerGroup.position.set(-26, 1.2, 18);
+    towerGroup.position.set(-22.65, 1.2, 16.46);
     const stiltMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
     for (let c = -1; c <= 1; c += 2) {
       for (let r = -1; r <= 1; r += 2) {
@@ -652,10 +664,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     towerGroup.add(towerRoof);
     scene.add(towerGroup);
 
-    // Polyfork Diorama Feature: Cozy Timber Log Cabin (Polyfork Campground & Lake reference)
+    // Polyfork Diorama Feature: Cozy Timber Log Cabin on Hill Plateau 2
     const cabinGroup = new THREE.Group();
-    cabinGroup.position.set(-15, 0, 8);
-    cabinGroup.rotation.y = 0.35;
+    cabinGroup.position.set(22.65, 1.0, -16.46);
+    cabinGroup.rotation.y = -2.2; // Facing toward plaza
 
     // Timber porch deck with steps
     const cabinDeck = new THREE.Mesh(
@@ -732,10 +744,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     }
     scene.add(cabinGroup);
 
-    // Polyfork Diorama Feature: Retro Santri Safari Camper Van (Polyfork reference style)
+    // Polyfork Diorama Feature: Retro Santri Safari Camper Van (Parked near Hill 2)
     const vanGroup = new THREE.Group();
-    vanGroup.position.set(8.5, 0, 5.5);
-    vanGroup.rotation.y = -0.45;
+    vanGroup.position.set(28.0, 0, -18.0);
+    vanGroup.rotation.y = -2.1;
 
     // Van lower body (Sage Green)
     const vanLower = new THREE.Mesh(
@@ -806,10 +818,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     }
     scene.add(vanGroup);
 
-    // Polyfork Diorama Feature: Timber Picnic Table & Attached Benches
+    // Polyfork Diorama Feature: Timber Picnic Table on Hill 2 Campground
     const picnicGroup = new THREE.Group();
-    picnicGroup.position.set(-5, 0, 12);
-    picnicGroup.rotation.y = 0.25;
+    picnicGroup.position.set(20.5, 1.0, -12.5);
+    picnicGroup.rotation.y = -2.1;
 
     const picnicTableTop = new THREE.Mesh(
       new THREE.BoxGeometry(2.4, 0.12, 1.3),
@@ -929,7 +941,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       scene.add(curbRight);
     }
 
-    // Polyfork Diorama Feature: Winding River Stream, Wooden Bridge, and River Stones
+    // Polyfork Diorama Feature: Scenic Meadow Pond, Wooden Footbridge, and River Stones (Sector 54 deg)
     const riverWaterMat = new THREE.MeshStandardMaterial({
       color: '#38bdf8',
       roughness: 0.15,
@@ -938,42 +950,42 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       transparent: true,
       opacity: 0.88,
     });
-    const riverGeo = new THREE.CylinderGeometry(3.5, 4.2, 0.12, 16);
+    const riverGeo = new THREE.CylinderGeometry(3.0, 3.6, 0.12, 16);
     const riverBed = new THREE.Mesh(riverGeo, riverWaterMat);
-    riverBed.scale.set(1.2, 1, 5.5);
-    riverBed.position.set(16, 0.06, 12);
+    riverBed.scale.set(1.5, 1, 2.1);
+    riverBed.position.set(18, 0.06, 13);
     riverBed.rotation.y = 0.55;
     scene.add(riverBed);
 
-    // Wooden Bridge crossing the stream
+    // Wooden Bridge crossing the pond
     const bridgeGroup = new THREE.Group();
-    bridgeGroup.position.set(17, 0.35, 12);
+    bridgeGroup.position.set(18, 0.35, 13);
     bridgeGroup.rotation.y = 0.55 - Math.PI / 2;
-    const bridgePlank = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.18, 5.2), new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true }));
+    const bridgePlank = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.18, 4.4), new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true }));
     bridgeGroup.add(bridgePlank);
     const railMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
-    const railL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.8, 5.2), railMat);
-    railL.position.set(-1.8, 0.45, 0);
-    const railR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.8, 5.2), railMat);
-    railR.position.set(1.8, 0.45, 0);
+    const railL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.8, 4.4), railMat);
+    railL.position.set(-1.7, 0.45, 0);
+    const railR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.8, 4.4), railMat);
+    railR.position.set(1.7, 0.45, 0);
     bridgeGroup.add(railL);
     bridgeGroup.add(railR);
     scene.add(bridgeGroup);
 
     // Low-Poly Grey River Stones scattered along banks
     const stoneMat = new THREE.MeshLambertMaterial({ color: '#94a3b8', flatShading: true });
-    for (let st = 0; st < 16; st++) {
-      const stoneMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + (st % 3) * 0.15, 0), stoneMat);
-      const sa = (st / 16) * Math.PI * 2;
-      const sDist = 3.6 + (st % 4) * 0.4;
-      stoneMesh.position.set(16 + Math.sin(sa) * sDist, 0.2, 12 + Math.cos(sa) * sDist * 2.2);
+    for (let st = 0; st < 14; st++) {
+      const stoneMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32 + (st % 3) * 0.14, 0), stoneMat);
+      const sa = (st / 14) * Math.PI * 2;
+      const sDist = 3.2 + (st % 3) * 0.4;
+      stoneMesh.position.set(18 + Math.sin(sa) * sDist, 0.18, 13 + Math.cos(sa) * sDist * 1.5);
       stoneMesh.rotation.set(st * 0.4, st * 0.7, st * 0.2);
       scene.add(stoneMesh);
     }
 
-    // Polyfork Diorama Feature: Cozy Study Campfire encircled by river stones
+    // Polyfork Diorama Feature: Cozy Study Campfire encircled by river stones on Hill 2
     const campfireGroup = new THREE.Group();
-    campfireGroup.position.set(-14, 0, -18);
+    campfireGroup.position.set(24.5, 1.0, -13.0);
     for (let cs = 0; cs < 8; cs++) {
       const csa = (cs / 8) * Math.PI * 2;
       const csMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), stoneMat);
@@ -1061,6 +1073,16 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     );
     zamzamWater.position.y = 0.45;
     centerGroup.add(zamzamWater);
+
+    // Zamzam Fountain Stepping Stones (Polyfork river stones across/encircling water)
+    const zamzamStoneMat = new THREE.MeshLambertMaterial({ color: '#94a3b8', flatShading: true });
+    for (let ss = 0; ss < 6; ss++) {
+      const ssa = (ss / 6) * Math.PI * 2;
+      const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 0.24, 7), zamzamStoneMat);
+      stone.position.set(Math.sin(ssa) * 1.65, 0.48, Math.cos(ssa) * 1.65);
+      stone.receiveShadow = true;
+      centerGroup.add(stone);
+    }
 
     scene.add(centerGroup);
 
@@ -1624,48 +1646,105 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         landGroup.add(fireStones);
       }
 
-      // Overhead Floating 3D Title Billboard
-      const titleCanvas = document.createElement('canvas');
-      titleCanvas.width = 384;
-      titleCanvas.height = 128;
-      const ctx = titleCanvas.getContext('2d');
-      if (ctx) {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-        ctx.roundRect(10, 10, 364, 108, 20);
-        ctx.fill();
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 4;
-        ctx.roundRect(10, 10, 364, 108, 20);
-        ctx.stroke();
+      // Polyfork Rustic Wooden Signpost planted at Biome Entrance (Eye-level y=1.65 - Zero HUD Overlap)
+      const entranceR = 39.8;
+      const postX = Math.sin(angle) * entranceR + Math.cos(angle) * 2.2;
+      const postZ = Math.cos(angle) * entranceR - Math.sin(angle) * 2.2;
+      const postElevation = getTerrainElevation(postX, postZ);
 
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 30px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`${land.icon} ${land.name.split(' (')[0]}`, 192, 54);
+      const signpostGroup = new THREE.Group();
+      signpostGroup.position.set(postX, postElevation, postZ);
+      signpostGroup.rotation.y = angle + Math.PI; // Face the incoming santri walking along the boardwalk
 
-        ctx.fillStyle = '#7dd3fc';
-        ctx.font = 'bold 22px sans-serif';
-        ctx.fillText(land.arabicName || 'بِسْمِ اللَّهِ', 192, 94);
+      // 2 Timber vertical posts in light wood
+      const signPostMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+      [-1.15, 1.15].forEach((sx) => {
+        const pMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.3, 0.18), signPostMat);
+        pMesh.position.set(sx, 1.15, 0);
+        pMesh.castShadow = true;
+        signpostGroup.add(pMesh);
+      });
+
+      // Timber horizontal cross-beam
+      const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.16, 0.18), signPostMat);
+      crossBeam.position.set(0, 2.15, 0);
+      signpostGroup.add(crossBeam);
+
+      // Carved wooden board
+      const boardMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 1.25, 0.12),
+        new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
+      );
+      boardMesh.position.set(0, 1.45, 0);
+      signpostGroup.add(boardMesh);
+
+      // High-resolution storybook parchment sign canvas
+      const boardCanvas = document.createElement('canvas');
+      boardCanvas.width = 320;
+      boardCanvas.height = 160;
+      const bCtx = boardCanvas.getContext('2d');
+      if (bCtx) {
+        bCtx.fillStyle = '#fef3c7'; // warm parchment paper
+        bCtx.roundRect(8, 8, 304, 144, 16);
+        bCtx.fill();
+        bCtx.strokeStyle = '#78350f';
+        bCtx.lineWidth = 5;
+        bCtx.roundRect(8, 8, 304, 144, 16);
+        bCtx.stroke();
+
+        // Biome Icon & Title
+        bCtx.fillStyle = '#451a03';
+        bCtx.font = 'bold 24px sans-serif';
+        bCtx.textAlign = 'center';
+        bCtx.fillText(`${land.icon} ${land.name.split(' (')[0]}`, 160, 56);
+
+        // Arabic Name
+        bCtx.fillStyle = '#047857';
+        bCtx.font = 'bold 20px sans-serif';
+        bCtx.fillText(land.arabicName || 'بِسْمِ اللَّهِ', 160, 96);
+
+        // 3 Golden Rating Stars
+        bCtx.fillStyle = '#d97706';
+        bCtx.font = '16px sans-serif';
+        bCtx.fillText('★ ★ ★', 160, 130);
       }
-      const titleTex = new THREE.CanvasTexture(titleCanvas);
-      const titleSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: titleTex, transparent: true, opacity: 0 }));
-      titleSprite.position.set(0, 7.8, 0);
-      titleSprite.scale.set(6.2, 2.1, 1);
-      titleSprite.visible = false;
-      landGroup.add(titleSprite);
+      const boardTex = new THREE.CanvasTexture(boardCanvas);
+      const signSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: boardTex, transparent: true }));
+      signSprite.position.set(0, 1.45, 0.08);
+      signSprite.scale.set(2.4, 1.2, 1);
+      signpostGroup.add(signSprite);
+
+      // Warm paper-cut lantern hanging from right bracket
+      const lanternArm = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.1), signPostMat);
+      lanternArm.position.set(1.35, 2.15, 0);
+      signpostGroup.add(lanternArm);
+
+      const postLantern = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.26),
+        new THREE.MeshStandardMaterial({
+          color: '#fef08a',
+          emissive: '#f59e0b',
+          emissiveIntensity: 0.85,
+          flatShading: true,
+        })
+      );
+      postLantern.position.set(1.55, 1.9, 0);
+      signpostGroup.add(postLantern);
+
+      scene.add(signpostGroup);
 
       scene.add(landGroup);
-      landmarks.push({ land, x: lx, z: lz, ringMesh: portalRing, titleSprite });
+      landmarks.push({ land, x: lx, z: lz, ringMesh: portalRing, titleSprite: signSprite });
     });
     landmarkObjectsRef.current = landmarks;
 
-    // 8. Trampoline Bounce Pads (Bintang Pelontar)
+    // 8. Trampoline Bounce Pads (Bintang Pelontar di Padang Rumput Bebas Hambatan)
     const trampolines: TrampolinePad[] = [];
     const trampPositions = [
-      { x: 18, z: 18 },
-      { x: -18, z: 18 },
-      { x: 18, z: -18 },
-      { x: -18, z: -18 },
+      { x: 16.18, z: 11.76 },  // Sector 54 deg (between Path 1 & 2)
+      { x: -6.18, z: -19.02 }, // Sector 198 deg (between Path 5 & 6)
+      { x: -20.0, z: 0.0 },    // Sector 270 deg (between Path 7 & 8)
+      { x: 20.0, z: 0.0 },     // Sector 90 deg (between Path 2 & 3)
     ];
     trampPositions.forEach((tp) => {
       const padGeo = new THREE.CylinderGeometry(1.6, 1.8, 0.35, 16);
@@ -1675,13 +1754,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         emissiveIntensity: 0.4,
       });
       const pad = new THREE.Mesh(padGeo, padMat);
-      pad.position.set(tp.x, 0.18, tp.z);
+      const padElevation = getTerrainElevation(tp.x, tp.z);
+      pad.position.set(tp.x, padElevation + 0.12, tp.z);
       scene.add(pad);
       trampolines.push({ x: tp.x, z: tp.z, mesh: pad });
     });
     trampolinesRef.current = trampolines;
 
-    // 9. Scattered Collectible Stars (Bintang Emas 3D)
+    // 9. Curated Collectible Knowledge Stars (13 Bintang Ilmu Al-Qur'an 3D)
     const stars: CollectibleStar[] = [];
     const starGeo = new THREE.OctahedronGeometry(0.55, 0);
     const starMat = new THREE.MeshStandardMaterial({
@@ -1691,18 +1771,24 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       metalness: 0.8,
       roughness: 0.2,
     });
-    for (let s = 0; s < 30; s++) {
-      const radius = 12 + Math.random() * 48;
-      const ang = Math.random() * Math.PI * 2;
-      const sx = Math.sin(ang) * radius;
-      const sz = Math.cos(ang) * radius;
 
+    // 10 stars at the 10 Biome platforms + 3 stars at scenic discovery spots
+    const starCoordinates: Array<{ x: number; z: number; y: number }> = [
+      // 10 Biomes
+      ...landmarks.map((lm) => ({ x: lm.x, z: lm.z, y: 1.4 })),
+      // 3 Scenic spots: Whispering Terraces, Cabin Porch, Watchtower Deck
+      { x: 8.65, z: 26.63, y: 2.3 },
+      { x: 22.65, z: -14.2, y: 1.8 },
+      { x: -22.65, z: 16.46, y: 6.8 },
+    ];
+
+    starCoordinates.forEach((coord, sIdx) => {
       const starMesh = new THREE.Mesh(starGeo, starMat);
-      starMesh.position.set(sx, 1.2, sz);
+      starMesh.position.set(coord.x, coord.y, coord.z);
       starMesh.castShadow = true;
       scene.add(starMesh);
-      stars.push({ id: s, x: sx, z: sz, mesh: starMesh, collected: false });
-    }
+      stars.push({ id: sIdx, x: coord.x, z: coord.z, mesh: starMesh, collected: false });
+    });
     starsListRef.current = stars;
 
     // Helper functions for dynamic Polyfork Low-Poly Paper-Cut textures
@@ -1833,17 +1919,35 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     const roundTreeMat1 = new THREE.MeshLambertMaterial({ color: '#2d6a4f', flatShading: true });
     const roundTreeMat2 = new THREE.MeshLambertMaterial({ color: '#eab308', flatShading: true });
 
-    for (let tr = 0; tr < 45; tr++) {
+    for (let tr = 0; tr < 60; tr++) {
       const dist = 18 + Math.random() * 45;
       const ang = Math.random() * Math.PI * 2;
       const tx = Math.sin(ang) * dist;
       const tz = Math.cos(ang) * dist;
 
-      const nearLandmark = landmarks.some((l) => Math.hypot(l.x - tx, l.z - tz) < 7.5);
-      if (nearLandmark || dist < 14) continue;
+      // 1. Guaranteed Path Corridor Clearance: Never spawn on or within 4.2m of any radial path
+      const nearPath = Array.from({ length: 10 }).some((_, i) => {
+        const pAng = (i / 10) * Math.PI * 2;
+        let dAng = Math.abs(ang - pAng);
+        if (dAng > Math.PI) dAng = 2 * Math.PI - dAng;
+        return dist * Math.sin(dAng) < 4.2;
+      });
+      if (nearPath) continue;
 
+      // 2. Clear Landmark Entrance Perimeter
+      const nearLandmark = landmarks.some((l) => Math.hypot(l.x - tx, l.z - tz) < 9.5);
+      if (nearLandmark || dist < 17) continue;
+
+      // 3. Keep Scenic Knolls & Pond clear
+      const nearHill1 = Math.hypot(tx - 8.65, tz - 26.63) < 6.8;
+      const nearHill2 = Math.hypot(tx - 22.65, tz - (-16.46)) < 6.8;
+      const nearHill3 = Math.hypot(tx - (-22.65), tz - 16.46) < 7.2;
+      const nearPond = Math.hypot(tx - 18, tz - 13) < 5.5;
+      if (nearHill1 || nearHill2 || nearHill3 || nearPond) continue;
+
+      const treeElevation = getTerrainElevation(tx, tz);
       const tree = new THREE.Group();
-      tree.position.set(tx, 0, tz);
+      tree.position.set(tx, treeElevation, tz);
 
       if (tr % 3 === 0) {
         // Polyfork Deciduous Paper Tree (Faceted Dodecahedron on Slender Wood Trunk)
@@ -1889,7 +1993,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       treesList.push(tree);
     }
 
-    // 40 Polyfork Low-Poly Flower Meadow Patches
+    // 40 Polyfork Low-Poly Flower Meadow Patches (Guaranteed Path Clearance)
     const flowerColors = ['#f43f5e', '#fbbf24', '#38bdf8', '#a855f7', '#ec4899'];
     for (let fl = 0; fl < 40; fl++) {
       const fDist = 14 + Math.random() * 48;
@@ -1897,11 +2001,21 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       const fx = Math.sin(fAng) * fDist;
       const fz = Math.cos(fAng) * fDist;
 
-      const nearLandmark = landmarks.some((l) => Math.hypot(l.x - fx, l.z - fz) < 6);
-      if (nearLandmark) continue;
+      // Path corridor clearance for flowers
+      const nearPath = Array.from({ length: 10 }).some((_, i) => {
+        const pAng = (i / 10) * Math.PI * 2;
+        let dAng = Math.abs(fAng - pAng);
+        if (dAng > Math.PI) dAng = 2 * Math.PI - dAng;
+        return fDist * Math.sin(dAng) < 3.2;
+      });
+      if (nearPath) continue;
 
+      const nearLandmark = landmarks.some((l) => Math.hypot(l.x - fx, l.z - fz) < 8.5);
+      if (nearLandmark || fDist < 16) continue;
+
+      const flowerElevation = getTerrainElevation(fx, fz);
       const flowerCluster = new THREE.Group();
-      flowerCluster.position.set(fx, 0, fz);
+      flowerCluster.position.set(fx, flowerElevation, fz);
 
       const fMat = new THREE.MeshLambertMaterial({
         color: flowerColors[fl % flowerColors.length],
@@ -2732,11 +2846,11 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       if (isMoving) {
         // True camera-relative vectors in right-handed 3D space:
         // Screen Forward points away from camera: (sin(yaw), cos(yaw))
-        // Screen Right points to the right on screen: (-cos(yaw), sin(yaw))
+        // Screen Right points to the right on screen: (cos(yaw), -sin(yaw))
         const forwardX = Math.sin(camYaw);
         const forwardZ = Math.cos(camYaw);
-        const rightX = -Math.cos(camYaw);
-        const rightZ = Math.sin(camYaw);
+        const rightX = Math.cos(camYaw);
+        const rightZ = -Math.sin(camYaw);
 
         const worldDirX = moveForward * forwardX + moveRight * rightX;
         const worldDirZ = moveForward * forwardZ + moveRight * rightZ;
@@ -2809,14 +2923,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       playerShadow.scale.set(groundScale, groundScale, groundScale);
       shadowMat.opacity = 0.32 * groundScale;
 
-      // Trampoline check
+      // Trampoline check (Satisfying High Roblox Bounce)
       trampolinesRef.current.forEach((tp) => {
         const td = Math.hypot(playerPosRef.current.x - tp.x, playerPosRef.current.z - tp.z);
         if (td < 1.8 && isGroundedRef.current) {
-          playerVelRef.current.y = 14.5;
+          playerVelRef.current.y = 16.5;
           isGroundedRef.current = false;
           if (!isAudioMuted) SoundEffects.playRewardSound();
-          confetti({ particleCount: 25, spread: 50, origin: { y: 0.7 } });
+          confetti({ particleCount: 30, spread: 60, origin: { y: 0.65 } });
         }
       });
 
@@ -2908,14 +3022,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         }
       });
 
-      // Check Proximity to Nearest Landmark
+      // Check Proximity to Nearest Landmark (Triggers Action Card when on Island)
       let nearest: WorldLand | null = null;
       let minD = 999;
       landmarks.forEach((l) => {
         const d = Math.hypot(playerPosRef.current.x - l.x, playerPosRef.current.z - l.z);
         if (d < minD) {
           minD = d;
-          if (d < 6.5) {
+          if (d < 8.8) {
             nearest = l.land;
           }
         }
