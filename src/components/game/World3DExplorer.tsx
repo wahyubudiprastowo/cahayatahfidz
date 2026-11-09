@@ -2643,174 +2643,16 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       return tex;
     };
 
-    const createRobloxFaceTexture = (isFemale: boolean, skinColor: string = '#fef08a'): THREE.CanvasTexture => {
+    // Soft warm peach skin tone for Roblox PolyPaper Faceless Santri (Reference Turnaround)
+    const createFacelessSkinTexture = (skinColor: string = '#fcd5b5'): THREE.CanvasTexture => {
       const cvs = document.createElement('canvas');
-      cvs.width = 256;
-      cvs.height = 256;
+      cvs.width = 128;
+      cvs.height = 128;
       const ctx = cvs.getContext('2d');
-      if (!ctx) return new THREE.CanvasTexture(cvs);
-
-      // Base smooth skin tone
-      ctx.fillStyle = skinColor;
-      ctx.fillRect(0, 0, 256, 256);
-
-      const drawAnimeEye = (cx: number, cy: number, female: boolean) => {
-        // Outer dark glossy eye pill
-        ctx.fillStyle = '#1e1b4b';
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, 18, 26, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Warm hazel / amber reflection at bottom
-        ctx.fillStyle = female ? '#9333ea' : '#d97706';
-        ctx.beginPath();
-        ctx.ellipse(cx, cy + 10, 13, 9, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Primary glossy white catchlight
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(cx - 5, cy - 7, 7, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Secondary small twinkle
-        ctx.beginPath();
-        ctx.arc(cx + 6, cy + 9, 4, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (female) {
-          // Curved upper eyelash
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 4;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.arc(cx, cy - 6, 22, 1.15 * Math.PI, 1.85 * Math.PI);
-          ctx.stroke();
-
-          // Eyelash wing flick
-          const flick = cx < 128 ? -1 : 1;
-          ctx.beginPath();
-          ctx.moveTo(cx + flick * 16, cy - 14);
-          ctx.lineTo(cx + flick * 24, cy - 20);
-          ctx.stroke();
-        }
-      };
-
-      if (isFemale) {
-        // Ciput / Bandana inner hijab rim at top of forehead
-        ctx.fillStyle = '#0f766e';
-        ctx.fillRect(0, 0, 256, 42);
-        ctx.fillStyle = '#fbbf24';
-        ctx.fillRect(0, 40, 256, 5);
-
-        // Big sparkling anime/Roblox eyes
-        drawAnimeEye(74, 126, true);
-        drawAnimeEye(182, 126, true);
-
-        // Soft rosy blush cheeks
-        const blushL = ctx.createRadialGradient(62, 168, 0, 62, 168, 26);
-        blushL.addColorStop(0, 'rgba(244, 63, 94, 0.45)');
-        blushL.addColorStop(1, 'rgba(244, 63, 94, 0)');
-        ctx.fillStyle = blushL;
-        ctx.beginPath();
-        ctx.arc(62, 168, 26, 0, Math.PI * 2);
-        ctx.fill();
-
-        const blushR = ctx.createRadialGradient(194, 168, 0, 194, 168, 26);
-        blushR.addColorStop(0, 'rgba(244, 63, 94, 0.45)');
-        blushR.addColorStop(1, 'rgba(244, 63, 94, 0)');
-        ctx.fillStyle = blushR;
-        ctx.beginPath();
-        ctx.arc(194, 168, 26, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Sweet warm smile
-        ctx.strokeStyle = '#881337';
-        ctx.lineWidth = 4.5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(128, 172, 22, 0.15 * Math.PI, 0.85 * Math.PI, false);
-        ctx.stroke();
-
-        // Cute nose dot
-        ctx.fillStyle = 'rgba(180, 83, 9, 0.35)';
-        ctx.beginPath();
-        ctx.arc(128, 150, 3, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        // Stylish dark bangs / hair fringe peeking out under peci
-        ctx.fillStyle = '#1c1917';
-        ctx.beginPath();
-        ctx.moveTo(28, 0);
-        ctx.lineTo(228, 0);
-        ctx.lineTo(228, 48);
-        ctx.lineTo(195, 66);
-        ctx.lineTo(172, 46);
-        ctx.lineTo(142, 68);
-        ctx.lineTo(112, 48);
-        ctx.lineTo(82, 66);
-        ctx.lineTo(52, 48);
-        ctx.lineTo(28, 54);
-        ctx.closePath();
-        ctx.fill();
-
-        // Determined friendly eyebrows
-        ctx.strokeStyle = '#1c1917';
-        ctx.lineWidth = 5.5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(60, 92);
-        ctx.quadraticCurveTo(80, 84, 100, 90);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(156, 90);
-        ctx.quadraticCurveTo(176, 84, 196, 92);
-        ctx.stroke();
-
-        // Big sparkling anime/Roblox eyes
-        drawAnimeEye(80, 130, false);
-        drawAnimeEye(176, 130, false);
-
-        // Cheerful peach blush
-        const blushL = ctx.createRadialGradient(68, 172, 0, 68, 172, 24);
-        blushL.addColorStop(0, 'rgba(251, 146, 60, 0.45)');
-        blushL.addColorStop(1, 'rgba(251, 146, 60, 0)');
-        ctx.fillStyle = blushL;
-        ctx.beginPath();
-        ctx.arc(68, 172, 24, 0, Math.PI * 2);
-        ctx.fill();
-
-        const blushR = ctx.createRadialGradient(188, 172, 0, 188, 172, 24);
-        blushR.addColorStop(0, 'rgba(251, 146, 60, 0.45)');
-        blushR.addColorStop(1, 'rgba(251, 146, 60, 0)');
-        ctx.fillStyle = blushR;
-        ctx.beginPath();
-        ctx.arc(188, 172, 24, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Cheerful open smile with white teeth peek
-        ctx.fillStyle = '#b91c1c';
-        ctx.beginPath();
-        ctx.arc(128, 176, 24, 0.1 * Math.PI, 0.9 * Math.PI, false);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(128, 176, 22, 0.15 * Math.PI, 0.85 * Math.PI, false);
-        ctx.lineTo(128 + 20, 176);
-        ctx.lineTo(128 - 20, 176);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.strokeStyle = '#450a0a';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.arc(128, 176, 24, 0.1 * Math.PI, 0.9 * Math.PI, false);
-        ctx.stroke();
+      if (ctx) {
+        ctx.fillStyle = skinColor;
+        ctx.fillRect(0, 0, 128, 128);
       }
-
       const tex = new THREE.CanvasTexture(cvs);
       tex.needsUpdate = true;
       return tex;
@@ -2935,219 +2777,265 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       scene.add(flowerCluster);
     }
 
-    // 11. DYNAMIC AUTHENTIC ROBLOX BLOCKY SANTRI PLAYER AVATAR (Faceless, No Cones, Pure Blocky Style)
-    const isFemaleAvatar = ['👧', '🧕', '👩', '🌸'].includes(child.avatar);
-    const isParentMode = ['🧑', '🧔', '🧓', '👩', '👨'].includes(child.avatar);
-    const isTurban = child.avatar === '👳';
+    // 11. DYNAMIC ROBLOX POLYPAPER STYLE SANTRI (Faceless Muslim Kids Character - Reference Turnaround)
+    const santriSkinMat = new THREE.MeshLambertMaterial({ color: '#fcd5b5', flatShading: true });
+    const santriWhiteMat = new THREE.MeshLambertMaterial({ color: '#fafaf9', flatShading: true });
+    const santriPeciWhiteMat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
+    const santriPeciBrimMat = new THREE.MeshLambertMaterial({ color: '#e2e8f0', flatShading: true });
+    const santriHairMat = new THREE.MeshLambertMaterial({ color: '#262626', flatShading: true });
+    const santriTrouserMat = new THREE.MeshLambertMaterial({ color: '#a8a29e', flatShading: true });
+    const santriShoeWhiteMat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
+    const santriShoeSoleMat = new THREE.MeshLambertMaterial({ color: '#cbd5e1', flatShading: true });
+    const santriHijabTaupeMat = new THREE.MeshLambertMaterial({ color: '#b8a99a', flatShading: true });
+    const santriHijabShadowMat = new THREE.MeshLambertMaterial({ color: '#a89f91', flatShading: true });
+    const santriRibbonWhiteMat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
+    const santriHemTaupeMat = new THREE.MeshLambertMaterial({ color: '#b8a99a', flatShading: true });
 
+    interface SantriAssembledModel {
+      charGroup: THREE.Group;
+      head: THREE.Mesh;
+      torso: THREE.Mesh;
+      leftArmPivot: THREE.Group;
+      rightArmPivot: THREE.Group;
+      leftLegPivot: THREE.Group;
+      rightLegPivot: THREE.Group;
+    }
+
+    const assembleRobloxPolyPaperSantri = (isFemale: boolean): SantriAssembledModel => {
+      const charGroup = new THREE.Group();
+      let torso: THREE.Mesh;
+
+      // 1. Faceless Head (Soft Peach Skin - 100% Faceless, Clean, Simple, Aesthetic)
+      const head = new THREE.Mesh(
+        new THREE.BoxGeometry(0.82, 0.82, 0.80),
+        santriSkinMat
+      );
+      head.position.y = 2.45;
+      head.castShadow = true;
+      charGroup.add(head);
+
+      if (isFemale) {
+        // GIRL MUSLIM CHARACTER (Reference Turnaround)
+        // 2a. Hijab Syar'i (Warm Taupe / Soft Mocha)
+        const hijabCrown = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.28, 0.92), santriHijabTaupeMat);
+        hijabCrown.position.set(0, 2.88, 0);
+        hijabCrown.castShadow = true;
+        charGroup.add(hijabCrown);
+
+        [-0.44, 0.44].forEach((sx) => {
+          const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.76), santriHijabTaupeMat);
+          cheek.position.set(sx, 2.45, -0.04);
+          cheek.castShadow = true;
+          charGroup.add(cheek);
+        });
+
+        // Front Draped Chest Folds
+        const frontFolds = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.32, 0.26), santriHijabTaupeMat);
+        frontFolds.position.set(0, 1.94, 0.26);
+        frontFolds.castShadow = true;
+        charGroup.add(frontFolds);
+
+        // Cascading Back Khimar Drape (V-curve contour on back)
+        const backDrape = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.15, 0.26), santriHijabShadowMat);
+        backDrape.position.set(0, 2.15, -0.36);
+        backDrape.castShadow = true;
+        charGroup.add(backDrape);
+
+        // Signature White Ribbon Bow on Side of Hijab (Reference Image Detail)
+        const ribbonGroup = new THREE.Group();
+        ribbonGroup.position.set(0.48, 2.68, -0.10);
+        ribbonGroup.rotation.y = Math.PI / 2;
+
+        const knot = new THREE.Mesh(new THREE.DodecahedronGeometry(0.06, 0), santriRibbonWhiteMat);
+        ribbonGroup.add(knot);
+
+        [-0.10, 0.10].forEach((lx) => {
+          const loop = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.04), santriRibbonWhiteMat);
+          loop.position.set(lx, 0.04, 0);
+          loop.rotation.z = lx < 0 ? 0.3 : -0.3;
+          ribbonGroup.add(loop);
+        });
+
+        [-0.05, 0.05].forEach((tx) => {
+          const tail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.03), santriRibbonWhiteMat);
+          tail.position.set(tx, -0.10, 0);
+          tail.rotation.z = tx < 0 ? 0.2 : -0.2;
+          ribbonGroup.add(tail);
+        });
+        charGroup.add(ribbonGroup);
+
+        // 3a. Flared Gamis Skirt with Taupe Hem Stripe (Reference Image Detail 2)
+        torso = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.18, 0.58), santriWhiteMat);
+        torso.position.y = 1.45;
+        torso.castShadow = true;
+        charGroup.add(torso);
+
+        const gamisSkirt = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.56, 0.76, 0.96, 8),
+          santriWhiteMat
+        );
+        gamisSkirt.position.set(0, 0.62, 0);
+        gamisSkirt.castShadow = true;
+        charGroup.add(gamisSkirt);
+
+        const gamisHem = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.74, 0.77, 0.14, 8),
+          santriHemTaupeMat
+        );
+        gamisHem.position.set(0, 0.20, 0);
+        charGroup.add(gamisHem);
+
+      } else {
+        // BOY MUSLIM CHARACTER (Reference Turnaround)
+        // 2b. White Kufi Peci with Embossed Brim (Reference Image Detail 1)
+        const peci = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.32, 0.84), santriPeciWhiteMat);
+        peci.position.set(0, 2.82, 0);
+        peci.castShadow = true;
+        charGroup.add(peci);
+
+        const peciBrim = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.08, 0.86), santriPeciBrimMat);
+        peciBrim.position.set(0, 2.66, 0);
+        charGroup.add(peciBrim);
+
+        // Dark Charcoal Wavy Bangs & Nape Hair (Reference Turnaround)
+        const bangsFront = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.22, 0.12), santriHairMat);
+        bangsFront.position.set(0, 2.56, 0.42);
+        charGroup.add(bangsFront);
+
+        [-0.26, 0.0, 0.26].forEach((bx) => {
+          const tuft = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.14), santriHairMat);
+          tuft.position.set(bx, 2.45, 0.43);
+          tuft.rotation.z = bx * -0.2;
+          charGroup.add(tuft);
+        });
+
+        [-0.43, 0.43].forEach((sx) => {
+          const sideburn = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.48), santriHairMat);
+          sideburn.position.set(sx, 2.48, 0.08);
+          charGroup.add(sideburn);
+        });
+
+        const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.48, 0.14), santriHairMat);
+        backHair.position.set(0, 2.48, -0.42);
+        charGroup.add(backHair);
+
+        // 3b. White Koko Shirt with Mandarin Collar & 3 Buttons (Reference Image Detail 2)
+        torso = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.22, 0.58), santriWhiteMat);
+        torso.position.y = 1.45;
+        torso.castShadow = true;
+        charGroup.add(torso);
+
+        const collar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.42), santriWhiteMat);
+        collar.position.set(0, 2.06, 0);
+        charGroup.add(collar);
+
+        const placket = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.72, 0.04), santriWhiteMat);
+        placket.position.set(0, 1.55, 0.30);
+        charGroup.add(placket);
+
+        [-0.18, 0.0, 0.18].forEach((by) => {
+          const btn = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.03), santriPeciBrimMat);
+          btn.position.set(0, 1.55 + by, 0.32);
+          charGroup.add(btn);
+        });
+
+        const kokoHem = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.16, 0.60), santriWhiteMat);
+        kokoHem.position.set(0, 0.88, 0);
+        charGroup.add(kokoHem);
+      }
+
+      // 4. Articulated Limbs with Pivots for Walking Pendulum Animations
+      // Left Arm Pivot
+      const leftArmPivot = new THREE.Group();
+      leftArmPivot.position.set(-0.72, 1.95, 0);
+      const leftArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.05, 0.36), santriWhiteMat);
+      leftArmMesh.position.set(0, -0.48, 0);
+      leftArmMesh.castShadow = true;
+      const leftHandMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.32), santriSkinMat);
+      leftHandMesh.position.set(0, -1.02, 0);
+      leftArmPivot.add(leftArmMesh);
+      if (isFemale) {
+        const leftCuff = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.10, 0.38), santriHemTaupeMat);
+        leftCuff.position.set(0, -0.92, 0);
+        leftArmPivot.add(leftCuff);
+      }
+      leftArmPivot.add(leftHandMesh);
+      charGroup.add(leftArmPivot);
+
+      // Right Arm Pivot
+      const rightArmPivot = new THREE.Group();
+      rightArmPivot.position.set(0.72, 1.95, 0);
+      const rightArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.05, 0.36), santriWhiteMat);
+      rightArmMesh.position.set(0, -0.48, 0);
+      rightArmMesh.castShadow = true;
+      const rightHandMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.32), santriSkinMat);
+      rightHandMesh.position.set(0, -1.02, 0);
+      rightArmPivot.add(rightArmMesh);
+      if (isFemale) {
+        const rightCuff = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.10, 0.38), santriHemTaupeMat);
+        rightCuff.position.set(0, -0.92, 0);
+        rightArmPivot.add(rightCuff);
+      }
+      rightArmPivot.add(rightHandMesh);
+      charGroup.add(rightArmPivot);
+
+      // Left Leg Pivot
+      const leftLegPivot = new THREE.Group();
+      leftLegPivot.position.set(-0.27, 0.92, 0);
+      if (!isFemale) {
+        const leftLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.92, 0.44), santriTrouserMat);
+        leftLegMesh.position.set(0, -0.46, 0);
+        leftLegMesh.castShadow = true;
+        leftLegPivot.add(leftLegMesh);
+      }
+      const leftShoeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.18, 0.56), santriShoeWhiteMat);
+      leftShoeMesh.position.set(0, -0.88, 0.05);
+      const leftSoleMesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.58), santriShoeSoleMat);
+      leftSoleMesh.position.set(0, -0.96, 0.05);
+      leftLegPivot.add(leftShoeMesh);
+      leftLegPivot.add(leftSoleMesh);
+      charGroup.add(leftLegPivot);
+
+      // Right Leg Pivot
+      const rightLegPivot = new THREE.Group();
+      rightLegPivot.position.set(0.27, 0.92, 0);
+      if (!isFemale) {
+        const rightLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.92, 0.44), santriTrouserMat);
+        rightLegMesh.position.set(0, -0.46, 0);
+        rightLegMesh.castShadow = true;
+        rightLegPivot.add(rightLegMesh);
+      }
+      const rightShoeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.18, 0.56), santriShoeWhiteMat);
+      rightShoeMesh.position.set(0, -0.88, 0.05);
+      const rightSoleMesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.58), santriShoeSoleMat);
+      rightSoleMesh.position.set(0, -0.96, 0.05);
+      rightLegPivot.add(rightShoeMesh);
+      rightLegPivot.add(rightSoleMesh);
+      charGroup.add(rightLegPivot);
+
+      return {
+        charGroup,
+        head,
+        torso,
+        leftArmPivot,
+        rightArmPivot,
+        leftLegPivot,
+        rightLegPivot,
+      };
+    };
+
+    const isFemaleAvatar = ['👧', '🧕', '👩', '🌸'].includes(child.avatar);
     const playerGroup = new THREE.Group();
     playerGroup.position.set(0, 0, 5);
 
-    // Warm beige & soft skin tone for charming Roblox santri
-    const playerSkinColor = isFemaleAvatar ? '#fed7aa' : '#fef08a';
-    const playerFaceTex = createRobloxFaceTexture(isFemaleAvatar, playerSkinColor);
-
-    // Head: Clean Rectangular Blocky Head (0.82 x 0.82 x 0.80) with Expressive Roblox Face
-    const headSkinMat = new THREE.MeshLambertMaterial({
-      color: playerSkinColor,
-      flatShading: true,
-    });
-    const headFaceMat = new THREE.MeshLambertMaterial({
-      map: playerFaceTex,
-      flatShading: true,
-    });
-    // BoxGeometry faces: 0:+x, 1:-x, 2:+y, 3:-y, 4:+z (Front Face), 5:-z
-    const headMats = [headSkinMat, headSkinMat, headSkinMat, headSkinMat, headFaceMat, headSkinMat];
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.82, 0.82, 0.80),
-      headMats
-    );
-    head.position.y = 2.45;
-    head.castShadow = true;
-    playerGroup.add(head);
-
-    // Headwear: Authentic Indonesian Peci Hitam Beludru / Hijab Syar'i (ZERO POINTY CONES)
-    if (isFemaleAvatar) {
-      // Authentic Roblox Hijab Syar'i framing the head cleanly (face remains 100% visible)
-      const hijabMat = new THREE.MeshLambertMaterial({ color: '#0d9488', flatShading: true });
-      const mantleMat = new THREE.MeshLambertMaterial({ color: '#0f766e', flatShading: true });
-
-      // Hijab Crown (Top of head)
-      const hijabCrown = new THREE.Mesh(
-        new THREE.BoxGeometry(0.88, 0.22, 0.88),
-        hijabMat
-      );
-      hijabCrown.position.set(0, 2.92, 0);
-      hijabCrown.castShadow = true;
-      playerGroup.add(hijabCrown);
-
-      // Hijab Back Hood
-      const hijabBack = new THREE.Mesh(
-        new THREE.BoxGeometry(0.88, 0.82, 0.22),
-        hijabMat
-      );
-      hijabBack.position.set(0, 2.45, -0.34);
-      hijabBack.castShadow = true;
-      playerGroup.add(hijabBack);
-
-      // Hijab Side Cheeks Framing
-      [-0.43, 0.43].forEach((sx) => {
-        const cheekFrame = new THREE.Mesh(
-          new THREE.BoxGeometry(0.12, 0.78, 0.76),
-          hijabMat
-        );
-        cheekFrame.position.set(sx, 2.45, -0.06);
-        cheekFrame.castShadow = true;
-        playerGroup.add(cheekFrame);
-      });
-
-      // Shoulder Draped Khimar Mantle
-      const hijabMantle = new THREE.Mesh(
-        new THREE.BoxGeometry(1.22, 0.38, 0.78),
-        mantleMat
-      );
-      hijabMantle.position.set(0, 1.86, 0.02);
-      hijabMantle.castShadow = true;
-      playerGroup.add(hijabMantle);
-    } else if (isTurban) {
-      const turban = new THREE.Mesh(
-        new THREE.BoxGeometry(0.92, 0.38, 0.90),
-        new THREE.MeshLambertMaterial({ color: '#f8fafc', flatShading: true })
-      );
-      turban.position.set(0, 2.82, 0);
-      playerGroup.add(turban);
-    } else {
-      // 3D Indonesian Peci Hitam Beludru Santri (Rectangular Box with Gold Trim)
-      const peciMat = new THREE.MeshLambertMaterial({ color: '#0f172a', flatShading: true });
-      const peciRimMat = new THREE.MeshLambertMaterial({ color: '#f59e0b', flatShading: true });
-
-      const peci = new THREE.Mesh(
-        new THREE.BoxGeometry(0.86, 0.36, 0.84),
-        peciMat
-      );
-      peci.position.set(0, 2.84, 0);
-      peci.castShadow = true;
-      playerGroup.add(peci);
-
-      const peciRim = new THREE.Mesh(
-        new THREE.BoxGeometry(0.88, 0.08, 0.86),
-        peciRimMat
-      );
-      peciRim.position.set(0, 2.67, 0);
-      playerGroup.add(peciRim);
-    }
-
-    // Torso: Clean Rectangular Baju Koko (1.08 x 1.22 x 0.58)
-    const torsoPlainMat = new THREE.MeshLambertMaterial({
-      color: isFemaleAvatar ? '#fdf4ff' : '#fffbeb',
-      flatShading: true,
-    });
-    const torso = new THREE.Mesh(
-      new THREE.BoxGeometry(1.08, 1.22, 0.58),
-      torsoPlainMat
-    );
-    torso.position.y = 1.45;
-    torso.castShadow = true;
-    playerGroup.add(torso);
-
-    // Koko Placket / Golden Embroidery Buttons
-    const placket = new THREE.Mesh(
-      new THREE.BoxGeometry(0.24, 1.10, 0.04),
-      new THREE.MeshLambertMaterial({ color: isFemaleAvatar ? '#cbd5e1' : '#f59e0b', flatShading: true })
-    );
-    placket.position.set(0, 1.45, 0.30);
-    playerGroup.add(placket);
-
-    // Waist Sash
-    const waistSash = new THREE.Mesh(
-      new THREE.BoxGeometry(1.12, 0.16, 0.62),
-      new THREE.MeshLambertMaterial({ color: '#d97706', flatShading: true })
-    );
-    waistSash.position.y = 0.92;
-    playerGroup.add(waistSash);
-
-    // Arms: Articulated Limbs with Shoulder Pivot Groups for Walking Animation
-    const armPlainMat = torsoPlainMat;
-    const handMat = headSkinMat;
-
-    // Left Arm Pivot & Meshes
-    const leftArmPivot = new THREE.Group();
-    leftArmPivot.position.set(-0.72, 1.95, 0);
-    const leftArmMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.36, 1.05, 0.36),
-      armPlainMat
-    );
-    leftArmMesh.position.set(0, -0.48, 0);
-    leftArmMesh.castShadow = true;
-    const leftHandMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.28, 0.32),
-      handMat
-    );
-    leftHandMesh.position.set(0, -1.02, 0);
-    leftArmPivot.add(leftArmMesh);
-    leftArmPivot.add(leftHandMesh);
-    playerGroup.add(leftArmPivot);
-
-    // Right Arm Pivot & Meshes
-    const rightArmPivot = new THREE.Group();
-    rightArmPivot.position.set(0.72, 1.95, 0);
-    const rightArmMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.36, 1.05, 0.36),
-      armPlainMat
-    );
-    rightArmMesh.position.set(0, -0.48, 0);
-    rightArmMesh.castShadow = true;
-    const rightHandMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.28, 0.32),
-      handMat
-    );
-    rightHandMesh.position.set(0, -1.02, 0);
-    rightArmPivot.add(rightArmMesh);
-    rightArmPivot.add(rightHandMesh);
-    playerGroup.add(rightArmPivot);
-
-    // Legs: Two Distinct Articulated Block Legs (Roblox Style) with Hip Pivots
-    const legPlainMat = new THREE.MeshLambertMaterial({
-      color: isFemaleAvatar ? '#0f766e' : '#047857',
-      flatShading: true,
-    });
-    const shoeMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
-
-    // Left Leg Pivot
-    const leftLegPivot = new THREE.Group();
-    leftLegPivot.position.set(-0.27, 0.92, 0);
-    const leftLegMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.92, 0.44),
-      legPlainMat
-    );
-    leftLegMesh.position.set(0, -0.46, 0);
-    leftLegMesh.castShadow = true;
-    const leftShoeMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.44, 0.18, 0.56),
-      shoeMat
-    );
-    leftShoeMesh.position.set(0, -0.88, 0.05);
-    leftLegPivot.add(leftLegMesh);
-    leftLegPivot.add(leftShoeMesh);
-    playerGroup.add(leftLegPivot);
-
-    // Right Leg Pivot
-    const rightLegPivot = new THREE.Group();
-    rightLegPivot.position.set(0.27, 0.92, 0);
-    const rightLegMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.92, 0.44),
-      legPlainMat
-    );
-    rightLegMesh.position.set(0, -0.46, 0);
-    rightLegMesh.castShadow = true;
-    const rightShoeMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.44, 0.18, 0.56),
-      shoeMat
-    );
-    rightShoeMesh.position.set(0, -0.88, 0.05);
-    rightLegPivot.add(rightLegMesh);
-    rightLegPivot.add(rightShoeMesh);
-    playerGroup.add(rightLegPivot);
+    const playerChar = assembleRobloxPolyPaperSantri(isFemaleAvatar);
+    playerGroup.add(playerChar.charGroup);
+    const head = playerChar.head;
+    const torso = playerChar.torso;
+    const leftArmPivot = playerChar.leftArmPivot;
+    const rightArmPivot = playerChar.rightArmPivot;
+    const leftLegPivot = playerChar.leftLegPivot;
+    const rightLegPivot = playerChar.rightLegPivot;
 
     // DYNAMIC COMPANION PET 3D (Floating gently to upper-right shoulder, NOT blocking character)
     const petGroup = new THREE.Group();
@@ -3307,68 +3195,19 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     playerShadow.position.y = 0.03;
     scene.add(playerShadow);
 
-    // 12. Create Peer Meshes Group for Online Santri (Faceless Low-Poly Papercraft Model for 250+ Concurrency)
+    // 12. Create Peer Meshes Group for Online Santri (Roblox PolyPaper Style - Faceless Muslim Kids)
     const peersGroup = new THREE.Group();
     scene.add(peersGroup);
 
-    // Reusable Shared Textures for 25+ Bots & Peers
-    const sharedBoyKokoTex = createPaperKokoTexture(false, '#fffbeb');
-    const sharedGirlGamisTex = createPaperKokoTexture(true, '#fdf4ff');
-    const sharedBoySarungTex = createPaperSarungTexture(false, '#0369a1');
-    const sharedGirlSarungTex = createPaperSarungTexture(true, '#0f766e');
-
-    // Reusable Shared Geometries (Authentic Roblox Blocky Figurine Models - NO CONES)
-    const sharedTorsoGeo = new THREE.BoxGeometry(1.08, 1.22, 0.58);
-    const sharedHeadGeo = new THREE.BoxGeometry(0.82, 0.82, 0.80);
-    const sharedPeciGeo = new THREE.BoxGeometry(0.86, 0.36, 0.84);
-    const sharedPeciRimGeo = new THREE.BoxGeometry(0.88, 0.08, 0.86);
-    const sharedHijabHoodGeo = new THREE.BoxGeometry(0.92, 0.90, 0.88);
-    const sharedHijabMantleGeo = new THREE.BoxGeometry(1.22, 0.42, 0.78);
-    const sharedArmGeo = new THREE.BoxGeometry(0.36, 1.05, 0.36);
-    const sharedLegGeo = new THREE.BoxGeometry(0.42, 0.92, 0.44);
-    const sharedShoeGeo = new THREE.BoxGeometry(0.44, 0.18, 0.56);
+    // Reusable Shared Materials & Geometries for LOD Peers
     const sharedDropShadowGeo = new THREE.CircleGeometry(0.65, 12);
     sharedDropShadowGeo.rotateX(-Math.PI / 2);
-    const sharedShoeMat = new THREE.MeshLambertMaterial({ color: 0x78350f, flatShading: true });
-
-    // LOD Level 1 (Distance 28m - 60m): Lightweight single box avatar
-    const sharedLodGeo = new THREE.BoxGeometry(0.85, 2.2, 0.55);
-    // LOD Level 2 (Distance 60m - 115m): Ultra-low single octahedron beacon
-    const sharedMarkerGeo = new THREE.OctahedronGeometry(0.45);
-
-    // Reusable Palette Materials
-    const sharedBoyPlainTorsoMat = new THREE.MeshLambertMaterial({ color: 0xfffbeb, flatShading: true });
-    const sharedGirlPlainTorsoMat = new THREE.MeshLambertMaterial({ color: 0xfdf4ff, flatShading: true });
-    const sharedBoyTorsoFrontMat = new THREE.MeshLambertMaterial({ map: sharedBoyKokoTex, flatShading: true });
-    const sharedGirlTorsoFrontMat = new THREE.MeshLambertMaterial({ map: sharedGirlGamisTex, flatShading: true });
-    const sharedBoyTorsoMats = [sharedBoyPlainTorsoMat, sharedBoyPlainTorsoMat, sharedBoyPlainTorsoMat, sharedBoyPlainTorsoMat, sharedBoyTorsoFrontMat, sharedBoyPlainTorsoMat];
-    const sharedGirlTorsoMats = [sharedGirlPlainTorsoMat, sharedGirlPlainTorsoMat, sharedGirlPlainTorsoMat, sharedGirlPlainTorsoMat, sharedGirlTorsoFrontMat, sharedGirlPlainTorsoMat];
-
-    // Reusable Expressive Roblox Faces for 25+ Bots & Peers
-    const sharedBoyFaceTex = createRobloxFaceTexture(false, '#fef08a');
-    const sharedGirlFaceTex = createRobloxFaceTexture(true, '#fed7aa');
-    const sharedBoyHeadSkinMat = new THREE.MeshLambertMaterial({ color: 0xfef08a, flatShading: true });
-    const sharedGirlHeadSkinMat = new THREE.MeshLambertMaterial({ color: 0xfed7aa, flatShading: true });
-    const sharedBoyFaceMat = new THREE.MeshLambertMaterial({ map: sharedBoyFaceTex, flatShading: true });
-    const sharedGirlFaceMat = new THREE.MeshLambertMaterial({ map: sharedGirlFaceTex, flatShading: true });
-    const sharedBoyHeadMats = [sharedBoyHeadSkinMat, sharedBoyHeadSkinMat, sharedBoyHeadSkinMat, sharedBoyHeadSkinMat, sharedBoyFaceMat, sharedBoyHeadSkinMat];
-    const sharedGirlHeadMats = [sharedGirlHeadSkinMat, sharedGirlHeadSkinMat, sharedGirlHeadSkinMat, sharedGirlHeadSkinMat, sharedGirlFaceMat, sharedGirlHeadSkinMat];
-
-    const sharedBoySarungFrontMat = new THREE.MeshLambertMaterial({ map: sharedBoySarungTex, flatShading: true });
-    const sharedGirlSarungFrontMat = new THREE.MeshLambertMaterial({ map: sharedGirlSarungTex, flatShading: true });
-    const sharedBoySarungPlainMat = new THREE.MeshLambertMaterial({ color: 0x0369a1, flatShading: true });
-    const sharedGirlSarungPlainMat = new THREE.MeshLambertMaterial({ color: 0x0f766e, flatShading: true });
-    const sharedBoyLegMats = [sharedBoySarungPlainMat, sharedBoySarungPlainMat, sharedBoySarungPlainMat, sharedBoySarungPlainMat, sharedBoySarungFrontMat, sharedBoySarungPlainMat];
-    const sharedGirlLegMats = [sharedGirlSarungPlainMat, sharedGirlSarungPlainMat, sharedGirlSarungPlainMat, sharedGirlSarungPlainMat, sharedGirlSarungFrontMat, sharedGirlSarungPlainMat];
-
-    const sharedHijabMat = new THREE.MeshLambertMaterial({ color: 0x0d9488, flatShading: true });
-    const sharedHijabMantleMat = new THREE.MeshLambertMaterial({ color: 0x0f766e, flatShading: true });
-    const sharedPeciMat = new THREE.MeshLambertMaterial({ color: 0x0f172a, flatShading: true });
-    const sharedPeciRimMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b, flatShading: true });
     const sharedPeerShadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 });
-    const sharedLodFemaleMat = new THREE.MeshLambertMaterial({ color: 0x14b8a6, flatShading: true });
-    const sharedLodMaleMat = new THREE.MeshLambertMaterial({ color: 0x0284c7, flatShading: true });
-    const sharedMarkerMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const sharedLodGeo = new THREE.BoxGeometry(0.85, 2.2, 0.55);
+    const sharedMarkerGeo = new THREE.OctahedronGeometry(0.45);
+    const sharedLodFemaleMat = new THREE.MeshLambertMaterial({ color: '#b8a99a', flatShading: true });
+    const sharedLodMaleMat = new THREE.MeshLambertMaterial({ color: '#fafaf9', flatShading: true });
+    const sharedMarkerMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
 
     const createPeerMesh = (name: string, avatar: string, city: string, x: number, z: number): {
       rootGroup: THREE.Group;
@@ -3384,82 +3223,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       const rootGroup = new THREE.Group();
       rootGroup.position.set(x, 0, z);
 
-      // Detailed Tier (< 28m) - Authentic Roblox Blocky Figurine Model
+      // Detailed Tier (< 28m) - Authentic Roblox PolyPaper Figurine Model (Reference Turnaround)
       const detailedGroup = new THREE.Group();
-
-      const pTorso = new THREE.Mesh(sharedTorsoGeo, isPeerFemale ? sharedGirlPlainTorsoMat : sharedBoyPlainTorsoMat);
-      pTorso.position.y = 1.45;
-      detailedGroup.add(pTorso);
-
-      // Head with Expressive Cute Roblox Face
-      const pHead = new THREE.Mesh(sharedHeadGeo, isPeerFemale ? sharedGirlHeadMats : sharedBoyHeadMats);
-      pHead.position.y = 2.45;
-      detailedGroup.add(pHead);
-
-      if (isPeerFemale) {
-        // Authentic Roblox Hijab Syar'i Framing Head cleanly
-        const pHijabCrown = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.22, 0.88), sharedHijabMat);
-        pHijabCrown.position.set(0, 2.92, 0);
-        detailedGroup.add(pHijabCrown);
-
-        const pHijabBack = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.82, 0.22), sharedHijabMat);
-        pHijabBack.position.set(0, 2.45, -0.34);
-        detailedGroup.add(pHijabBack);
-
-        [-0.43, 0.43].forEach((sx) => {
-          const pCheek = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.78, 0.76), sharedHijabMat);
-          pCheek.position.set(sx, 2.45, -0.06);
-          detailedGroup.add(pCheek);
-        });
-
-        const pMantle = new THREE.Mesh(sharedHijabMantleGeo, sharedHijabMantleMat);
-        pMantle.position.set(0, 1.86, 0.02);
-        detailedGroup.add(pMantle);
-      } else {
-        const pPeci = new THREE.Mesh(sharedPeciGeo, sharedPeciMat);
-        pPeci.position.set(0, 2.84, 0);
-        detailedGroup.add(pPeci);
-
-        const pRim = new THREE.Mesh(sharedPeciRimGeo, sharedPeciRimMat);
-        pRim.position.set(0, 2.67, 0);
-        detailedGroup.add(pRim);
-      }
-
-      // Arms with Shoulder Joint Pivots for Walking Pendulum Animation
-      const pLeftArmPivot = new THREE.Group();
-      pLeftArmPivot.position.set(-0.72, 1.95, 0);
-      const pLeftArm = new THREE.Mesh(sharedArmGeo, isPeerFemale ? sharedGirlPlainTorsoMat : sharedBoyPlainTorsoMat);
-      pLeftArm.position.y = -0.48;
-      pLeftArmPivot.add(pLeftArm);
-      detailedGroup.add(pLeftArmPivot);
-
-      const pRightArmPivot = new THREE.Group();
-      pRightArmPivot.position.set(0.72, 1.95, 0);
-      const pRightArm = new THREE.Mesh(sharedArmGeo, isPeerFemale ? sharedGirlPlainTorsoMat : sharedBoyPlainTorsoMat);
-      pRightArm.position.y = -0.48;
-      pRightArmPivot.add(pRightArm);
-      detailedGroup.add(pRightArmPivot);
-
-      // Legs with Hip Joint Pivots for Walking Pendulum Animation (resting flush at y=0)
-      const pLeftLegPivot = new THREE.Group();
-      pLeftLegPivot.position.set(-0.27, 0.92, 0);
-      const pLeftLeg = new THREE.Mesh(sharedLegGeo, isPeerFemale ? sharedGirlLegMats : sharedBoyLegMats);
-      pLeftLeg.position.y = -0.46;
-      const pLeftShoe = new THREE.Mesh(sharedShoeGeo, sharedShoeMat);
-      pLeftShoe.position.set(0, -0.88, 0.05);
-      pLeftLegPivot.add(pLeftLeg);
-      pLeftLegPivot.add(pLeftShoe);
-      detailedGroup.add(pLeftLegPivot);
-
-      const pRightLegPivot = new THREE.Group();
-      pRightLegPivot.position.set(0.27, 0.92, 0);
-      const pRightLeg = new THREE.Mesh(sharedLegGeo, isPeerFemale ? sharedGirlLegMats : sharedBoyLegMats);
-      pRightLeg.position.y = -0.46;
-      const pRightShoe = new THREE.Mesh(sharedShoeGeo, sharedShoeMat);
-      pRightShoe.position.set(0, -0.88, 0.05);
-      pRightLegPivot.add(pRightLeg);
-      pRightLegPivot.add(pRightShoe);
-      detailedGroup.add(pRightLegPivot);
+      const peerChar = assembleRobloxPolyPaperSantri(isPeerFemale);
+      detailedGroup.add(peerChar.charGroup);
 
       // Drop shadow disc for peer
       const pShadow = new THREE.Mesh(sharedDropShadowGeo, sharedPeerShadowMat);
@@ -3510,10 +3277,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         detailedGroup,
         lodMesh,
         markerMesh,
-        leftArmPivot: pLeftArmPivot,
-        rightArmPivot: pRightArmPivot,
-        leftLegPivot: pLeftLegPivot,
-        rightLegPivot: pRightLegPivot,
+        leftArmPivot: peerChar.leftArmPivot,
+        rightArmPivot: peerChar.rightArmPivot,
+        leftLegPivot: peerChar.leftLegPivot,
+        rightLegPivot: peerChar.rightLegPivot,
       };
     };
 
