@@ -228,50 +228,71 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4 relative z-10">
+          {/* 1. Selector Mode: Santri vs Orang Tua / Wali */}
           <div>
             <label
-              className={`text-xs font-bold uppercase tracking-wider block mb-1.5 ${
-                isParent ? 'text-cyan-300/90 font-black' : 'text-[#8C9BA7]'
+              className={`text-xs font-bold uppercase tracking-wider block mb-2 ${
+                isParent ? 'text-cyan-300 font-black' : 'text-[#8C9BA7]'
               }`}
             >
-              Profil yang belajar
+              Pilih Model Profil Belajar
             </label>
-            <div className="grid grid-cols-2 gap-2">
-              {([
-                ['child', '👧 Anak / Santri'],
-                ['parent', '🧑 Orang Tua / Wali'],
-              ] as const).map(([value, label]) => {
-                const isSelected = learnerType === value;
-                return (
-                  <button
-                    type="button"
-                    key={value}
-                    onClick={() => {
-                      setLearnerType(value);
-                      if (value === 'parent') {
-                        if (avatar === '👧' || avatar === '👦' || avatar === '🧒') {
-                          setAvatar('🧕');
-                        }
-                      } else {
-                        if (avatar === '🧕' || avatar === '🧑' || avatar === '🧔') {
-                          setAvatar('👧');
-                        }
-                      }
-                    }}
-                    className={`min-h-11 py-2 px-3 rounded-2xl text-xs font-black border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                      isParent
-                        ? isSelected
-                          ? 'bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 text-slate-950 border-cyan-300 shadow-lg shadow-cyan-400/30 ring-2 ring-cyan-400/40'
-                          : 'bg-white/10 hover:bg-white/15 text-slate-300 border-white/15 backdrop-blur-md'
-                        : isSelected
-                        ? 'bg-cyan-50 border-[#08B9EF] text-[#164C68] ring-1 ring-[#08B9EF] shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+            <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+              {/* Card Anak */}
+              <button
+                type="button"
+                onClick={() => {
+                  setLearnerType('child');
+                  if (avatar === '🧕' || avatar === '🧑' || avatar === '🧔') {
+                    setAvatar('👧');
+                  }
+                }}
+                className={`min-h-[58px] p-2.5 sm:p-3 rounded-2xl text-left border transition-all cursor-pointer flex items-center gap-2.5 ${
+                  !isParent
+                    ? 'bg-cyan-50/90 border-2 border-[#08B9EF] text-[#164C68] shadow-md ring-2 ring-[#08B9EF]/30 scale-[1.01]'
+                    : isParent
+                    ? 'bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 backdrop-blur-xs'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <span className="text-2xl sm:text-3xl shrink-0">👧</span>
+                <div className="min-w-0 flex-1">
+                  <span className={`text-xs font-black block leading-tight ${!isParent ? 'text-[#164C68]' : 'text-slate-200'}`}>
+                    Anak / Santri
+                  </span>
+                  <span className={`text-[10px] block font-medium leading-tight mt-0.5 ${!isParent ? 'text-cyan-700' : 'text-slate-400'}`}>
+                    Ceria, bintang & maskot
+                  </span>
+                </div>
+              </button>
+
+              {/* Card Orang Tua / Wali */}
+              <button
+                type="button"
+                onClick={() => {
+                  setLearnerType('parent');
+                  if (avatar === '👧' || avatar === '👦' || avatar === '🧒') {
+                    setAvatar('🧕');
+                  }
+                }}
+                className={`min-h-[58px] p-2.5 sm:p-3 rounded-2xl text-left border transition-all cursor-pointer flex items-center gap-2.5 ${
+                  isParent
+                    ? 'bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 text-slate-950 border-cyan-300 shadow-lg shadow-cyan-400/40 ring-2 ring-cyan-400/50 scale-[1.01]'
+                    : 'bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700'
+                }`}
+              >
+                <span className="text-2xl sm:text-3xl shrink-0">🧑</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1">
+                    <span className={`text-xs font-black block leading-tight ${isParent ? 'text-slate-950' : 'text-[#164C68]'}`}>
+                      Orang Tua / Wali
+                    </span>
+                  </div>
+                  <span className={`text-[10px] block font-semibold leading-tight mt-0.5 ${isParent ? 'text-slate-900' : 'text-slate-500'}`}>
+                    Glassmorph & elegan
+                  </span>
+                </div>
+              </button>
             </div>
           </div>
 

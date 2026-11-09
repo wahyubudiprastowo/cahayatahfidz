@@ -72,6 +72,20 @@ export const Header: React.FC<HeaderProps> = ({
   const [showChildMenu, setShowChildMenu] = useState<boolean>(false);
   const [showParentMenu, setShowParentMenu] = useState<boolean>(false);
   const registeredChildren = childrenList.filter((child) => child.id !== 'guest-child');
+  const isParentProfile =
+    activeChild?.avatar === '🧑' ||
+    activeChild?.avatar === '🧕' ||
+    activeChild?.avatar === '🧔' ||
+    activeChild?.avatar === '👩' ||
+    activeChild?.avatar === '👨' ||
+    activeChild?.avatar === '🧓' ||
+    activeChild?.avatar === '🕌' ||
+    activeChild?.name?.toLowerCase().includes('ayah') ||
+    activeChild?.name?.toLowerCase().includes('bunda') ||
+    activeChild?.name?.toLowerCase().includes('umi') ||
+    activeChild?.name?.toLowerCase().includes('abi') ||
+    activeChild?.name?.toLowerCase().includes('orang tua') ||
+    activeChild?.name?.toLowerCase().includes('wali');
 
   // 5 Clean Core Learning Navigation Tabs on Desktop (Anti-clutter)
   const desktopTabs = [
@@ -205,23 +219,46 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               )}
 
-              {/* 1. TOMBOL SANTRI (Menu Khusus Anak & Ganti Santri) */}
+              {/* 1. TOMBOL SANTRI / WALI (Menu Profil & Ganti Profil) */}
               <button
                 type="button"
                 onClick={() => setShowChildMenu(true)}
-                aria-label={`Profil Santri: ${activeChild.name}`}
-                className="flex min-h-11 min-w-11 items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl bg-white border border-[#C9E1ED] hover:border-[#08B9EF] active:scale-95 transition-all shadow-xs cursor-pointer group whitespace-nowrap"
-                title={`Profil Santri: ${activeChild.name} (Klik untuk Capaian, Bintang & Ganti Santri)`}
+                aria-label={isParentProfile ? `Profil Wali: ${activeChild.name}` : `Profil Santri: ${activeChild.name}`}
+                className={`flex min-h-11 min-w-11 items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-2xl active:scale-95 transition-all shadow-xs cursor-pointer group whitespace-nowrap border ${
+                  isParentProfile
+                    ? 'bg-slate-900/90 text-white border-cyan-400/50 shadow-cyan-500/10 hover:border-cyan-300'
+                    : 'bg-white border-[#C9E1ED] hover:border-[#08B9EF] text-[#164C68]'
+                }`}
+                title={
+                  isParentProfile
+                    ? `Profil Wali: ${activeChild.name} (Klik untuk Capaian & Ganti Profil)`
+                    : `Profil Santri: ${activeChild.name} (Klik untuk Capaian, Bintang & Ganti Santri)`
+                }
               >
-                <span className="text-base sm:text-lg leading-none shrink-0" role="img" aria-label="Avatar Santri">
+                <span className="text-base sm:text-lg leading-none shrink-0" role="img" aria-label="Avatar Profil">
                   {activeChild.avatar}
                 </span>
 
-                <span className="text-xs font-black text-[#164C68] max-w-[60px] sm:max-w-[85px] truncate">
+                <span
+                  className={`text-xs font-black max-w-[60px] sm:max-w-[85px] truncate ${
+                    isParentProfile ? 'text-white' : 'text-[#164C68]'
+                  }`}
+                >
                   {activeChild.name}
                 </span>
 
-                <ChevronDown size={12} className="text-[#8C9BA7] group-hover:text-[#164C68] transition-colors shrink-0" />
+                {isParentProfile && (
+                  <span className="hidden md:inline text-[9px] font-black px-1.5 py-0.2 rounded-full bg-cyan-400/20 text-cyan-200 border border-cyan-400/30">
+                    Wali
+                  </span>
+                )}
+
+                <ChevronDown
+                  size={12}
+                  className={`transition-colors shrink-0 ${
+                    isParentProfile ? 'text-cyan-300 group-hover:text-white' : 'text-[#8C9BA7] group-hover:text-[#164C68]'
+                  }`}
+                />
               </button>
 
               {/* 2. TOMBOL RUANG GURU */}
