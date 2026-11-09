@@ -53,6 +53,8 @@ interface BotAIState {
   bounceTimer: number;
   bouncesRemaining: number;
   speed: number;
+  offsetX?: number;
+  offsetZ?: number;
 }
 
 interface PeerPlayer {
@@ -1233,113 +1235,245 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
       // Distinctive 3D Models for Every Biome matching exact WORLD_LANDS IDs:
       if (land.id === 'iqra_village') {
-        // 1. Desa Iqra: Rumah Panggung Kayu Low-Poly + Monolit Alif Kertas Emas (Polyfork Aesthetic)
-        const houseGeo = new THREE.BoxGeometry(5.2, 3.8, 5.2);
-        const house = new THREE.Mesh(
-          houseGeo,
+        // 1. Desa Iqra: Rumah Panggung Kayu Tradisional + Monolit Alif-Ba-Ta Emas + Sumur Air & Kurma
+        const houseGroup = new THREE.Group();
+        houseGroup.position.set(-1.2, 0, -1.0);
+
+        // 4 Timber foundation stilts
+        const stiltMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+        [[-1.9, -1.7], [1.9, -1.7], [-1.9, 1.7], [1.9, 1.7]].forEach(([sx, sz]) => {
+          const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 6), stiltMat);
+          stilt.position.set(sx, 0.6, sz);
+          houseGroup.add(stilt);
+        });
+
+        // Raised wooden deck veranda
+        const deck = new THREE.Mesh(
+          new THREE.BoxGeometry(4.8, 0.22, 4.4),
+          new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
+        );
+        deck.position.y = 1.25;
+        houseGroup.add(deck);
+
+        // House walls (warm timber brown)
+        const walls = new THREE.Mesh(
+          new THREE.BoxGeometry(3.8, 2.4, 3.2),
           new THREE.MeshLambertMaterial({ color: '#d97706', flatShading: true })
         );
-        house.position.y = 1.9;
-        house.castShadow = true;
-        landGroup.add(house);
+        walls.position.set(0, 2.45, -0.4);
+        houseGroup.add(walls);
 
-        // Low-poly paper pitched roof
-        const roofGeo = new THREE.ConeGeometry(4.4, 2.6, 4);
+        // Pitched thatched rumbia roof
+        const roofGeo = new THREE.ConeGeometry(3.8, 2.2, 4);
         roofGeo.rotateY(Math.PI / 4);
         const roof = new THREE.Mesh(
           roofGeo,
           new THREE.MeshLambertMaterial({ color: '#92400e', flatShading: true })
         );
-        roof.position.y = 5.1;
-        landGroup.add(roof);
+        roof.position.set(0, 4.4, -0.4);
+        houseGroup.add(roof);
 
-        // Paper Alif Obelisk in soft gold
-        const alifStone = new THREE.Mesh(
-          new THREE.BoxGeometry(0.55, 3.6, 0.55),
-          new THREE.MeshStandardMaterial({
-            color: '#fef08a',
-            emissive: '#f59e0b',
-            emissiveIntensity: 0.4,
-            flatShading: true,
-          })
-        );
-        alifStone.position.set(3.4, 1.8, 2.2);
-        landGroup.add(alifStone);
+        // Front entrance wooden ladder
+        const ladderGroup = new THREE.Group();
+        ladderGroup.position.set(0, 0, 1.8);
+        for (let r = 0; r < 4; r++) {
+          const step = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.22), stiltMat);
+          step.position.set(0, 0.3 * (r + 1), -0.25 * r);
+          ladderGroup.add(step);
+        }
+        houseGroup.add(ladderGroup);
 
-        // Wooden fence post
-        const fencePost = new THREE.Mesh(
-          new THREE.BoxGeometry(0.2, 1.4, 3.2),
-          new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true })
+        // Hanging veranda lantern (warm amber glow)
+        const lantern = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.24, 0),
+          new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#f59e0b', emissiveIntensity: 0.8, flatShading: true })
         );
-        fencePost.position.set(-3.2, 0.7, 0);
-        landGroup.add(fencePost);
+        lantern.position.set(1.4, 2.2, 1.2);
+        houseGroup.add(lantern);
+
+        landGroup.add(houseGroup);
+
+        // 3 Floating Golden Arabic Calligraphy Monoliths (Alif, Ba, Ta)
+        const letters = ['ا', 'ب', 'ت'];
+        letters.forEach((char, li) => {
+          const monoGroup = new THREE.Group();
+          monoGroup.position.set(3.2, 0, -1.8 + li * 1.8);
+
+          // Stone pedestal
+          const ped = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.45, 0.55, 0.5, 6),
+            new THREE.MeshLambertMaterial({ color: '#64748b', flatShading: true })
+          );
+          ped.position.y = 0.25;
+          monoGroup.add(ped);
+
+          // Golden Calligraphy Tablet
+          const tab = new THREE.Mesh(
+            new THREE.BoxGeometry(0.25, 1.6, 0.7),
+            new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.5, metalness: 0.3, flatShading: true })
+          );
+          tab.position.y = 1.4;
+          monoGroup.add(tab);
+          landGroup.add(monoGroup);
+        });
+
+        // Traditional Village Water Well with Timber Bucket
+        const wellGroup = new THREE.Group();
+        wellGroup.position.set(-2.6, 0, 2.4);
+        const wellBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.85, 0.95, 0.7, 8),
+          new THREE.MeshLambertMaterial({ color: '#475569', flatShading: true })
+        );
+        wellBase.position.y = 0.35;
+        wellGroup.add(wellBase);
+
+        [-0.75, 0.75].forEach((wx) => {
+          const wPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.4, 5), stiltMat);
+          wPost.position.set(wx, 1.0, 0);
+          wellGroup.add(wPost);
+        });
+        const wBeam = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 0.1), stiltMat);
+        wBeam.position.set(0, 1.7, 0);
+        wellGroup.add(wBeam);
+
+        const bucket = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.14, 0.26, 6),
+          new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
+        );
+        bucket.position.set(0, 1.05, 0);
+        wellGroup.add(bucket);
+        landGroup.add(wellGroup);
+
+        // Coconut Palm Tree
+        const palmGroup = new THREE.Group();
+        palmGroup.position.set(3.4, 0, 2.2);
+        const pTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 3.4, 6), stiltMat);
+        pTrunk.position.set(0, 1.7, 0);
+        pTrunk.rotation.z = -0.12;
+        palmGroup.add(pTrunk);
+        const pLeaves = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(1.6, 0),
+          new THREE.MeshLambertMaterial({ color: '#15803d', flatShading: true })
+        );
+        pLeaves.position.set(-0.35, 3.4, 0);
+        palmGroup.add(pLeaves);
+        landGroup.add(palmGroup);
+
       } else if (land.id === 'tajwid_forest') {
-        // 2. Hutan Tajwid: 4 Pohon Pinus Kertas 3-Tier + Lentera Hukum Tartil
-        const tajwidColors = ['#ef4444', '#22c55e', '#eab308', '#38bdf8'];
-        for (let t = 0; t < 4; t++) {
-          const ta = (t / 4) * Math.PI * 2;
-          const tx = Math.sin(ta) * 2.8;
-          const tz = Math.cos(ta) * 2.8;
-          const treeGroup = new THREE.Group();
-          treeGroup.position.set(tx, 0, tz);
-
-          const trunk = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.22, 0.32, 2.8, 6),
+        // 2. Hutan Tajwid: 4 Pohon Pinus Kertas Multi-Tier + Pos Ranger Kayu + 4 Kristal Hukum Tajwid
+        // 4 Multi-Tier Polyfork Pines
+        const pineConfigs = [
+          { x: -2.8, z: -2.2, h: 5.8, s: 1.1 },
+          { x: 3.0, z: -2.0, h: 5.2, s: 1.0 },
+          { x: -3.2, z: 1.8, h: 4.6, s: 0.9 },
+          { x: 3.2, z: 2.2, h: 5.0, s: 0.95 },
+        ];
+        pineConfigs.forEach((pc) => {
+          const tGroup = new THREE.Group();
+          tGroup.position.set(pc.x, 0, pc.z);
+          const tTrunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.22 * pc.s, 0.32 * pc.s, 2.6, 6),
             new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true })
           );
-          trunk.position.y = 1.4;
-          treeGroup.add(trunk);
+          tTrunk.position.y = 1.3;
+          tGroup.add(tTrunk);
 
-          // 3-tier low-poly paper pine tiers
-          const tier1 = new THREE.Mesh(
-            new THREE.ConeGeometry(1.6, 1.4, 6),
-            new THREE.MeshLambertMaterial({ color: '#166534', flatShading: true })
+          const pineTiers = [
+            { y: 2.4, r: 1.7 * pc.s, h: 1.5, c: '#14532d' },
+            { y: 3.4, r: 1.4 * pc.s, h: 1.4, c: '#166534' },
+            { y: 4.3, r: 1.0 * pc.s, h: 1.2, c: '#15803d' },
+            { y: 5.1, r: 0.7 * pc.s, h: 1.0, c: '#22c55e' },
+          ];
+          pineTiers.forEach((tier) => {
+            const cone = new THREE.Mesh(
+              new THREE.ConeGeometry(tier.r, tier.h, 6),
+              new THREE.MeshLambertMaterial({ color: tier.c, flatShading: true })
+            );
+            cone.position.y = tier.y;
+            tGroup.add(cone);
+          });
+          landGroup.add(tGroup);
+        });
+
+        // Elevated Timber Ranger Observation Gazebo
+        const rangerGazebo = new THREE.Group();
+        rangerGazebo.position.set(0, 0, -1.8);
+        const rStiltMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+        [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]].forEach(([rx, rz]) => {
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.2, 5), rStiltMat);
+          st.position.set(rx, 1.1, rz);
+          rangerGazebo.add(st);
+        });
+        const rDeck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 2.6), new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true }));
+        rDeck.position.y = 2.2;
+        rangerGazebo.add(rDeck);
+        const rRoof = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.4, 4), new THREE.MeshLambertMaterial({ color: '#166534', flatShading: true }));
+        rRoof.position.y = 3.6;
+        rRoof.rotation.y = Math.PI / 4;
+        rangerGazebo.add(rRoof);
+        landGroup.add(rangerGazebo);
+
+        // 4 Floating Tajwid Law Crystals with magical plinths
+        // Red: Iqlab, Green: Ikhfa, Gold: Idzhar, Cyan: Idgham
+        const tajwidLaws = [
+          { name: 'Iqlab', color: '#ef4444', x: -1.6, z: 0.8 },
+          { name: 'Ikhfa', color: '#22c55e', x: 1.6, z: 0.8 },
+          { name: 'Idzhar', color: '#fbbf24', x: -1.6, z: 2.6 },
+          { name: 'Idgham', color: '#38bdf8', x: 1.6, z: 2.6 },
+        ];
+        tajwidLaws.forEach((law) => {
+          const crystalGroup = new THREE.Group();
+          crystalGroup.position.set(law.x, 0, law.z);
+
+          // Plinth
+          const plinth = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.35, 0.45, 0.4, 6),
+            new THREE.MeshLambertMaterial({ color: '#475569', flatShading: true })
           );
-          tier1.position.y = 2.4;
-          treeGroup.add(tier1);
+          plinth.position.y = 0.2;
+          crystalGroup.add(plinth);
 
-          const tier2 = new THREE.Mesh(
-            new THREE.ConeGeometry(1.3, 1.3, 6),
-            new THREE.MeshLambertMaterial({ color: '#15803d', flatShading: true })
-          );
-          tier2.position.y = 3.3;
-          treeGroup.add(tier2);
-
-          const tier3 = new THREE.Mesh(
-            new THREE.ConeGeometry(0.9, 1.1, 6),
-            new THREE.MeshLambertMaterial({ color: '#22c55e', flatShading: true })
-          );
-          tier3.position.y = 4.1;
-          treeGroup.add(tier3);
-
-          // Glowing Tartil Lantern
-          const tartilOrb = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.32),
+          // Floating Diamond Octahedron
+          const crys = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.38),
             new THREE.MeshStandardMaterial({
-              color: tajwidColors[t],
-              emissive: tajwidColors[t],
-              emissiveIntensity: 0.65,
+              color: law.color,
+              emissive: law.color,
+              emissiveIntensity: 0.75,
+              metalness: 0.2,
+              roughness: 0.2,
               flatShading: true,
             })
           );
-          tartilOrb.position.set(0.6, 2.2, 0.4);
-          treeGroup.add(tartilOrb);
+          crys.position.y = 0.95;
+          crystalGroup.add(crys);
 
-          landGroup.add(treeGroup);
-        }
+          landGroup.add(crystalGroup);
+        });
+
+        // Wild Low-Poly Mushrooms & Campfire
+        const mushMat = new THREE.MeshLambertMaterial({ color: '#ef4444', flatShading: true });
+        const mushStemMat = new THREE.MeshLambertMaterial({ color: '#fef08a', flatShading: true });
+        [[-0.6, 2.0], [0.5, 2.4], [-2.0, 0.2]].forEach(([mx, mz]) => {
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.2, 5), mushStemMat);
+          stem.position.set(mx, 0.1, mz);
+          const cap = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), mushMat);
+          cap.position.set(mx, 0.22, mz);
+          landGroup.add(stem);
+          landGroup.add(cap);
+        });
+
       } else if (land.id === 'recitation_lake') {
-        // 3. Danau Tilawah: Polyfork Campground & Lake Centerpiece
-        // Sandy beach shore rim in warm beige paper
+        // 3. Danau Tilawah: Polyfork Campground & Lake (Sandy Shore + Cyan Water + Jetty + Rowboat + Qari Pavilion)
         const sandShore = new THREE.Mesh(
-          new THREE.CylinderGeometry(6.4, 6.4, 0.16, 16),
+          new THREE.CylinderGeometry(6.6, 6.6, 0.16, 16),
           new THREE.MeshLambertMaterial({ color: '#fef3c7', flatShading: true })
         );
         sandShore.position.y = 0.08;
         landGroup.add(sandShore);
 
-        // Soft blue faceted paper lake bed
         const lake = new THREE.Mesh(
-          new THREE.CylinderGeometry(5.4, 5.4, 0.24, 16),
+          new THREE.CylinderGeometry(5.6, 5.6, 0.24, 16),
           new THREE.MeshStandardMaterial({
             color: '#38bdf8',
             roughness: 0.15,
@@ -1354,7 +1488,6 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         // Timber boardwalk dock jetty with planks & support stilts
         const jettyGroup = new THREE.Group();
         jettyGroup.position.set(0, 0, 2.2);
-
         const jettyDeck = new THREE.Mesh(
           new THREE.BoxGeometry(1.8, 0.18, 4.2),
           new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
@@ -1362,33 +1495,25 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         jettyDeck.position.y = 0.28;
         jettyGroup.add(jettyDeck);
 
-        // 4 Timber stilt pilings extending into water
         const stiltMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
-        [
-          [-0.75, 1.6],
-          [0.75, 1.6],
-          [-0.75, -0.6],
-          [0.75, -0.6],
-        ].forEach(([px, pz]) => {
+        [[-0.75, 1.6], [0.75, 1.6], [-0.75, -0.6], [0.75, -0.6]].forEach(([px, pz]) => {
           const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.6, 6), stiltMat);
           stilt.position.set(px, 0.12, pz);
           jettyGroup.add(stilt);
         });
         landGroup.add(jettyGroup);
 
-        // Moored Low-Poly Wooden Rowboat (Polyfork Campground & Lake reference)
+        // Moored Low-Poly Wooden Rowboat with Twin Oars
         const boatGroup = new THREE.Group();
-        boatGroup.position.set(2.1, 0.22, 2.4);
+        boatGroup.position.set(2.2, 0.22, 2.4);
         boatGroup.rotation.y = 0.28;
 
-        // Boat hull
         const boatHull = new THREE.Mesh(
           new THREE.BoxGeometry(1.3, 0.5, 2.6),
           new THREE.MeshLambertMaterial({ color: '#f59e0b', flatShading: true })
         );
         boatGroup.add(boatHull);
 
-        // Dark wood rim gunwale
         const boatRim = new THREE.Mesh(
           new THREE.BoxGeometry(1.4, 0.12, 2.7),
           new THREE.MeshLambertMaterial({ color: '#92400e', flatShading: true })
@@ -1396,7 +1521,6 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         boatRim.position.y = 0.26;
         boatGroup.add(boatRim);
 
-        // Interior seat bench
         const boatBench = new THREE.Mesh(
           new THREE.BoxGeometry(1.1, 0.1, 0.5),
           new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true })
@@ -1404,169 +1528,264 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         boatBench.position.y = 0.14;
         boatGroup.add(boatBench);
 
-        // 2 Light-wood oars resting on boat
         const oarMat = new THREE.MeshLambertMaterial({ color: '#fef08a', flatShading: true });
         const oar1 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.0, 5), oarMat);
         oar1.position.set(-0.6, 0.35, 0.1);
-        oar1.rotation.z = 0.5;
-        oar1.rotation.x = 0.3;
+        oar1.rotation.set(0.3, 0, 0.5);
         boatGroup.add(oar1);
 
         const oar2 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.0, 5), oarMat);
         oar2.position.set(0.6, 0.35, -0.1);
-        oar2.rotation.z = -0.5;
-        oar2.rotation.x = -0.3;
+        oar2.rotation.set(-0.3, 0, -0.5);
         boatGroup.add(oar2);
-
         landGroup.add(boatGroup);
 
-        // Water lily pads (floating on water surface)
+        // Floating Water Lily Pads with Pink Lotus Blossoms
         const lilyMat = new THREE.MeshLambertMaterial({ color: '#22c55e', flatShading: true });
-        [
-          [-2.2, 1.2],
-          [-1.5, 2.6],
-          [-3.0, -0.4],
-        ].forEach(([lx, lz]) => {
+        const lotusMat = new THREE.MeshLambertMaterial({ color: '#ec4899', flatShading: true });
+        [[-2.2, 1.2], [-1.5, 2.6], [-3.0, -0.4], [1.8, -1.8]].forEach(([lx, lz]) => {
           const lily = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.03, 7), lilyMat);
           lily.position.set(lx, 0.26, lz);
           landGroup.add(lily);
+          const lotus = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 0), lotusMat);
+          lotus.position.set(lx, 0.32, lz);
+          landGroup.add(lotus);
         });
 
-        // Shoreline river stones (low-poly dodecahedrons)
-        const shoreRockMat = new THREE.MeshLambertMaterial({ color: '#94a3b8', flatShading: true });
-        [
-          [-4.2, 2.2, 0.4],
-          [-3.6, 3.4, 0.32],
-          [3.8, -1.2, 0.45],
-          [4.4, 0.8, 0.35],
-          [-2.8, -3.8, 0.42],
-        ].forEach(([rx, rz, rScale]) => {
-          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rScale, 0), shoreRockMat);
-          rock.position.set(rx, rScale * 0.6, rz);
-          landGroup.add(rock);
-        });
-
-        // Polyfork Paper Reeds & Cattails
-        const reedStemMat = new THREE.MeshLambertMaterial({ color: '#15803d', flatShading: true });
-        const reedTopMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
-        [
-          [3.5, 1.8],
-          [3.8, 2.3],
-          [-3.6, 0.6],
-          [-3.9, 1.1],
-        ].forEach(([cx, cz]) => {
-          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.3, 5), reedStemMat);
-          stem.position.set(cx, 0.65, cz);
-          landGroup.add(stem);
-          const top = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.35, 6), reedTopMat);
-          top.position.set(cx, 1.25, cz);
-          landGroup.add(top);
-        });
-
-        // Open Qari Gazebo Pavilion with 6 wooden pillars and hexagonal paper roof
+        // Classical Royal Qari Pavilion with 6 Marble Pillars & Emerald Dome
         const gazeboGroup = new THREE.Group();
-        gazeboGroup.position.set(0, 0, -1.2);
-
-        const pillarMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+        gazeboGroup.position.set(0, 0, -1.4);
+        const pillarMat = new THREE.MeshLambertMaterial({ color: '#f8fafc', flatShading: true });
         for (let gp = 0; gp < 6; gp++) {
           const gpa = (gp / 6) * Math.PI * 2;
-          const gpx = Math.sin(gpa) * 1.8;
-          const gpz = Math.cos(gpa) * 1.8;
-          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.4, 6), pillarMat);
-          pillar.position.set(gpx, 1.2, gpz);
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.5, 6), pillarMat);
+          pillar.position.set(Math.sin(gpa) * 1.8, 1.25, Math.cos(gpa) * 1.8);
           gazeboGroup.add(pillar);
         }
-
         const gazeboRoof = new THREE.Mesh(
           new THREE.ConeGeometry(2.5, 1.8, 6),
           new THREE.MeshLambertMaterial({ color: '#047857', flatShading: true })
         );
-        gazeboRoof.position.y = 3.2;
+        gazeboRoof.position.y = 3.3;
         gazeboGroup.add(gazeboRoof);
 
         const goldFinial = new THREE.Mesh(
           new THREE.OctahedronGeometry(0.28),
-          new THREE.MeshStandardMaterial({
-            color: '#fef08a',
-            emissive: '#f59e0b',
-            emissiveIntensity: 0.6,
-            flatShading: true,
-          })
+          new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#f59e0b', emissiveIntensity: 0.6, flatShading: true })
         );
-        goldFinial.position.y = 4.2;
+        goldFinial.position.y = 4.3;
         gazeboGroup.add(goldFinial);
-
         landGroup.add(gazeboGroup);
+
       } else if (land.id === 'memory_mountain') {
-        // 4. Bukit Ziadah: Stepped Low-Poly Paper Mountain Terraces (Polyfork Style)
-        const terraceColors = ['#78716c', '#a8a29e', '#d6d3d1'];
-        for (let s = 0; s < 3; s++) {
+        // 4. Bukit Ziadah: 4-Tier Rock Terraces + Snowcaps + Observatory Deck + Telescope + Pennant Flags
+        const terraceColors = ['#44403c', '#57534e', '#78716c', '#a8a29e'];
+        for (let s = 0; s < 4; s++) {
+          const stepW = 7.4 - s * 1.6;
           const step = new THREE.Mesh(
-            new THREE.BoxGeometry(6.8 - s * 1.8, 1.3, 6.8 - s * 1.8),
+            new THREE.BoxGeometry(stepW, 1.15, stepW),
             new THREE.MeshLambertMaterial({ color: terraceColors[s], flatShading: true })
           );
-          step.position.y = 0.65 + s * 1.25;
+          step.position.y = 0.58 + s * 1.15;
           step.castShadow = true;
           landGroup.add(step);
         }
+
+        // Crystalline snowcaps on upper levels
+        const snowCap = new THREE.Mesh(
+          new THREE.BoxGeometry(2.8, 0.35, 2.8),
+          new THREE.MeshLambertMaterial({ color: '#f8fafc', flatShading: true })
+        );
+        snowCap.position.y = 4.8;
+        landGroup.add(snowCap);
+
+        // Summit Observatory Deck with Railing
+        const summitDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(2.4, 0.16, 2.4),
+          new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
+        );
+        summitDeck.position.y = 5.05;
+        landGroup.add(summitDeck);
+
+        // Brass Telescope on Tripod
+        const brassMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.5, roughness: 0.3, flatShading: true });
+        const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.1, 6), brassMat);
+        scope.position.set(0.4, 5.8, 0.3);
+        scope.rotation.set(0.45, 0, 0.35);
+        landGroup.add(scope);
+
+        // Golden Ziadah Obelisk Beacon
         const obelisk = new THREE.Mesh(
-          new THREE.ConeGeometry(0.85, 2.4, 4),
+          new THREE.ConeGeometry(0.55, 2.2, 4),
           new THREE.MeshStandardMaterial({
             color: '#fbbf24',
             emissive: '#f59e0b',
-            emissiveIntensity: 0.5,
+            emissiveIntensity: 0.65,
             flatShading: true,
           })
         );
-        obelisk.position.y = 5.0;
+        obelisk.position.set(-0.4, 6.2, -0.4);
         landGroup.add(obelisk);
+
+        // Festive achievement pennant flags on wooden poles
+        const poleMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+        const flagColors = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b'];
+        [[-2.4, 2.2], [2.4, 2.2], [-2.4, -2.2], [2.4, -2.2]].forEach(([px, pz], pi) => {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 5), poleMat);
+          pole.position.set(px, 2.2, pz);
+          const flag = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.5, 0.8), new THREE.MeshLambertMaterial({ color: flagColors[pi % flagColors.length], flatShading: true }));
+          flag.position.set(px, 3.5, pz + 0.4);
+          landGroup.add(pole);
+          landGroup.add(flag);
+        });
+
       } else if (land.id === 'moon_valley') {
-        // 5. Lembah Murojaah: Bulan Sabit Kertas + Kristal Murojaah
+        // 5. Lembah Murojaah: Giant Pearl Crescent Moon + Golden Star + Crystal Pillars + Sajadah & Poufs
         const moonBase = new THREE.Mesh(
-          new THREE.CylinderGeometry(3.6, 4, 0.8, 12),
-          new THREE.MeshLambertMaterial({ color: '#312e81', flatShading: true })
+          new THREE.CylinderGeometry(6.4, 6.8, 0.4, 12),
+          new THREE.MeshLambertMaterial({ color: '#1e1b4b', flatShading: true })
         );
-        moonBase.position.y = 0.4;
+        moonBase.position.y = 0.2;
         landGroup.add(moonBase);
 
+        // Giant Glowing Pearl Crescent Moon Sculpture
         const crescentC = new THREE.Mesh(
-          new THREE.TorusGeometry(1.8, 0.35, 6, 18, Math.PI * 1.4),
+          new THREE.TorusGeometry(2.3, 0.42, 8, 24, Math.PI * 1.35),
           new THREE.MeshStandardMaterial({
             color: '#e0e7ff',
             emissive: '#818cf8',
-            emissiveIntensity: 0.5,
+            emissiveIntensity: 0.65,
+            roughness: 0.2,
             flatShading: true,
           })
         );
-        crescentC.position.set(0, 3.0, 0);
-        crescentC.rotation.z = Math.PI * 0.2;
+        crescentC.position.set(0, 3.2, -0.6);
+        crescentC.rotation.z = Math.PI * 0.25;
         landGroup.add(crescentC);
-      } else if (land.id === 'echo_cave') {
-        // 6. Gua Gema: Lengkungan Gua Batu Akustik + Kristal Makhraj
-        const caveArch = new THREE.Mesh(
-          new THREE.TorusGeometry(3.6, 1.4, 6, 12, Math.PI),
-          new THREE.MeshLambertMaterial({ color: '#475569', flatShading: true })
-        );
-        caveArch.position.set(0, 1.8, 0);
-        caveArch.rotation.z = Math.PI;
-        landGroup.add(caveArch);
 
-        const crysMat = new THREE.MeshStandardMaterial({
+        // Large 5-pointed Golden Star Sculpture
+        const starSculpt = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.75),
+          new THREE.MeshStandardMaterial({
+            color: '#fbbf24',
+            emissive: '#f59e0b',
+            emissiveIntensity: 0.8,
+            metalness: 0.4,
+            flatShading: true,
+          })
+        );
+        starSculpt.position.set(1.4, 3.6, 0.4);
+        starSculpt.rotation.y = 0.4;
+        landGroup.add(starSculpt);
+
+        // 3 Glowing Sapphire & Amethyst Crystal Pillars
+        const crysMat1 = new THREE.MeshStandardMaterial({ color: '#818cf8', emissive: '#4f46e5', emissiveIntensity: 0.6, flatShading: true });
+        const crysMat2 = new THREE.MeshStandardMaterial({ color: '#c084fc', emissive: '#9333ea', emissiveIntensity: 0.6, flatShading: true });
+        [[-2.4, -1.2, 2.2, crysMat1], [-2.8, 1.2, 1.6, crysMat2], [2.6, -1.4, 1.8, crysMat1]].forEach(([cx, cz, ch, cm]) => {
+          const cp = new THREE.Mesh(new THREE.ConeGeometry(0.35, ch as number, 5), cm as THREE.Material);
+          cp.position.set(cx as number, (ch as number) / 2 + 0.4, cz as number);
+          landGroup.add(cp);
+        });
+
+        // Woven Persian Sajadah Prayer Rug & 2 Moroccan Pouf Cushions
+        const rug = new THREE.Mesh(
+          new THREE.BoxGeometry(2.4, 0.04, 3.6),
+          new THREE.MeshLambertMaterial({ color: '#881337', flatShading: true })
+        );
+        rug.position.set(0, 0.42, 1.6);
+        landGroup.add(rug);
+
+        const rugBorder = new THREE.Mesh(
+          new THREE.BoxGeometry(2.5, 0.03, 3.7),
+          new THREE.MeshLambertMaterial({ color: '#fbbf24', flatShading: true })
+        );
+        rugBorder.position.set(0, 0.41, 1.6);
+        landGroup.add(rugBorder);
+
+        const poufMat = new THREE.MeshLambertMaterial({ color: '#0d9488', flatShading: true });
+        const pouf1 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.26, 8), poufMat);
+        pouf1.position.set(-0.7, 0.55, 1.4);
+        const pouf2 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.26, 8), poufMat);
+        pouf2.position.set(0.7, 0.55, 1.4);
+        landGroup.add(pouf1);
+        landGroup.add(pouf2);
+
+        // Brass Night Lantern (Fanous)
+        const fanous = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.24, 0),
+          new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.9, flatShading: true })
+        );
+        fanous.position.set(0, 0.65, 0.4);
+        landGroup.add(fanous);
+
+      } else if (land.id === 'echo_cave') {
+        // 6. Gua Gema: Cavern Rock Archway + Hanging Stalactites + 5 Acoustic Amethyst Crystals + Stone Reading Lectern
+        const caveArchGroup = new THREE.Group();
+        caveArchGroup.position.set(0, 0, -1.0);
+
+        // Double massive rock arch
+        const archMat = new THREE.MeshLambertMaterial({ color: '#334155', flatShading: true });
+        const arch1 = new THREE.Mesh(new THREE.TorusGeometry(3.6, 1.5, 6, 14, Math.PI), archMat);
+        arch1.position.set(0, 1.8, 0);
+        arch1.rotation.z = Math.PI;
+        caveArchGroup.add(arch1);
+
+        const arch2 = new THREE.Mesh(new THREE.TorusGeometry(3.2, 1.3, 6, 14, Math.PI), archMat);
+        arch2.position.set(0, 1.8, -1.2);
+        arch2.rotation.z = Math.PI;
+        caveArchGroup.add(arch2);
+
+        // Hanging stalactites
+        const stalMat = new THREE.MeshLambertMaterial({ color: '#475569', flatShading: true });
+        [[-1.6, 3.4, 0], [0, 3.8, -0.6], [1.6, 3.4, 0], [-0.8, 3.6, -0.4], [0.8, 3.6, -0.4]].forEach(([sx, sy, sz]) => {
+          const stal = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.4, 5), stalMat);
+          stal.position.set(sx, sy, sz);
+          stal.rotation.x = Math.PI;
+          caveArchGroup.add(stal);
+        });
+        landGroup.add(caveArchGroup);
+
+        // 5 Glowing Amethyst Acoustic Crystals
+        const amethystMat = new THREE.MeshStandardMaterial({
           color: '#a855f7',
           emissive: '#7e22ce',
-          emissiveIntensity: 0.5,
+          emissiveIntensity: 0.7,
+          roughness: 0.2,
           flatShading: true,
         });
-        const crys1 = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.0, 5), crysMat);
-        crys1.position.set(-1.6, 1, 0);
-        const crys2 = new THREE.Mesh(new THREE.ConeGeometry(0.46, 2.4, 5), crysMat);
-        crys2.position.set(1.6, 1.2, 0);
-        landGroup.add(crys1);
-        landGroup.add(crys2);
+        [[-2.2, 0.8, 2.0], [2.2, 0.8, 2.0], [-1.8, 2.4, 1.6], [1.8, 2.4, 1.6], [0, 2.8, 1.8]].forEach(([cx, cz, ch]) => {
+          const crys = new THREE.Mesh(new THREE.ConeGeometry(0.42, ch, 5), amethystMat);
+          crys.position.set(cx, ch / 2 + 0.4, cz);
+          landGroup.add(crys);
+        });
+
+        // Ancient Carved Stone Lectern with Open Scroll & Candle
+        const stoneLectern = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.5, 0.65, 1.2, 6),
+          new THREE.MeshLambertMaterial({ color: '#64748b', flatShading: true })
+        );
+        stoneLectern.position.set(0, 0.8, 0.6);
+        landGroup.add(stoneLectern);
+
+        const scroll = new THREE.Mesh(
+          new THREE.BoxGeometry(0.8, 0.08, 0.6),
+          new THREE.MeshLambertMaterial({ color: '#fffbeb', flatShading: true })
+        );
+        scroll.position.set(0, 1.44, 0.6);
+        landGroup.add(scroll);
+
+        const candle = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.18),
+          new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#ea580c', emissiveIntensity: 0.9, flatShading: true })
+        );
+        candle.position.set(0.3, 1.55, 0.5);
+        landGroup.add(candle);
+
       } else if (land.id === 'quran_river') {
-        // 7. Sungai Mushaf: Aliran Sungai Biru + Jembatan Kayu + Mushaf 3D Kertas Terbuka
+        // 7. Sungai Mushaf: Aliran Sungai Biru + Jembatan Kayu + GIANT 3D REHAL AL-QUR'AN DENGAN MUSHAF TERBUKA + Kincir Air
+        // Azure river bed cutting across the island
         const stream = new THREE.Mesh(
-          new THREE.BoxGeometry(8, 0.22, 3.2),
+          new THREE.BoxGeometry(8.6, 0.22, 3.6),
           new THREE.MeshStandardMaterial({
             color: '#38bdf8',
             roughness: 0.15,
@@ -1575,139 +1794,374 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             flatShading: true,
           })
         );
-        stream.position.y = 0.12;
+        stream.position.set(0, 0.16, 0);
         landGroup.add(stream);
 
-        // Timber arched footbridge
-        const bridge = new THREE.Mesh(
-          new THREE.TorusGeometry(2.5, 0.5, 6, 12, Math.PI),
+        // Arched timber footbridge
+        const bridgeGroup = new THREE.Group();
+        bridgeGroup.position.set(0, 0.4, 0);
+        const bridgeDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(2.4, 0.18, 4.4),
           new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
         );
-        bridge.position.set(0, 0.4, 0);
-        bridge.rotation.z = Math.PI;
-        landGroup.add(bridge);
+        bridgeDeck.position.y = 0.5;
+        bridgeGroup.add(bridgeDeck);
 
-        const mushafGroup = new THREE.Group();
-        mushafGroup.position.set(0, 3.0, 0);
-        const page1 = new THREE.Mesh(
-          new THREE.BoxGeometry(1.6, 0.1, 1.2),
-          new THREE.MeshLambertMaterial({ color: '#fffbeb', flatShading: true })
+        const railMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+        [-1.15, 1.15].forEach((rx) => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.8, 4.4), railMat);
+          rail.position.set(rx, 0.9, 0);
+          bridgeGroup.add(rail);
+        });
+        landGroup.add(bridgeGroup);
+
+        // CENTERPIECE: GIANT 3D REHAL AL-QUR'AN (Carved Wooden X-stand) WITH OPEN ILLUMINATED MUSHAF
+        const rehalGroup = new THREE.Group();
+        rehalGroup.position.set(0, 1.4, -2.4);
+
+        // Wooden X-Stand Legs
+        const xLeg1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 1.4), railMat);
+        xLeg1.rotation.z = Math.PI / 4;
+        const xLeg2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 1.4), railMat);
+        xLeg2.rotation.z = -Math.PI / 4;
+        rehalGroup.add(xLeg1);
+        rehalGroup.add(xLeg2);
+
+        // Open Mushaf Quran Book Pages with Gold Borders
+        const mushafBook = new THREE.Group();
+        mushafBook.position.y = 0.75;
+
+        // Left open page
+        const leftPage = new THREE.Mesh(
+          new THREE.BoxGeometry(1.2, 0.08, 1.4),
+          new THREE.MeshStandardMaterial({ color: '#fffbeb', roughness: 0.4, flatShading: true })
         );
-        page1.position.x = -0.8;
-        page1.rotation.z = 0.25;
-        const page2 = new THREE.Mesh(
-          new THREE.BoxGeometry(1.6, 0.1, 1.2),
-          new THREE.MeshLambertMaterial({ color: '#fffbeb', flatShading: true })
+        leftPage.position.x = -0.58;
+        leftPage.rotation.z = 0.22;
+        mushafBook.add(leftPage);
+
+        // Right open page
+        const rightPage = new THREE.Mesh(
+          new THREE.BoxGeometry(1.2, 0.08, 1.4),
+          new THREE.MeshStandardMaterial({ color: '#fffbeb', roughness: 0.4, flatShading: true })
         );
-        page2.position.x = 0.8;
-        page2.rotation.z = -0.25;
-        mushafGroup.add(page1);
-        mushafGroup.add(page2);
-        landGroup.add(mushafGroup);
-      } else if (land.id === 'word_garden') {
-        // 8. Kebun Bahasa: Taman Bunga Mufradat + Pohon Kurma Rendah Kertas
-        for (let fb = 0; fb < 5; fb++) {
-          const fa = (fb / 5) * Math.PI * 2;
-          const flower = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(0.65, 0),
-            new THREE.MeshLambertMaterial({
-              color: fb % 2 === 0 ? '#f43f5e' : '#fbbf24',
-              flatShading: true,
-            })
-          );
-          flower.position.set(Math.sin(fa) * 2.6, 0.55, Math.cos(fa) * 2.6);
-          landGroup.add(flower);
+        rightPage.position.x = 0.58;
+        rightPage.rotation.z = -0.22;
+        mushafBook.add(rightPage);
+
+        // Quran Spine / Bookmark Ribbon in Royal Emerald
+        const ribbon = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 0.1, 1.6),
+          new THREE.MeshLambertMaterial({ color: '#047857', flatShading: true })
+        );
+        ribbon.position.y = 0.04;
+        mushafBook.add(ribbon);
+
+        // Golden Noor Radiant Aura above Mushaf
+        const noorAura = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.35),
+          new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#f59e0b', emissiveIntensity: 0.9, flatShading: true })
+        );
+        noorAura.position.y = 0.8;
+        mushafBook.add(noorAura);
+
+        rehalGroup.add(mushafBook);
+        landGroup.add(rehalGroup);
+
+        // Wooden Watermill Paddle Wheel
+        const wheelGroup = new THREE.Group();
+        wheelGroup.position.set(-3.2, 0.6, 0);
+        const wheelAxis = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 6), railMat);
+        wheelAxis.rotation.z = Math.PI / 2;
+        wheelGroup.add(wheelAxis);
+        for (let p = 0; p < 6; p++) {
+          const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.4, 0.35), railMat);
+          paddle.rotation.x = (p / 6) * Math.PI;
+          wheelGroup.add(paddle);
         }
-        const centerPalm = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.28, 0.38, 3.8, 6),
-          new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true })
-        );
-        centerPalm.position.y = 1.9;
-        landGroup.add(centerPalm);
-        const palmLeaves = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(1.8, 0),
+        landGroup.add(wheelGroup);
+
+        // Weeping Willow Tree with Cascading Foliage
+        const willowGroup = new THREE.Group();
+        willowGroup.position.set(3.2, 0, 1.8);
+        const wTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 3.0, 6), railMat);
+        wTrunk.position.y = 1.5;
+        willowGroup.add(wTrunk);
+        const wFoliage = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(1.6, 0),
           new THREE.MeshLambertMaterial({ color: '#15803d', flatShading: true })
         );
-        palmLeaves.position.y = 4.0;
-        landGroup.add(palmLeaves);
+        wFoliage.position.y = 3.2;
+        willowGroup.add(wFoliage);
+        landGroup.add(willowGroup);
+
+      } else if (land.id === 'word_garden') {
+        // 8. Kebun Bahasa: 2 Pohon Kurma Rendah + Air Mancur Marmer Bertingkat + Petak Bunga & Pergola Kayu
+        // Central Carved Marble Tiered Fountain
+        const fountainGroup = new THREE.Group();
+        fountainGroup.position.set(0, 0, 0);
+
+        const fBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.8, 2.1, 0.5, 8),
+          new THREE.MeshLambertMaterial({ color: '#f8fafc', flatShading: true })
+        );
+        fBase.position.y = 0.25;
+        fountainGroup.add(fBase);
+
+        const fWater = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.6, 1.6, 0.1, 8),
+          new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.1, flatShading: true })
+        );
+        fWater.position.y = 0.52;
+        fountainGroup.add(fWater);
+
+        const fPillar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.35, 0.45, 1.2, 6),
+          new THREE.MeshLambertMaterial({ color: '#f8fafc', flatShading: true })
+        );
+        fPillar.position.y = 1.0;
+        fountainGroup.add(fPillar);
+
+        const fTopBasin = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.9, 0.7, 0.35, 8),
+          new THREE.MeshLambertMaterial({ color: '#f8fafc', flatShading: true })
+        );
+        fTopBasin.position.y = 1.6;
+        fountainGroup.add(fTopBasin);
+
+        // Active Water Jet Spray
+        const waterJet = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.28),
+          new THREE.MeshStandardMaterial({ color: '#bae6fd', emissive: '#0284c7', emissiveIntensity: 0.6, flatShading: true })
+        );
+        waterJet.position.y = 2.05;
+        fountainGroup.add(waterJet);
+        landGroup.add(fountainGroup);
+
+        // 2 Sculpted Date Palms with Golden Dates
+        const trunkMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+        const palmLeafMat = new THREE.MeshLambertMaterial({ color: '#15803d', flatShading: true });
+        const dateFruitMat = new THREE.MeshLambertMaterial({ color: '#d97706', flatShading: true });
+        [[-2.8, -2.0], [2.8, 2.0]].forEach(([px, pz]) => {
+          const palm = new THREE.Group();
+          palm.position.set(px, 0, pz);
+          const trk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 3.6, 6), trunkMat);
+          trk.position.y = 1.8;
+          trk.rotation.z = px < 0 ? -0.15 : 0.15;
+          palm.add(trk);
+
+          const lvs = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 0), palmLeafMat);
+          lvs.position.set(px < 0 ? -0.4 : 0.4, 3.8, 0);
+          palm.add(lvs);
+
+          const fruit = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), dateFruitMat);
+          fruit.position.set(px < 0 ? -0.3 : 0.3, 3.2, 0.2);
+          palm.add(fruit);
+          landGroup.add(palm);
+        });
+
+        // Geometric Flowerbeds with Vibrant Blossoms (Roses, Marigolds, Jasmine)
+        const flowerCols = ['#f43f5e', '#fbbf24', '#ffffff', '#ec4899', '#a855f7'];
+        for (let fb = 0; fb < 8; fb++) {
+          const fa = (fb / 8) * Math.PI * 2;
+          const fx = Math.sin(fa) * 3.4;
+          const fz = Math.cos(fa) * 3.4;
+          const bed = new THREE.Mesh(
+            new THREE.BoxGeometry(0.9, 0.18, 0.9),
+            new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true })
+          );
+          bed.position.set(fx, 0.35, fz);
+          const flw = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.35, 0),
+            new THREE.MeshLambertMaterial({ color: flowerCols[fb % flowerCols.length], flatShading: true })
+          );
+          flw.position.set(fx, 0.55, fz);
+          landGroup.add(bed);
+          landGroup.add(flw);
+        }
+
+        // 2 Curved Garden Benches in White Wood
+        const benchMat = new THREE.MeshLambertMaterial({ color: '#f8fafc', flatShading: true });
+        [[-2.4, 1.8], [2.4, -1.8]].forEach(([bx, bz]) => {
+          const bench = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.35, 0.6), benchMat);
+          bench.position.set(bx, 0.45, bz);
+          landGroup.add(bench);
+        });
+
       } else if (land.id === 'wisdom_library') {
-        // 9. Perpustakaan Hikmah: Paviliun Marmer Putih Klasik + Kubah Zamrud Kertas
+        // 9. Perpustakaan Hikmah: Paviliun Marmer Putih Klasik + Kubah Zamrud Kertas + 2 Rak Buku Kayu Penuh Kitab + Meja Belajar
         const libBase = new THREE.Mesh(
-          new THREE.BoxGeometry(5.8, 0.9, 4.8),
+          new THREE.BoxGeometry(6.6, 0.7, 5.6),
           new THREE.MeshLambertMaterial({ color: '#fffbeb', flatShading: true })
         );
-        libBase.position.y = 0.45;
+        libBase.position.y = 0.35;
         landGroup.add(libBase);
 
-        for (let col = -2; col <= 2; col += 2) {
-          const cMesh = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.2, 0.24, 3.2, 6),
-            new THREE.MeshLambertMaterial({ color: '#f8fafc', flatShading: true })
-          );
-          cMesh.position.set(col, 2.0, 1.8);
-          landGroup.add(cMesh);
-        }
-        const emDome = new THREE.Mesh(
-          new THREE.ConeGeometry(2.4, 2.0, 8),
-          new THREE.MeshStandardMaterial({
-            color: '#059669',
-            roughness: 0.3,
-            flatShading: true,
-          })
-        );
-        emDome.position.y = 3.8;
-        landGroup.add(emDome);
-      } else if (land.id === 'story_camp') {
-        // 10. Tenda Kisah: Polyfork A-Frame Paper Tent + Api Unggun Kertas Batu
-        const tentGroup = new THREE.Group();
-        tentGroup.position.set(0, 0, -0.6);
+        // 6 Fluted Classical Marble Pillars
+        const cPillarMat = new THREE.MeshLambertMaterial({ color: '#f8fafc', flatShading: true });
+        [[-2.4, -2.0], [0, -2.0], [2.4, -2.0], [-2.4, 2.0], [0, 2.0], [2.4, 2.0]].forEach(([cx, cz]) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.2, 8), cPillarMat);
+          col.position.set(cx, 1.95, cz);
+          landGroup.add(col);
+        });
 
-        // A-Frame Paper Tent (Polyfork reference style)
-        const tentGeo = new THREE.ConeGeometry(3.4, 3.2, 4);
+        // Emerald Paper Dome with Golden Crescent Finial
+        const emDome = new THREE.Mesh(
+          new THREE.ConeGeometry(2.6, 2.2, 8),
+          new THREE.MeshStandardMaterial({ color: '#059669', roughness: 0.3, flatShading: true })
+        );
+        emDome.position.y = 4.4;
+        landGroup.add(emDome);
+
+        const libFinial = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.32),
+          new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.8, flatShading: true })
+        );
+        libFinial.position.y = 5.6;
+        landGroup.add(libFinial);
+
+        // 2 Wooden Curved Bookshelves Packed with Colorful Leather Book Tomes
+        const shelfMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+        const bookMats = [
+          new THREE.MeshLambertMaterial({ color: '#b91c1c', flatShading: true }),
+          new THREE.MeshLambertMaterial({ color: '#047857', flatShading: true }),
+          new THREE.MeshLambertMaterial({ color: '#1d4ed8', flatShading: true }),
+          new THREE.MeshLambertMaterial({ color: '#d97706', flatShading: true }),
+        ];
+        [-2.0, 2.0].forEach((sx) => {
+          const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.2, 2.4), shelfMat);
+          shelf.position.set(sx, 1.8, 0);
+          landGroup.add(shelf);
+
+          // Add book spines
+          for (let b = 0; b < 6; b++) {
+            const bk = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 0.28), bookMats[b % bookMats.length]);
+            bk.position.set(sx < 0 ? sx + 0.15 : sx - 0.15, 1.2 + (b % 3) * 0.55, -0.7 + Math.floor(b / 3) * 0.7);
+            landGroup.add(bk);
+          }
+        });
+
+        // Scholar Study Desk with Rolled Scrolls & Brass Lamp
+        const desk = new THREE.Mesh(
+          new THREE.BoxGeometry(1.8, 0.7, 1.0),
+          new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
+        );
+        desk.position.set(0, 1.05, 0);
+        landGroup.add(desk);
+
+        const scrollMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.08, 0.6, 6),
+          new THREE.MeshLambertMaterial({ color: '#fef3c7', flatShading: true })
+        );
+        scrollMesh.position.set(-0.35, 1.45, 0);
+        scrollMesh.rotation.z = Math.PI / 2;
+        landGroup.add(scrollMesh);
+
+        const deskLamp = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.18),
+          new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.9, flatShading: true })
+        );
+        deskLamp.position.set(0.4, 1.55, 0);
+        landGroup.add(deskLamp);
+
+      } else if (land.id === 'story_camp') {
+        // 10. Tenda Kisah: Tenda Kafilah Badui Bergaris + Api Unggun Kertas Batu + Dudukan Kayu Santri + Karpet & Pouf
+        const tentGroup = new THREE.Group();
+        tentGroup.position.set(0, 0, -1.2);
+
+        // Striped Bedouin Caravan Tent (A-frame in cream and warm crimson)
+        const tentGeo = new THREE.ConeGeometry(3.6, 3.4, 4);
         tentGeo.rotateY(Math.PI / 4);
         const tent = new THREE.Mesh(
           tentGeo,
           new THREE.MeshLambertMaterial({ color: '#fffbeb', flatShading: true })
         );
-        tent.position.y = 1.6;
+        tent.position.y = 1.7;
         tentGroup.add(tent);
 
-        // Tent doorway flap in warm orange
-        const tentFlap = new THREE.Mesh(
-          new THREE.ConeGeometry(1.4, 1.8, 4),
-          new THREE.MeshLambertMaterial({ color: '#f97316', flatShading: true })
+        // Crimson stripe trim
+        const stripe = new THREE.Mesh(
+          new THREE.ConeGeometry(3.65, 0.5, 4),
+          new THREE.MeshLambertMaterial({ color: '#991b1b', flatShading: true })
         );
-        tentFlap.position.set(0, 0.9, 1.4);
-        tentFlap.rotateY(Math.PI / 4);
-        tentGroup.add(tentFlap);
+        stripe.position.y = 1.2;
+        stripe.rotateY(Math.PI / 4);
+        tentGroup.add(stripe);
 
+        // Front canopy awning
+        const awning = new THREE.Mesh(
+          new THREE.BoxGeometry(2.6, 0.08, 1.8),
+          new THREE.MeshLambertMaterial({ color: '#d97706', flatShading: true })
+        );
+        awning.position.set(0, 2.1, 1.8);
+        awning.rotation.x = 0.2;
+        tentGroup.add(awning);
+
+        // 2 Awning poles
+        const poleMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+        [-1.2, 1.2].forEach((ax) => {
+          const ap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.0, 5), poleMat);
+          ap.position.set(ax, 1.0, 2.6);
+          tentGroup.add(ap);
+        });
         landGroup.add(tentGroup);
 
-        // Campfire encircled by 8 river stones
+        // Storyteller Campfire Encircled by 10 River Stones
         const fireStones = new THREE.Group();
-        fireStones.position.set(0, 0, 2.6);
+        fireStones.position.set(0, 0, 2.0);
         const stoneMat = new THREE.MeshLambertMaterial({ color: '#64748b', flatShading: true });
-        for (let st = 0; st < 8; st++) {
-          const sta = (st / 8) * Math.PI * 2;
-          const stx = Math.sin(sta) * 1.1;
-          const stz = Math.cos(sta) * 1.1;
+        for (let st = 0; st < 10; st++) {
+          const sta = (st / 10) * Math.PI * 2;
           const sMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), stoneMat);
-          sMesh.position.set(stx, 0.14, stz);
+          sMesh.position.set(Math.sin(sta) * 1.2, 0.14, Math.cos(sta) * 1.2);
           fireStones.add(sMesh);
         }
 
         const fire = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.55),
+          new THREE.OctahedronGeometry(0.6),
           new THREE.MeshStandardMaterial({
             color: '#f97316',
             emissive: '#ea580c',
-            emissiveIntensity: 0.9,
+            emissiveIntensity: 0.95,
             flatShading: true,
           })
         );
-        fire.position.y = 0.42;
+        fire.position.y = 0.45;
         fireStones.add(fire);
         landGroup.add(fireStones);
+
+        // Semicircle Split-Log Benches for Santri Gathering
+        const logMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+        [[-2.2, 1.8, 0.6], [2.2, 1.8, -0.6], [0, 3.4, 0]].forEach(([lx, lz, lr]) => {
+          const logBench = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.8, 6), logMat);
+          logBench.position.set(lx, 0.25, lz);
+          logBench.rotation.z = Math.PI / 2;
+          logBench.rotation.y = lr;
+          landGroup.add(logBench);
+        });
+
+        // Moroccan Pattern Pouf Cushions & Caravan Crates
+        const poufMat = new THREE.MeshLambertMaterial({ color: '#d97706', flatShading: true });
+        [-1.2, 1.2].forEach((px) => {
+          const pf = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.24, 7), poufMat);
+          pf.position.set(px, 0.25, 2.8);
+          landGroup.add(pf);
+        });
+
+        const crate = new THREE.Mesh(
+          new THREE.BoxGeometry(0.8, 0.7, 0.8),
+          new THREE.MeshLambertMaterial({ color: '#b45309', flatShading: true })
+        );
+        crate.position.set(2.4, 0.35, -0.4);
+        landGroup.add(crate);
+
+        // Desert Banner Spear with Fluttering Green Flag
+        const spear = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 3.4, 5), poleMat);
+        spear.position.set(-2.6, 1.7, -0.4);
+        const bFlag = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.6, 0.9), new THREE.MeshLambertMaterial({ color: '#047857', flatShading: true }));
+        bFlag.position.set(-2.6, 2.9, 0);
+        landGroup.add(spear);
+        landGroup.add(bFlag);
       }
 
       // Polyfork Rustic Wooden Signpost planted at Biome Entrance (Eye-level y=1.65 - Zero HUD Overlap)
@@ -1980,6 +2434,179 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       return tex;
     };
 
+    const createRobloxFaceTexture = (isFemale: boolean, skinColor: string = '#fef08a'): THREE.CanvasTexture => {
+      const cvs = document.createElement('canvas');
+      cvs.width = 256;
+      cvs.height = 256;
+      const ctx = cvs.getContext('2d');
+      if (!ctx) return new THREE.CanvasTexture(cvs);
+
+      // Base smooth skin tone
+      ctx.fillStyle = skinColor;
+      ctx.fillRect(0, 0, 256, 256);
+
+      const drawAnimeEye = (cx: number, cy: number, female: boolean) => {
+        // Outer dark glossy eye pill
+        ctx.fillStyle = '#1e1b4b';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 18, 26, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Warm hazel / amber reflection at bottom
+        ctx.fillStyle = female ? '#9333ea' : '#d97706';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 10, 13, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Primary glossy white catchlight
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(cx - 5, cy - 7, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Secondary small twinkle
+        ctx.beginPath();
+        ctx.arc(cx + 6, cy + 9, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (female) {
+          // Curved upper eyelash
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(cx, cy - 6, 22, 1.15 * Math.PI, 1.85 * Math.PI);
+          ctx.stroke();
+
+          // Eyelash wing flick
+          const flick = cx < 128 ? -1 : 1;
+          ctx.beginPath();
+          ctx.moveTo(cx + flick * 16, cy - 14);
+          ctx.lineTo(cx + flick * 24, cy - 20);
+          ctx.stroke();
+        }
+      };
+
+      if (isFemale) {
+        // Ciput / Bandana inner hijab rim at top of forehead
+        ctx.fillStyle = '#0f766e';
+        ctx.fillRect(0, 0, 256, 42);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(0, 40, 256, 5);
+
+        // Big sparkling anime/Roblox eyes
+        drawAnimeEye(74, 126, true);
+        drawAnimeEye(182, 126, true);
+
+        // Soft rosy blush cheeks
+        const blushL = ctx.createRadialGradient(62, 168, 0, 62, 168, 26);
+        blushL.addColorStop(0, 'rgba(244, 63, 94, 0.45)');
+        blushL.addColorStop(1, 'rgba(244, 63, 94, 0)');
+        ctx.fillStyle = blushL;
+        ctx.beginPath();
+        ctx.arc(62, 168, 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        const blushR = ctx.createRadialGradient(194, 168, 0, 194, 168, 26);
+        blushR.addColorStop(0, 'rgba(244, 63, 94, 0.45)');
+        blushR.addColorStop(1, 'rgba(244, 63, 94, 0)');
+        ctx.fillStyle = blushR;
+        ctx.beginPath();
+        ctx.arc(194, 168, 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sweet warm smile
+        ctx.strokeStyle = '#881337';
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(128, 172, 22, 0.15 * Math.PI, 0.85 * Math.PI, false);
+        ctx.stroke();
+
+        // Cute nose dot
+        ctx.fillStyle = 'rgba(180, 83, 9, 0.35)';
+        ctx.beginPath();
+        ctx.arc(128, 150, 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Stylish dark bangs / hair fringe peeking out under peci
+        ctx.fillStyle = '#1c1917';
+        ctx.beginPath();
+        ctx.moveTo(28, 0);
+        ctx.lineTo(228, 0);
+        ctx.lineTo(228, 48);
+        ctx.lineTo(195, 66);
+        ctx.lineTo(172, 46);
+        ctx.lineTo(142, 68);
+        ctx.lineTo(112, 48);
+        ctx.lineTo(82, 66);
+        ctx.lineTo(52, 48);
+        ctx.lineTo(28, 54);
+        ctx.closePath();
+        ctx.fill();
+
+        // Determined friendly eyebrows
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 5.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(60, 92);
+        ctx.quadraticCurveTo(80, 84, 100, 90);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(156, 90);
+        ctx.quadraticCurveTo(176, 84, 196, 92);
+        ctx.stroke();
+
+        // Big sparkling anime/Roblox eyes
+        drawAnimeEye(80, 130, false);
+        drawAnimeEye(176, 130, false);
+
+        // Cheerful peach blush
+        const blushL = ctx.createRadialGradient(68, 172, 0, 68, 172, 24);
+        blushL.addColorStop(0, 'rgba(251, 146, 60, 0.45)');
+        blushL.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = blushL;
+        ctx.beginPath();
+        ctx.arc(68, 172, 24, 0, Math.PI * 2);
+        ctx.fill();
+
+        const blushR = ctx.createRadialGradient(188, 172, 0, 188, 172, 24);
+        blushR.addColorStop(0, 'rgba(251, 146, 60, 0.45)');
+        blushR.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = blushR;
+        ctx.beginPath();
+        ctx.arc(188, 172, 24, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cheerful open smile with white teeth peek
+        ctx.fillStyle = '#b91c1c';
+        ctx.beginPath();
+        ctx.arc(128, 176, 24, 0.1 * Math.PI, 0.9 * Math.PI, false);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(128, 176, 22, 0.15 * Math.PI, 0.85 * Math.PI, false);
+        ctx.lineTo(128 + 20, 176);
+        ctx.lineTo(128 - 20, 176);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#450a0a';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(128, 176, 24, 0.1 * Math.PI, 0.9 * Math.PI, false);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(cvs);
+      tex.needsUpdate = true;
+      return tex;
+    };
+
     // 10. Polyfork Low-Poly Paper-Cut Pine Trees & Deciduous Trees (Matching polyfork.dev style)
     const treesList: THREE.Group[] = [];
     const trunkMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
@@ -2107,17 +2734,24 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     const playerGroup = new THREE.Group();
     playerGroup.position.set(0, 0, 5);
 
-    // Warm beige & soft skin tone for faceless storybook aesthetic
+    // Warm beige & soft skin tone for charming Roblox santri
     const playerSkinColor = isFemaleAvatar ? '#fed7aa' : '#fef08a';
+    const playerFaceTex = createRobloxFaceTexture(isFemaleAvatar, playerSkinColor);
 
-    // Head: Clean Rectangular Blocky Head (0.82 x 0.82 x 0.80)
-    const headMat = new THREE.MeshLambertMaterial({
+    // Head: Clean Rectangular Blocky Head (0.82 x 0.82 x 0.80) with Expressive Roblox Face
+    const headSkinMat = new THREE.MeshLambertMaterial({
       color: playerSkinColor,
       flatShading: true,
     });
+    const headFaceMat = new THREE.MeshLambertMaterial({
+      map: playerFaceTex,
+      flatShading: true,
+    });
+    // BoxGeometry faces: 0:+x, 1:-x, 2:+y, 3:-y, 4:+z (Front Face), 5:-z
+    const headMats = [headSkinMat, headSkinMat, headSkinMat, headSkinMat, headFaceMat, headSkinMat];
     const head = new THREE.Mesh(
       new THREE.BoxGeometry(0.82, 0.82, 0.80),
-      headMat
+      headMats
     );
     head.position.y = 2.45;
     head.castShadow = true;
@@ -2125,29 +2759,42 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     // Headwear: Authentic Indonesian Peci Hitam Beludru / Hijab Syar'i (ZERO POINTY CONES)
     if (isFemaleAvatar) {
-      // Authentic Roblox Hijab Syar'i (Blocky Hood Box + Soft Face Window + Shoulder Draped Mantle)
+      // Authentic Roblox Hijab Syar'i framing the head cleanly (face remains 100% visible)
       const hijabMat = new THREE.MeshLambertMaterial({ color: '#0d9488', flatShading: true });
       const mantleMat = new THREE.MeshLambertMaterial({ color: '#0f766e', flatShading: true });
 
-      const hijabHood = new THREE.Mesh(
-        new THREE.BoxGeometry(0.92, 0.90, 0.88),
+      // Hijab Crown (Top of head)
+      const hijabCrown = new THREE.Mesh(
+        new THREE.BoxGeometry(0.88, 0.22, 0.88),
         hijabMat
       );
-      hijabHood.position.set(0, 2.50, -0.02);
-      hijabHood.castShadow = true;
-      playerGroup.add(hijabHood);
+      hijabCrown.position.set(0, 2.92, 0);
+      hijabCrown.castShadow = true;
+      playerGroup.add(hijabCrown);
 
-      // Face opening reveal
-      const faceWindow = new THREE.Mesh(
-        new THREE.BoxGeometry(0.70, 0.68, 0.12),
-        headMat
+      // Hijab Back Hood
+      const hijabBack = new THREE.Mesh(
+        new THREE.BoxGeometry(0.88, 0.82, 0.22),
+        hijabMat
       );
-      faceWindow.position.set(0, 2.44, 0.40);
-      playerGroup.add(faceWindow);
+      hijabBack.position.set(0, 2.45, -0.34);
+      hijabBack.castShadow = true;
+      playerGroup.add(hijabBack);
+
+      // Hijab Side Cheeks Framing
+      [-0.43, 0.43].forEach((sx) => {
+        const cheekFrame = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 0.78, 0.76),
+          hijabMat
+        );
+        cheekFrame.position.set(sx, 2.45, -0.06);
+        cheekFrame.castShadow = true;
+        playerGroup.add(cheekFrame);
+      });
 
       // Shoulder Draped Khimar Mantle
       const hijabMantle = new THREE.Mesh(
-        new THREE.BoxGeometry(1.22, 0.42, 0.78),
+        new THREE.BoxGeometry(1.22, 0.38, 0.78),
         mantleMat
       );
       hijabMantle.position.set(0, 1.86, 0.02);
@@ -2212,7 +2859,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     // Arms: Articulated Limbs with Shoulder Pivot Groups for Walking Animation
     const armPlainMat = torsoPlainMat;
-    const handMat = headMat;
+    const handMat = headSkinMat;
 
     // Left Arm Pivot & Meshes
     const leftArmPivot = new THREE.Group();
@@ -2488,9 +3135,15 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     const sharedBoyTorsoMats = [sharedBoyPlainTorsoMat, sharedBoyPlainTorsoMat, sharedBoyPlainTorsoMat, sharedBoyPlainTorsoMat, sharedBoyTorsoFrontMat, sharedBoyPlainTorsoMat];
     const sharedGirlTorsoMats = [sharedGirlPlainTorsoMat, sharedGirlPlainTorsoMat, sharedGirlPlainTorsoMat, sharedGirlPlainTorsoMat, sharedGirlTorsoFrontMat, sharedGirlPlainTorsoMat];
 
-    // Faceless Head Skin Materials without mouth and eyes (Reflective, dignified papercraft aesthetic)
+    // Reusable Expressive Roblox Faces for 25+ Bots & Peers
+    const sharedBoyFaceTex = createRobloxFaceTexture(false, '#fef08a');
+    const sharedGirlFaceTex = createRobloxFaceTexture(true, '#fed7aa');
     const sharedBoyHeadSkinMat = new THREE.MeshLambertMaterial({ color: 0xfef08a, flatShading: true });
     const sharedGirlHeadSkinMat = new THREE.MeshLambertMaterial({ color: 0xfed7aa, flatShading: true });
+    const sharedBoyFaceMat = new THREE.MeshLambertMaterial({ map: sharedBoyFaceTex, flatShading: true });
+    const sharedGirlFaceMat = new THREE.MeshLambertMaterial({ map: sharedGirlFaceTex, flatShading: true });
+    const sharedBoyHeadMats = [sharedBoyHeadSkinMat, sharedBoyHeadSkinMat, sharedBoyHeadSkinMat, sharedBoyHeadSkinMat, sharedBoyFaceMat, sharedBoyHeadSkinMat];
+    const sharedGirlHeadMats = [sharedGirlHeadSkinMat, sharedGirlHeadSkinMat, sharedGirlHeadSkinMat, sharedGirlHeadSkinMat, sharedGirlFaceMat, sharedGirlHeadSkinMat];
 
     const sharedBoySarungFrontMat = new THREE.MeshLambertMaterial({ map: sharedBoySarungTex, flatShading: true });
     const sharedGirlSarungFrontMat = new THREE.MeshLambertMaterial({ map: sharedGirlSarungTex, flatShading: true });
@@ -2529,16 +3182,26 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       pTorso.position.y = 1.45;
       detailedGroup.add(pTorso);
 
-      // Faceless Head without mouth and eyes
-      const pHead = new THREE.Mesh(sharedHeadGeo, isPeerFemale ? sharedGirlHeadSkinMat : sharedBoyHeadSkinMat);
+      // Head with Expressive Cute Roblox Face
+      const pHead = new THREE.Mesh(sharedHeadGeo, isPeerFemale ? sharedGirlHeadMats : sharedBoyHeadMats);
       pHead.position.y = 2.45;
       detailedGroup.add(pHead);
 
       if (isPeerFemale) {
-        // Blocky Hijab Hood (ZERO CONES)
-        const pHijab = new THREE.Mesh(sharedHijabHoodGeo, sharedHijabMat);
-        pHijab.position.set(0, 2.50, -0.02);
-        detailedGroup.add(pHijab);
+        // Authentic Roblox Hijab Syar'i Framing Head cleanly
+        const pHijabCrown = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.22, 0.88), sharedHijabMat);
+        pHijabCrown.position.set(0, 2.92, 0);
+        detailedGroup.add(pHijabCrown);
+
+        const pHijabBack = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.82, 0.22), sharedHijabMat);
+        pHijabBack.position.set(0, 2.45, -0.34);
+        detailedGroup.add(pHijabBack);
+
+        [-0.43, 0.43].forEach((sx) => {
+          const pCheek = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.78, 0.76), sharedHijabMat);
+          pCheek.position.set(sx, 2.45, -0.06);
+          detailedGroup.add(pCheek);
+        });
 
         const pMantle = new THREE.Mesh(sharedHijabMantleGeo, sharedHijabMantleMat);
         pMantle.position.set(0, 1.86, 0.02);
@@ -3005,26 +3668,55 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         playerVelRef.current.z = THREE.MathUtils.lerp(playerVelRef.current.z, targetVz, dt * accelRate);
 
         walkCycle += dt * 13;
-        leftLegPivot.rotation.x = Math.sin(walkCycle) * 0.65;
-        rightLegPivot.rotation.x = -Math.sin(walkCycle) * 0.65;
-        leftArmPivot.rotation.x = -Math.sin(walkCycle) * 0.55;
-        rightArmPivot.rotation.x = Math.sin(walkCycle) * 0.55;
+        leftLegPivot.rotation.x = Math.sin(walkCycle) * 0.75;
+        rightLegPivot.rotation.x = -Math.sin(walkCycle) * 0.75;
+        leftArmPivot.rotation.x = -Math.sin(walkCycle) * 0.72;
+        rightArmPivot.rotation.x = Math.sin(walkCycle) * 0.72;
+        leftArmPivot.rotation.z = 0.14 + Math.abs(Math.sin(walkCycle)) * 0.06;
+        rightArmPivot.rotation.z = -0.14 - Math.abs(Math.sin(walkCycle)) * 0.06;
+
+        torso.rotation.x = THREE.MathUtils.lerp(torso.rotation.x, 0.08, dt * 10);
+        torso.rotation.z = Math.sin(walkCycle) * 0.06;
+        torso.rotation.y = Math.sin(walkCycle) * 0.05;
+
+        head.rotation.z = -Math.sin(walkCycle) * 0.04;
+        head.rotation.y = THREE.MathUtils.lerp(head.rotation.y, 0, dt * 8);
       } else {
         const brakeRate = isGroundedRef.current ? 14 : 7;
         playerVelRef.current.x = THREE.MathUtils.lerp(playerVelRef.current.x, 0, dt * brakeRate);
         playerVelRef.current.z = THREE.MathUtils.lerp(playerVelRef.current.z, 0, dt * brakeRate);
+
+        // Living, breathing idle cycle (Zero Stiffness!)
+        const breath = Math.sin(time * 2.5);
+
         leftLegPivot.rotation.x = THREE.MathUtils.lerp(leftLegPivot.rotation.x, 0, dt * 10);
         rightLegPivot.rotation.x = THREE.MathUtils.lerp(rightLegPivot.rotation.x, 0, dt * 10);
-        leftArmPivot.rotation.x = THREE.MathUtils.lerp(leftArmPivot.rotation.x, 0, dt * 10);
-        rightArmPivot.rotation.x = THREE.MathUtils.lerp(rightArmPivot.rotation.x, 0, dt * 10);
+
+        leftArmPivot.rotation.x = THREE.MathUtils.lerp(leftArmPivot.rotation.x, breath * 0.04, dt * 10);
+        rightArmPivot.rotation.x = THREE.MathUtils.lerp(rightArmPivot.rotation.x, -breath * 0.04, dt * 10);
+        leftArmPivot.rotation.z = THREE.MathUtils.lerp(leftArmPivot.rotation.z, 0.12, dt * 10);
+        rightArmPivot.rotation.z = THREE.MathUtils.lerp(rightArmPivot.rotation.z, -0.12, dt * 10);
+
+        torso.rotation.x = THREE.MathUtils.lerp(torso.rotation.x, 0, dt * 10);
+        torso.rotation.z = THREE.MathUtils.lerp(torso.rotation.z, 0, dt * 10);
+        torso.rotation.y = THREE.MathUtils.lerp(torso.rotation.y, 0, dt * 10);
+        torso.position.y = 1.45 + breath * 0.025;
+        head.position.y = 2.45 + breath * 0.035;
+
+        const idleLook = Math.sin(time * 0.8) * 0.16;
+        head.rotation.y = THREE.MathUtils.lerp(head.rotation.y, idleLook, dt * 4);
+        head.rotation.z = THREE.MathUtils.lerp(head.rotation.z, 0, dt * 8);
       }
 
-      // Authentic Roblox Jump Air Pose
+      // Joyful Roblox Jump Air Pose
       if (!isGroundedRef.current) {
-        leftArmPivot.rotation.x = THREE.MathUtils.lerp(leftArmPivot.rotation.x, -2.5, dt * 16);
-        rightArmPivot.rotation.x = THREE.MathUtils.lerp(rightArmPivot.rotation.x, -2.5, dt * 16);
-        leftLegPivot.rotation.x = THREE.MathUtils.lerp(leftLegPivot.rotation.x, 0.4, dt * 16);
-        rightLegPivot.rotation.x = THREE.MathUtils.lerp(rightLegPivot.rotation.x, -0.4, dt * 16);
+        leftArmPivot.rotation.x = THREE.MathUtils.lerp(leftArmPivot.rotation.x, -2.4, dt * 16);
+        rightArmPivot.rotation.x = THREE.MathUtils.lerp(rightArmPivot.rotation.x, -2.4, dt * 16);
+        leftArmPivot.rotation.z = THREE.MathUtils.lerp(leftArmPivot.rotation.z, 0.28, dt * 16);
+        rightArmPivot.rotation.z = THREE.MathUtils.lerp(rightArmPivot.rotation.z, -0.28, dt * 16);
+        leftLegPivot.rotation.x = THREE.MathUtils.lerp(leftLegPivot.rotation.x, 0.45, dt * 16);
+        rightLegPivot.rotation.x = THREE.MathUtils.lerp(rightLegPivot.rotation.x, -0.45, dt * 16);
+        torso.rotation.x = THREE.MathUtils.lerp(torso.rotation.x, -0.12, dt * 16);
       }
 
       // Continuous Responsive Roblox Physics & Gravity
@@ -3095,7 +3787,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         playerPosRef.current.z = Math.sin(angle) * 66;
       }
 
-      playerGroup.position.set(playerPosRef.current.x, playerPosRef.current.y, playerPosRef.current.z);
+      const walkBounce = isMoving && isGroundedRef.current ? Math.abs(Math.sin(walkCycle)) * 0.14 : 0;
+      playerGroup.position.set(playerPosRef.current.x, playerPosRef.current.y + walkBounce, playerPosRef.current.z);
 
       // Animate Companion Pet floating & wing flapping
       petGroup.position.y = 2.2 + Math.sin(time * 3.5) * 0.15;
@@ -3188,13 +3881,15 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       const pz = playerPosRef.current.z;
 
       peersMapRef.current.forEach((peer, peerId) => {
+        const botIdx = parseInt(peerId.replace('peer-sim-', ''), 10) || 1;
         if (peerId.startsWith('peer-sim-') && peer.aiState) {
           const ai = peer.aiState;
-          const idx = parseInt(peerId.replace('peer-sim-', ''), 10) || 1;
 
           if (ai.mode === 'walking') {
-            const dx = ai.waypoint.x - peer.x;
-            const dz = ai.waypoint.z - peer.z;
+            const targetX = ai.waypoint.x + (ai.offsetX || 0);
+            const targetZ = ai.waypoint.z + (ai.offsetZ || 0);
+            const dx = targetX - peer.x;
+            const dz = targetZ - peer.z;
             const dist = Math.hypot(dx, dz);
 
             if (dist > 1.2) {
@@ -3208,35 +3903,56 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               peer.z += Math.cos(peer.rotY) * ai.speed * dt;
               peer.isJumping = false;
 
-              // Animate Peer Limbs (Pendulum swing)
+              // Animate Peer Limbs (Pendulum swing with flare)
               if (peer.leftLegPivot && peer.rightLegPivot && peer.leftArmPivot && peer.rightArmPivot) {
-                const peerWalk = time * 11 + idx * 1.3;
-                peer.leftLegPivot.rotation.x = Math.sin(peerWalk) * 0.65;
-                peer.rightLegPivot.rotation.x = -Math.sin(peerWalk) * 0.65;
-                peer.leftArmPivot.rotation.x = -Math.sin(peerWalk) * 0.55;
-                peer.rightArmPivot.rotation.x = Math.sin(peerWalk) * 0.55;
+                const peerWalk = time * 11 + botIdx * 1.3;
+                peer.leftLegPivot.rotation.x = Math.sin(peerWalk) * 0.72;
+                peer.rightLegPivot.rotation.x = -Math.sin(peerWalk) * 0.72;
+                peer.leftArmPivot.rotation.x = -Math.sin(peerWalk) * 0.65;
+                peer.rightArmPivot.rotation.x = Math.sin(peerWalk) * 0.65;
+                peer.leftArmPivot.rotation.z = 0.12;
+                peer.rightArmPivot.rotation.z = -0.12;
+              }
+              if (peer.detailedGroup) {
+                const peerWalk = time * 11 + botIdx * 1.3;
+                peer.detailedGroup.rotation.z = Math.sin(peerWalk) * 0.05;
               }
             } else {
               // Arrived at destination waypoint!
               if (ai.waypoint.isTrampoline) {
                 ai.mode = 'bouncing';
-                ai.bouncesRemaining = 3 + (idx % 3);
+                ai.bouncesRemaining = 3 + (botIdx % 3);
                 ai.bounceTimer = 0;
               } else {
                 ai.mode = 'idle';
-                ai.idleTimer = 3.5 + (idx % 5) * 1.2;
+                ai.idleTimer = 3.5 + (botIdx % 5) * 1.2;
               }
             }
           } else if (ai.mode === 'idle') {
             ai.idleTimer -= dt;
-            peer.rotY += Math.sin(time * 1.5 + idx) * 0.015; // subtle looking around
+            peer.rotY += Math.sin(time * 1.2 + botIdx) * 0.015; // subtle looking around
             peer.isJumping = false;
 
+            const peerBreath = Math.sin(time * 2.5 + botIdx);
             if (peer.leftLegPivot && peer.rightLegPivot && peer.leftArmPivot && peer.rightArmPivot) {
               peer.leftLegPivot.rotation.x = THREE.MathUtils.lerp(peer.leftLegPivot.rotation.x, 0, dt * 8);
               peer.rightLegPivot.rotation.x = THREE.MathUtils.lerp(peer.rightLegPivot.rotation.x, 0, dt * 8);
-              peer.leftArmPivot.rotation.x = THREE.MathUtils.lerp(peer.leftArmPivot.rotation.x, 0, dt * 8);
-              peer.rightArmPivot.rotation.x = THREE.MathUtils.lerp(peer.rightArmPivot.rotation.x, 0, dt * 8);
+
+              // Adorable occasional hand wave greeting
+              if (botIdx % 4 === 0 && ai.idleTimer > 1.2) {
+                peer.rightArmPivot.rotation.x = -2.2 + Math.sin(time * 10) * 0.35;
+                peer.rightArmPivot.rotation.z = -0.45;
+                peer.leftArmPivot.rotation.x = peerBreath * 0.04;
+                peer.leftArmPivot.rotation.z = 0.12;
+              } else {
+                peer.leftArmPivot.rotation.x = THREE.MathUtils.lerp(peer.leftArmPivot.rotation.x, peerBreath * 0.04, dt * 8);
+                peer.rightArmPivot.rotation.x = THREE.MathUtils.lerp(peer.rightArmPivot.rotation.x, -peerBreath * 0.04, dt * 8);
+                peer.leftArmPivot.rotation.z = THREE.MathUtils.lerp(peer.leftArmPivot.rotation.z, 0.12, dt * 8);
+                peer.rightArmPivot.rotation.z = THREE.MathUtils.lerp(peer.rightArmPivot.rotation.z, -0.12, dt * 8);
+              }
+            }
+            if (peer.detailedGroup) {
+              peer.detailedGroup.rotation.z = THREE.MathUtils.lerp(peer.detailedGroup.rotation.z, 0, dt * 8);
             }
 
             if (ai.idleTimer <= 0) {
@@ -3245,6 +3961,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
                 nextWp = WORLD_EXPLORATION_WAYPOINTS[Math.floor(Math.random() * WORLD_EXPLORATION_WAYPOINTS.length)];
               }
               ai.waypoint = nextWp;
+              ai.offsetX = (Math.random() - 0.5) * 4.0;
+              ai.offsetZ = (Math.random() - 0.5) * 4.0;
               ai.mode = 'walking';
             }
           } else if (ai.mode === 'bouncing') {
@@ -3267,6 +3985,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
                   nextWp = WORLD_EXPLORATION_WAYPOINTS[Math.floor(Math.random() * WORLD_EXPLORATION_WAYPOINTS.length)];
                 }
                 ai.waypoint = nextWp;
+                ai.offsetX = (Math.random() - 0.5) * 4.0;
+                ai.offsetZ = (Math.random() - 0.5) * 4.0;
                 ai.mode = 'walking';
               }
             }
@@ -3298,6 +4018,11 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           let bounceY = 0;
           if (peer.aiState?.mode === 'bouncing') {
             bounceY = Math.sin(peer.aiState.bounceTimer) * 4.2;
+          } else if (peer.aiState?.mode === 'walking') {
+            const peerWalk = time * 11 + botIdx * 1.3;
+            bounceY = Math.abs(Math.sin(peerWalk)) * 0.12;
+          } else if (peer.aiState?.mode === 'idle') {
+            bounceY = Math.sin(time * 2.5 + botIdx) * 0.025;
           } else if (peer.isJumping) {
             bounceY = 1.2;
           }
