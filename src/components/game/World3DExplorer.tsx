@@ -1150,6 +1150,44 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       centerGroup.add(stone);
     }
 
+    // Central Celestial Compass Rose & Golden Star Dial (Reference Image Centerpiece)
+    const compassGroup = new THREE.Group();
+    compassGroup.position.set(0, 0.46, 0);
+
+    const compassDial = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.6, 2.7, 0.08, 16),
+      new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#f59e0b', emissiveIntensity: 0.4, metalness: 0.5, flatShading: true })
+    );
+    compassGroup.add(compassDial);
+
+    const compassRing = new THREE.Mesh(
+      new THREE.TorusGeometry(2.4, 0.08, 6, 24),
+      new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#d97706', emissiveIntensity: 0.6 })
+    );
+    compassRing.rotation.x = Math.PI / 2;
+    compassGroup.add(compassRing);
+
+    // 8-Pointed Star Points
+    for (let cp = 0; cp < 8; cp++) {
+      const cpa = (cp / 8) * Math.PI * 2;
+      const point = new THREE.Mesh(
+        new THREE.ConeGeometry(0.25, cp % 2 === 0 ? 1.6 : 1.1, 4),
+        new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.7, flatShading: true })
+      );
+      point.position.set(Math.sin(cpa) * (cp % 2 === 0 ? 1.0 : 0.7), 0.06, Math.cos(cpa) * (cp % 2 === 0 ? 1.0 : 0.7));
+      point.rotation.x = Math.PI / 2;
+      point.rotation.z = -cpa;
+      compassGroup.add(point);
+    }
+
+    const starCenter = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.42),
+      new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fef08a', emissiveIntensity: 0.9, flatShading: true })
+    );
+    starCenter.position.y = 0.35;
+    compassGroup.add(starCenter);
+    centerGroup.add(compassGroup);
+
     scene.add(centerGroup);
 
     // 6. Flying Magic Carpet (Permadani Terbang Cahaya) orbiting the plaza
@@ -1233,6 +1271,34 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       portalRing.position.y = 0.46;
       landGroup.add(portalRing);
 
+      // Inverted Faceted Bedrock Underside (Floating Island Diorama matching reference image)
+      const bedrockGeo = new THREE.ConeGeometry(9.5, 4.4, 9);
+      bedrockGeo.rotateX(Math.PI);
+      const bedrockMat = new THREE.MeshLambertMaterial({ color: '#57534e', flatShading: true });
+      const bedrock = new THREE.Mesh(bedrockGeo, bedrockMat);
+      bedrock.position.y = -2.2;
+      landGroup.add(bedrock);
+
+      // Cascading Cliff Waterfall pouring off island cliff edge into the clouds
+      const fallGeo = new THREE.BoxGeometry(1.8, 3.8, 0.22);
+      const fallMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.85 });
+      const waterfall = new THREE.Mesh(fallGeo, fallMat);
+      waterfall.position.set(0, -1.8, 8.4);
+      landGroup.add(waterfall);
+
+      // Golden Stepping Stone Bridge Trail leading towards island entrance
+      for (let sp = 1; sp <= 5; sp++) {
+        const stepDist = 46 - sp * 1.7;
+        const stepX = Math.sin(angle) * stepDist;
+        const stepZ = Math.cos(angle) * stepDist;
+        const stepDisc = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.55, 0.65, 0.12, 7),
+          new THREE.MeshLambertMaterial({ color: '#fbbf24', flatShading: true })
+        );
+        stepDisc.position.set(stepX, 0.08, stepZ);
+        scene.add(stepDisc);
+      }
+
       // Distinctive 3D Models for Every Biome matching exact WORLD_LANDS IDs:
       if (land.id === 'iqra_village') {
         // 1. Desa Iqra: Rumah Panggung Kayu Tradisional + Monolit Alif-Ba-Ta Emas + Sumur Air & Kurma
@@ -1310,10 +1376,19 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           // Golden Calligraphy Tablet
           const tab = new THREE.Mesh(
             new THREE.BoxGeometry(0.25, 1.6, 0.7),
-            new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.5, metalness: 0.3, flatShading: true })
+            new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.6, metalness: 0.3, flatShading: true })
           );
           tab.position.y = 1.4;
           monoGroup.add(tab);
+
+          // Glowing Halo Ring above Golden Monolith (Reference Image)
+          const halo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.5, 0.06, 6, 16),
+            new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#f59e0b', emissiveIntensity: 0.85 })
+          );
+          halo.position.y = 2.4;
+          halo.rotation.x = Math.PI / 2;
+          monoGroup.add(halo);
           landGroup.add(monoGroup);
         });
 
@@ -1448,8 +1523,35 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           crys.position.y = 0.95;
           crystalGroup.add(crys);
 
+          // Floating Glowing Halo Ring above Tajwid Crystal (Reference Image)
+          const cHalo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.36, 0.045, 6, 16),
+            new THREE.MeshStandardMaterial({ color: law.color, emissive: law.color, emissiveIntensity: 0.85 })
+          );
+          cHalo.position.y = 1.48;
+          cHalo.rotation.x = Math.PI / 2;
+          crystalGroup.add(cHalo);
+
           landGroup.add(crystalGroup);
         });
+
+        // Forest Fire Pit with Low-Poly River Stones & Glowing Ember Core (Reference Image)
+        const forestFire = new THREE.Group();
+        forestFire.position.set(0, 0, 1.4);
+        const fStoneMat = new THREE.MeshLambertMaterial({ color: '#57534e', flatShading: true });
+        for (let fs = 0; fs < 8; fs++) {
+          const fsa = (fs / 8) * Math.PI * 2;
+          const fsm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2, 0), fStoneMat);
+          fsm.position.set(Math.sin(fsa) * 0.8, 0.1, Math.cos(fsa) * 0.8);
+          forestFire.add(fsm);
+        }
+        const emberCore = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.35),
+          new THREE.MeshStandardMaterial({ color: '#f97316', emissive: '#ea580c', emissiveIntensity: 0.9, flatShading: true })
+        );
+        emberCore.position.y = 0.25;
+        forestFire.add(emberCore);
+        landGroup.add(forestFire);
 
         // Wild Low-Poly Mushrooms & Campfire
         const mushMat = new THREE.MeshLambertMaterial({ color: '#ef4444', flatShading: true });
@@ -1607,6 +1709,18 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         summitDeck.position.y = 5.05;
         landGroup.add(summitDeck);
 
+        // Wooden Cliffside Ascent Stairs (Reference Image)
+        const stairMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
+        for (let st = 0; st < 6; st++) {
+          const stepMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.85, 0.14, 0.45),
+            stairMat
+          );
+          stepMesh.position.set(2.2 - st * 0.32, 0.6 + st * 0.78, 1.6 + st * 0.18);
+          stepMesh.rotation.y = 0.25;
+          landGroup.add(stepMesh);
+        }
+
         // Brass Telescope on Tripod
         const brassMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.5, roughness: 0.3, flatShading: true });
         const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.1, 6), brassMat);
@@ -1717,6 +1831,51 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         );
         fanous.position.set(0, 0.65, 0.4);
         landGroup.add(fanous);
+
+        // Purple Flowering Wisteria Tree (Reference Image Signature Asset)
+        const wisteriaGroup = new THREE.Group();
+        wisteriaGroup.position.set(3.0, 0, -1.6);
+        const wistTrunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.38, 3.4, 6),
+          new THREE.MeshLambertMaterial({ color: '#3f3f46', flatShading: true })
+        );
+        wistTrunk.position.y = 1.7;
+        wistTrunk.rotation.z = -0.16;
+        wisteriaGroup.add(wistTrunk);
+
+        const wisteriaBlooms = [
+          { x: 0, y: 3.5, z: 0, r: 1.3, c: '#c084fc' },
+          { x: -0.7, y: 3.2, z: 0.5, r: 0.95, c: '#a855f7' },
+          { x: 0.7, y: 3.3, z: -0.4, r: 0.9, c: '#9333ea' },
+          { x: 0.3, y: 2.7, z: 0.7, r: 0.75, c: '#e879f9' },
+          { x: -0.5, y: 2.6, z: -0.5, r: 0.75, c: '#c084fc' },
+          { x: -0.2, y: 2.3, z: 0.3, r: 0.65, c: '#d8b4fe' },
+        ];
+        wisteriaBlooms.forEach((wb) => {
+          const bMesh = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(wb.r, 0),
+            new THREE.MeshLambertMaterial({ color: wb.c, flatShading: true })
+          );
+          bMesh.position.set(wb.x, wb.y, wb.z);
+          wisteriaGroup.add(bMesh);
+        });
+        landGroup.add(wisteriaGroup);
+
+        // Twin Ornate Brass Lanterns Flanking the Sajadah
+        [-1.6, 1.6].forEach((lx) => {
+          const lGroup = new THREE.Group();
+          lGroup.position.set(lx, 0, 1.6);
+          const lPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.8, 5), new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true }));
+          lPole.position.y = 0.9;
+          lGroup.add(lPole);
+          const lLamp = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.22, 0),
+            new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.85, flatShading: true })
+          );
+          lLamp.position.y = 1.8;
+          lGroup.add(lLamp);
+          landGroup.add(lGroup);
+        });
 
       } else if (land.id === 'echo_cave') {
         // 6. Gua Gema: Cavern Rock Archway + Hanging Stalactites + 5 Acoustic Amethyst Crystals + Stone Reading Lectern
@@ -2041,6 +2200,21 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           }
         });
 
+        // Persian Green & Gold Study Rug beneath Scholar Desk (Reference Image)
+        const libRug = new THREE.Mesh(
+          new THREE.BoxGeometry(2.8, 0.04, 2.2),
+          new THREE.MeshLambertMaterial({ color: '#065f46', flatShading: true })
+        );
+        libRug.position.set(0, 0.72, 0);
+        landGroup.add(libRug);
+
+        const libRugBorder = new THREE.Mesh(
+          new THREE.BoxGeometry(2.9, 0.03, 2.3),
+          new THREE.MeshLambertMaterial({ color: '#fbbf24', flatShading: true })
+        );
+        libRugBorder.position.set(0, 0.71, 0);
+        landGroup.add(libRugBorder);
+
         // Scholar Study Desk with Rolled Scrolls & Brass Lamp
         const desk = new THREE.Mesh(
           new THREE.BoxGeometry(1.8, 0.7, 1.0),
@@ -2154,6 +2328,41 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         );
         crate.position.set(2.4, 0.35, -0.4);
         landGroup.add(crate);
+
+        // Wooden Treasure Chest with Golden Trim & Water Urn (Reference Image Signature Asset)
+        const chestGroup = new THREE.Group();
+        chestGroup.position.set(-2.2, 0, -1.0);
+        chestGroup.rotation.y = 0.4;
+
+        const chestBase = new THREE.Mesh(
+          new THREE.BoxGeometry(1.2, 0.6, 0.8),
+          new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true })
+        );
+        chestBase.position.y = 0.3;
+        chestGroup.add(chestBase);
+
+        const chestLid = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.4, 0.4, 1.2, 8, 1, false, 0, Math.PI),
+          new THREE.MeshLambertMaterial({ color: '#92400e', flatShading: true })
+        );
+        chestLid.position.y = 0.6;
+        chestLid.rotation.z = Math.PI / 2;
+        chestGroup.add(chestLid);
+
+        const chestGold = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.22, 0.08),
+          new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.6, metalness: 0.6, flatShading: true })
+        );
+        chestGold.position.set(0, 0.45, 0.42);
+        chestGroup.add(chestGold);
+
+        const urn = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.2, 0.3, 0.7, 6),
+          new THREE.MeshLambertMaterial({ color: '#c2410c', flatShading: true })
+        );
+        urn.position.set(0.9, 0.35, 0);
+        chestGroup.add(urn);
+        landGroup.add(chestGroup);
 
         // Desert Banner Spear with Fluttering Green Flag
         const spear = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 3.4, 5), poleMat);
