@@ -125,15 +125,29 @@ export const UnifiedSystemMenu: React.FC<UnifiedSystemMenuProps> = ({
               </div>
             </div>
 
-            {/* Other Registered Children Selector */}
+            {/* Other Registered Profiles Selector */}
             {registeredChildren.length > 1 && (
               <div className="pt-1">
                 <span className="text-[10px] font-bold text-slate-500 block mb-1">
-                  Beralih ke profil anak lain:
+                  Beralih ke profil lain:
                 </span>
                 <div className="flex gap-1.5 overflow-x-auto pb-1">
                   {registeredChildren.map((c) => {
                     const isSelected = c.id === activeChild.id;
+                    const isParent =
+                      c.avatar === '🧑' ||
+                      c.avatar === '🧕' ||
+                      c.avatar === '🧔' ||
+                      c.avatar === '👩' ||
+                      c.avatar === '👨' ||
+                      c.avatar === '🧓' ||
+                      c.avatar === '🕌' ||
+                      c.name.toLowerCase().includes('ayah') ||
+                      c.name.toLowerCase().includes('bunda') ||
+                      c.name.toLowerCase().includes('umi') ||
+                      c.name.toLowerCase().includes('abi') ||
+                      c.name.toLowerCase().includes('orang tua') ||
+                      c.name.toLowerCase().includes('wali');
                     return (
                       <button
                         key={c.id}
@@ -141,14 +155,23 @@ export const UnifiedSystemMenu: React.FC<UnifiedSystemMenuProps> = ({
                           onSwitchChild(c.id);
                           onClose();
                         }}
-                        className={`flex items-center gap-1.5 py-1 px-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                        className={`flex items-center gap-1.5 py-1 px-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap min-h-9 ${
                           isSelected
-                            ? 'bg-[#164C68] text-white shadow-2xs'
+                            ? isParent
+                              ? 'bg-gradient-to-r from-slate-900 via-[#0d2e40] to-slate-900 text-cyan-200 border border-cyan-400/50 shadow-2xs'
+                              : 'bg-[#164C68] text-white shadow-2xs'
+                            : isParent
+                            ? 'bg-slate-900/10 border border-cyan-400/30 text-[#164C68] hover:bg-slate-200'
                             : 'bg-white border border-[#C9E1ED] text-[#164C68] hover:bg-slate-100'
                         }`}
                       >
                         <span>{c.avatar}</span>
                         <span className="truncate max-w-[80px]">{c.name}</span>
+                        {isParent && (
+                          <span className="text-[8px] font-black px-1 rounded-full bg-cyan-100 text-cyan-800">
+                            Wali
+                          </span>
+                        )}
                       </button>
                     );
                   })}

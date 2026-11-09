@@ -329,7 +329,7 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
               </button>
             )}
 
-            {/* Kelola Seluruh Profil Anak */}
+            {/* Kelola Seluruh Profil Belajar (Santri & Orang Tua) */}
             <button
               onClick={() => {
                 onClose();
@@ -344,14 +344,14 @@ export const ParentMenuModal: React.FC<ParentMenuModalProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs font-black text-[#164C68]">
-                      Kelola Profil Santri
+                      Kelola Profil Belajar
                     </span>
                     <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-md bg-purple-100 text-purple-800">
-                      {registeredChildren.length} Anak
+                      {registeredChildren.length} Profil Terdaftar
                     </span>
                   </div>
                   <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
-                    Santri aktif: {activeChild.name} • Tambah atau edit profil
+                    Profil aktif: {activeChild.name} • Tambah santri atau orang tua
                   </p>
                 </div>
               </div>
