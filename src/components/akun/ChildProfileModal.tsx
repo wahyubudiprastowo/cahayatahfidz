@@ -132,7 +132,7 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
       <div
         className={`rounded-3xl p-4 sm:p-6 max-w-sm sm:max-w-md w-full max-h-[90dvh] overflow-y-auto relative animate-in zoom-in-95 duration-200 transition-all ${
           isParent
-            ? 'bg-slate-950/85 backdrop-blur-2xl border border-cyan-400/40 shadow-[0_20px_60px_rgba(8,185,239,0.28)] text-white ring-1 ring-white/10'
+            ? 'bg-slate-950/85 backdrop-blur-2xl border border-cyan-400/40 shadow-[0_20px_60px_rgba(8,185,239,0.28)] text-white ring-1 ring-white/10 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-cyan-400/50 before:to-transparent'
             : 'bg-white border-2 border-[#C9E1ED] shadow-2xl text-slate-800'
         }`}
       >
@@ -159,7 +159,7 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
           </button>
         )}
 
-        <div className="text-center mb-5 relative z-10">
+        <div className="text-center mb-5 relative z-10 px-6 sm:px-8">
           {isParent && (
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-400/15 border border-cyan-400/35 text-cyan-300 text-[10px] font-black uppercase tracking-wider mb-2.5 backdrop-blur-md shadow-xs">
               <ShieldCheck size={12} className="text-cyan-400 shrink-0" />
