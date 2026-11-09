@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   Zap,
   BookOpen,
+  Send,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ChildProfile, UserAccount } from '../../types';
@@ -298,6 +299,59 @@ const ISLAND_SPECIFIC_CHALLENGES: Record<string, IslandChallengeQuestion[]> = {
   ],
 };
 
+// Mathematical Heightfield for Polyfork Terrain Elevation (Hills, Steppes, Biome Pedestals)
+export const getTerrainElevation = (x: number, z: number): number => {
+  let elevation = 0;
+
+  // Hill Plateau 1 (North-West Lookout Ridge - 2 Stepped Tiers)
+  const dHill1 = Math.hypot(x - (-26), z - 18);
+  if (dHill1 < 12) {
+    elevation = Math.max(elevation, 3.7);
+  } else if (dHill1 < 16) {
+    const t = (16 - dHill1) / 4;
+    elevation = Math.max(elevation, 2.0 + t * 1.7);
+  } else if (dHill1 < 18) {
+    elevation = Math.max(elevation, 2.0);
+  } else if (dHill1 < 22) {
+    const t = (22 - dHill1) / 4;
+    elevation = Math.max(elevation, t * 2.0);
+  }
+
+  // Hill Plateau 2 (North-East Pine Forest Ridge)
+  const dHill2 = Math.hypot(x - 24, z - (-22));
+  if (dHill2 < 16) {
+    elevation = Math.max(elevation, 2.2);
+  } else if (dHill2 < 20) {
+    const t = (20 - dHill2) / 4;
+    elevation = Math.max(elevation, t * 2.2);
+  }
+
+  // Hill Plateau 3 (South-East Whispering Terraces)
+  const dHill3 = Math.hypot(x - 28, z - 22);
+  if (dHill3 < 15) {
+    elevation = Math.max(elevation, 1.8);
+  } else if (dHill3 < 19) {
+    const t = (19 - dHill3) / 4;
+    elevation = Math.max(elevation, t * 1.8);
+  }
+
+  // 10 Biome Island Pedestals (dist = 46)
+  for (let idx = 0; idx < 10; idx++) {
+    const angle = (idx / 10) * Math.PI * 2;
+    const lx = Math.sin(angle) * 46;
+    const lz = Math.cos(angle) * 46;
+    const dLand = Math.hypot(x - lx, z - lz);
+    if (dLand < 8.8) {
+      elevation = Math.max(elevation, 0.45);
+    } else if (dLand < 9.6) {
+      const t = (9.6 - dLand) / 0.8;
+      elevation = Math.max(elevation, t * 0.45);
+    }
+  }
+
+  return elevation;
+};
+
 export const World3DExplorer: React.FC<World3DExplorerProps> = ({
   child,
   companion,
@@ -322,6 +376,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
   const [mySpeechBubble, setMySpeechBubble] = useState<string | null>(null);
   const [showControlsGuide, setShowControlsGuide] = useState(false);
   const [showSalamMenu, setShowSalamMenu] = useState(false);
+  const [customChatText, setCustomChatText] = useState('');
   const [isAudioMuted, setIsAudioMuted] = useState(false);
   const [activeIslandChallenge, setActiveIslandChallenge] = useState<{
     islandTitle: string;
@@ -342,7 +397,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
   const peersMapRef = useRef<Map<string, PeerPlayer>>(new Map());
   const starsListRef = useRef<CollectibleStar[]>([]);
   const trampolinesRef = useRef<TrampolinePad[]>([]);
-  const landmarkObjectsRef = useRef<Array<{ land: WorldLand; x: number; z: number; ringMesh: THREE.Mesh }>>([]);
+  const landmarkObjectsRef = useRef<Array<{ land: WorldLand; x: number; z: number; ringMesh: THREE.Mesh; titleSprite: THREE.Sprite }>>([]);
 
   // Toggle Fullscreen
   const handleToggleFullscreen = () => {
@@ -1048,7 +1103,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     scene.add(carpetGroup);
 
     // 7. Handcrafted 3D Landmarks for All 10 Biomes (Strictly Matching WORLD_LANDS IDs)
-    const landmarks: Array<{ land: WorldLand; x: number; z: number; ringMesh: THREE.Mesh }> = [];
+    const landmarks: Array<{ land: WorldLand; x: number; z: number; ringMesh: THREE.Mesh; titleSprite: THREE.Sprite }> = [];
     WORLD_LANDS.forEach((land, idx) => {
       const angle = (idx / WORLD_LANDS.length) * Math.PI * 2;
       const dist = 46;
@@ -1604,13 +1659,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         ctx.fillText(land.arabicName || 'بِسْمِ اللَّهِ', 192, 94);
       }
       const titleTex = new THREE.CanvasTexture(titleCanvas);
-      const titleSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: titleTex }));
+      const titleSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: titleTex, transparent: true, opacity: 0 }));
       titleSprite.position.set(0, 7.8, 0);
       titleSprite.scale.set(6.2, 2.1, 1);
+      titleSprite.visible = false;
       landGroup.add(titleSprite);
 
       scene.add(landGroup);
-      landmarks.push({ land, x: lx, z: lz, ringMesh: portalRing });
+      landmarks.push({ land, x: lx, z: lz, ringMesh: portalRing, titleSprite });
     });
     landmarkObjectsRef.current = landmarks;
 
@@ -2029,19 +2085,19 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     const shoeMat = new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true });
 
-    // Left Leg Pivot (Santri Leather Sandal taking steps inside Sarung)
+    // Left Leg Pivot (Santri Leather Sandal resting flush on terrain surface)
     const leftLegPivot = new THREE.Group();
     leftLegPivot.position.set(-0.25, 0.72, 0);
     const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.20, 0.44), shoeMat);
-    leftShoe.position.set(0, -0.66, 0.04);
+    leftShoe.position.set(0, -0.62, 0.04);
     leftLegPivot.add(leftShoe);
     playerGroup.add(leftLegPivot);
 
-    // Right Leg Pivot (Santri Leather Sandal taking steps inside Sarung)
+    // Right Leg Pivot (Santri Leather Sandal resting flush on terrain surface)
     const rightLegPivot = new THREE.Group();
     rightLegPivot.position.set(0.25, 0.72, 0);
     const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.20, 0.44), shoeMat);
-    rightShoe.position.set(0, -0.66, 0.04);
+    rightShoe.position.set(0, -0.62, 0.04);
     rightLegPivot.add(rightShoe);
     playerGroup.add(rightLegPivot);
 
@@ -2317,18 +2373,18 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       pRightArmPivot.add(pRightArm);
       detailedGroup.add(pRightArmPivot);
 
-      // Legs with Hip Joint Pivots for Walking Pendulum Animation
+      // Legs with Hip Joint Pivots for Walking Pendulum Animation (resting flush at y=0)
       const pLeftLegPivot = new THREE.Group();
-      pLeftLegPivot.position.set(-0.28, 0.7, 0);
+      pLeftLegPivot.position.set(-0.28, 0.95, 0);
       const pLeftLeg = new THREE.Mesh(sharedLegGeo, isPeerFemale ? sharedGirlLegMats : sharedBoyLegMats);
-      pLeftLeg.position.y = -0.52;
+      pLeftLeg.position.y = -0.475;
       pLeftLegPivot.add(pLeftLeg);
       detailedGroup.add(pLeftLegPivot);
 
       const pRightLegPivot = new THREE.Group();
-      pRightLegPivot.position.set(0.28, 0.7, 0);
+      pRightLegPivot.position.set(0.28, 0.95, 0);
       const pRightLeg = new THREE.Mesh(sharedLegGeo, isPeerFemale ? sharedGirlLegMats : sharedBoyLegMats);
-      pRightLeg.position.y = -0.52;
+      pRightLeg.position.y = -0.475;
       pRightLegPivot.add(pRightLeg);
       detailedGroup.add(pRightLegPivot);
 
@@ -2413,6 +2469,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     // 13. Input Handlers (Keyboard PC)
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+        return;
+      }
       const code = e.code;
       keysPressedRef.current[code] = true;
       if (code === 'Space' && isGroundedRef.current) {
@@ -2744,15 +2804,16 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       playerPosRef.current.z += playerVelRef.current.z * dt;
       playerPosRef.current.y += playerVelRef.current.y * dt;
 
-      if (playerPosRef.current.y <= 0) {
-        playerPosRef.current.y = 0;
+      const currentGroundY = getTerrainElevation(playerPosRef.current.x, playerPosRef.current.z);
+      if (playerPosRef.current.y <= currentGroundY) {
+        playerPosRef.current.y = currentGroundY;
         playerVelRef.current.y = 0;
         isGroundedRef.current = true;
       }
 
-      // Ground Drop Shadow (Roblox Style)
-      playerShadow.position.set(playerPosRef.current.x, 0.02, playerPosRef.current.z);
-      const groundScale = Math.max(0.35, 1 - playerPosRef.current.y * 0.12);
+      // Ground Drop Shadow (Roblox Style - matches terrain elevation)
+      playerShadow.position.set(playerPosRef.current.x, currentGroundY + 0.02, playerPosRef.current.z);
+      const groundScale = Math.max(0.35, 1 - Math.max(0, playerPosRef.current.y - currentGroundY) * 0.12);
       playerShadow.scale.set(groundScale, groundScale, groundScale);
       shadowMat.opacity = 0.32 * groundScale;
 
@@ -2815,9 +2876,17 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       camera.position.set(camX, camY, camZ);
       camera.lookAt(playerPosRef.current.x, playerPosRef.current.y + 1.8, playerPosRef.current.z);
 
-      // Animate Glowing Portal Rings at Landmarks
+      // Animate Glowing Portal Rings at Landmarks & Proximity-based Title Billboard
       landmarks.forEach((l) => {
         l.ringMesh.rotation.z = time * 0.8;
+        const d = Math.hypot(playerPosRef.current.x - l.x, playerPosRef.current.z - l.z);
+        if (d < 24) {
+          l.titleSprite.visible = true;
+          const op = Math.max(0, Math.min(1, (24 - d) / 10));
+          (l.titleSprite.material as THREE.SpriteMaterial).opacity = op;
+        } else {
+          l.titleSprite.visible = false;
+        }
       });
 
       // Animate Rotating Collectible Stars
@@ -2913,7 +2982,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             if (peer.markerMesh) peer.markerMesh.visible = false;
           }
 
-          peer.mesh.position.set(peer.x, peer.isJumping ? 1.4 : 0, peer.z);
+          const botElevation = getTerrainElevation(peer.x, peer.z);
+          peer.mesh.position.set(peer.x, botElevation + (peer.isJumping ? 1.4 : 0), peer.z);
           peer.mesh.rotation.y = peer.rotY;
 
           // Animate Peer Limbs (Authentic Roblox Walking & Jumping)
@@ -3179,7 +3249,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       <canvas ref={canvasRef} className="w-full h-full block touch-none cursor-grab active:cursor-grabbing outline-none" />
 
       {/* TOP HUD BAR */}
-      <div className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-4 flex items-center justify-between pointer-events-none z-20">
+      <div className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-4 flex items-center justify-between pointer-events-none z-30">
         {/* Left: Back, Profile & Level Info */}
         <div className="flex items-center gap-2 pointer-events-auto">
           {onBackTo2DMap && (
@@ -3288,22 +3358,65 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         </button>
 
         {showSalamMenu && (
-          <div className="absolute bottom-12 left-0 w-64 bg-slate-950/95 border-2 border-emerald-400/50 rounded-2xl p-2.5 shadow-2xl backdrop-blur-xl space-y-1.5 z-40 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-1 border-b border-white/10">
-              <span className="text-[10px] font-black uppercase text-emerald-300">Pilih Salam Santri</span>
-              <button onClick={() => setShowSalamMenu(false)} className="text-slate-400 hover:text-white p-0.5">
+          <div className="absolute bottom-12 left-0 w-72 sm:w-80 bg-slate-950/95 border-2 border-emerald-400/50 rounded-2xl p-3 shadow-2xl backdrop-blur-xl space-y-2.5 z-40 animate-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-1.5 border-b border-white/10">
+              <span className="text-xs font-black uppercase text-emerald-300 flex items-center gap-1.5">
+                <MessageCircle size={14} />
+                Sapa Santri Online
+              </span>
+              <button
+                onClick={() => setShowSalamMenu(false)}
+                className="text-slate-400 hover:text-white p-0.5 cursor-pointer"
+              >
                 <X size={14} />
               </button>
             </div>
-            {QUICK_SALAM_LIST.map((salam, idx) => (
+
+            {/* Manual Custom Chat Input */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!customChatText.trim()) return;
+                handleSendSalam(customChatText.trim());
+                setCustomChatText('');
+                setShowSalamMenu(false);
+              }}
+              className="flex items-center gap-1.5 bg-white/10 border border-emerald-400/40 rounded-xl p-1 focus-within:border-emerald-300 transition-colors"
+            >
+              <input
+                type="text"
+                value={customChatText}
+                onChange={(e) => setCustomChatText(e.target.value)}
+                placeholder="Ketik pesan chat manual..."
+                maxLength={75}
+                className="flex-1 bg-transparent px-2.5 py-1 text-xs text-white placeholder-slate-400 focus:outline-none"
+                autoFocus
+              />
               <button
-                key={idx}
-                onClick={() => handleSendSalam(salam)}
-                className="w-full text-left p-2 rounded-xl text-xs font-bold bg-white/5 hover:bg-emerald-500/20 text-slate-200 hover:text-emerald-200 border border-white/5 hover:border-emerald-400/30 transition-all cursor-pointer truncate"
+                type="submit"
+                disabled={!customChatText.trim()}
+                className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 text-white font-bold text-xs flex items-center gap-1 cursor-pointer transition-all shrink-0"
               >
-                {salam}
+                <Send size={12} />
+                <span>Kirim</span>
               </button>
-            ))}
+            </form>
+
+            {/* Quick Salam Buttons */}
+            <div className="space-y-1">
+              <span className="text-[10px] font-bold text-slate-400 block px-1">Atau pilih pesan cepat:</span>
+              <div className="grid grid-cols-1 gap-1 max-h-36 overflow-y-auto pr-1">
+                {QUICK_SALAM_LIST.map((salam, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => handleSendSalam(salam)}
+                    className="w-full text-left p-1.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-emerald-500/20 text-slate-200 hover:text-emerald-200 border border-white/5 hover:border-emerald-400/30 transition-all cursor-pointer truncate"
+                  >
+                    {salam}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
       </div>

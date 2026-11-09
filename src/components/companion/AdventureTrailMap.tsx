@@ -101,16 +101,16 @@ const MAP_HEIGHT = 1376;
 
 // 10 Island Points arranged in an organic serpentine S-curve matching the generated 3D paper-cut overworld map
 const ARCHIPELAGO_POINTS: TrailPoint[] = [
-  { id: 'recitation_lake', landIndex: 0, x: 245, y: 1225, biomeTheme: 'Danau Tartil', regionTitle: 'Teluk Al-Kautsar', stars: 3 },
-  { id: 'memory_mountain', landIndex: 1, x: 565, y: 1140, biomeTheme: 'Bukit Ziadah', regionTitle: 'Dataran Zamrud', stars: 3 },
-  { id: 'moon_valley', landIndex: 2, x: 630, y: 950, biomeTheme: 'Lembah Murojaah', regionTitle: 'Oase Sabit Emas', stars: 3 },
-  { id: 'echo_cave', landIndex: 3, x: 410, y: 885, biomeTheme: 'Gua Gema', regionTitle: 'Karang Kristal Ungu', stars: 3 },
-  { id: 'iqra_village', landIndex: 4, x: 180, y: 835, biomeTheme: 'Desa Iqra', regionTitle: 'Ibukota Harapan', stars: 3 },
-  { id: 'tajwid_forest', landIndex: 5, x: 165, y: 645, biomeTheme: 'Hutan Tajwid', regionTitle: 'Rimbaraya Tartil', stars: 3 },
-  { id: 'quran_river', landIndex: 6, x: 445, y: 630, biomeTheme: 'Sungai Al-Qur\'an', regionTitle: 'Air Terjun Cahaya', stars: 3 },
-  { id: 'word_garden', landIndex: 7, x: 215, y: 450, biomeTheme: 'Taman Kosakata', regionTitle: 'Kebun Mekar Firdaus', stars: 3 },
-  { id: 'wisdom_library', landIndex: 8, x: 610, y: 360, biomeTheme: 'Pustaka Hikmah', regionTitle: 'Citadel Menara Awan', stars: 3 },
-  { id: 'story_camp', landIndex: 9, x: 384, y: 155, biomeTheme: 'Puncak Mahkota', regionTitle: 'Puncak Mahkota Hafiz', stars: 3 },
+  { id: 'recitation_lake', landIndex: 0, x: 375, y: 1190, biomeTheme: 'Danau Tartil', regionTitle: 'Teluk Al-Kautsar', stars: 3 },
+  { id: 'memory_mountain', landIndex: 1, x: 620, y: 1045, biomeTheme: 'Bukit Ziadah', regionTitle: 'Dataran Zamrud', stars: 3 },
+  { id: 'moon_valley', landIndex: 2, x: 620, y: 840, biomeTheme: 'Lembah Murojaah', regionTitle: 'Oase Sabit Emas', stars: 3 },
+  { id: 'echo_cave', landIndex: 3, x: 295, y: 920, biomeTheme: 'Gua Gema', regionTitle: 'Karang Kristal Ungu', stars: 3 },
+  { id: 'iqra_village', landIndex: 4, x: 275, y: 700, biomeTheme: 'Desa Iqra', regionTitle: 'Ibukota Harapan', stars: 3 },
+  { id: 'tajwid_forest', landIndex: 5, x: 470, y: 605, biomeTheme: 'Hutan Tajwid', regionTitle: 'Rimbaraya Tartil', stars: 3 },
+  { id: 'quran_river', landIndex: 6, x: 660, y: 615, biomeTheme: 'Sungai Al-Qur\'an', regionTitle: 'Air Terjun Cahaya', stars: 3 },
+  { id: 'word_garden', landIndex: 7, x: 270, y: 415, biomeTheme: 'Taman Kosakata', regionTitle: 'Kebun Mekar Firdaus', stars: 3 },
+  { id: 'wisdom_library', landIndex: 8, x: 645, y: 380, biomeTheme: 'Pustaka Hikmah', regionTitle: 'Citadel Menara Awan', stars: 3 },
+  { id: 'story_camp', landIndex: 9, x: 480, y: 220, biomeTheme: 'Puncak Mahkota', regionTitle: 'Puncak Mahkota Hafiz', stars: 3 },
 ];
 
 // Map each island of the Adventure Map directly to unified Learning Graph nodes
@@ -500,12 +500,12 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
           </div>
 
           {/* 7. Interactive Bonus Treasure Chests along the Trail */}
-          {/* Chest 1: Between Island 2 & 3 */}
+          {/* Chest 1: Between Island 3 (Gua Gema) & 4 (Desa Iqra) */}
           <div
             className="absolute z-25"
             style={{
-              left: `${(520 / MAP_WIDTH) * 100}%`,
-              top: `${(1045 / MAP_HEIGHT) * 100}%`,
+              left: `${(285 / MAP_WIDTH) * 100}%`,
+              top: `${(810 / MAP_HEIGHT) * 100}%`,
               transform: 'translate(-50%, -50%)',
             }}
           >
@@ -513,24 +513,24 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
               whileHover={{ scale: 1.15 }}
               whileTap={{ scale: 0.9 }}
               onClick={() => handleOpenChest(1)}
-              className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-300 border-2 border-white shadow-xl flex flex-col items-center justify-center cursor-pointer relative"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-300 border-2 border-white shadow-xl flex flex-col items-center justify-center cursor-pointer relative"
               title="Peti Hadiah Bintang Al-Kautsar!"
             >
               <div className="flex items-center justify-center">
-                {openedChest === 1 ? <RewardOrbVisual size={28} /> : <RewardStarVisual size={28} />}
+                {openedChest === 1 ? <RewardOrbVisual size={24} /> : <RewardStarVisual size={24} />}
               </div>
-              <span className="text-[9px] font-black text-[#164C68] bg-white/95 px-2 rounded-full -bottom-2 absolute border border-amber-300 shadow-xs">
+              <span className="text-[8.5px] font-black text-[#164C68] bg-white/95 px-1.5 rounded-full -bottom-2 absolute border border-amber-300 shadow-xs">
                 {openedChest === 1 ? 'Terbuka' : 'Bonus'}
               </span>
             </motion.button>
           </div>
 
-          {/* Chest 2: Between Island 5 & 6 */}
+          {/* Chest 2: Between Island 7 (Kebun Bahasa) & 8 (Pustaka Hikmah) */}
           <div
             className="absolute z-25"
             style={{
-              left: `${(172 / MAP_WIDTH) * 100}%`,
-              top: `${(740 / MAP_HEIGHT) * 100}%`,
+              left: `${(460 / MAP_WIDTH) * 100}%`,
+              top: `${(395 / MAP_HEIGHT) * 100}%`,
               transform: 'translate(-50%, -50%)',
             }}
           >
@@ -538,19 +538,19 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
               whileHover={{ scale: 1.15 }}
               whileTap={{ scale: 0.9 }}
               onClick={() => handleOpenChest(2)}
-              className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-gradient-to-tr from-purple-500 to-pink-400 border-2 border-white shadow-xl flex flex-col items-center justify-center cursor-pointer relative"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-purple-500 to-pink-400 border-2 border-white shadow-xl flex flex-col items-center justify-center cursor-pointer relative"
               title="Peti Hadiah Orb Cahaya Hikmah!"
             >
               <div className="flex items-center justify-center">
-                {openedChest === 2 ? <RewardStarVisual size={28} /> : <RewardOrbVisual size={28} />}
+                {openedChest === 2 ? <RewardStarVisual size={24} /> : <RewardOrbVisual size={24} />}
               </div>
-              <span className="text-[9px] font-black text-[#164C68] bg-white/95 px-2 rounded-full -bottom-2 absolute border border-purple-300 shadow-xs">
+              <span className="text-[8.5px] font-black text-[#164C68] bg-white/95 px-1.5 rounded-full -bottom-2 absolute border border-purple-300 shadow-xs">
                 {openedChest === 2 ? 'Terbuka' : 'Bonus'}
               </span>
             </motion.button>
           </div>
 
-          {/* 8. RENDER 10 HERALDIC ADVENTURE SHIELD PINS & BANNERS (Matching Reference Map Style) */}
+          {/* 8. RENDER 10 SLEEK HERALDIC ADVENTURE SHIELD PINS (Mobile Overworld Style - Zero Clutter) */}
           {ARCHIPELAGO_POINTS.map((pt, idx) => {
             const land = WORLD_LANDS[idx];
             const isLocked = child.level < land.levelRequired;
@@ -567,17 +567,17 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                 style={{
                   left: `${leftPercent}%`,
                   top: `${topPercent}%`,
-                  transform: 'translate(-50%, -75%)',
+                  transform: 'translate(-50%, -85%)',
                 }}
               >
                 <div className="relative flex flex-col items-center">
                   {/* Active Golden Aura Ripple */}
                   {isSelected && (
                     <motion.div
-                      className="absolute -inset-3.5 rounded-full border-3 border-[#F59E0B] pointer-events-none"
+                      className="absolute -inset-2.5 rounded-full border-2 border-[#F59E0B] pointer-events-none"
                       animate={{
-                        scale: [1, 1.3, 1],
-                        opacity: [0.95, 0.2, 0.95],
+                        scale: [1, 1.35, 1],
+                        opacity: [0.95, 0.25, 0.95],
                       }}
                       transition={{
                         repeat: Infinity,
@@ -593,9 +593,9 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                       layoutId="active-companion-mascot"
                       initial={false}
                       animate={{
-                        y: isJumping ? -36 : [0, -6, 0],
-                        scale: isJumping ? 1.25 : 1,
-                        rotate: isJumping ? [0, -8, 8, 0] : 0,
+                        y: isJumping ? -30 : [0, -5, 0],
+                        scale: isJumping ? 1.2 : 1,
+                        rotate: isJumping ? [0, -6, 6, 0] : 0,
                       }}
                       transition={{
                         type: 'spring',
@@ -605,142 +605,107 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                           ? { duration: 0.35 }
                           : { repeat: Infinity, duration: 2.2, ease: 'easeInOut' },
                       }}
-                      className="absolute -top-16 z-35 pointer-events-none flex flex-col items-center"
+                      className="absolute -top-14 z-35 pointer-events-none flex flex-col items-center"
                     >
                       {/* Friendly Speech Bubble */}
                       <motion.div
-                        initial={{ opacity: 0, y: 5 }}
+                        initial={{ opacity: 0, y: 4 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="bg-white/95 text-[#1E293B] font-black text-[9px] px-2.5 py-0.5 rounded-full shadow-lg whitespace-nowrap mb-0.5 border-2 border-[#F59E0B] flex items-center gap-1"
+                        className="bg-white/95 text-[#1E293B] font-black text-[8.5px] px-2 py-0.5 rounded-full shadow-lg whitespace-nowrap mb-0.5 border border-[#F59E0B] flex items-center gap-1"
                       >
-                        <Sparkles size={10} className="text-amber-500" />
-                        <span>Ayo Belajar di Sini!</span>
+                        <Sparkles size={9} className="text-amber-500" />
+                        <span>Ayo Belajar!</span>
                       </motion.div>
 
                       {/* Companion Avatar */}
-                      <div className="filter drop-shadow-[0_8px_10px_rgba(0,0,0,0.35)] flex items-center justify-center">
+                      <div className="filter drop-shadow-[0_6px_8px_rgba(0,0,0,0.3)] flex items-center justify-center">
                         <CompanionSprite
                           species={companion.species || 'lumi'}
                           stage={stageConfig.id}
                           mood="content"
-                          size={44}
+                          size={38}
                         />
                       </div>
                     </motion.div>
                   )}
 
-                  {/* HERALDIC SHIELD BANNER WITH 3D PAPERCUT DIORAMA LANDMARK (Exact Match to Reference Style) */}
+                  {/* HERALDIC SHIELD BANNER PIN ON WOODEN STAKE (No Giant Cards - Reference Game Style) */}
                   <motion.button
-                    whileHover={{ scale: 1.14, y: -4 }}
+                    whileHover={{ scale: 1.15, y: -3 }}
                     whileTap={{ scale: 0.92 }}
                     onClick={() => handleSelectLevel(idx)}
                     className="relative z-10 flex flex-col items-center cursor-pointer group"
                     title={`${land.name} (Tahap #${idx + 1})`}
                   >
-                    {/* 3D Diorama Island Pedestal Card */}
-                    <div
-                      className={`relative w-15 h-15 sm:w-17 sm:h-17 rounded-2xl sm:rounded-3xl flex items-center justify-center p-1 transition-all border-2.5 ${
-                        isSelected
-                          ? 'bg-gradient-to-b from-white to-amber-50/90 border-amber-400 shadow-[0_0_0_3px_rgba(245,158,11,0.3),0_8px_16px_rgba(245,158,11,0.25)]'
-                          : isLocked
-                          ? 'bg-slate-100/85 border-slate-300 shadow-md grayscale-[60%]'
-                          : 'bg-white/95 border-emerald-400 shadow-md shadow-emerald-500/15 hover:border-cyan-400'
-                      }`}
-                    >
-                      {/* Bespoke 3D Paper-Cut Vector Landmark Visual */}
-                      <WorldLandVisual landId={land.id} size={46} isLocked={isLocked} />
+                    {/* Mounted Heraldic Adventure Shield Badge */}
+                    <div className="relative w-8.5 h-10.5 sm:w-9.5 sm:h-12 filter drop-shadow-md">
+                      <svg viewBox="0 0 44 54" className="w-full h-full">
+                        <defs>
+                          <linearGradient id={`shieldPinCompleted-${idx}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#06b6d4" />
+                            <stop offset="100%" stopColor="#0284c7" />
+                          </linearGradient>
+                          <linearGradient id={`shieldPinActive-${idx}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#fbbf24" />
+                            <stop offset="100%" stopColor="#d97706" />
+                          </linearGradient>
+                          <linearGradient id={`shieldPinLocked-${idx}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#64748b" />
+                            <stop offset="100%" stopColor="#334155" />
+                          </linearGradient>
+                        </defs>
 
-                      {/* Mounted Heraldic Adventure Shield Badge on Top-Right Corner */}
-                      <div className="absolute -top-3 -right-2.5 w-7 h-8.5 sm:w-8 sm:h-9.5 filter drop-shadow-md">
-                        <svg viewBox="0 0 44 52" className="w-full h-full">
-                          <defs>
-                            <linearGradient id={`shieldPinCompleted-${idx}`} x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor="#06b6d4" />
-                              <stop offset="100%" stopColor="#0284c7" />
-                            </linearGradient>
-                            <linearGradient id={`shieldPinActive-${idx}`} x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor="#fbbf24" />
-                              <stop offset="100%" stopColor="#d97706" />
-                            </linearGradient>
-                            <linearGradient id={`shieldPinLocked-${idx}`} x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor="#64748b" />
-                              <stop offset="100%" stopColor="#334155" />
-                            </linearGradient>
-                          </defs>
+                        {/* Outer Heraldic Shield */}
+                        <path
+                          d="M 4 4 L 40 4 Q 40 26 22 50 Q 4 26 4 4 Z"
+                          fill={
+                            isSelected
+                              ? `url(#shieldPinActive-${idx})`
+                              : isCompleted
+                              ? `url(#shieldPinCompleted-${idx})`
+                              : `url(#shieldPinLocked-${idx})`
+                          }
+                          stroke={isSelected ? '#FFFFFF' : isCompleted ? '#FEF08A' : '#CBD5E1'}
+                          strokeWidth="2.8"
+                          strokeLinejoin="round"
+                        />
 
-                          {/* Outer Heraldic Shield */}
-                          <path
-                            d="M 4 4 L 40 4 Q 40 24 22 48 Q 4 24 4 4 Z"
-                            fill={
-                              isSelected
-                                ? `url(#shieldPinActive-${idx})`
-                                : isCompleted
-                                ? `url(#shieldPinCompleted-${idx})`
-                                : `url(#shieldPinLocked-${idx})`
-                            }
-                            stroke={isSelected ? '#FFFFFF' : isCompleted ? '#FEF08A' : '#CBD5E1'}
-                            strokeWidth="2.6"
-                            strokeLinejoin="round"
-                          />
+                        {/* Inner Bevel */}
+                        <path
+                          d="M 8 7 L 36 7 Q 36 24 22 44 Q 8 24 8 7 Z"
+                          fill="none"
+                          stroke="rgba(255,255,255,0.4)"
+                          strokeWidth="1.2"
+                        />
+                      </svg>
 
-                          {/* Inner Bevel */}
-                          <path
-                            d="M 8 7 L 36 7 Q 36 23 22 43 Q 8 23 8 7 Z"
-                            fill="none"
-                            stroke="rgba(255,255,255,0.4)"
-                            strokeWidth="1.2"
-                          />
-                        </svg>
-
-                        {/* Shield Emblem (✓, ?, or #) */}
-                        <div className="absolute inset-0 flex items-center justify-center pb-0.5">
-                          {isCompleted ? (
-                            <CheckCircle2 size={13} className="text-white drop-shadow stroke-[3.5]" />
-                          ) : isLocked ? (
-                            <span className="text-white font-black text-xs font-mono drop-shadow">?</span>
-                          ) : (
-                            <span className="text-white font-black text-[10px] drop-shadow">#{idx + 1}</span>
-                          )}
-                        </div>
+                      {/* Shield Emblem (✓, ?, or #) */}
+                      <div className="absolute inset-0 flex items-center justify-center pb-1">
+                        {isCompleted ? (
+                          <CheckCircle2 size={15} className="text-white drop-shadow stroke-[3.5]" />
+                        ) : isLocked ? (
+                          <span className="text-white font-black text-xs font-mono drop-shadow">?</span>
+                        ) : (
+                          <span className="text-white font-black text-xs drop-shadow">#{idx + 1}</span>
+                        )}
                       </div>
-
-                      {/* Small Wooden Pin Anchor under pedestal */}
-                      <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-1 bg-[#78350F] rounded-full" />
                     </div>
 
-                    {/* Island Title Card & 3 Golden Stars */}
-                    <div className="text-center mt-1.5 max-w-[130px]">
-                      {/* 3 Golden Stars */}
-                      <div className="flex items-center justify-center gap-0.5 mb-0.5">
-                        {[1, 2, 3].map((s) => (
-                          <Star
-                            key={s}
-                            size={10}
-                            className={`${
-                              isCompleted
-                                ? 'text-amber-400 fill-amber-400 drop-shadow-2xs'
-                                : 'text-slate-300 fill-slate-200'
-                            }`}
-                          />
-                        ))}
-                      </div>
+                    {/* Wooden Flag Stake planted into the island */}
+                    <div className="w-1.5 h-3 bg-[#78350F] rounded-b-xs shadow-xs" />
+                    <div className="w-4 h-1 bg-[#451A03] rounded-full opacity-60 -mt-0.5" />
 
-                      {/* Parchment Title Ribbon */}
-                      <div
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-black border shadow-md whitespace-nowrap transition-all ${
-                          isSelected
-                            ? 'bg-amber-400 text-amber-950 border-white scale-105 shadow-amber-500/25'
-                            : isLocked
-                            ? 'bg-slate-800/85 text-slate-300 border-slate-600'
-                            : 'bg-white/95 text-[#164C68] border-cyan-200'
-                        }`}
-                      >
-                        {land.name.split(' (')[0]}
-                      </div>
-
-                      <span className="font-quran text-[9px] block text-[#0D9488] font-bold mt-0.5 drop-shadow-2xs">
-                        {land.arabicName}
-                      </span>
+                    {/* Sleek Island Title Pill Badge (No clutter, single crisp line) */}
+                    <div
+                      className={`mt-1 px-2 py-0.5 rounded-full text-[9.5px] font-black border shadow-md whitespace-nowrap transition-all ${
+                        isSelected
+                          ? 'bg-amber-400 text-amber-950 border-white scale-105 shadow-amber-500/25 ring-2 ring-amber-300'
+                          : isLocked
+                          ? 'bg-slate-900/85 text-slate-300 border-slate-700'
+                          : 'bg-slate-900/85 text-cyan-200 border-cyan-400/40 hover:border-cyan-300'
+                      }`}
+                    >
+                      #{idx + 1} {land.name.split(' (')[0]}
                     </div>
                   </motion.button>
                 </div>
