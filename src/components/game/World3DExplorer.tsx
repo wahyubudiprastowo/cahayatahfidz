@@ -1058,6 +1058,36 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       const landGroup = new THREE.Group();
       landGroup.position.set(lx, 0, lz);
 
+      // Distinct Themed Polygonal Island Plateau for each of the 10 Biomes (Polyfork Aesthetic)
+      const biomeColors = [
+        '#e2c697', // 0. Danau Tilawah: beach sand & lagoon
+        '#65a30d', // 1. Bukit Ziadah: stepped alpine green
+        '#4338ca', // 2. Lembah Murojaah: twilight indigo
+        '#475569', // 3. Gua Gema: slate crystal stone
+        '#d97706', // 4. Desa Iqra: warm bamboo clay
+        '#15803d', // 5. Hutan Tajwid: deep pine woodland
+        '#0284c7', // 6. Sungai Mushaf: sparkling azure shore
+        '#10b981', // 7. Kebun Bahasa: blooming emerald meadow
+        '#f8fafc', // 8. Perpustakaan Hikmah: classical white marble
+        '#b45309', // 9. Tenda Kisah: desert sandstone summit
+      ];
+
+      const plateauBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(8.8, 9.6, 0.45, 8),
+        new THREE.MeshLambertMaterial({ color: biomeColors[idx] || '#15803d', flatShading: true })
+      );
+      plateauBase.position.y = 0.22;
+      plateauBase.receiveShadow = true;
+      landGroup.add(plateauBase);
+
+      const plateauCurb = new THREE.Mesh(
+        new THREE.CylinderGeometry(9.2, 9.8, 0.25, 8),
+        new THREE.MeshLambertMaterial({ color: '#78350f', flatShading: true })
+      );
+      plateauCurb.position.y = 0.12;
+      plateauCurb.receiveShadow = true;
+      landGroup.add(plateauCurb);
+
       // Glowing Portal Pad on Floor
       const portalGeo = new THREE.RingGeometry(2.5, 3.4, 24);
       portalGeo.rotateX(-Math.PI / 2);
@@ -1068,7 +1098,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         opacity: 0.8,
       });
       const portalRing = new THREE.Mesh(portalGeo, portalMat);
-      portalRing.position.y = 0.1;
+      portalRing.position.y = 0.46;
       landGroup.add(portalRing);
 
       // Distinctive 3D Models for Every Biome matching exact WORLD_LANDS IDs:
@@ -2651,8 +2681,22 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
       const camYaw = cameraAngleRef.current.yaw;
       if (isMoving) {
-        const moveAngle = Math.atan2(moveRight, moveForward);
-        const targetWorldAngle = camYaw + moveAngle;
+        // True camera-relative vectors in right-handed 3D space:
+        // Screen Forward points away from camera: (sin(yaw), cos(yaw))
+        // Screen Right points to the right on screen: (-cos(yaw), sin(yaw))
+        const forwardX = Math.sin(camYaw);
+        const forwardZ = Math.cos(camYaw);
+        const rightX = -Math.cos(camYaw);
+        const rightZ = Math.sin(camYaw);
+
+        const worldDirX = moveForward * forwardX + moveRight * rightX;
+        const worldDirZ = moveForward * forwardZ + moveRight * rightZ;
+        const worldLen = Math.hypot(worldDirX, worldDirZ) || 1;
+
+        const normDirX = worldDirX / worldLen;
+        const normDirZ = worldDirZ / worldLen;
+
+        const targetWorldAngle = Math.atan2(normDirX, normDirZ);
 
         // Smooth shortest-arc angular interpolation (Prevents 360 snapping across Pi / -Pi boundary)
         let angleDiff = targetWorldAngle - playerRotRef.current;
@@ -2662,8 +2706,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         playerGroup.rotation.y = playerRotRef.current;
 
         const maxSpeed = 12.0;
-        const targetVx = Math.sin(targetWorldAngle) * maxSpeed * inputMagnitude;
-        const targetVz = Math.cos(targetWorldAngle) * maxSpeed * inputMagnitude;
+        const targetVx = normDirX * maxSpeed * inputMagnitude;
+        const targetVz = normDirZ * maxSpeed * inputMagnitude;
 
         const accelRate = isGroundedRef.current ? 14 : 9;
         playerVelRef.current.x = THREE.MathUtils.lerp(playerVelRef.current.x, targetVx, dt * accelRate);

@@ -629,79 +629,87 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                     </motion.div>
                   )}
 
-                  {/* HERALDIC SHIELD BANNER BUTTON (Exact Match to Reference Map Badges) */}
+                  {/* HERALDIC SHIELD BANNER WITH 3D PAPERCUT DIORAMA LANDMARK (Exact Match to Reference Style) */}
                   <motion.button
-                    whileHover={{ scale: 1.15, y: -4 }}
+                    whileHover={{ scale: 1.14, y: -4 }}
                     whileTap={{ scale: 0.92 }}
                     onClick={() => handleSelectLevel(idx)}
                     className="relative z-10 flex flex-col items-center cursor-pointer group"
                     title={`${land.name} (Tahap #${idx + 1})`}
                   >
-                    {/* Custom SVG Heraldic Shield Shape */}
-                    <div className="relative w-12 h-14 sm:w-14 sm:h-16 flex items-center justify-center filter drop-shadow-md">
-                      <svg viewBox="0 0 44 52" className="w-full h-full">
-                        <defs>
-                          <linearGradient id={`shieldCompleted-${idx}`} x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#06b6d4" />
-                            <stop offset="100%" stopColor="#0284c7" />
-                          </linearGradient>
-                          <linearGradient id={`shieldActive-${idx}`} x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#fbbf24" />
-                            <stop offset="100%" stopColor="#d97706" />
-                          </linearGradient>
-                          <linearGradient id={`shieldLocked-${idx}`} x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#64748b" />
-                            <stop offset="100%" stopColor="#334155" />
-                          </linearGradient>
-                        </defs>
+                    {/* 3D Diorama Island Pedestal Card */}
+                    <div
+                      className={`relative w-15 h-15 sm:w-17 sm:h-17 rounded-2xl sm:rounded-3xl flex items-center justify-center p-1 transition-all border-2.5 ${
+                        isSelected
+                          ? 'bg-gradient-to-b from-white to-amber-50/90 border-amber-400 shadow-[0_0_0_3px_rgba(245,158,11,0.3),0_8px_16px_rgba(245,158,11,0.25)]'
+                          : isLocked
+                          ? 'bg-slate-100/85 border-slate-300 shadow-md grayscale-[60%]'
+                          : 'bg-white/95 border-emerald-400 shadow-md shadow-emerald-500/15 hover:border-cyan-400'
+                      }`}
+                    >
+                      {/* Bespoke 3D Paper-Cut Vector Landmark Visual */}
+                      <WorldLandVisual landId={land.id} size={46} isLocked={isLocked} />
 
-                        {/* Outer Shield with Gold/Silver Rim */}
-                        <path
-                          d="M 4 4 L 40 4 Q 40 24 22 48 Q 4 24 4 4 Z"
-                          fill={
-                            isSelected
-                              ? `url(#shieldActive-${idx})`
-                              : isCompleted
-                              ? `url(#shieldCompleted-${idx})`
-                              : `url(#shieldLocked-${idx})`
-                          }
-                          stroke={isSelected ? '#FFFFFF' : isCompleted ? '#FEF08A' : '#94A3B8'}
-                          strokeWidth="2.4"
-                          strokeLinejoin="round"
-                        />
+                      {/* Mounted Heraldic Adventure Shield Badge on Top-Right Corner */}
+                      <div className="absolute -top-3 -right-2.5 w-7 h-8.5 sm:w-8 sm:h-9.5 filter drop-shadow-md">
+                        <svg viewBox="0 0 44 52" className="w-full h-full">
+                          <defs>
+                            <linearGradient id={`shieldPinCompleted-${idx}`} x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#06b6d4" />
+                              <stop offset="100%" stopColor="#0284c7" />
+                            </linearGradient>
+                            <linearGradient id={`shieldPinActive-${idx}`} x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#fbbf24" />
+                              <stop offset="100%" stopColor="#d97706" />
+                            </linearGradient>
+                            <linearGradient id={`shieldPinLocked-${idx}`} x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#64748b" />
+                              <stop offset="100%" stopColor="#334155" />
+                            </linearGradient>
+                          </defs>
 
-                        {/* Inner 3D Emboss Line */}
-                        <path
-                          d="M 8 7 L 36 7 Q 36 23 22 43 Q 8 23 8 7 Z"
-                          fill="none"
-                          stroke="rgba(255,255,255,0.4)"
-                          strokeWidth="1.2"
-                        />
-                      </svg>
+                          {/* Outer Heraldic Shield */}
+                          <path
+                            d="M 4 4 L 40 4 Q 40 24 22 48 Q 4 24 4 4 Z"
+                            fill={
+                              isSelected
+                                ? `url(#shieldPinActive-${idx})`
+                                : isCompleted
+                                ? `url(#shieldPinCompleted-${idx})`
+                                : `url(#shieldPinLocked-${idx})`
+                            }
+                            stroke={isSelected ? '#FFFFFF' : isCompleted ? '#FEF08A' : '#CBD5E1'}
+                            strokeWidth="2.6"
+                            strokeLinejoin="round"
+                          />
 
-                      {/* Shield Core Icon: Checkmark `✓` or Stage Number `#idx+1` or Question `?` */}
-                      <div className="absolute inset-0 flex items-center justify-center pb-1">
-                        {isCompleted ? (
-                          <CheckCircle2 size={20} className="text-white drop-shadow stroke-[3]" />
-                        ) : isLocked ? (
-                          <span className="text-white font-black text-xl font-mono leading-none drop-shadow">
-                            ?
-                          </span>
-                        ) : (
-                          <span className="text-white font-black text-sm drop-shadow">
-                            #{idx + 1}
-                          </span>
-                        )}
+                          {/* Inner Bevel */}
+                          <path
+                            d="M 8 7 L 36 7 Q 36 23 22 43 Q 8 23 8 7 Z"
+                            fill="none"
+                            stroke="rgba(255,255,255,0.4)"
+                            strokeWidth="1.2"
+                          />
+                        </svg>
+
+                        {/* Shield Emblem (✓, ?, or #) */}
+                        <div className="absolute inset-0 flex items-center justify-center pb-0.5">
+                          {isCompleted ? (
+                            <CheckCircle2 size={13} className="text-white drop-shadow stroke-[3.5]" />
+                          ) : isLocked ? (
+                            <span className="text-white font-black text-xs font-mono drop-shadow">?</span>
+                          ) : (
+                            <span className="text-white font-black text-[10px] drop-shadow">#{idx + 1}</span>
+                          )}
+                        </div>
                       </div>
+
+                      {/* Small Wooden Pin Anchor under pedestal */}
+                      <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-1 bg-[#78350F] rounded-full" />
                     </div>
 
-                    {/* Wooden Stake / Pin Pole planted into island */}
-                    <div className="w-1.5 h-3 bg-gradient-to-b from-[#78350F] to-[#451A03] rounded-b-xs shadow-xs -mt-1" />
-                    {/* Pin Ground Shadow */}
-                    <div className="w-6 h-1.5 bg-black/25 rounded-full blur-[1px] -mt-0.5" />
-
                     {/* Island Title Card & 3 Golden Stars */}
-                    <div className="text-center mt-1 max-w-[120px]">
+                    <div className="text-center mt-1.5 max-w-[130px]">
                       {/* 3 Golden Stars */}
                       <div className="flex items-center justify-center gap-0.5 mb-0.5">
                         {[1, 2, 3].map((s) => (
