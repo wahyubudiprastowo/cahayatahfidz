@@ -99,19 +99,19 @@ interface TrailPoint {
 const MAP_WIDTH = 760;
 const MAP_HEIGHT = 1100;
 
-// 10 Island Points arranged in a harmonious, rhythmic serpentine S-curve journey
-// Flowing smoothly from Bottom-Left to Zenith Summit with generous spacing
+// 10 Island Points arranged in a graceful, rhythmic serpentine S-curve journey
+// Natural, continuous flow from Bottom-Left bay to Zenith Summit (NO rigid stair-steps)
 const ARCHIPELAGO_POINTS: TrailPoint[] = [
-  { id: 'recitation_lake', landIndex: 0, x: 200, y: 990, biomeTheme: 'Danau Tartil', regionTitle: 'Teluk Al-Kautsar', stars: 3 },
-  { id: 'memory_mountain', landIndex: 1, x: 380, y: 900, biomeTheme: 'Bukit Ziadah', regionTitle: 'Dataran Zamrud', stars: 3 },
-  { id: 'moon_valley', landIndex: 2, x: 560, y: 810, biomeTheme: 'Lembah Murojaah', regionTitle: 'Oase Sabit Emas', stars: 3 },
-  { id: 'echo_cave', landIndex: 3, x: 550, y: 640, biomeTheme: 'Gua Gema', regionTitle: 'Karang Kristal Ungu', stars: 3 },
-  { id: 'iqra_village', landIndex: 4, x: 380, y: 550, biomeTheme: 'Desa Iqra', regionTitle: 'Ibukota Harapan', stars: 3 },
-  { id: 'tajwid_forest', landIndex: 5, x: 210, y: 460, biomeTheme: 'Hutan Tajwid', regionTitle: 'Rimbaraya Tartil', stars: 3 },
-  { id: 'quran_river', landIndex: 6, x: 220, y: 310, biomeTheme: 'Sungai Al-Qur\'an', regionTitle: 'Air Terjun Cahaya', stars: 3 },
-  { id: 'word_garden', landIndex: 7, x: 380, y: 240, biomeTheme: 'Taman Kosakata', regionTitle: 'Kebun Mekar Firdaus', stars: 3 },
-  { id: 'wisdom_library', landIndex: 8, x: 550, y: 170, biomeTheme: 'Pustaka Hikmah', regionTitle: 'Citadel Menara Awan', stars: 3 },
-  { id: 'story_camp', landIndex: 9, x: 380, y: 70, biomeTheme: 'Puncak Mahkota', regionTitle: 'Puncak Mahkota Hafiz', stars: 3 },
+  { id: 'recitation_lake', landIndex: 0, x: 230, y: 990, biomeTheme: 'Danau Tartil', regionTitle: 'Teluk Al-Kautsar', stars: 3 },
+  { id: 'memory_mountain', landIndex: 1, x: 390, y: 915, biomeTheme: 'Bukit Ziadah', regionTitle: 'Dataran Zamrud', stars: 3 },
+  { id: 'moon_valley', landIndex: 2, x: 535, y: 810, biomeTheme: 'Lembah Murojaah', regionTitle: 'Oase Sabit Emas', stars: 3 },
+  { id: 'echo_cave', landIndex: 3, x: 470, y: 690, biomeTheme: 'Gua Gema', regionTitle: 'Karang Kristal Ungu', stars: 3 },
+  { id: 'iqra_village', landIndex: 4, x: 320, y: 590, biomeTheme: 'Desa Iqra', regionTitle: 'Ibukota Harapan', stars: 3 },
+  { id: 'tajwid_forest', landIndex: 5, x: 205, y: 485, biomeTheme: 'Hutan Tajwid', regionTitle: 'Rimbaraya Tartil', stars: 3 },
+  { id: 'quran_river', landIndex: 6, x: 285, y: 375, biomeTheme: 'Sungai Al-Qur\'an', regionTitle: 'Air Terjun Cahaya', stars: 3 },
+  { id: 'word_garden', landIndex: 7, x: 460, y: 285, biomeTheme: 'Taman Kosakata', regionTitle: 'Kebun Mekar Firdaus', stars: 3 },
+  { id: 'wisdom_library', landIndex: 8, x: 530, y: 185, biomeTheme: 'Pustaka Hikmah', regionTitle: 'Citadel Menara Awan', stars: 3 },
+  { id: 'story_camp', landIndex: 9, x: 380, y: 80, biomeTheme: 'Puncak Mahkota', regionTitle: 'Puncak Mahkota Hafiz', stars: 3 },
 ];
 
 // Map each island of the Adventure Map directly to unified Learning Graph nodes
@@ -248,19 +248,29 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
     setTimeout(() => setToastMessage(null), 4000);
   };
 
-  // Build the continuous organic SVG archipelago nautical route path
+  // Mathematically smooth continuous C1 Bezier spline for the organic paper-cut boardwalk trail
   const buildArchipelagoTrailPath = () => {
-    let d = `M ${ARCHIPELAGO_POINTS[0].x} ${ARCHIPELAGO_POINTS[0].y}`;
-    for (let i = 0; i < ARCHIPELAGO_POINTS.length - 1; i++) {
-      const p1 = ARCHIPELAGO_POINTS[i];
-      const p2 = ARCHIPELAGO_POINTS[i + 1];
-      const dx = p2.x - p1.x;
-      const dy = p2.y - p1.y;
-      const cx1 = p1.x + dx * 0.15;
-      const cy1 = p1.y + dy * 0.55;
-      const cx2 = p2.x - dx * 0.15;
-      const cy2 = p2.y - dy * 0.45;
-      d += ` C ${cx1} ${cy1}, ${cx2} ${cy2}, ${p2.x} ${p2.y}`;
+    const pts = ARCHIPELAGO_POINTS;
+    if (pts.length === 0) return '';
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+
+      // Natural tangent calculation with gentle tension factor
+      const t1x = (p2.x - p0.x) * 0.32;
+      const t1y = (p2.y - p0.y) * 0.32;
+      const t2x = (p3.x - p1.x) * 0.32;
+      const t2y = (p3.y - p1.y) * 0.32;
+
+      const cp1x = p1.x + t1x;
+      const cp1y = p1.y + t1y;
+      const cp2x = p2.x - t2x;
+      const cp2y = p2.y - t2y;
+
+      d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x} ${p2.y}`;
     }
     return d;
   };
@@ -363,136 +373,162 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
         </div>
       </div>
 
-      {/* --- MODE 1: EXPANSIVE QURANIC ARCHIPELAGO DIORAMA MAP --- */}
+      {/* --- MODE 1: EXPANSIVE QURANIC ARCHIPELAGO DIORAMA MAP (POLYFORK PAPER-CUT STYLE) --- */}
       {mapViewMode === 'archipelago' && (
         <div
-          className="relative w-full max-w-4xl mx-auto rounded-3xl overflow-hidden shadow-2xl border-3 border-[#B6DCED] select-none bg-gradient-to-b from-[#87CEEB] via-[#BAE6FD] to-[#E0F2FE]"
+          className="relative w-full max-w-4xl mx-auto rounded-3xl overflow-hidden shadow-2xl border-3 border-[#BAE6FD] select-none bg-gradient-to-b from-[#E0F2FE] via-[#F0F9FF] to-[#FEFCE8]"
           style={{ aspectRatio: `${MAP_WIDTH} / ${MAP_HEIGHT}` }}
         >
-          {/* Animated Sky Elements, Drifting Hot Air Balloons & Sun */}
+          {/* Animated Sky Elements, Soft Golden Sunlight & Paper Clouds */}
           <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
-            {/* Radiant Sun in Zenith */}
-            <div className="absolute top-6 left-10 w-24 h-24 rounded-full bg-amber-300/40 blur-xl pointer-events-none" />
-            <div className="absolute top-8 left-12 w-14 h-14 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-200 shadow-[0_0_45px_rgba(251,191,36,0.55)]" />
+            {/* Soft Golden Storybook Sun in Zenith */}
+            <div className="absolute top-6 left-10 w-28 h-28 rounded-full bg-amber-200/35 blur-2xl pointer-events-none" />
+            <div className="absolute top-8 left-12 w-14 h-14 rounded-full bg-gradient-to-tr from-[#FCD34D] to-[#FEF08A] shadow-[0_0_35px_rgba(252,211,77,0.45)] border-2 border-white/80" />
 
-            {/* Drifting Clouds */}
+            {/* Subtle Storybook Sunbeam Fan */}
+            <div className="absolute top-0 left-0 w-96 h-96 bg-gradient-to-br from-amber-100/20 via-transparent to-transparent pointer-events-none" />
+
+            {/* Drifting Paper-Cut Clouds */}
             <motion.div
-              animate={{ x: [-20, 30, -20] }}
+              animate={{ x: [-15, 25, -15] }}
+              transition={{ repeat: Infinity, duration: 20, ease: 'easeInOut' }}
+              className="absolute top-12 right-14 text-4xl opacity-60 select-none filter drop-shadow-xs"
+            >
+              ☁️
+            </motion.div>
+            <motion.div
+              animate={{ x: [25, -20, 25] }}
+              transition={{ repeat: Infinity, duration: 26, ease: 'easeInOut' }}
+              className="absolute top-48 left-8 text-3xl opacity-45 select-none filter drop-shadow-xs"
+            >
+              ☁️
+            </motion.div>
+            <motion.div
+              animate={{ x: [-12, 18, -12] }}
               transition={{ repeat: Infinity, duration: 18, ease: 'easeInOut' }}
-              className="absolute top-14 right-14 text-4xl opacity-50 select-none"
-            >
-              ☁️
-            </motion.div>
-            <motion.div
-              animate={{ x: [30, -30, 30] }}
-              transition={{ repeat: Infinity, duration: 24, ease: 'easeInOut' }}
-              className="absolute top-44 left-8 text-3xl opacity-40 select-none"
-            >
-              ☁️
-            </motion.div>
-            <motion.div
-              animate={{ x: [-15, 20, -15] }}
-              transition={{ repeat: Infinity, duration: 16, ease: 'easeInOut' }}
-              className="absolute top-72 right-10 text-3xl opacity-35 select-none"
+              className="absolute top-76 right-10 text-3xl opacity-40 select-none filter drop-shadow-xs"
             >
               ☁️
             </motion.div>
 
-            {/* Rainbow Arch near Summit */}
-            <div className="absolute top-8 left-1/2 -translate-x-1/2 w-80 h-40 border-t-8 border-cyan-400/25 rounded-t-full pointer-events-none" />
-            <div className="absolute top-10 left-1/2 -translate-x-1/2 w-76 h-38 border-t-8 border-amber-300/25 rounded-t-full pointer-events-none" />
+            {/* Gentle Paper Rainbow Arch near Summit */}
+            <div className="absolute top-8 left-1/2 -translate-x-1/2 w-80 h-40 border-t-6 border-cyan-400/20 rounded-t-full pointer-events-none" />
+            <div className="absolute top-10 left-1/2 -translate-x-1/2 w-76 h-38 border-t-6 border-amber-300/20 rounded-t-full pointer-events-none" />
           </div>
 
-          {/* SVG MARITIME OVERWORLD & COBBLESTONE ROAD LAYER (Aspect Locked 1:1) */}
+          {/* SVG MARITIME OVERWORLD & TIMBER BOARDWALK (Aspect Locked 1:1) */}
           <svg
             viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
             className="absolute inset-0 w-full h-full pointer-events-none z-10"
             preserveAspectRatio="none"
           >
             <defs>
-              {/* Sea Waves Pattern */}
-              <pattern id="seaRipples" width="60" height="30" patternUnits="userSpaceOnUse">
-                <path d="M 0 15 Q 15 8 30 15 T 60 15" fill="none" stroke="#38BDF8" strokeWidth="1.2" opacity="0.3" />
+              {/* Soft Storybook Sea Wave Ripple Pattern */}
+              <pattern id="paperSeaRipples" width="80" height="40" patternUnits="userSpaceOnUse">
+                <path d="M 0 20 Q 20 12 40 20 T 80 20" fill="none" stroke="#7DD3FC" strokeWidth="1.2" opacity="0.32" />
+                <path d="M 20 32 Q 40 26 60 32" fill="none" stroke="#BAE6FD" strokeWidth="0.8" opacity="0.25" />
               </pattern>
 
-              {/* Road Gradient */}
-              <linearGradient id="nauticalRoadGrad" x1="0%" y1="100%" x2="0%" y2="0%">
-                <stop offset="0%" stopColor="#0284C7" />
-                <stop offset="35%" stopColor="#0EA5E9" />
-                <stop offset="70%" stopColor="#F59E0B" />
-                <stop offset="100%" stopColor="#FBBF24" />
-              </linearGradient>
+              {/* Boardwalk Drop Shadow */}
+              <filter id="boardwalkShadow" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="5" stdDeviation="4" floodColor="#0F172A" floodOpacity="0.22" />
+              </filter>
 
-              {/* Road Drop Shadow */}
-              <filter id="roadGlow" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="5" stdDeviation="4" floodColor="#0369A1" floodOpacity="0.25" />
+              {/* Paper Island Base Shadow */}
+              <filter id="paperIslandShadow" x="-30%" y="-30%" width="160%" height="160%">
+                <feDropShadow dx="0" dy="6" stdDeviation="6" floodColor="#0369A1" floodOpacity="0.18" />
               </filter>
             </defs>
 
-            {/* Sea Texture Background */}
-            <rect x="0" y="0" width={MAP_WIDTH} height={MAP_HEIGHT} fill="url(#seaRipples)" />
+            {/* Layered Paper Sea Waves */}
+            <rect x="0" y="0" width={MAP_WIDTH} height={MAP_HEIGHT} fill="url(#paperSeaRipples)" />
 
-            {/* Decorative Nautical Elements */}
-            <g opacity="0.45">
-              <text x="640" y="1030" fontSize="28">🐬</text>
-              <text x="70" y="740" fontSize="26">⛵</text>
-              <text x="660" y="420" fontSize="26">🐋</text>
-              <text x="70" y="150" fontSize="24">🕊️</text>
+            {/* Subtle Storybook Paper Cut Contours (Depth of Field) */}
+            <path
+              d="M 0 650 Q 180 620 380 670 T 760 640 L 760 1100 L 0 1100 Z"
+              fill="#BAE6FD"
+              opacity="0.18"
+            />
+            <path
+              d="M 0 350 Q 220 320 440 370 T 760 330 L 760 1100 L 0 1100 Z"
+              fill="#E0F2FE"
+              opacity="0.15"
+            />
+
+            {/* Decorative Storybook Elements */}
+            <g opacity="0.55">
+              <text x="650" y="1030" fontSize="28">🐬</text>
+              <text x="60" y="760" fontSize="26">⛵</text>
+              <text x="670" y="440" fontSize="26">🐋</text>
+              <text x="75" y="160" fontSize="24">🕊️</text>
             </g>
 
-            {/* --- 1. CONTINUOUS ROAD TRENCH (Shadow) --- */}
+            {/* --- 1. BOARDWALK FOUNDATION SHADOW --- */}
             <path
               d={buildArchipelagoTrailPath()}
               fill="none"
-              stroke="#0369A1"
-              strokeWidth="24"
+              stroke="#0F172A"
+              strokeWidth="22"
               strokeLinecap="round"
               strokeLinejoin="round"
-              opacity="0.25"
-              filter="url(#roadGlow)"
+              opacity="0.20"
+              filter="url(#boardwalkShadow)"
             />
 
-            {/* --- 2. MAIN COBBLESTONE ROAD RIBBON --- */}
+            {/* --- 2. BOARDWALK TIMBER FOUNDATION (Light Wood Brown) --- */}
             <path
               d={buildArchipelagoTrailPath()}
               fill="none"
-              stroke="url(#nauticalRoadGrad)"
-              strokeWidth="16"
+              stroke="#78350F"
+              strokeWidth="18"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
 
-            {/* --- 3. STEPPING STONE DASH HIGHLIGHTS --- */}
+            {/* --- 3. BOARDWALK WOOD PLANK DECK (Warm Honey Planks) --- */}
             <path
               d={buildArchipelagoTrailPath()}
               fill="none"
-              stroke="#FFFFFF"
-              strokeWidth="4"
-              strokeDasharray="10 14"
+              stroke="#B45309"
+              strokeWidth="14"
               strokeLinecap="round"
-              opacity="0.92"
+              strokeLinejoin="round"
             />
 
-            {/* --- 4. STEPPING FOOTPRINTS & NAUTICAL ANCHORS --- */}
+            {/* --- 4. BOARDWALK BIRCH WALKING SURFACE (Muted Cream Sand) --- */}
+            <path
+              d={buildArchipelagoTrailPath()}
+              fill="none"
+              stroke="#FEF3C7"
+              strokeWidth="9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+
+            {/* --- 5. TRANSVERSE TIMBER PLANK CUTS (Wood Joint Dashes) --- */}
+            <path
+              d={buildArchipelagoTrailPath()}
+              fill="none"
+              stroke="#78350F"
+              strokeWidth="2.5"
+              strokeDasharray="3 7"
+              strokeLinecap="butt"
+              opacity="0.65"
+            />
+
+            {/* --- 6. TIMBER LANTERN POST MILESTONES ALONG THE TRAIL --- */}
             {ARCHIPELAGO_POINTS.map((pt, i) => {
               if (i === ARCHIPELAGO_POINTS.length - 1) return null;
               const nextPt = ARCHIPELAGO_POINTS[i + 1];
               const midX = (pt.x + nextPt.x) / 2;
               const midY = (pt.y + nextPt.y) / 2;
               return (
-                <g key={`trail-anchor-${i}`}>
-                  <circle cx={midX} cy={midY} r="7" fill="#FFFFFF" opacity="0.9" />
-                  <text
-                    x={midX}
-                    y={midY + 3.5}
-                    fontSize="9"
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    fill="#0284C7"
-                    fontWeight="bold"
-                  >
-                    ⚓
-                  </text>
+                <g key={`trail-lantern-${i}`}>
+                  {/* Timber post circle */}
+                  <circle cx={midX} cy={midY} r="8" fill="#78350F" stroke="#FEF3C7" strokeWidth="2" />
+                  {/* Soft glowing paper lantern */}
+                  <circle cx={midX} cy={midY} r="4.5" fill="#FEF08A" />
+                  <circle cx={midX} cy={midY} r="2" fill="#F59E0B" />
                 </g>
               );
             })}
@@ -502,8 +538,8 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
           <div
             className="absolute z-25"
             style={{
-              left: `${(555 / MAP_WIDTH) * 100}%`,
-              top: `${(725 / MAP_HEIGHT) * 100}%`,
+              left: `${(508 / MAP_WIDTH) * 100}%`,
+              top: `${(750 / MAP_HEIGHT) * 100}%`,
               transform: 'translate(-50%, -50%)',
             }}
           >
@@ -527,8 +563,8 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
           <div
             className="absolute z-25"
             style={{
-              left: `${(215 / MAP_WIDTH) * 100}%`,
-              top: `${(385 / MAP_HEIGHT) * 100}%`,
+              left: `${(238 / MAP_WIDTH) * 100}%`,
+              top: `${(430 / MAP_HEIGHT) * 100}%`,
               transform: 'translate(-50%, -50%)',
             }}
           >
@@ -548,22 +584,22 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
             </motion.button>
           </div>
 
-          {/* --- START DOCK BANNER AT BOTTOM --- */}
+          {/* --- START DOCK BANNER AT BOTTOM (Polyfork Timber Pier Style) --- */}
           <div
             className="absolute z-15"
             style={{
               left: `${(ARCHIPELAGO_POINTS[0].x / MAP_WIDTH) * 100}%`,
-              top: `${((ARCHIPELAGO_POINTS[0].y + 60) / MAP_HEIGHT) * 100}%`,
+              top: `${((ARCHIPELAGO_POINTS[0].y + 58) / MAP_HEIGHT) * 100}%`,
               transform: 'translateX(-50%)',
             }}
           >
-            <div className="bg-emerald-600 text-white font-black text-[9px] sm:text-[10px] uppercase tracking-wider py-1 px-2.5 rounded-full shadow-lg border-2 border-white flex items-center gap-1.5 whitespace-nowrap">
+            <div className="bg-[#047857] text-[#FFFBEB] font-black text-[9px] sm:text-[10px] uppercase tracking-wider py-1 px-3 rounded-full shadow-lg border-2 border-[#FEF08A] flex items-center gap-1.5 whitespace-nowrap">
               <span>⛵</span>
               <span>PELABUHAN AWAL KHATAM</span>
             </div>
           </div>
 
-          {/* --- FINISH SUMMIT CROWN BANNER AT TOP --- */}
+          {/* --- FINISH SUMMIT CROWN BANNER AT TOP (Polyfork Golden Ribbon Style) --- */}
           <div
             className="absolute z-15"
             style={{
@@ -572,13 +608,13 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
               transform: 'translateX(-50%)',
             }}
           >
-            <div className="bg-gradient-to-r from-amber-500 to-yellow-400 text-[#164C68] font-black text-[9px] sm:text-[10px] uppercase tracking-wider py-1 px-2.5 rounded-full shadow-lg border-2 border-white flex items-center gap-1.5 whitespace-nowrap">
+            <div className="bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-[#78350F] font-black text-[9px] sm:text-[10px] uppercase tracking-wider py-1 px-3 rounded-full shadow-lg border-2 border-white flex items-center gap-1.5 whitespace-nowrap">
               <span>👑</span>
               <span>PUNCAK MAHKOTA HAFIZ</span>
             </div>
           </div>
 
-          {/* --- RENDER 10 UNIFIED ARCHIPELAGO ISLAND STAGE PEDESTALS --- */}
+          {/* --- RENDER 10 UNIFIED ARCHIPELAGO ISLAND STAGE PEDESTALS (POLYFORK PAPER-CUT DIORAMA) --- */}
           {ARCHIPELAGO_POINTS.map((pt, idx) => {
             const land = WORLD_LANDS[idx];
             const isLocked = child.level < land.levelRequired;
@@ -602,14 +638,14 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                   {/* Active Golden Aura Ripple */}
                   {isSelected && (
                     <motion.div
-                      className="absolute -inset-3 rounded-full border-3 border-[#FFD83E] pointer-events-none"
+                      className="absolute -inset-3.5 rounded-3xl border-3 border-[#F59E0B] pointer-events-none"
                       animate={{
-                        scale: [1, 1.25, 1],
-                        opacity: [0.9, 0.15, 0.9],
+                        scale: [1, 1.2, 1],
+                        opacity: [0.9, 0.2, 0.9],
                       }}
                       transition={{
                         repeat: Infinity,
-                        duration: 2,
+                        duration: 2.2,
                         ease: 'easeInOut',
                       }}
                     />
@@ -639,7 +675,7 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                       <motion.div
                         initial={{ opacity: 0, y: 5 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="bg-white/95 text-[#164C68] font-black text-[9px] px-2.5 py-0.5 rounded-full shadow-lg whitespace-nowrap mb-0.5 border-2 border-[#FFD83E] flex items-center gap-1"
+                        className="bg-white/95 text-[#1E293B] font-black text-[9px] px-2.5 py-0.5 rounded-full shadow-lg whitespace-nowrap mb-0.5 border-2 border-[#F59E0B] flex items-center gap-1"
                       >
                         <Sparkles size={10} className="text-amber-500" />
                         <span>Ayo Belajar di Sini!</span>
@@ -657,55 +693,58 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                     </motion.div>
                   )}
 
-                  {/* --- INTEGRATED 3D ISLAND PEDESTAL BUTTON --- */}
+                  {/* --- INTEGRATED POLYFORK PAPER-CUT ISLAND PEDESTAL BUTTON --- */}
                   <div className="relative flex items-center justify-center">
-                    {/* Sand Beach & Island Turf Ring (Base) */}
+                    {/* Layer 1: Sand Beach Paper Silhouette Base (Warm Beige) */}
                     <div
-                      className={`absolute w-24 h-18 sm:w-26 sm:h-20 rounded-[50%] transition-transform pointer-events-none ${
+                      className={`absolute w-25 h-19 sm:w-27 sm:h-21 rounded-[44%_56%_53%_47%_/_49%_51%_49%_51%] transition-transform pointer-events-none ${
                         isSelected
-                          ? 'bg-[#FEF08A] shadow-[0_6px_12px_rgba(0,0,0,0.22)] scale-110'
+                          ? 'bg-[#FEF08A] shadow-[0_8px_16px_rgba(15,23,42,0.18)] scale-110'
                           : isCompleted
-                          ? 'bg-[#FEF08A]/90 shadow-[0_4px_8px_rgba(0,0,0,0.15)]'
-                          : 'bg-[#E2E8F0] shadow-sm'
+                          ? 'bg-[#FEF3C7] shadow-[0_5px_10px_rgba(15,23,42,0.12)]'
+                          : 'bg-[#E2E8F0] shadow-xs'
                       }`}
                     >
+                      {/* Layer 2: Faceted Paper Grass Turf (Serene Emerald / Sage Green) */}
                       <div
-                        className={`absolute inset-1.5 rounded-[50%] ${
-                          isCompleted ? 'bg-[#34D399]' : 'bg-[#CBD5E1]'
+                        className={`absolute inset-1.5 rounded-[42%_58%_55%_45%_/_48%_52%_48%_52%] ${
+                          isCompleted
+                            ? 'bg-gradient-to-tr from-[#34D399] to-[#6EE7B7]'
+                            : 'bg-gradient-to-tr from-[#CBD5E1] to-[#E2E8F0]'
                         }`}
                       />
                     </div>
 
-                    {/* Interactive 3D Circular Pedestal */}
+                    {/* Layer 3: Interactive Storybook Cream Paper Card Pedestal */}
                     <motion.button
-                      whileHover={{ scale: 1.14 }}
+                      whileHover={{ scale: 1.12 }}
                       whileTap={{ scale: 0.92 }}
                       onClick={() => handleSelectLevel(idx)}
-                      className={`relative z-10 w-16 h-16 sm:w-18 sm:h-18 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center cursor-pointer transition-all border-3 ${
+                      className={`relative z-10 w-16 h-16 sm:w-18 sm:h-18 rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center cursor-pointer transition-all border-2 ${
                         isSelected
-                          ? 'border-[#E5B94F] bg-white shadow-[0_0_0_4px_rgba(229,185,79,0.30),0_8px_0_#D6C28A] text-[#164C68]'
+                          ? 'border-[#F59E0B] bg-[#FFFBEB] shadow-[0_0_0_3px_rgba(245,158,11,0.25),0_8px_16px_rgba(15,23,42,0.16)] text-[#1E293B]'
                           : isLocked
-                          ? 'border-slate-200 bg-white/85 shadow-[0_6px_0_#CBD5E1] text-slate-400'
-                          : 'border-white bg-white shadow-[0_7px_0_#A7D7D2] text-[#164C68]'
+                          ? 'border-slate-200 bg-white/85 shadow-[0_4px_8px_rgba(15,23,42,0.08)] text-slate-400'
+                          : 'border-[#FED7AA] bg-[#FFFBEB] shadow-[0_6px_14px_rgba(15,23,42,0.12)] text-[#1E293B]'
                       }`}
                     >
                       {/* 3D Diorama Visual */}
                       <div
-                        className={`w-12 h-12 sm:w-13 sm:h-13 rounded-xl flex items-center justify-center p-0.5 filter drop-shadow-sm ${
-                          isLocked ? 'bg-slate-100/90 grayscale' : 'bg-[#F4F8F6]'
+                        className={`w-12 h-12 sm:w-13 sm:h-13 rounded-xl flex items-center justify-center p-0.5 filter drop-shadow-xs ${
+                          isLocked ? 'bg-slate-100/90 grayscale' : 'bg-white/80'
                         }`}
                       >
                         <WorldLandVisual landId={land.id} size={48} isLocked={isLocked} />
                       </div>
 
-                      {/* Level Number Ribbon */}
+                      {/* Level Number Ribbon (Soft Golden Paper Badge) */}
                       <div
-                        className={`absolute -bottom-2 text-[9px] sm:text-[10px] font-black px-2 py-0.2 rounded-full border shadow-sm ${
+                        className={`absolute -bottom-2 text-[9px] sm:text-[10px] font-black px-2.5 py-0.2 rounded-full border shadow-xs ${
                           isSelected
-                            ? 'bg-[#FFD83E] text-[#164C68] border-amber-400'
+                            ? 'bg-[#F59E0B] text-white border-amber-500'
                             : isLocked
                             ? 'bg-slate-200 text-slate-600 border-slate-300'
-                            : 'bg-white text-[#164C68] border-cyan-200'
+                            : 'bg-[#FEF3C7] text-[#78350F] border-[#FCD34D]'
                         }`}
                       >
                         #{idx + 1}
@@ -713,19 +752,19 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
 
                       {/* Completion Checkmark */}
                       {isCompleted && (
-                        <div className="absolute -top-1 -right-1 w-4.5 h-4.5 bg-[#81E850] rounded-full border-2 border-white flex items-center justify-center text-[#164C68] shadow-xs">
+                        <div className="absolute -top-1 -right-1 w-4.5 h-4.5 bg-[#047857] rounded-full border-2 border-white flex items-center justify-center text-white shadow-xs">
                           <CheckCircle2 size={11} className="stroke-[3]" />
                         </div>
                       )}
                     </motion.button>
                   </div>
 
-                  {/* Island Title Card & 3 Stars */}
+                  {/* Island Title Card & 3 Golden Stars */}
                   <div
                     onClick={() => handleSelectLevel(idx)}
-                    className="text-center mt-2.5 max-w-[110px] cursor-pointer"
+                    className="text-center mt-2.5 max-w-[115px] cursor-pointer"
                   >
-                    {/* 3 Stars */}
+                    {/* 3 Golden Stars */}
                     <div className="flex items-center justify-center gap-0.5 mb-0.5">
                       {[1, 2, 3].map((s) => (
                         <Star
@@ -733,7 +772,7 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                           size={11}
                           className={`${
                             isCompleted
-                              ? 'text-amber-400 fill-amber-400 drop-shadow-xs'
+                              ? 'text-amber-400 fill-amber-400 drop-shadow-2xs'
                               : 'text-slate-300 fill-slate-200'
                           }`}
                         />
@@ -741,13 +780,13 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                     </div>
 
                     <span
-                      className={`text-[11px] sm:text-xs block font-black leading-tight drop-shadow-sm ${
-                        isSelected ? 'text-[#164C68] font-heading font-black' : isLocked ? 'text-slate-500' : 'text-[#164C68]'
+                      className={`text-[11px] sm:text-xs block font-black leading-tight drop-shadow-xs ${
+                        isSelected ? 'text-[#1E293B] font-heading font-black' : isLocked ? 'text-slate-500' : 'text-[#1E293B]'
                       }`}
                     >
                       {land.name.split(' (')[0]}
                     </span>
-                    <span className="font-quran text-[10px] sm:text-[11px] block text-[#08B9EF] font-bold mt-0.5">
+                    <span className="font-quran text-[10px] sm:text-[11px] block text-[#0D9488] font-bold mt-0.5">
                       {land.arabicName}
                     </span>
                   </div>
