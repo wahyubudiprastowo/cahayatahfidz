@@ -106,86 +106,279 @@ interface IslandChallengeQuestion {
   hint?: string;
 }
 
-// 25 Active Indonesian Santri Bots distributed across islands and central plaza
-const SIMULATED_SANTRI_PEERS: Array<{ id: string; name: string; avatar: string; city: string; x: number; z: number }> = [
-  { id: 'peer-sim-1', name: 'Fatimah', avatar: '🧕', city: 'Surabaya', x: -14, z: 12 },
-  { id: 'peer-sim-2', name: 'Zaid', avatar: '👦', city: 'Bandung', x: 18, z: -15 },
-  { id: 'peer-sim-3', name: 'Aisyah', avatar: '👧', city: 'Jakarta', x: -22, z: -18 },
-  { id: 'peer-sim-4', name: 'Umar', avatar: '👳', city: 'Yogyakarta', x: 12, z: 24 },
-  { id: 'peer-sim-5', name: 'Hasan', avatar: '🧒', city: 'Medan', x: -8, z: -28 },
-  { id: 'peer-sim-6', name: 'Maryam', avatar: '🌸', city: 'Solo', x: 26, z: 8 },
-  { id: 'peer-sim-7', name: 'Ibrahim', avatar: '🧑', city: 'Makassar', x: -32, z: 2 },
-  { id: 'peer-sim-8', name: 'Khadijah', avatar: '🧕', city: 'Padang', x: 4, z: -35 },
-  { id: 'peer-sim-9', name: 'Bilal', avatar: '👳', city: 'Aceh', x: 30, z: -26 },
-  { id: 'peer-sim-10', name: 'Zahra', avatar: '👧', city: 'Palembang', x: -26, z: 28 },
-  { id: 'peer-sim-11', name: 'Hamzah', avatar: '👦', city: 'Semarang', x: 8, z: 36 },
-  { id: 'peer-sim-12', name: 'Nuha', avatar: '🌸', city: 'Malang', x: -38, z: -12 },
-  { id: 'peer-sim-13', name: 'Yusuf', avatar: '🧒', city: 'Banjarmasin', x: 20, z: 32 },
-  { id: 'peer-sim-14', name: 'Salma', avatar: '🧕', city: 'Pontianak', x: -18, z: -36 },
-  { id: 'peer-sim-15', name: 'Ali', avatar: '👦', city: 'Samarinda', x: 35, z: 16 },
-  { id: 'peer-sim-16', name: 'Safiyyah', avatar: '👧', city: 'Balikpapan', x: -4, z: 42 },
-  { id: 'peer-sim-17', name: 'Thariq', avatar: '👳', city: 'Mataram', x: -42, z: 18 },
-  { id: 'peer-sim-18', name: 'Hafsah', avatar: '🌸', city: 'Denpasar', x: 28, z: -38 },
-  { id: 'peer-sim-19', name: 'Lukman', avatar: '🧑', city: 'Manado', x: -12, z: 44 },
-  { id: 'peer-sim-20', name: 'Ruqayyah', avatar: '🧕', city: 'Ambon', x: 38, z: -6 },
-  { id: 'peer-sim-21', name: 'Idris', avatar: '🧒', city: 'Jayapura', x: -36, z: -24 },
-  { id: 'peer-sim-22', name: 'Zainab', avatar: '👧', city: 'Cirebon', x: 16, z: -44 },
-  { id: 'peer-sim-23', name: 'Salman', avatar: '👦', city: 'Banda Aceh', x: -28, z: -40 },
-  { id: 'peer-sim-24', name: 'Halimah', avatar: '🌸', city: 'Bogor', x: 42, z: 22 },
-  { id: 'peer-sim-25', name: 'Raihan', avatar: '👳', city: 'Surakarta', x: -6, z: 6 },
+export interface SantriPeerProfile {
+  id: string;
+  name: string;
+  avatar: string;
+  city: string;
+  country: string;
+  flag: string;
+  x: number;
+  z: number;
+}
+
+// Global Diverse Santri Community Pool (Nusantara & International Diaspora)
+export const GLOBAL_SANTRI_POOL: SantriPeerProfile[] = [
+  // Domestic Indonesian Santri
+  { id: 'peer-sim-1', name: 'Fatimah', avatar: '🧕', city: 'Surabaya 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 0, z: 40 },
+  { id: 'peer-sim-2', name: 'Zaid', avatar: '👦', city: 'Bandung 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 22, z: 28 },
+  { id: 'peer-sim-3', name: 'Aisyah', avatar: '👧', city: 'Jakarta 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 38, z: 12 },
+  { id: 'peer-sim-4', name: 'Umar', avatar: '👳', city: 'Yogyakarta 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 38, z: -12 },
+  { id: 'peer-sim-5', name: 'Hasan', avatar: '🧒', city: 'Medan 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 22, z: -28 },
+  { id: 'peer-sim-6', name: 'Maryam', avatar: '🌸', city: 'Solo 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 0, z: -38 },
+  { id: 'peer-sim-7', name: 'Ibrahim', avatar: '🧑', city: 'Makassar 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: -22, z: -28 },
+  { id: 'peer-sim-8', name: 'Khadijah', avatar: '🧕', city: 'Padang 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: -38, z: -12 },
+  { id: 'peer-sim-9', name: 'Bilal', avatar: '👳', city: 'Aceh 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: -38, z: 12 },
+  { id: 'peer-sim-10', name: 'Zahra', avatar: '👧', city: 'Palembang 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: -22, z: 28 },
+  { id: 'peer-sim-11', name: 'Hamzah', avatar: '👦', city: 'Semarang 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 4, z: 5 },
+  { id: 'peer-sim-12', name: 'Nuha', avatar: '🌸', city: 'Malang 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: -4, z: -5 },
+  { id: 'peer-sim-13', name: 'Yusuf', avatar: '🧒', city: 'Banjarmasin 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 5, z: -4 },
+  { id: 'peer-sim-14', name: 'Salma', avatar: '🧕', city: 'Pontianak 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: -5, z: 4 },
+  { id: 'peer-sim-15', name: 'Ali', avatar: '👦', city: 'Samarinda 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 14, z: 20 },
+  { id: 'peer-sim-16', name: 'Safiyyah', avatar: '👧', city: 'Balikpapan 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: -14, z: -20 },
+  { id: 'peer-sim-17', name: 'Thariq', avatar: '👳', city: 'Mataram 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 26, z: 8 },
+  { id: 'peer-sim-18', name: 'Hafsah', avatar: '🌸', city: 'Denpasar 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: -26, z: 8 },
+  { id: 'peer-sim-19', name: 'Lukman', avatar: '🧑', city: 'Manado 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 14, z: -20 },
+  { id: 'peer-sim-20', name: 'Ruqayyah', avatar: '🧕', city: 'Ambon 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: -14, z: 20 },
+  { id: 'peer-sim-21', name: 'Idris', avatar: '🧒', city: 'Jayapura 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 0, z: 12 },
+  { id: 'peer-sim-22', name: 'Zainab', avatar: '👧', city: 'Cirebon 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 0, z: -12 },
+  { id: 'peer-sim-23', name: 'Salman', avatar: '👦', city: 'Banda Aceh 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 12, z: 0 },
+  { id: 'peer-sim-24', name: 'Halimah', avatar: '🌸', city: 'Bogor 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: -12, z: 0 },
+  { id: 'peer-sim-25', name: 'Raihan', avatar: '👳', city: 'Surakarta 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 2, z: 2 },
+  // Middle East & Gulf International Santri
+  { id: 'peer-sim-26', name: 'Tariq', avatar: '👦', city: 'Dubai 🇦🇪', country: 'Uni Emirat Arab', flag: '🇦🇪', x: 26, z: 34 },
+  { id: 'peer-sim-27', name: 'Zaid', avatar: '👳', city: 'Riyadh 🇸🇦', country: 'Arab Saudi', flag: '🇸🇦', x: 42, z: 14 },
+  { id: 'peer-sim-28', name: 'Hamza', avatar: '🧒', city: 'Madinah 🇸🇦', country: 'Arab Saudi', flag: '🇸🇦', x: 42, z: -14 },
+  { id: 'peer-sim-29', name: 'Abdullah', avatar: '🧑', city: 'Mekkah 🇸🇦', country: 'Arab Saudi', flag: '🇸🇦', x: 26, z: -34 },
+  { id: 'peer-sim-30', name: 'Layla', avatar: '🧕', city: 'Doha 🇶🇦', country: 'Qatar', flag: '🇶🇦', x: -26, z: -34 },
+  { id: 'peer-sim-31', name: 'Omar', avatar: '👦', city: 'Kairo 🇪🇬', country: 'Mesir', flag: '🇪🇬', x: -42, z: -14 },
+  { id: 'peer-sim-32', name: 'Fatima', avatar: '🌸', city: 'Muscat 🇴🇲', country: 'Oman', flag: '🇴🇲', x: -42, z: 14 },
+  { id: 'peer-sim-33', name: 'Khalid', avatar: '👳', city: 'Amman 🇯🇴', country: 'Yordania', flag: '🇯🇴', x: -26, z: 34 },
+  { id: 'peer-sim-34', name: 'Maryam', avatar: '👧', city: 'Kuwait City 🇰🇼', country: 'Kuwait', flag: '🇰🇼', x: 18, z: 10 },
+  { id: 'peer-sim-35', name: 'Ziyad', avatar: '👦', city: 'Jeddah 🇸🇦', country: 'Arab Saudi', flag: '🇸🇦', x: -18, z: 10 },
+  { id: 'peer-sim-36', name: 'Huda', avatar: '🧕', city: 'Abu Dhabi 🇦🇪', country: 'Uni Emirat Arab', flag: '🇦🇪', x: 18, z: -10 },
+  // Southeast Asia Santri
+  { id: 'peer-sim-37', name: 'Hana', avatar: '🧕', city: 'Kuala Lumpur 🇲🇾', country: 'Malaysia', flag: '🇲🇾', x: 0, z: 44 },
+  { id: 'peer-sim-38', name: 'Luqman', avatar: '👦', city: 'Selangor 🇲🇾', country: 'Malaysia', flag: '🇲🇾', x: 24, z: 32 },
+  { id: 'peer-sim-39', name: 'Rayyan', avatar: '🧒', city: 'Singapore 🇸🇬', country: 'Singapura', flag: '🇸🇬', x: 38, z: 10 },
+  { id: 'peer-sim-40', name: 'Nurul', avatar: '🌸', city: 'Brunei 🇧🇳', country: 'Brunei Darussalam', flag: '🇧🇳', x: 38, z: -10 },
+  { id: 'peer-sim-41', name: 'Yusuf', avatar: '🧑', city: 'Pattani 🇹🇭', country: 'Thailand', flag: '🇹🇭', x: 24, z: -32 },
+  { id: 'peer-sim-42', name: 'Sabrina', avatar: '👧', city: 'Penang 🇲🇾', country: 'Malaysia', flag: '🇲🇾', x: -24, z: -32 },
+  // Global Diaspora (Europe, Australia, Americas, East Asia)
+  { id: 'peer-sim-43', name: 'Adam', avatar: '👦', city: 'London 🇬🇧', country: 'Inggris', flag: '🇬🇧', x: -38, z: -10 },
+  { id: 'peer-sim-44', name: 'Sofia', avatar: '🧕', city: 'Berlin 🇩🇪', country: 'Jerman', flag: '🇩🇪', x: -38, z: 10 },
+  { id: 'peer-sim-45', name: 'Kenzo', avatar: '🧒', city: 'Tokyo 🇯🇵', country: 'Jepang', flag: '🇯🇵', x: -24, z: 32 },
+  { id: 'peer-sim-46', name: 'Sarah', avatar: '🌸', city: 'Melbourne 🇦🇺', country: 'Australia', flag: '🇦🇺', x: 2, z: 18 },
+  { id: 'peer-sim-47', name: 'Bilal', avatar: '👦', city: 'Chicago 🇺🇸', country: 'Amerika Serikat', flag: '🇺🇸', x: -2, z: -18 },
+  { id: 'peer-sim-48', name: 'Aamina', avatar: '🧕', city: 'Toronto 🇨🇦', country: 'Kanada', flag: '🇨🇦', x: 18, z: 2 },
+  { id: 'peer-sim-49', name: 'Yasmin', avatar: '👧', city: 'Istanbul 🇹🇷', country: 'Turki', flag: '🇹🇷', x: -18, z: -2 },
+  { id: 'peer-sim-50', name: 'Farhan', avatar: '🧑', city: 'Sydney 🇦🇺', country: 'Australia', flag: '🇦🇺', x: 8, z: 8 },
+  { id: 'peer-sim-51', name: 'Inaya', avatar: '🌸', city: 'Manchester 🇬🇧', country: 'Inggris', flag: '🇬🇧', x: -8, z: -8 },
+  { id: 'peer-sim-52', name: 'Harun', avatar: '👦', city: 'Paris 🇫🇷', country: 'Prancis', flag: '🇫🇷', x: 8, z: -8 },
+  { id: 'peer-sim-53', name: 'Asma', avatar: '🧕', city: 'Alexandria 🇪🇬', country: 'Mesir', flag: '🇪🇬', x: -8, z: 8 },
+  { id: 'peer-sim-54', name: 'Fatih', avatar: '👦', city: 'Bandung 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 20, z: 16 },
+  { id: 'peer-sim-55', name: 'Naura', avatar: '👧', city: 'Yogyakarta 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: -20, z: -16 },
+  { id: 'peer-sim-56', name: 'Kenshin', avatar: '🧒', city: 'Osaka 🇯🇵', country: 'Jepang', flag: '🇯🇵', x: 16, z: -20 },
+  { id: 'peer-sim-57', name: 'Zain', avatar: '👦', city: 'Dallas 🇺🇸', country: 'Amerika Serikat', flag: '🇺🇸', x: -16, z: 20 },
+  { id: 'peer-sim-58', name: 'Syifa', avatar: '🌸', city: 'Surabaya 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: 0, z: 24 },
+  { id: 'peer-sim-59', name: 'Dawood', avatar: '🧑', city: 'Frankfurt 🇩🇪', country: 'Jerman', flag: '🇩🇪', x: 0, z: -24 },
+  { id: 'peer-sim-60', name: 'Liyana', avatar: '🧕', city: 'Singapore 🇸🇬', country: 'Singapura', flag: '🇸🇬', x: 24, z: 0 },
+  { id: 'peer-sim-61', name: 'Kayla', avatar: '👧', city: 'Jakarta 🇮🇩', country: 'Indonesia', flag: '🇮🇩', x: -24, z: 0 },
+  { id: 'peer-sim-62', name: 'Ahmad', avatar: '👳', city: 'Mekkah 🇸🇦', country: 'Arab Saudi', flag: '🇸🇦', x: 10, z: 28 },
+  { id: 'peer-sim-63', name: 'Malik', avatar: '👦', city: 'New York 🇺🇸', country: 'Amerika Serikat', flag: '🇺🇸', x: -10, z: -28 },
+  { id: 'peer-sim-64', name: 'Munir', avatar: '🧒', city: 'Pattani 🇹🇭', country: 'Thailand', flag: '🇹🇭', x: 28, z: -10 },
 ];
+
+// Active subset for 3D diorama exploration (32 active figurines)
+const SIMULATED_SANTRI_PEERS: SantriPeerProfile[] = GLOBAL_SANTRI_POOL.slice(0, 32);
+
+// Organic diurnal & session-based online santri count
+export const computeOrganicOnlineSantriCount = (): number => {
+  const now = new Date();
+  const hour = now.getHours();
+  const minute = now.getMinutes();
+
+  let base = 38;
+  if (hour >= 4 && hour < 7) {
+    // Shubuh & pagi mengaji
+    base = 65 + (hour - 4) * 8 + Math.floor(minute / 6);
+  } else if (hour >= 7 && hour < 11) {
+    // Waktu sekolah pagi
+    base = 42 + Math.floor(Math.sin(hour + minute / 30) * 8);
+  } else if (hour >= 11 && hour < 14) {
+    // Siang / istirahat Dzuhur
+    base = 74 + Math.floor(Math.sin(minute / 8) * 12);
+  } else if (hour >= 14 && hour < 16) {
+    // Siang menjelang Ashar
+    base = 56 + Math.floor(Math.cos(minute / 10) * 8);
+  } else if (hour >= 16 && hour < 18) {
+    // Sore Ba'da Ashar (ramai)
+    base = 96 + Math.floor(Math.sin(minute / 12) * 16);
+  } else if (hour >= 18 && hour < 21) {
+    // Prime Time Ba'da Maghrib & Isya (peak, tembus 100-140+)
+    base = 122 + Math.floor(Math.sin((hour - 18) * 1.5 + minute / 10) * 24);
+  } else if (hour >= 21 && hour < 23) {
+    // Malam murojaah santai
+    base = 72 - (hour - 21) * 16 + Math.floor(minute / 8);
+  } else {
+    // Larut malam / dini hari
+    base = 26 + Math.floor(Math.abs(Math.sin(hour * 2 + minute)) * 10);
+  }
+
+  // Session-specific randomized organic jitter (so each refresh is fresh)
+  const sessionJitter = Math.floor(Math.sin(Date.now() / 180000) * 14) + (Math.floor(Math.random() * 12) - 6);
+  return Math.max(24, Math.min(168, Math.round(base + sessionJitter)));
+};
 
 // 32 Curated World Exploration Waypoints across all biomes, paths, and landmarks
 const WORLD_EXPLORATION_WAYPOINTS: WorldWaypoint[] = [
-  // 10 Island Biome Entrances & Discovery Plazas (Radius ~38m)
-  { x: 0, z: 38, name: 'Danau Tilawah' },
-  { x: 22.3, z: 30.7, name: 'Bukit Ziadah' },
-  { x: 36.1, z: 11.7, name: 'Lembah Murojaah' },
-  { x: 36.1, z: -11.7, name: 'Gua Gema' },
-  { x: 22.3, z: -30.7, name: 'Desa Iqra' },
-  { x: 0, z: -38, name: 'Hutan Tajwid' },
-  { x: -22.3, z: -30.7, name: 'Sungai Mushaf' },
-  { x: -36.1, z: -11.7, name: 'Kebun Bahasa' },
-  { x: -36.1, z: 11.7, name: 'Perpustakaan Hikmah' },
-  { x: -22.3, z: 30.7, name: 'Tenda Kisah' },
-  // Central Plaza & Grand Mosque Dome
-  { x: 0, z: 4, name: 'Plaza Utara' },
-  { x: 4, z: 0, name: 'Plaza Timur' },
-  { x: 0, z: -4, name: 'Plaza Selatan' },
-  { x: -4, z: 0, name: 'Plaza Barat' },
-  { x: 3.5, z: 3.5, name: 'Pancuran Zamzam' },
-  { x: -3.5, z: -3.5, name: 'Taman Pelataran' },
-  // Sector 54 deg: Scenic Meadow Pond & Footbridge
-  { x: 18, z: 13, name: 'Jembatan Danau' },
-  { x: 15, z: 11, name: 'Tepi Danau Rumput' },
-  { x: 21, z: 15, name: 'Batu Sungai Sejuk' },
-  // Sector 126 deg: Hill 2 Campground
-  { x: 24.0, z: -12.5, name: 'Api Unggun Santri' },
-  { x: 18.5, z: -13.5, name: 'Meja Piknik Kayu' },
-  { x: 23.5, z: -18.0, name: 'Teras Kabin Cemara' },
-  { x: 28.5, z: -21.0, name: 'Van Safari Santri' },
-  // Sector 306 deg: Hill 3 Watchtower Knoll
-  { x: -22.65, z: 16.46, name: 'Menara Pandang' },
-  { x: -18.5, z: 13.5, name: 'Kaki Bukit Menara' },
-  // Sector 18 deg: Hill 1 Whispering Terraces
-  { x: 8.65, z: 26.63, name: 'Teras Dzikir' },
-  { x: 11.5, z: 23.5, name: 'Gazebo Puncak' },
-  // 4 Dedicated Trampoline Playgrounds (Isolated in clear meadows)
-  { x: 22.0, z: 0.0, name: 'Bintang Pelontar Timur', isTrampoline: true },
-  { x: 13.5, z: -18.5, name: 'Bintang Pelontar Selatan', isTrampoline: true },
-  { x: -18.5, z: -13.5, name: 'Bintang Pelontar Barat Daya', isTrampoline: true },
-  { x: -22.0, z: 0.0, name: 'Bintang Pelontar Barat', isTrampoline: true },
+  // 10 Island Biome Hubs (Radius ~46m)
+  { x: 0, z: 46, name: 'Danau Tilawah' },
+  { x: 27, z: 37, name: 'Bukit Ziadah' },
+  { x: 43.7, z: 14.2, name: 'Lembah Murojaah' },
+  { x: 43.7, z: -14.2, name: 'Gua Gema' },
+  { x: 27, z: -37, name: 'Desa Iqra' },
+  { x: 0, z: -46, name: 'Hutan Tajwid' },
+  { x: -27, z: -37, name: 'Sungai Mushaf' },
+  { x: -43.7, z: -14.2, name: 'Kebun Bahasa' },
+  { x: -43.7, z: 14.2, name: 'Perpustakaan Hikmah' },
+  { x: -27, z: 37, name: 'Tenda Kisah' },
+  // Central Celestial Hub (radius ~12)
+  { x: 0, z: 6, name: 'Pusat Semesta Utara' },
+  { x: 6, z: 0, name: 'Pusat Semesta Timur' },
+  { x: 0, z: -6, name: 'Pusat Semesta Selatan' },
+  { x: -6, z: 0, name: 'Pusat Semesta Barat' },
+  { x: 4, z: 4, name: 'Kompas Bintang Emas' },
+  { x: -4, z: -4, name: 'Pancuran Zamzam' },
+  // Stepping stone paths & bridges
+  { x: 0, z: 28, name: 'Jembatan Batu Danau' },
+  { x: 16, z: 22, name: 'Batu Loncatan Ziadah' },
+  { x: 28, z: 9, name: 'Lantai Pelangi Murojaah' },
+  { x: 28, z: -9, name: 'Jalur Kristal Gua Gema' },
+  { x: 16, z: -22, name: 'Jembatan Kayu Iqra' },
+  { x: 0, z: -28, name: 'Batu Loncatan Hutan Tajwid' },
+  { x: -16, z: -22, name: 'Titian Kayu Sungai Mushaf' },
+  { x: -28, z: -9, name: 'Jalur Bunga Firdaus' },
+  { x: -28, z: 9, name: 'Tangga Marmer Pustaka' },
+  { x: -16, z: 22, name: 'Titian Karang Tenda Kisah' },
+  // Dedicated Trampoline Jump Pads
+  { x: 24, z: 0, name: 'Bintang Pelontar Timur', isTrampoline: true },
+  { x: 0, z: 24, name: 'Bintang Pelontar Utara', isTrampoline: true },
+  { x: -24, z: 0, name: 'Bintang Pelontar Barat', isTrampoline: true },
+  { x: 0, z: -24, name: 'Bintang Pelontar Selatan', isTrampoline: true },
+];
+
+interface ChatConversationPair {
+  prompt: string;
+  response: string;
+}
+
+// Multi-turn Natural Conversation Pairs between simulated peers
+const CHAT_CONVERSATION_PAIRS: ChatConversationPair[] = [
+  {
+    prompt: 'eh ada yg tau ga hukum nun mati ketemu ba namanya apa yaa?',
+    response: 'itu Iqlab bro! bibirnya merapat jadi bunyi mim samar dengung 2 harakat hehe',
+  },
+  {
+    prompt: 'alhamdulillah tadi setoran surah an-naba lancar tanpa salah di ustadz ai!',
+    response: 'masyaallah tabarakallah! berkah yaa semangat terus lanjut an-naziat ✨',
+  },
+  {
+    prompt: 'siapa mau mabar kuis tebak tajwid di hutan tajwid?',
+    response: 'aku mauu! gas meluncur ke gazebo hutan tajwid sekarang',
+  },
+  {
+    prompt: 'wah dari london dingin ga disana?',
+    response: 'lumayan sejuk bro, lagi mendung rintik-rintik disini haha 🌧️',
+  },
+  {
+    prompt: 'rehal quran raksasa di tepi sungai mushaf keren bgt yaa!',
+    response: 'iyaa ada pendar aura noor emas melayang-layang di atasnya masyaallah',
+  },
+  {
+    prompt: 'kalian udah coba tantangan jembatan shirathal belum?',
+    response: 'udahh! kalau jawabannya bener pijakan batunya langsung nyala emas ⭐',
+  },
+  {
+    prompt: 'wisteria ungunya di lembah murojaah aesthetic parah 😍',
+    response: 'iya adem bgt buat duduk sambil ngulang hafalan juz 30',
+  },
+  {
+    prompt: 'siapa yg udah dapet bintang lebih dari 50?',
+    response: 'aku udah 68 dongg, tadi keliling ngumpulin di pulau-pulau hehe',
+  },
+  {
+    prompt: 'seru bgt ya karpet terbangnya bisa keliling kepulauan!',
+    response: 'wkwk iyaa tinggal deketin terus pencet naik, bisa muter-muter',
+  },
+  {
+    prompt: 'eh kalian main pake laptop apa hape?',
+    response: 'aku pake tablet nih, enak layar gede grafis 3d kepulauannya mulus',
+  },
+  {
+    prompt: 'ada yg tau ga huruf qalqalah apa aja singkatan mudahnya?',
+    response: 'baju di toko bro (ba, jim, dal, tha, qaf) gampang banget kan wkwk',
+  },
+];
+
+// Rich Diverse & Natural Random Santri Remarks
+const NATURAL_RANDOM_CHAT_MESSAGES: string[] = [
+  'wah air terjun di tebing pulaunya jernih bgt haha 🌊',
+  'tadi aku nemu peti bonus di deket jembatan kayu!',
+  'rehal al-qur\'an raksasa di tepi sungai cakep bgt euy ✨',
+  'tadi hampir nyemplung ke laut toska wkwk untung bisa lompat',
+  'wisteria ungunya di lembah murojaah rimbun bgt 😍',
+  'seru bgt karpet terbangnya bisa diajak keliling kepulauan!',
+  'kalian udah coba naik ke dek observatorium teleskop belum?',
+  'alhamdulillah tadi setoran surah al-fajr lancar tanpa salah!',
+  'aku lagi ngulang al-lail nih, ayat 8-12 suka ketuker 😅',
+  'tadi dapet skor 98 di tantangan tilawah ustadz ai!',
+  'bintang ilmuku udh nambah 35 hari ini hehe ⭐',
+  'kalian udah hafal sampai surah apa aja guys?',
+  'enak bgt ngafal disini sambil denger desau angin sama air laut',
+  'lagi nunggu waktu maghrib sambil murojaah surah al-mulk 📖',
+  'tadi ustadz ai ngoreksi makhraj huruf \'ain aku, langsung ngerti',
+  'targetku minggu ini tuntas juz 30 bismillah 💪',
+  'assalamualaikum from london! it is raining here today 🌧️',
+  'salam dari kuala lumpur teman-teman! 👋',
+  'halo dari tokyo, disini udah jam 11 malam hehe 🇯🇵',
+  'greetings from melbourne! beautiful 3d diorama masyaallah 🇦🇺',
+  'salam ukhuwah dari brunei darussalam ✨ 🇧🇳',
+  'marhaban bikum dari madinah, semangat murojaahnya yaa ikhwah! 🇸🇦',
+  'salam dari dubai! seru bgt bisa main bareng santri sedunia 🇦🇪',
+  'hello from toronto! practicing surah ar-rahman right now 🍁 🇨🇦',
+  'salam hangat dari chicago, disini lagi musim gugur 🍂 🇺🇸',
+  'salam dari kairo! baru selesai murojaah di al-azhar nih 🇪🇬',
+  'assalamualaikum from singapore! looking forward to the next quiz 🇸🇬',
+  'peace and blessings from berlin, lovely islands diorama! 🇩🇪',
+  'selamat pagi dari selangor! jom murojaah surah al-kahf 🇲🇾',
+  'tungguin akuu jangan ditinggal wkwk',
+  'siapa tuh yg lari di jembatan cepet bgt haha 🏃',
+  'level berapa skrg bro? aku baru level 2 nih',
+  'jangan lupa baca basmalah ya sebelum mulai belajar 👍',
+  'masyaallah rame bgt server hari ini',
+  'siapa yg mau balapan ke kompas agung tengah?',
+  'capek tapi seru bgt petualangannya haha',
+  'seneng bgt belajarnya gak ngebosenin kayak game petualangan',
+  'batu loncatan emas di tengah pulau nyala kalau diinjek haha',
+  'pemandangan dari bukit puncak hafiz masyaallah keren bgt',
+  'alhamdulillah juz amma dikit lagi tuntas, tinggal 3 surah lagi',
+  'tadi nemu jalan rahasia di samping air terjun!',
+  'lentera emas di lembah murojaah pendar cahayanya syahdu bgt ✨',
+  'seneng bisa kenal temen-temen santri dari mana-mana 🙏',
+  'ayo semangat belajarnya, biar bisa pasang mahkota di surga nanti 👑',
+  'habis ini mau lanjut latihan tebak surah di arena game!',
 ];
 
 const QUICK_SALAM_LIST = [
-  'Assalamu’alaikum! 🌟',
-  'Alhamdulillah! 🤲',
-  'Ayo Murojaah bareng! 📖',
-  'Siapa mau kuis pulau ini? ⚔️',
-  'Barakallahu fiik! ✨',
-  'Semangat belajar Al-Qur’an! 🕌',
+  'Assalamu’alaikum semuanya! 🌟',
+  'Alhamdulillah! Semangat murojaah! 🤲',
+  'Ayo mabar kuis Al-Qur\'an bareng! ⚔️',
+  'Barakallahu fiik kawan-kawan! ✨',
+  'Siapa mau jelajah pulau bareng? 🕌',
   'Yuk kumpulkan bintang ilmu! ⭐',
-  'Masya Allah indah sekali! 🌈',
+  'Masya Allah indah sekali kepulauannya! 🌈',
+  'Salam ukhuwah dari Indonesia! 🇮🇩',
 ];
 
 // Curated Island-Specific Quranic Challenges directly from Cahaya Tahfidz curriculum
@@ -422,7 +615,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
   const [activeNearbyLand, setActiveNearbyLand] = useState<WorldLand | null>(null);
   const [nearbyDistance, setNearbyDistance] = useState<number>(999);
   const [collectedStarsCount, setCollectedStarsCount] = useState<number>(0);
-  const [onlineCount, setOnlineCount] = useState<number>(SIMULATED_SANTRI_PEERS.length + 1);
+  const organicOnlineCountRef = useRef<number>(computeOrganicOnlineSantriCount());
+  const [onlineCount, setOnlineCount] = useState<number>(() => organicOnlineCountRef.current);
   const [liveChatLogs, setLiveChatLogs] = useState<Array<{ sender: string; text: string; id: string }>>([
     { id: 'msg-0', sender: 'Ustadz AI', text: 'Selamat datang di Semesta 3D Santri! Jelajahi bioma Al-Qur\'an dan temukan bintang ilmu.' },
   ]);
@@ -509,14 +703,23 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       }),
     }).catch(() => {});
 
-    // Friendly simulated peer replies
+    // Friendly simulated peer replies with organic variety and domestic/international identity
     setTimeout(() => {
-      const randomPeer = SIMULATED_SANTRI_PEERS[Math.floor(Math.random() * SIMULATED_SANTRI_PEERS.length)];
-      const replies = ['Wa’alaikumussalam! 🙏', 'Alhamdulillah berkah! ✨', 'Ayo kita ke Hutan Tajwid! 🌳', 'Semangat murojaah! 📖', 'Masya Allah semangat! 🌟'];
+      const randomPeer = GLOBAL_SANTRI_POOL[Math.floor(Math.random() * GLOBAL_SANTRI_POOL.length)];
+      const replies = [
+        'Wa’alaikumussalam! 🙏 Salam kenal yaa!',
+        'Alhamdulillah berkah! Semangat terus ngafalnya ✨',
+        'Ayo kita mabar kuis di Hutan Tajwid! 🌳',
+        'Semangat murojaahnya shalih/ah! 📖',
+        `Masya Allah semangat! Salam hangat dari ${randomPeer.city} 👋`,
+        'Yuk kumpul bareng di dekat air mancur kubah tengah! ⭐',
+        'Keren bgt, lanjut terus kumpulin bintang ilmu yaa! 🚀',
+        'Ada yang lagi ngafal juz 30 juga ga nih? Hehe',
+      ];
       const reply = replies[Math.floor(Math.random() * replies.length)];
       setLiveChatLogs((prev) => [
-        { id: `reply-${Date.now()}`, sender: randomPeer.name, text: reply },
-        ...prev.slice(0, 5),
+        { id: `reply-${Date.now()}`, sender: `${randomPeer.name} (${randomPeer.city})`, text: reply },
+        ...prev.slice(0, 6),
       ]);
     }, 1800);
 
@@ -3156,7 +3359,18 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         },
       });
     });
-    setOnlineCount(SIMULATED_SANTRI_PEERS.length + 1);
+    setOnlineCount(organicOnlineCountRef.current);
+
+    // Periodic organic online count fluctuation (simulates real-world santri joining and leaving)
+    const onlineFluctuationInterval = setInterval(() => {
+      if (isDisposed) return;
+      const targetBase = computeOrganicOnlineSantriCount();
+      const delta = (Math.random() > 0.48 ? 1 : -1) * (Math.floor(Math.random() * 2) + 1);
+      const drift = targetBase > organicOnlineCountRef.current ? 1 : targetBase < organicOnlineCountRef.current ? -1 : 0;
+      organicOnlineCountRef.current = Math.max(24, Math.min(168, organicOnlineCountRef.current + delta + drift));
+      const realPeers = Array.from(peersMapRef.current.keys()).filter((k) => !k.startsWith('peer-sim-')).length;
+      setOnlineCount(organicOnlineCountRef.current + realPeers);
+    }, 15000);
 
     // 13. Input Handlers (Keyboard PC)
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -3328,7 +3542,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               targetRotY: data.rotY || 0,
             };
             peersMapRef.current.set(data.id, peer);
-            setOnlineCount(peersMapRef.current.size + 1);
+            const realPeers = Array.from(peersMapRef.current.keys()).filter((k) => !k.startsWith('peer-sim-')).length;
+            setOnlineCount(organicOnlineCountRef.current + realPeers);
           } else {
             peer.targetX = data.x;
             peer.targetZ = data.z;
@@ -3411,7 +3626,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               }
             });
 
-            setOnlineCount(peersMapRef.current.size + 1);
+            const realPeers = Array.from(peersMapRef.current.keys()).filter((k) => !k.startsWith('peer-sim-')).length;
+            setOnlineCount(organicOnlineCountRef.current + realPeers);
           }
         }
       } catch {}
@@ -3425,6 +3641,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     let walkCycle = 0;
     let broadcastTimer = 0;
     let botSalamTimer = 0;
+    let nextChatDelay = 5 + Math.random() * 6;
 
     const animate = () => {
       if (isDisposed) return;
@@ -3851,20 +4068,55 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         }
       });
 
-      // Autonomous periodic bot salam in live chat (every ~11s)
+      // Autonomous natural organic multi-topic chat with randomized intervals & conversation pairs
       botSalamTimer += dt;
-      if (botSalamTimer > 11) {
+      if (botSalamTimer > nextChatDelay) {
         botSalamTimer = 0;
-        const randomBot = SIMULATED_SANTRI_PEERS[Math.floor(Math.random() * SIMULATED_SANTRI_PEERS.length)];
-        const randomSalam = QUICK_SALAM_LIST[Math.floor(Math.random() * QUICK_SALAM_LIST.length)];
-        setLiveChatLogs((prev) => [
-          {
-            id: `bot-chat-${Date.now()}`,
-            sender: `${randomBot.name} (${randomBot.city})`,
-            text: randomSalam,
-          },
-          ...prev.slice(0, 5),
-        ]);
+        nextChatDelay = 6 + Math.random() * 8; // Random 6s - 14s
+
+        // 35% chance to trigger a conversation pair (dialogue between two peers)
+        if (Math.random() < 0.35 && CHAT_CONVERSATION_PAIRS.length > 0) {
+          const pair = CHAT_CONVERSATION_PAIRS[Math.floor(Math.random() * CHAT_CONVERSATION_PAIRS.length)];
+          const peerA = GLOBAL_SANTRI_POOL[Math.floor(Math.random() * GLOBAL_SANTRI_POOL.length)];
+          let peerB = GLOBAL_SANTRI_POOL[Math.floor(Math.random() * GLOBAL_SANTRI_POOL.length)];
+          while (peerB.name === peerA.name) {
+            peerB = GLOBAL_SANTRI_POOL[Math.floor(Math.random() * GLOBAL_SANTRI_POOL.length)];
+          }
+
+          setLiveChatLogs((prev) => [
+            {
+              id: `bot-chat-${Date.now()}`,
+              sender: `${peerA.name} (${peerA.city})`,
+              text: pair.prompt,
+            },
+            ...prev.slice(0, 6),
+          ]);
+
+          // Schedule peer B's natural reply after 2.6 - 4.2 seconds
+          setTimeout(() => {
+            if (isDisposed) return;
+            setLiveChatLogs((prev) => [
+              {
+                id: `bot-chat-reply-${Date.now()}`,
+                sender: `${peerB.name} (${peerB.city})`,
+                text: pair.response,
+              },
+              ...prev.slice(0, 6),
+            ]);
+          }, 2600 + Math.random() * 1600);
+        } else {
+          // Organic standalone remark from domestic or international peer
+          const randomBot = GLOBAL_SANTRI_POOL[Math.floor(Math.random() * GLOBAL_SANTRI_POOL.length)];
+          const randomMessage = NATURAL_RANDOM_CHAT_MESSAGES[Math.floor(Math.random() * NATURAL_RANDOM_CHAT_MESSAGES.length)];
+          setLiveChatLogs((prev) => [
+            {
+              id: `bot-chat-${Date.now()}`,
+              sender: `${randomBot.name} (${randomBot.city})`,
+              text: randomMessage,
+            },
+            ...prev.slice(0, 6),
+          ]);
+        }
       }
 
       // Broadcast position to other tabs every 150ms
@@ -3982,6 +4234,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       isDisposed = true;
       cancelAnimationFrame(animFrameId);
       clearInterval(serverPresenceInterval);
+      clearInterval(onlineFluctuationInterval);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);

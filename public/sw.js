@@ -1,5 +1,5 @@
 // Service Worker for Cahaya Tahfiz Anak (PWA & Android Launcher Background Push)
-const CACHE_NAME = 'tahfiz-anak-v6-3d-archipelago';
+const CACHE_NAME = 'tahfiz-anak-v7-organic-chat-multiplayer';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
