@@ -2654,7 +2654,11 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         const moveAngle = Math.atan2(moveRight, moveForward);
         const targetWorldAngle = camYaw + moveAngle;
 
-        playerRotRef.current = THREE.MathUtils.lerp(playerRotRef.current, targetWorldAngle, dt * 14);
+        // Smooth shortest-arc angular interpolation (Prevents 360 snapping across Pi / -Pi boundary)
+        let angleDiff = targetWorldAngle - playerRotRef.current;
+        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+        playerRotRef.current += angleDiff * Math.min(1, dt * 16);
         playerGroup.rotation.y = playerRotRef.current;
 
         const maxSpeed = 12.0;
@@ -3300,8 +3304,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         </div>
       )}
 
-      {/* MOBILE TOUCH VIRTUAL JOYSTICK & JUMP BUTTON (ROBLOX STYLE) */}
-      <div className="sm:hidden">
+      {/* MOBILE & TABLET TOUCH VIRTUAL JOYSTICK & JUMP BUTTON (ROBLOX STYLE) */}
+      <div className="block lg:hidden">
         {/* Dynamic Left Touch Zone for Floating Joystick */}
         <div
           onTouchStart={handleDynamicTouchStart}
