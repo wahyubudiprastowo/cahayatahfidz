@@ -51,6 +51,10 @@ interface PeerPlayer {
   detailedGroup?: THREE.Group;
   lodMesh?: THREE.Mesh;
   markerMesh?: THREE.Mesh;
+  leftArmPivot?: THREE.Group;
+  rightArmPivot?: THREE.Group;
+  leftLegPivot?: THREE.Group;
+  rightLegPivot?: THREE.Group;
   lastUpdate: number;
   salamText?: string;
   salamTimer?: number;
@@ -458,8 +462,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     // 1. Scene, Camera, Renderer
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#78cbf2');
-    scene.fog = new THREE.FogExp2('#a2dbf4', 0.0075);
+    scene.background = new THREE.Color('#bae6fd');
+    scene.fog = new THREE.FogExp2('#dbeafe', 0.0055);
 
     const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 450);
 
@@ -537,25 +541,86 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     rockBase.position.y = -15.5;
     scene.add(rockBase);
 
-    // Central Cobblestone Plaza (Octagon Plaza with Islamic star inlay)
-    const plazaGeo = new THREE.CylinderGeometry(16, 16, 0.12, 8);
-    const plazaMat = new THREE.MeshLambertMaterial({ color: '#fef08a' });
-    const plaza = new THREE.Mesh(plazaGeo, plazaMat);
-    plaza.position.y = 0.06;
-    plaza.receiveShadow = true;
-    scene.add(plaza);
+    // Central Grand Plaza (Roblox Style Checkered Polished Marble Plaza)
+    const plazaBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(18.2, 18.6, 0.22, 24),
+      new THREE.MeshLambertMaterial({ color: '#cbd5e1' }) // Stone curb perimeter
+    );
+    plazaBase.position.y = 0.08;
+    plazaBase.receiveShadow = true;
+    scene.add(plazaBase);
 
-    // Radiating paths to all landmarks
-    const pathMat = new THREE.MeshLambertMaterial({ color: '#fed7aa' });
+    // Inner Checkered Floor Rings
+    const plazaInner = new THREE.Mesh(
+      new THREE.CylinderGeometry(17.4, 17.4, 0.24, 24),
+      new THREE.MeshLambertMaterial({ color: '#f8fafc' }) // White Carrara marble
+    );
+    plazaInner.position.y = 0.09;
+    plazaInner.receiveShadow = true;
+    scene.add(plazaInner);
+
+    const plazaStarCenter = new THREE.Mesh(
+      new THREE.CylinderGeometry(11.5, 11.5, 0.26, 8),
+      new THREE.MeshLambertMaterial({ color: '#fef08a' }) // Gold center octagram
+    );
+    plazaStarCenter.position.y = 0.10;
+    plazaStarCenter.receiveShadow = true;
+    scene.add(plazaStarCenter);
+
+    // 8 Classical Perimeter Lamp Posts with Warm Glowing Torches
+    for (let lp = 0; lp < 8; lp++) {
+      const la = (lp / 8) * Math.PI * 2;
+      const lx = Math.sin(la) * 16.5;
+      const lz = Math.cos(la) * 16.5;
+
+      const postGroup = new THREE.Group();
+      postGroup.position.set(lx, 0, lz);
+
+      const postMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.35, 2.8, 0.35),
+        new THREE.MeshLambertMaterial({ color: '#475569' })
+      );
+      postMesh.position.y = 1.4;
+      postMesh.castShadow = true;
+      postGroup.add(postMesh);
+
+      const torchLantern = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.38),
+        new THREE.MeshStandardMaterial({
+          color: '#fef08a',
+          emissive: '#eab308',
+          emissiveIntensity: 0.9,
+        })
+      );
+      torchLantern.position.y = 2.9;
+      postGroup.add(torchLantern);
+
+      scene.add(postGroup);
+    }
+
+    // 10 Radiating Cobblestone Avenues to Landmarks with Stone Curbs
+    const curbMat = new THREE.MeshLambertMaterial({ color: '#94a3b8' });
+    const paveMat = new THREE.MeshLambertMaterial({ color: '#fed7aa' });
     for (let i = 0; i < 10; i++) {
       const angle = (i / 10) * Math.PI * 2;
-      const pathGeo = new THREE.PlaneGeometry(3.8, 44);
+      const pathGeo = new THREE.PlaneGeometry(3.6, 42);
       pathGeo.rotateX(-Math.PI / 2);
-      const pathMesh = new THREE.Mesh(pathGeo, pathMat);
-      pathMesh.position.set(Math.sin(angle) * 30, 0.08, Math.cos(angle) * 30);
+      const pathMesh = new THREE.Mesh(pathGeo, paveMat);
+      pathMesh.position.set(Math.sin(angle) * 30, 0.09, Math.cos(angle) * 30);
       pathMesh.rotation.y = angle;
       pathMesh.receiveShadow = true;
       scene.add(pathMesh);
+
+      // Stone curbs along sides of path
+      const curbLeft = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 42), curbMat);
+      curbLeft.position.set(Math.sin(angle) * 30 - Math.cos(angle) * 1.9, 0.1, Math.cos(angle) * 30 + Math.sin(angle) * 1.9);
+      curbLeft.rotation.y = angle;
+      scene.add(curbLeft);
+
+      const curbRight = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 42), curbMat);
+      curbRight.position.set(Math.sin(angle) * 30 + Math.cos(angle) * 1.9, 0.1, Math.cos(angle) * 30 - Math.sin(angle) * 1.9);
+      curbRight.rotation.y = angle;
+      scene.add(curbRight);
     }
 
     // 5. Central Mosque Dome: Kubah Cahaya (Plaza Central Landmark)
@@ -936,37 +1001,317 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     }
     starsListRef.current = stars;
 
-    // 10. Decorative Cypress and Palm Trees with gentle wind sway
+    // Helper functions for dynamic Roblox Cartoon textures
+    const createRobloxFaceTexture = (isFemale: boolean, skinColor: string = '#fef08a'): THREE.CanvasTexture => {
+      const cvs = document.createElement('canvas');
+      cvs.width = 256;
+      cvs.height = 256;
+      const ctx = cvs.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = skinColor;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Eyebrows
+        ctx.strokeStyle = '#331d0b';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(60, 68);
+        ctx.quadraticCurveTo(80, 58, 105, 66);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(151, 66);
+        ctx.quadraticCurveTo(176, 58, 196, 68);
+        ctx.stroke();
+
+        // Roblox Expressive Anime / Cartoon Eyes
+        const drawEye = (cx: number, cy: number, isLeft: boolean) => {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 24, 30, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#1e293b';
+          ctx.stroke();
+
+          // Dark iris
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + 2, 17, 22, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Colored reflection rim
+          ctx.strokeStyle = isFemale ? '#0d9488' : '#0284c7';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          // Big catchlight highlight (Top-left)
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(cx - 6, cy - 6, 7, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Secondary highlight
+          ctx.beginPath();
+          ctx.arc(cx + 6, cy + 9, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Female eyelashes
+          if (isFemale) {
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            if (isLeft) {
+              ctx.moveTo(cx - 20, cy - 14);
+              ctx.lineTo(cx - 30, cy - 22);
+              ctx.moveTo(cx - 10, cy - 26);
+              ctx.lineTo(cx - 16, cy - 36);
+            } else {
+              ctx.moveTo(cx + 20, cy - 14);
+              ctx.lineTo(cx + 30, cy - 22);
+              ctx.moveTo(cx + 10, cy - 26);
+              ctx.lineTo(cx + 16, cy - 36);
+            }
+            ctx.stroke();
+          }
+        };
+
+        drawEye(82, 108, true);
+        drawEye(174, 108, false);
+
+        // Cute rosy cheeks (Roblox blush)
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(66, 148, 16, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(190, 148, 16, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Friendly smiling mouth
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(128, 142, 28, 0.2 * Math.PI, 0.8 * Math.PI);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(128, 158, 12, 0, Math.PI);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(cvs);
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const createRobloxKokoTexture = (isFemale: boolean, baseColor: string = '#ffffff'): THREE.CanvasTexture => {
+      const cvs = document.createElement('canvas');
+      cvs.width = 256;
+      cvs.height = 256;
+      const ctx = cvs.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = baseColor;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Fabric vertical texture
+        ctx.strokeStyle = isFemale ? 'rgba(244, 114, 182, 0.15)' : 'rgba(2, 132, 199, 0.12)';
+        ctx.lineWidth = 1;
+        for (let x = 8; x < 256; x += 16) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, 256);
+          ctx.stroke();
+        }
+
+        // Collar band
+        ctx.fillStyle = isFemale ? '#0d9488' : '#047857';
+        ctx.fillRect(80, 0, 96, 24);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(80, 22, 96, 5);
+
+        // Center button placket with golden embroidery (Baju Koko Santri style)
+        ctx.fillStyle = isFemale ? '#14b8a6' : '#059669';
+        ctx.fillRect(114, 27, 28, 180);
+
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(114, 27, 28, 180);
+
+        // 4 Pearl Buttons down center
+        for (let i = 0; i < 4; i++) {
+          const by = 55 + i * 38;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(128, by, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // Pocket with miniature Quran crest
+        ctx.fillStyle = isFemale ? '#0f766e' : '#065f46';
+        ctx.fillRect(36, 80, 48, 54);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(36, 80, 48, 54);
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('📖', 60, 115);
+
+        // Bottom border
+        ctx.fillStyle = isFemale ? '#0d9488' : '#047857';
+        ctx.fillRect(0, 236, 256, 20);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(0, 232, 256, 4);
+      }
+      const tex = new THREE.CanvasTexture(cvs);
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const createRobloxSarungTexture = (isFemale: boolean, baseColor: string = '#047857'): THREE.CanvasTexture => {
+      const cvs = document.createElement('canvas');
+      cvs.width = 256;
+      cvs.height = 256;
+      const ctx = cvs.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = baseColor;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Indonesian Wadimor / Samarinda Tartan Plaid Pattern
+        ctx.lineWidth = 4;
+        for (let y = 16; y < 256; y += 32) {
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(256, y);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.beginPath();
+          ctx.moveTo(0, y + 8);
+          ctx.lineTo(256, y + 8);
+          ctx.stroke();
+        }
+
+        for (let x = 16; x < 256; x += 32) {
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, 256);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.beginPath();
+          ctx.moveTo(x + 8, 0);
+          ctx.lineTo(x + 8, 256);
+          ctx.stroke();
+        }
+
+        // Tumpal / Golden Bottom Border
+        ctx.fillStyle = '#064e3b';
+        ctx.fillRect(0, 220, 256, 36);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(0, 216, 256, 5);
+
+        ctx.fillStyle = '#fef08a';
+        for (let x = 0; x < 256; x += 20) {
+          ctx.beginPath();
+          ctx.moveTo(x, 256);
+          ctx.lineTo(x + 10, 226);
+          ctx.lineTo(x + 20, 256);
+          ctx.fill();
+        }
+      }
+      const tex = new THREE.CanvasTexture(cvs);
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    // 10. Roblox Simulator Puffy Blocky Trees & Flower Fields
     const treesList: THREE.Group[] = [];
-    for (let tr = 0; tr < 45; tr++) {
-      const dist = 18 + Math.random() * 45;
+    const trunkMat = new THREE.MeshLambertMaterial({ color: '#78350f' });
+    const greenMat1 = new THREE.MeshLambertMaterial({ color: '#15803d' });
+    const greenMat2 = new THREE.MeshLambertMaterial({ color: '#16a34a' });
+    const greenMat3 = new THREE.MeshLambertMaterial({ color: '#22c55e' });
+    const starFruitMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.6 });
+
+    for (let tr = 0; tr < 42; tr++) {
+      const dist = 19 + Math.random() * 44;
       const ang = Math.random() * Math.PI * 2;
       const tx = Math.sin(ang) * dist;
       const tz = Math.cos(ang) * dist;
 
       const nearLandmark = landmarks.some((l) => Math.hypot(l.x - tx, l.z - tz) < 7.5);
-      if (nearLandmark || dist < 12) continue;
+      if (nearLandmark || dist < 14) continue;
 
       const tree = new THREE.Group();
       tree.position.set(tx, 0, tz);
 
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.35, 3, 6), new THREE.MeshLambertMaterial({ color: '#78350f' }));
-      trunk.position.y = 1.5;
+      // Chunky Faceted Wood Trunk
+      const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.2, 0.65), trunkMat);
+      trunk.position.y = 1.6;
+      trunk.castShadow = true;
       tree.add(trunk);
 
-      const foliage = new THREE.Mesh(
-        new THREE.ConeGeometry(1.6, 3.8, 7),
-        new THREE.MeshLambertMaterial({ color: tr % 2 === 0 ? '#15803d' : '#166534' })
-      );
-      foliage.position.y = 3.8;
-      foliage.castShadow = true;
-      tree.add(foliage);
+      // 3-Tier Layered Roblox Foliage Canopy
+      const f1 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 2.6), greenMat1);
+      f1.position.y = 3.6;
+      f1.castShadow = true;
+      tree.add(f1);
+
+      const f2 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.6, 2.1), greenMat2);
+      f2.position.y = 4.7;
+      f2.rotation.y = Math.PI / 4;
+      f2.castShadow = true;
+      tree.add(f2);
+
+      const f3 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 1.5), greenMat3);
+      f3.position.y = 5.6;
+      f3.castShadow = true;
+      tree.add(f3);
+
+      if (tr % 3 === 0) {
+        const starFruit = new THREE.Mesh(new THREE.OctahedronGeometry(0.24), starFruitMat);
+        starFruit.position.set(1.1, 3.1, 0.8);
+        tree.add(starFruit);
+      }
 
       scene.add(tree);
       treesList.push(tree);
     }
 
-    // 11. DYNAMIC 3D PLAYER AVATAR - Tailored to the chosen Child/Parent Profile!
+    // 40 Roblox Flower Meadow Patches
+    const flowerColors = ['#f43f5e', '#fbbf24', '#38bdf8', '#a855f7', '#ec4899'];
+    for (let fl = 0; fl < 40; fl++) {
+      const fDist = 14 + Math.random() * 48;
+      const fAng = Math.random() * Math.PI * 2;
+      const fx = Math.sin(fAng) * fDist;
+      const fz = Math.cos(fAng) * fDist;
+
+      const nearLandmark = landmarks.some((l) => Math.hypot(l.x - fx, l.z - fz) < 6);
+      if (nearLandmark) continue;
+
+      const flowerCluster = new THREE.Group();
+      flowerCluster.position.set(fx, 0, fz);
+
+      const fMat = new THREE.MeshLambertMaterial({
+        color: flowerColors[fl % flowerColors.length],
+      });
+      for (let p = 0; p < 3; p++) {
+        const blossom = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.32), fMat);
+        blossom.position.set((p - 1) * 0.42, 0.2, (Math.random() - 0.5) * 0.4);
+        flowerCluster.add(blossom);
+      }
+      scene.add(flowerCluster);
+    }
+
+    // 11. DYNAMIC ROBLOX BLOCKY PLAYER AVATAR (R6 / Toon Santri)
     const isFemaleAvatar = ['👧', '🧕', '👩', '🌸'].includes(child.avatar);
     const isParentMode = ['🧑', '🧔', '🧓', '👩', '👨'].includes(child.avatar);
     const isTurban = child.avatar === '👳';
@@ -974,88 +1319,132 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     const playerGroup = new THREE.Group();
     playerGroup.position.set(0, 0, 5);
 
-    // Torso Material & Mesh
-    const torsoColor = isFemaleAvatar ? '#fdf4ff' : '#ffffff';
-    const bodyMat = new THREE.MeshLambertMaterial({ color: torsoColor });
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 1.4, 8), bodyMat);
-    torso.position.y = 1.3;
+    // Textures for Player Avatar
+    const playerSkinColor = isFemaleAvatar ? '#fed7aa' : '#fef08a';
+    const playerFaceTex = createRobloxFaceTexture(isFemaleAvatar, playerSkinColor);
+    const playerKokoTex = createRobloxKokoTexture(isFemaleAvatar, isFemaleAvatar ? '#fdf4ff' : '#ffffff');
+    const playerSarungTex = createRobloxSarungTexture(isFemaleAvatar, isFemaleAvatar ? '#0f766e' : '#047857');
+
+    // Torso (Classic Roblox Boxy Torso)
+    const torsoPlainMat = new THREE.MeshLambertMaterial({ color: isFemaleAvatar ? '#fdf4ff' : '#ffffff' });
+    const torsoFrontMat = new THREE.MeshLambertMaterial({ map: playerKokoTex });
+    const torsoMaterials = [torsoPlainMat, torsoPlainMat, torsoPlainMat, torsoPlainMat, torsoFrontMat, torsoPlainMat];
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.35, 0.65), torsoMaterials);
+    torso.position.y = 1.35;
     torso.castShadow = true;
     playerGroup.add(torso);
 
-    // Lower Garment: Rok Santriwati (Female) vs Sarung Santri (Male)
-    const lowerMat = new THREE.MeshLambertMaterial({
-      color: isFemaleAvatar ? '#0f766e' : '#047857',
-    });
-    const lowerMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(isFemaleAvatar ? 0.68 : 0.65, isFemaleAvatar ? 0.82 : 0.75, 1.15, 8),
-      lowerMat
-    );
-    lowerMesh.position.y = 0.6;
-    lowerMesh.castShadow = true;
-    playerGroup.add(lowerMesh);
-
-    // Head
-    const headMat = new THREE.MeshLambertMaterial({ color: '#fcd34d' });
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 12), headMat);
-    head.position.y = 2.25;
+    // Head (Classic Roblox Blocky Head with Dynamic Anime/Cartoon Face)
+    const headSkinMat = new THREE.MeshLambertMaterial({ color: playerSkinColor });
+    const headFrontMat = new THREE.MeshLambertMaterial({ map: playerFaceTex });
+    const headMaterials = [headSkinMat, headSkinMat, headSkinMat, headSkinMat, headFrontMat, headSkinMat];
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.86, 0.82), headMaterials);
+    head.position.y = 2.45;
+    head.castShadow = true;
     playerGroup.add(head);
 
-    // Headwear: 3D Hijab Syar'i (Female) vs Peci Hitam/Sorban (Male)
+    // Headwear: 3D Black Velvet Peci / Songkok vs 3D Hijab Syar'i vs Sorban
     if (isFemaleAvatar) {
-      // 3D Hijab / Kerudung Syar'i menutup rambut dan dada
-      const hijabDome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.54, 16, 12),
+      // 3D Hijab Syar'i (Fitted Cap + Shoulder Mantle Khimar)
+      const hijabCap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.94, 0.92, 0.88),
         new THREE.MeshLambertMaterial({ color: '#2dd4bf' })
       );
-      hijabDome.position.y = 2.3;
-      playerGroup.add(hijabDome);
+      hijabCap.position.set(0, 2.48, -0.04);
+      playerGroup.add(hijabCap);
 
-      // Dada Kerudung
-      const hijabShoulder = new THREE.Mesh(
-        new THREE.ConeGeometry(0.85, 0.9, 12),
+      const hijabMantle = new THREE.Mesh(
+        new THREE.BoxGeometry(1.36, 0.72, 0.8),
         new THREE.MeshLambertMaterial({ color: '#14b8a6' })
       );
-      hijabShoulder.position.y = 1.85;
-      playerGroup.add(hijabShoulder);
+      hijabMantle.position.set(0, 1.82, 0.04);
+      playerGroup.add(hijabMantle);
     } else if (isTurban) {
-      // Sorban Putih Melingkar
       const turban = new THREE.Mesh(
-        new THREE.TorusGeometry(0.46, 0.16, 8, 16),
+        new THREE.TorusGeometry(0.48, 0.16, 8, 16),
         new THREE.MeshLambertMaterial({ color: '#f8fafc' })
       );
-      turban.position.y = 2.62;
+      turban.position.set(0, 2.88, 0);
       turban.rotation.x = Math.PI / 2;
       playerGroup.add(turban);
     } else {
-      // Peci Hitam Santri Beludru
-      const peciMat = new THREE.MeshLambertMaterial({ color: '#0f172a' });
-      const peci = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.48, 0.45, 16), peciMat);
-      peci.position.y = 2.62;
+      // 3D Peci Hitam Beludru Santri with Gold Trim Ribbon
+      const peci = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 0.44, 0.86),
+        new THREE.MeshLambertMaterial({ color: '#0f172a' })
+      );
+      peci.position.set(0, 2.88, 0);
       playerGroup.add(peci);
+
+      const peciRim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.92, 0.08, 0.88),
+        new THREE.MeshLambertMaterial({ color: '#f59e0b' })
+      );
+      peciRim.position.set(0, 2.68, 0);
+      playerGroup.add(peciRim);
     }
 
-    // Legs
-    const legGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.7, 6);
-    const legMat = new THREE.MeshLambertMaterial({ color: isFemaleAvatar ? '#134e4a' : '#064e3b' });
-    const leftLeg = new THREE.Mesh(legGeo, legMat);
-    leftLeg.position.set(-0.25, 0.35, 0);
-    const rightLeg = new THREE.Mesh(legGeo, legMat);
-    rightLeg.position.set(0.25, 0.35, 0);
-    playerGroup.add(leftLeg);
-    playerGroup.add(rightLeg);
+    // Arms: Roblox Blocky Limbs with Shoulder Pivot Groups
+    const armPlainMat = torsoPlainMat;
+    const handMat = headSkinMat;
 
-    // Arms
-    const armGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.9, 6);
-    const leftArm = new THREE.Mesh(armGeo, bodyMat);
-    leftArm.position.set(-0.7, 1.3, 0);
-    const rightArm = new THREE.Mesh(armGeo, bodyMat);
-    rightArm.position.set(0.7, 1.3, 0);
-    playerGroup.add(leftArm);
-    playerGroup.add(rightArm);
+    // Left Arm Pivot & Meshes
+    const leftArmPivot = new THREE.Group();
+    leftArmPivot.position.set(-0.82, 1.95, 0);
+    const leftSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.42), armPlainMat);
+    leftSleeve.position.set(0, -0.48, 0);
+    leftSleeve.castShadow = true;
+    const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.3, 0.38), handMat);
+    leftHand.position.set(0, -1.05, 0);
+    leftArmPivot.add(leftSleeve);
+    leftArmPivot.add(leftHand);
+    playerGroup.add(leftArmPivot);
+
+    // Right Arm Pivot & Meshes
+    const rightArmPivot = new THREE.Group();
+    rightArmPivot.position.set(0.82, 1.95, 0);
+    const rightSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.42), armPlainMat);
+    rightSleeve.position.set(0, -0.48, 0);
+    rightSleeve.castShadow = true;
+    const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.3, 0.38), handMat);
+    rightHand.position.set(0, -1.05, 0);
+    rightArmPivot.add(rightSleeve);
+    rightArmPivot.add(rightHand);
+    playerGroup.add(rightArmPivot);
+
+    // Legs: Roblox Blocky Limbs with Hip Pivot Groups + Sarung Textures + Santri Shoes
+    const sarungPlainMat = new THREE.MeshLambertMaterial({ color: isFemaleAvatar ? '#0f766e' : '#047857' });
+    const sarungFrontMat = new THREE.MeshLambertMaterial({ map: playerSarungTex });
+    const legMats = [sarungPlainMat, sarungPlainMat, sarungPlainMat, sarungPlainMat, sarungFrontMat, sarungPlainMat];
+    const shoeMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+
+    // Left Leg Pivot
+    const leftLegPivot = new THREE.Group();
+    leftLegPivot.position.set(-0.32, 0.72, 0);
+    const leftLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.0, 0.46), legMats);
+    leftLegMesh.position.set(0, -0.48, 0);
+    leftLegMesh.castShadow = true;
+    const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.24, 0.54), shoeMat);
+    leftShoe.position.set(0, -1.06, 0.04);
+    leftLegPivot.add(leftLegMesh);
+    leftLegPivot.add(leftShoe);
+    playerGroup.add(leftLegPivot);
+
+    // Right Leg Pivot
+    const rightLegPivot = new THREE.Group();
+    rightLegPivot.position.set(0.32, 0.72, 0);
+    const rightLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.0, 0.46), legMats);
+    rightLegMesh.position.set(0, -0.48, 0);
+    rightLegMesh.castShadow = true;
+    const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.24, 0.54), shoeMat);
+    rightShoe.position.set(0, -1.06, 0.04);
+    rightLegPivot.add(rightLegMesh);
+    rightLegPivot.add(rightShoe);
+    playerGroup.add(rightLegPivot);
 
     // DYNAMIC COMPANION PET 3D (Lumi, Buraq, or Fajr based on companion.species)
     const petGroup = new THREE.Group();
-    petGroup.position.set(1.15, 2.2, 0.4);
+    petGroup.position.set(1.2, 2.4, 0.4);
 
     const petSpecies = companion.species || 'lumi';
     let petLeftWing: THREE.Mesh;
@@ -1151,23 +1540,49 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     playerGroup.add(petGroup);
 
-    // Overhead Player Nameplate with chosen avatar
+    // Sleek Overhead Roblox Simulator Nametag GUI
     const nameCanvas = document.createElement('canvas');
-    nameCanvas.width = 256;
-    nameCanvas.height = 64;
+    nameCanvas.width = 384;
+    nameCanvas.height = 96;
     const nameCtx = nameCanvas.getContext('2d');
     if (nameCtx) {
-      nameCtx.fillStyle = isFemaleAvatar ? 'rgba(236, 72, 153, 0.92)' : 'rgba(8, 185, 239, 0.92)';
-      nameCtx.roundRect(8, 8, 240, 48, 14);
+      nameCtx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      nameCtx.roundRect(8, 8, 368, 80, 24);
       nameCtx.fill();
-      nameCtx.fillStyle = '#ffffff';
-      nameCtx.font = 'bold 24px sans-serif';
+
+      nameCtx.strokeStyle = isFemaleAvatar ? '#f472b6' : '#38bdf8';
+      nameCtx.lineWidth = 4;
+      nameCtx.stroke();
+
+      // Avatar Icon circle badge
+      nameCtx.fillStyle = isFemaleAvatar ? 'rgba(236, 72, 153, 0.3)' : 'rgba(14, 165, 233, 0.3)';
+      nameCtx.beginPath();
+      nameCtx.arc(52, 48, 32, 0, Math.PI * 2);
+      nameCtx.fill();
+      nameCtx.strokeStyle = isFemaleAvatar ? '#f472b6' : '#38bdf8';
+      nameCtx.lineWidth = 2.5;
+      nameCtx.stroke();
+
+      nameCtx.font = '30px sans-serif';
       nameCtx.textAlign = 'center';
-      nameCtx.fillText(`${child.avatar} ${child.name}`, 128, 40);
+      nameCtx.textBaseline = 'middle';
+      nameCtx.fillText(child.avatar, 52, 50);
+
+      // Player Name
+      nameCtx.fillStyle = '#ffffff';
+      nameCtx.font = 'bold 26px sans-serif';
+      nameCtx.textAlign = 'left';
+      nameCtx.textBaseline = 'alphabetic';
+      nameCtx.fillText(child.name, 98, 44);
+
+      // Level Subtitle Pill
+      nameCtx.fillStyle = isFemaleAvatar ? '#fbcfe8' : '#7dd3fc';
+      nameCtx.font = 'bold 16px sans-serif';
+      nameCtx.fillText(`⭐ Lv. ${child.level} • Santri Bintang`, 98, 72);
     }
     const nameSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(nameCanvas) }));
-    nameSprite.position.set(0, 3.4, 0);
-    nameSprite.scale.set(3, 0.75, 1);
+    nameSprite.position.set(0, 3.65, 0);
+    nameSprite.scale.set(3.6, 0.9, 1);
     playerGroup.add(nameSprite);
 
     scene.add(playerGroup);
@@ -1180,33 +1595,61 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     playerShadow.position.y = 0.03;
     scene.add(playerShadow);
 
-    // 12. Create Peer Meshes Group for Online Santri
+    // 12. Create Peer Meshes Group for Online Santri (Roblox Blocky Model for 250+ Concurrency)
     const peersGroup = new THREE.Group();
     scene.add(peersGroup);
 
-    // Reusable Shared Geometries & Materials for 200+ Concurrency Optimization
-    const sharedTorsoGeo = new THREE.CylinderGeometry(0.48, 0.6, 1.4, 8);
-    const sharedLowerFemaleGeo = new THREE.CylinderGeometry(0.65, 0.78, 1.1, 8);
-    const sharedLowerMaleGeo = new THREE.CylinderGeometry(0.6, 0.7, 1.1, 8);
-    const sharedHeadGeo = new THREE.SphereGeometry(0.46, 10, 8);
-    const sharedHijabGeo = new THREE.SphereGeometry(0.52, 10, 8);
-    const sharedPeciGeo = new THREE.CylinderGeometry(0.44, 0.46, 0.4, 10);
+    // Reusable Shared Textures for 25+ Bots & Peers
+    const sharedBoyFaceTex = createRobloxFaceTexture(false, '#fef08a');
+    const sharedGirlFaceTex = createRobloxFaceTexture(true, '#fed7aa');
+    const sharedBoyKokoTex = createRobloxKokoTexture(false, '#f8fafc');
+    const sharedGirlGamisTex = createRobloxKokoTexture(true, '#fdf4ff');
+    const sharedBoySarungTex = createRobloxSarungTexture(false, '#0369a1');
+    const sharedGirlSarungTex = createRobloxSarungTexture(true, '#0f766e');
+
+    // Reusable Shared Geometries
+    const sharedTorsoGeo = new THREE.BoxGeometry(1.15, 1.3, 0.62);
+    const sharedHeadGeo = new THREE.BoxGeometry(0.84, 0.84, 0.8);
+    const sharedPeciGeo = new THREE.BoxGeometry(0.88, 0.42, 0.84);
+    const sharedPeciRimGeo = new THREE.BoxGeometry(0.9, 0.08, 0.86);
+    const sharedHijabCapGeo = new THREE.BoxGeometry(0.9, 0.88, 0.84);
+    const sharedHijabMantleGeo = new THREE.BoxGeometry(1.28, 0.65, 0.76);
+    const sharedArmGeo = new THREE.BoxGeometry(0.38, 1.1, 0.38);
+    const sharedLegGeo = new THREE.BoxGeometry(0.42, 1.1, 0.42);
     const sharedDropShadowGeo = new THREE.CircleGeometry(0.65, 12);
     sharedDropShadowGeo.rotateX(-Math.PI / 2);
 
-    // LOD Level 1 (Distance 26m - 60m): Lightweight low-poly cylinder
-    const sharedLodGeo = new THREE.CylinderGeometry(0.48, 0.62, 2.3, 6);
+    // LOD Level 1 (Distance 28m - 60m): Lightweight single box avatar
+    const sharedLodGeo = new THREE.BoxGeometry(0.85, 2.2, 0.55);
     // LOD Level 2 (Distance 60m - 115m): Ultra-low single octahedron beacon
     const sharedMarkerGeo = new THREE.OctahedronGeometry(0.45);
 
     // Reusable Palette Materials
-    const sharedFemaleTorsoMat = new THREE.MeshLambertMaterial({ color: 0xfdf4ff });
-    const sharedMaleTorsoMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
-    const sharedFemaleLowerMat = new THREE.MeshLambertMaterial({ color: 0x0f766e });
-    const sharedMaleLowerMat = new THREE.MeshLambertMaterial({ color: 0x0369a1 });
-    const sharedHeadMat = new THREE.MeshLambertMaterial({ color: 0xfed7aa });
+    const sharedBoyPlainTorsoMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+    const sharedGirlPlainTorsoMat = new THREE.MeshLambertMaterial({ color: 0xfdf4ff });
+    const sharedBoyTorsoFrontMat = new THREE.MeshLambertMaterial({ map: sharedBoyKokoTex });
+    const sharedGirlTorsoFrontMat = new THREE.MeshLambertMaterial({ map: sharedGirlGamisTex });
+    const sharedBoyTorsoMats = [sharedBoyPlainTorsoMat, sharedBoyPlainTorsoMat, sharedBoyPlainTorsoMat, sharedBoyPlainTorsoMat, sharedBoyTorsoFrontMat, sharedBoyPlainTorsoMat];
+    const sharedGirlTorsoMats = [sharedGirlPlainTorsoMat, sharedGirlPlainTorsoMat, sharedGirlPlainTorsoMat, sharedGirlPlainTorsoMat, sharedGirlTorsoFrontMat, sharedGirlPlainTorsoMat];
+
+    const sharedBoyHeadSkinMat = new THREE.MeshLambertMaterial({ color: 0xfef08a });
+    const sharedGirlHeadSkinMat = new THREE.MeshLambertMaterial({ color: 0xfed7aa });
+    const sharedBoyHeadFrontMat = new THREE.MeshLambertMaterial({ map: sharedBoyFaceTex });
+    const sharedGirlHeadFrontMat = new THREE.MeshLambertMaterial({ map: sharedGirlFaceTex });
+    const sharedBoyHeadMats = [sharedBoyHeadSkinMat, sharedBoyHeadSkinMat, sharedBoyHeadSkinMat, sharedBoyHeadSkinMat, sharedBoyHeadFrontMat, sharedBoyHeadSkinMat];
+    const sharedGirlHeadMats = [sharedGirlHeadSkinMat, sharedGirlHeadSkinMat, sharedGirlHeadSkinMat, sharedGirlHeadSkinMat, sharedGirlHeadFrontMat, sharedGirlHeadSkinMat];
+
+    const sharedBoySarungFrontMat = new THREE.MeshLambertMaterial({ map: sharedBoySarungTex });
+    const sharedGirlSarungFrontMat = new THREE.MeshLambertMaterial({ map: sharedGirlSarungTex });
+    const sharedBoySarungPlainMat = new THREE.MeshLambertMaterial({ color: 0x0369a1 });
+    const sharedGirlSarungPlainMat = new THREE.MeshLambertMaterial({ color: 0x0f766e });
+    const sharedBoyLegMats = [sharedBoySarungPlainMat, sharedBoySarungPlainMat, sharedBoySarungPlainMat, sharedBoySarungPlainMat, sharedBoySarungFrontMat, sharedBoySarungPlainMat];
+    const sharedGirlLegMats = [sharedGirlSarungPlainMat, sharedGirlSarungPlainMat, sharedGirlSarungPlainMat, sharedGirlSarungPlainMat, sharedGirlSarungFrontMat, sharedGirlSarungPlainMat];
+
     const sharedHijabMat = new THREE.MeshLambertMaterial({ color: 0x2dd4bf });
-    const sharedPeciMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const sharedHijabMantleMat = new THREE.MeshLambertMaterial({ color: 0x14b8a6 });
+    const sharedPeciMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    const sharedPeciRimMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
     const sharedPeerShadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 });
     const sharedLodFemaleMat = new THREE.MeshLambertMaterial({ color: 0x14b8a6 });
     const sharedLodMaleMat = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
@@ -1217,66 +1660,105 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       detailedGroup: THREE.Group;
       lodMesh: THREE.Mesh;
       markerMesh: THREE.Mesh;
+      leftArmPivot?: THREE.Group;
+      rightArmPivot?: THREE.Group;
+      leftLegPivot?: THREE.Group;
+      rightLegPivot?: THREE.Group;
     } => {
       const isPeerFemale = ['👧', '🧕', '👩', '🌸'].includes(avatar);
       const rootGroup = new THREE.Group();
       rootGroup.position.set(x, 0, z);
 
-      // Detailed Tier (< 26m)
+      // Detailed Tier (< 28m) - Authentic Roblox Blocky Model
       const detailedGroup = new THREE.Group();
 
-      const pTorso = new THREE.Mesh(sharedTorsoGeo, isPeerFemale ? sharedFemaleTorsoMat : sharedMaleTorsoMat);
-      pTorso.position.y = 1.3;
+      const pTorso = new THREE.Mesh(sharedTorsoGeo, isPeerFemale ? sharedGirlTorsoMats : sharedBoyTorsoMats);
+      pTorso.position.y = 1.35;
       detailedGroup.add(pTorso);
 
-      const pLower = new THREE.Mesh(
-        isPeerFemale ? sharedLowerFemaleGeo : sharedLowerMaleGeo,
-        isPeerFemale ? sharedFemaleLowerMat : sharedMaleLowerMat
-      );
-      pLower.position.y = 0.6;
-      detailedGroup.add(pLower);
-
-      const pHead = new THREE.Mesh(sharedHeadGeo, sharedHeadMat);
-      pHead.position.y = 2.2;
+      const pHead = new THREE.Mesh(sharedHeadGeo, isPeerFemale ? sharedGirlHeadMats : sharedBoyHeadMats);
+      pHead.position.y = 2.45;
       detailedGroup.add(pHead);
 
       if (isPeerFemale) {
-        const pHijab = new THREE.Mesh(sharedHijabGeo, sharedHijabMat);
-        pHijab.position.y = 2.25;
+        const pHijab = new THREE.Mesh(sharedHijabCapGeo, sharedHijabMat);
+        pHijab.position.set(0, 2.48, -0.04);
         detailedGroup.add(pHijab);
+
+        const pMantle = new THREE.Mesh(sharedHijabMantleGeo, sharedHijabMantleMat);
+        pMantle.position.set(0, 1.82, 0.04);
+        detailedGroup.add(pMantle);
       } else {
         const pPeci = new THREE.Mesh(sharedPeciGeo, sharedPeciMat);
-        pPeci.position.y = 2.55;
+        pPeci.position.set(0, 2.86, 0);
         detailedGroup.add(pPeci);
+
+        const pRim = new THREE.Mesh(sharedPeciRimGeo, sharedPeciRimMat);
+        pRim.position.set(0, 2.68, 0);
+        detailedGroup.add(pRim);
       }
+
+      // Arms with Shoulder Joint Pivots for Walking Pendulum Animation
+      const pLeftArmPivot = new THREE.Group();
+      pLeftArmPivot.position.set(-0.78, 1.9, 0);
+      const pLeftArm = new THREE.Mesh(sharedArmGeo, isPeerFemale ? sharedGirlPlainTorsoMat : sharedBoyPlainTorsoMat);
+      pLeftArm.position.y = -0.52;
+      pLeftArmPivot.add(pLeftArm);
+      detailedGroup.add(pLeftArmPivot);
+
+      const pRightArmPivot = new THREE.Group();
+      pRightArmPivot.position.set(0.78, 1.9, 0);
+      const pRightArm = new THREE.Mesh(sharedArmGeo, isPeerFemale ? sharedGirlPlainTorsoMat : sharedBoyPlainTorsoMat);
+      pRightArm.position.y = -0.52;
+      pRightArmPivot.add(pRightArm);
+      detailedGroup.add(pRightArmPivot);
+
+      // Legs with Hip Joint Pivots for Walking Pendulum Animation
+      const pLeftLegPivot = new THREE.Group();
+      pLeftLegPivot.position.set(-0.3, 0.7, 0);
+      const pLeftLeg = new THREE.Mesh(sharedLegGeo, isPeerFemale ? sharedGirlLegMats : sharedBoyLegMats);
+      pLeftLeg.position.y = -0.52;
+      pLeftLegPivot.add(pLeftLeg);
+      detailedGroup.add(pLeftLegPivot);
+
+      const pRightLegPivot = new THREE.Group();
+      pRightLegPivot.position.set(0.3, 0.7, 0);
+      const pRightLeg = new THREE.Mesh(sharedLegGeo, isPeerFemale ? sharedGirlLegMats : sharedBoyLegMats);
+      pRightLeg.position.y = -0.52;
+      pRightLegPivot.add(pRightLeg);
+      detailedGroup.add(pRightLegPivot);
 
       // Drop shadow disc for peer
       const pShadow = new THREE.Mesh(sharedDropShadowGeo, sharedPeerShadowMat);
       pShadow.position.y = 0.02;
       detailedGroup.add(pShadow);
 
-      // Nametag sprite
+      // Nametag sprite (Roblox Dark Pill GUI)
       const pCanvas = document.createElement('canvas');
-      pCanvas.width = 256;
-      pCanvas.height = 64;
+      pCanvas.width = 300;
+      pCanvas.height = 72;
       const pCtx = pCanvas.getContext('2d');
       if (pCtx) {
-        pCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        pCtx.roundRect(8, 8, 240, 48, 14);
+        pCtx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        pCtx.roundRect(8, 8, 284, 56, 16);
         pCtx.fill();
-        pCtx.fillStyle = isPeerFemale ? '#f472b6' : '#67e8f9';
+        pCtx.strokeStyle = isPeerFemale ? '#f472b6' : '#38bdf8';
+        pCtx.lineWidth = 3;
+        pCtx.stroke();
+
+        pCtx.fillStyle = '#ffffff';
         pCtx.font = 'bold 22px sans-serif';
         pCtx.textAlign = 'center';
-        pCtx.fillText(`${avatar} ${name} (${city})`, 128, 40);
+        pCtx.fillText(`${avatar} ${name} (${city})`, 150, 43);
       }
       const pSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(pCanvas) }));
-      pSprite.position.set(0, 3.2, 0);
-      pSprite.scale.set(3, 0.75, 1);
+      pSprite.position.set(0, 3.55, 0);
+      pSprite.scale.set(3.2, 0.78, 1);
       detailedGroup.add(pSprite);
 
       rootGroup.add(detailedGroup);
 
-      // LOD Tier 1 (26m - 60m)
+      // LOD Tier 1 (28m - 60m)
       const lodMesh = new THREE.Mesh(sharedLodGeo, isPeerFemale ? sharedLodFemaleMat : sharedLodMaleMat);
       lodMesh.position.y = 1.15;
       lodMesh.visible = false;
@@ -1295,6 +1777,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         detailedGroup,
         lodMesh,
         markerMesh,
+        leftArmPivot: pLeftArmPivot,
+        rightArmPivot: pRightArmPivot,
+        leftLegPivot: pLeftLegPivot,
+        rightLegPivot: pRightLegPivot,
       };
     };
 
@@ -1309,6 +1795,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         detailedGroup: pMesh.detailedGroup,
         lodMesh: pMesh.lodMesh,
         markerMesh: pMesh.markerMesh,
+        leftArmPivot: pMesh.leftArmPivot,
+        rightArmPivot: pMesh.rightArmPivot,
+        leftLegPivot: pMesh.leftLegPivot,
+        rightLegPivot: pMesh.rightLegPivot,
         lastUpdate: Date.now(),
         targetX: sp.x,
         targetZ: sp.z,
@@ -1322,7 +1812,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       const code = e.code;
       keysPressedRef.current[code] = true;
       if (code === 'Space' && isGroundedRef.current) {
-        playerVelRef.current.y = 7.5;
+        playerVelRef.current.y = 8.8;
         isGroundedRef.current = false;
         if (!isAudioMuted) SoundEffects.playRewardSound();
         e.preventDefault();
@@ -1453,6 +1943,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               detailedGroup: pMesh.detailedGroup,
               lodMesh: pMesh.lodMesh,
               markerMesh: pMesh.markerMesh,
+              leftArmPivot: pMesh.leftArmPivot,
+              rightArmPivot: pMesh.rightArmPivot,
+              leftLegPivot: pMesh.leftLegPivot,
+              rightLegPivot: pMesh.rightLegPivot,
               lastUpdate: Date.now(),
               targetX: data.x,
               targetZ: data.z,
@@ -1516,6 +2010,10 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
                   detailedGroup: pMesh.detailedGroup,
                   lodMesh: pMesh.lodMesh,
                   markerMesh: pMesh.markerMesh,
+                  leftArmPivot: pMesh.leftArmPivot,
+                  rightArmPivot: pMesh.rightArmPivot,
+                  leftLegPivot: pMesh.leftLegPivot,
+                  rightLegPivot: pMesh.rightLegPivot,
                   lastUpdate: now,
                   targetX: sp.x,
                   targetZ: sp.z,
@@ -1594,18 +2092,26 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         playerVelRef.current.z = THREE.MathUtils.lerp(playerVelRef.current.z, targetVz, dt * accelRate);
 
         walkCycle += dt * 13;
-        leftLeg.rotation.x = Math.sin(walkCycle) * 0.55;
-        rightLeg.rotation.x = -Math.sin(walkCycle) * 0.55;
-        leftArm.rotation.x = -Math.sin(walkCycle) * 0.45;
-        rightArm.rotation.x = Math.sin(walkCycle) * 0.45;
+        leftLegPivot.rotation.x = Math.sin(walkCycle) * 0.65;
+        rightLegPivot.rotation.x = -Math.sin(walkCycle) * 0.65;
+        leftArmPivot.rotation.x = -Math.sin(walkCycle) * 0.55;
+        rightArmPivot.rotation.x = Math.sin(walkCycle) * 0.55;
       } else {
         const brakeRate = isGroundedRef.current ? 14 : 7;
         playerVelRef.current.x = THREE.MathUtils.lerp(playerVelRef.current.x, 0, dt * brakeRate);
         playerVelRef.current.z = THREE.MathUtils.lerp(playerVelRef.current.z, 0, dt * brakeRate);
-        leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, 0, dt * 10);
-        rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, 0, dt * 10);
-        leftArm.rotation.x = THREE.MathUtils.lerp(leftArm.rotation.x, 0, dt * 10);
-        rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, 0, dt * 10);
+        leftLegPivot.rotation.x = THREE.MathUtils.lerp(leftLegPivot.rotation.x, 0, dt * 10);
+        rightLegPivot.rotation.x = THREE.MathUtils.lerp(rightLegPivot.rotation.x, 0, dt * 10);
+        leftArmPivot.rotation.x = THREE.MathUtils.lerp(leftArmPivot.rotation.x, 0, dt * 10);
+        rightArmPivot.rotation.x = THREE.MathUtils.lerp(rightArmPivot.rotation.x, 0, dt * 10);
+      }
+
+      // Authentic Roblox Jump Air Pose
+      if (!isGroundedRef.current) {
+        leftArmPivot.rotation.x = THREE.MathUtils.lerp(leftArmPivot.rotation.x, -2.5, dt * 16);
+        rightArmPivot.rotation.x = THREE.MathUtils.lerp(rightArmPivot.rotation.x, -2.5, dt * 16);
+        leftLegPivot.rotation.x = THREE.MathUtils.lerp(leftLegPivot.rotation.x, 0.4, dt * 16);
+        rightLegPivot.rotation.x = THREE.MathUtils.lerp(rightLegPivot.rotation.x, -0.4, dt * 16);
       }
 
       // Gravity & Jumping (Snappy Roblox Feel)
@@ -1787,6 +2293,31 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
           peer.mesh.position.set(peer.x, peer.isJumping ? 1.4 : 0, peer.z);
           peer.mesh.rotation.y = peer.rotY;
+
+          // Animate Peer Limbs (Authentic Roblox Walking & Jumping)
+          if (peer.leftLegPivot && peer.rightLegPivot && peer.leftArmPivot && peer.rightArmPivot) {
+            const peerSpeed = Math.hypot(peer.targetX - peer.x, peer.targetZ - peer.z);
+            if (peerSpeed > 0.02) {
+              const botIdx = parseInt(peerId.replace('peer-sim-', ''), 10) || 1;
+              const peerWalk = time * 12 + botIdx * 1.5;
+              peer.leftLegPivot.rotation.x = Math.sin(peerWalk) * 0.65;
+              peer.rightLegPivot.rotation.x = -Math.sin(peerWalk) * 0.65;
+              peer.leftArmPivot.rotation.x = -Math.sin(peerWalk) * 0.55;
+              peer.rightArmPivot.rotation.x = Math.sin(peerWalk) * 0.55;
+            } else {
+              peer.leftLegPivot.rotation.x = THREE.MathUtils.lerp(peer.leftLegPivot.rotation.x, 0, dt * 8);
+              peer.rightLegPivot.rotation.x = THREE.MathUtils.lerp(peer.rightLegPivot.rotation.x, 0, dt * 8);
+              peer.leftArmPivot.rotation.x = THREE.MathUtils.lerp(peer.leftArmPivot.rotation.x, 0, dt * 8);
+              peer.rightArmPivot.rotation.x = THREE.MathUtils.lerp(peer.rightArmPivot.rotation.x, 0, dt * 8);
+            }
+
+            if (peer.isJumping) {
+              peer.leftArmPivot.rotation.x = -2.5;
+              peer.rightArmPivot.rotation.x = -2.5;
+              peer.leftLegPivot.rotation.x = 0.4;
+              peer.rightLegPivot.rotation.x = -0.4;
+            }
+          }
         }
       });
 
@@ -2009,7 +2540,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
   const handleVirtualJump = () => {
     if (isGroundedRef.current) {
-      playerVelRef.current.y = 8.5; // Snappy Roblox jump impulse
+      playerVelRef.current.y = 8.8; // Snappy Roblox jump impulse
       isGroundedRef.current = false;
       if (!isAudioMuted) SoundEffects.playRewardSound();
     }
