@@ -47,6 +47,15 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       });
   });
 
+  // Automatically refresh when a new service worker version activates so user gets fresh assets
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!refreshing) {
+      refreshing = true;
+      window.location.reload();
+    }
+  });
+
   // Listen to message from SW notification click
   navigator.serviceWorker.addEventListener('message', (event) => {
     if (event.data?.type === 'NOTIFICATION_CLICKED') {

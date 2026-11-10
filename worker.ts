@@ -4762,13 +4762,31 @@ export default {
     const result = await api(request, env);
     if (result) return result;
     const assetResponse = await env.ASSETS.fetch(request);
+    let finalResponse = assetResponse;
     // OAuth callback and hash-based SPA routes do not have physical files in
     // the Assets bundle. Return the app shell so Clerk can finish the flow.
     if (assetResponse.status === 404 && request.method === 'GET') {
       const indexUrl = new URL('/', request.url);
-      return env.ASSETS.fetch(new Request(indexUrl, request));
+      finalResponse = await env.ASSETS.fetch(new Request(indexUrl, request));
     }
-    return assetResponse;
+
+    const pathname = url.pathname;
+    const isHtmlOrSw = pathname === '/' || pathname === '/index.html' || pathname === '/sw.js' || finalResponse.headers.get('content-type')?.includes('text/html');
+    if (isHtmlOrSw) {
+      const newHeaders = new Headers(finalResponse.headers);
+      newHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+      newHeaders.set('CDN-Cache-Control', 'no-store');
+      newHeaders.set('Cloudflare-CDN-Cache-Control', 'no-store');
+      newHeaders.set('Pragma', 'no-cache');
+      newHeaders.set('Expires', '0');
+      return new Response(finalResponse.body, {
+        status: finalResponse.status,
+        statusText: finalResponse.statusText,
+        headers: newHeaders,
+      });
+    }
+
+    return finalResponse;
   },
   async scheduled(controller: { cron?: string }, env: Env): Promise<void> {
     if (controller.cron === '*/2 * * * *') {
