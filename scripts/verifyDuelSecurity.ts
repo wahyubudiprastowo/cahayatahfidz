@@ -196,6 +196,8 @@ try {
     (globalThis as any).window = { location: { protocol: 'https:', host: 'local.test' } };
     (globalThis as any).WebSocket = FakeSocket;
     const client = new DuelWebSocketService(async () => 'fixture-only-token', () => identities[0].child);
+    const events: Array<{event:string;data:any}> = [];
+    client.subscribe((event,data) => events.push({event,data}));
     client.connect();
     assert.equal(client.createRoom({ id: identities[0].child, name: 'local', avatar: '🌟' }), true);
     const transport = FakeSocket.instance;
@@ -206,10 +208,14 @@ try {
     assert.equal(transport.sent.length, 1);
     assert.equal(transport.sent[0].type, 'AUTH');
     assert.equal(client.isConnected(), false);
+    transport.onmessage?.({ data: JSON.stringify({type:'ERROR',payload:{error:'Session expired'}}) });
+    assert.equal(events.at(-1)?.data.error,'Session expired','Authentication rejection must reach the UI before AUTHENTICATED');
+    assert.equal(client.isConnected(),false);
     transport.onmessage?.({ data: JSON.stringify({ type: 'AUTHENTICATED', payload: { childId: identities[0].child, expiresAt: Date.now() + 60_000 } }) });
     assert.equal(client.isConnected(), true);
     assert.equal(transport.sent[1].type, 'CREATE_ROOM');
     client.disconnect();
+    assert.equal(client.createRoom({id:identities[0].child,name:'local',avatar:'🌟'}),false,'Disconnected client must not queue a command indefinitely');
   } finally {
     (globalThis as any).window = originalWindow;
     (globalThis as any).WebSocket = originalWebSocket;

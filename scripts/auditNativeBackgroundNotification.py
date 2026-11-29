@@ -17,7 +17,7 @@ while time.monotonic()-start<50:
  # Limit output to our package, never other apps' notifications.
  owned=[b for b in blocks if 'pkg=com.cahayatahfidz.audit.gpu' in b.split('\n',1)[0] and 'Uji pengingat latar belakang' in b]
  if owned:
-  status.update(delivered=True,secondsAfterHome=round(time.monotonic()-start,1),ownNotificationExcerpt='\n'.join(line for line in owned[0].splitlines() if any(k in line for k in ['pkg=','android.title=','android.text=','mChannel=','vibration='])))
+  status.update(delivered=True,secondsAfterHome=round(time.monotonic()-start,1),notificationTitle='Uji pengingat latar belakang')
   break
  time.sleep(2)
 else:raise AssertionError('No own background notification after 50 seconds')

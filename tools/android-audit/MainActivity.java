@@ -48,6 +48,11 @@ public final class MainActivity extends Activity {
             runOnUiThread(()->{if(trusted())ReminderReceiver.show(MainActivity.this,title,body,url,tag,false);});
             return ReminderReceiver.permitted(MainActivity.this);
         }
+        @JavascriptInterface public boolean showNotificationWithMode(String title,String body,String url,String tag,boolean sound) {
+            if(title==null||body==null||title.length()>200||body.length()>2000)return false;
+            runOnUiThread(()->{if(trusted())ReminderReceiver.show(MainActivity.this,title,body,url,tag,sound);});
+            return ReminderReceiver.permitted(MainActivity.this);
+        }
         @JavascriptInterface public boolean scheduleTestNotification() {
             if(!ReminderReceiver.permitted(MainActivity.this))return false;
             runOnUiThread(()->{if(trusted())ReminderReceiver.arm(MainActivity.this,37,System.currentTimeMillis()+30000,"Uji pengingat latar belakang","Pengingat Android tiba tanpa timer halaman.","/#/ibadah","cahaya-background-test",false);});return true;

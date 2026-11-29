@@ -5185,23 +5185,7 @@ export class StorageService {
     try {
       const key = `${STORAGE_KEYS.DAILY_ADAB_LOGS_PREFIX}${childId}_${date}`;
       const raw = localStorage.getItem(key);
-      if (!raw) {
-        // Pre-fill some tasks for current or past 3 days so calendar looks realistic and engaging
-        const todayStr = new Date().toISOString().split('T')[0];
-        if (date === todayStr) {
-          const initialLog: DailyAdabLog = {
-            date,
-            childId,
-            completedTaskIds: ['task-doa-bangun', 'task-sholat-subuh', 'task-murojaah-pagi'],
-            parentVerified: true,
-            parentNotes: 'MasyaAllah pagi ini Aisyah bangun sendiri dan sangat bersemangat murojaah!',
-            earnedStars: 25,
-          };
-          localStorage.setItem(key, JSON.stringify(initialLog));
-          return initialLog;
-        }
-        return defaultLog;
-      }
+      if (!raw) return defaultLog;
       return JSON.parse(raw);
     } catch {
       return defaultLog;
@@ -5224,7 +5208,7 @@ export class StorageService {
       if (task) {
         log.earnedStars = (log.earnedStars || 0) + task.starsReward;
         // Add star reward to ledger
-        this.recordPoints(childId, 'ADAB_TASK', task.xpReward, task.starsReward, `Adab: ${task.title}`);
+        this.recordPoints(childId, 'ADAB_TASK', task.xpReward, task.starsReward, `Adab: ${task.title}`, 'daily-adab-task', `${childId}:${date}:${task.id}`);
       }
     }
 

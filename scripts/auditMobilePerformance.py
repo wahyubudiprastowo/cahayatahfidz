@@ -66,7 +66,7 @@ try:
         subprocess.run(['adb', 'shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'], capture_output=True, check=True)
         subprocess.run(['adb', 'shell', 'wm', 'dismiss-keyguard'], capture_output=True, check=True)
         started = time.monotonic()
-        call('Page.navigate', {'url': f'https://cahayatahfidz.brightacademy.sch.id/games/brightoria/{game}-3d.html?perf=audit'})
+        call('Page.navigate', {'url': f'https://cahayatahfidz.brightacademy.sch.id/games/brightoria/{game}-3d.html?perf=audit&profile=performance-audit'})
         time.sleep(.3)
         for _ in range(120):
             if evaluate(f"location.pathname.includes('{game}-3d') && typeof window.__gameState==='function'"):

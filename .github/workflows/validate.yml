@@ -42,6 +42,8 @@ jobs:
           npm run test:coach:guidance
           npm run test:coach:adaptive
           npm run test:background
+          node --import tsx scripts/verifyNotificationLifecycle.ts
+          node --import tsx scripts/verifyAdabRewards.ts
       - name: Pricing, access policy and request validation
         run: |
           npm run test:pricing

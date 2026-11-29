@@ -91,7 +91,9 @@ export const getStoredPrayerLocation = (): PrayerLocation => {
     const raw = localStorage.getItem(LOCATION_KEY);
     if (!raw) return DEFAULT_PRAYER_LOCATION;
     const value = JSON.parse(raw) as PrayerLocation;
-    if (typeof value.latitude !== 'number' || typeof value.longitude !== 'number') return DEFAULT_PRAYER_LOCATION;
+    if (!value || !Number.isFinite(value.latitude) || !Number.isFinite(value.longitude)
+      || Math.abs(value.latitude) > 90 || Math.abs(value.longitude) > 180
+      || typeof value.label !== 'string' || !['gps', 'default'].includes(value.source)) return DEFAULT_PRAYER_LOCATION;
     return value;
   } catch {
     return DEFAULT_PRAYER_LOCATION;

@@ -126,14 +126,13 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
   // Weekly Leaderboard State (dynamically calibrated)
   const [leaderboardList, setLeaderboardList] = useState<LeaderboardItem[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState<boolean>(false);
-  const [playerRank, setPlayerRank] = useState<number>(4);
+  const [playerRank, setPlayerRank] = useState<number | null>(null);
+  const [leaderboardError, setLeaderboardError] = useState('');
 
   const roundTimerRef = useRef<any>(null);
 
   // Initialize and subscribe to WebSocket events
   useEffect(() => {
-    globalDuelSocket.connect();
-
     const unsubscribe = globalDuelSocket.subscribe((event, data) => {
       if (event === 'ROOM_CREATED' || event === 'ROOM_UPDATED') {
         setRoomCode(data.roomCode);
@@ -268,17 +267,25 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
           ...prev.slice(-3),
           { sender: data.senderName, avatar: data.senderAvatar, emote: data.emote },
         ]);
+      } else if (event === 'ERROR' || event === 'DISCONNECTED') {
+        setStatusMessage(event === 'ERROR' ? data.error || 'Layanan duel belum tersedia.' : 'Koneksi duel terputus. Silakan hubungkan kembali.');
+        setIsSearchingPeer(false);
+        setCountdownSeconds(null);
+        clearInterval(roundTimerRef.current);
+        setScreen('lobby_select');
       } else if (event === 'JOIN_ERROR') {
         setStatusMessage(data.message || 'Gagal bergabung ke ruangan');
         setIsSearchingPeer(false);
       }
     });
 
+    globalDuelSocket.connect();
     // Fetch Weekly Leaderboard
     fetchLeaderboard();
 
     return () => {
       unsubscribe();
+      globalDuelSocket.disconnect();
       clearInterval(roundTimerRef.current);
     };
   }, [childId, activeChild?.name, isSignedIn, getToken]);
@@ -317,13 +324,16 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
   // Fetch dynamically calibrated leaderboard from backend
   const fetchLeaderboard = async () => {
     setLeaderboardLoading(true);
+    setLeaderboardError('');
+    setPlayerRank(null);
+    setLeaderboardList([]);
     try {
       if (!isSignedIn) {
-        setLeaderboardList([]);
+        setLeaderboardError('Masuk untuk melihat peringkat belajarmu.');
         return;
       }
       const token = await getToken();
-      if (!token) return;
+      if (!token) { setLeaderboardError('Sesi belum tersedia. Silakan masuk kembali.'); return; }
       const res = await fetch(`/api/leaderboard?childId=${encodeURIComponent(childId)}`, { headers: { Authorization: `Bearer ${token}` } });
       if (res.ok) {
         const data = await res.json();
@@ -333,9 +343,10 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
           streak: Number(item.streak_days || 0), tierBadge: 'Santri Cahaya',
         }));
         setLeaderboardList(mapped);
-        setPlayerRank(mapped.find((item: LeaderboardItem) => item.isCurrentPlayer)?.rank || 0);
-      }
+        setPlayerRank(mapped.find((item: LeaderboardItem) => item.isCurrentPlayer)?.rank || null);
+      } else { setLeaderboardError('Peringkat belum dapat dimuat. Silakan coba lagi nanti.'); }
     } catch (e) {
+      setLeaderboardError('Peringkat belum dapat dimuat. Periksa koneksi dan coba lagi.');
       console.warn('[Leaderboard Fetch Error]', e);
     } finally {
       setLeaderboardLoading(false);
@@ -369,17 +380,20 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
   const handleQuickMatch = () => {
     setIsSearchingPeer(true);
     setStatusMessage('Mencari lawan santri secara langsung...');
-    globalDuelSocket.quickMatch({
+    globalDuelSocket.connect();
+    const queued = globalDuelSocket.quickMatch({
       id: childId,
       name: activeChild?.name || 'Santri Pintar',
       avatar: activeChild?.avatar || '👦',
       schoolName: 'Rumah Tahfiz Al-Qur\'an',
     });
+    if (!queued) { setIsSearchingPeer(false); setStatusMessage('Koneksi duel belum siap. Silakan coba lagi.'); }
   };
 
   const handleCreateRoom = () => {
     setStatusMessage('Membuat ruangan tanding baru...');
-    globalDuelSocket.createRoom(
+    globalDuelSocket.connect();
+    const queued = globalDuelSocket.createRoom(
       {
         id: childId,
         name: activeChild?.name || 'Santri Host',
@@ -388,6 +402,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
       },
       'mix'
     );
+    if (!queued) setStatusMessage('Koneksi duel belum siap. Silakan coba lagi.');
   };
 
   const handleJoinRoom = () => {
@@ -396,12 +411,14 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
       return;
     }
     setStatusMessage(`Menghubungi ruangan ${joinCodeInput}...`);
-    globalDuelSocket.joinRoom(joinCodeInput, {
+    globalDuelSocket.connect();
+    const queued = globalDuelSocket.joinRoom(joinCodeInput, {
       id: childId,
       name: activeChild?.name || 'Santri Tamu',
       avatar: activeChild?.avatar || '🧕',
       schoolName: 'TPQ Al-Ikhlas',
     });
+    if (!queued) setStatusMessage('Koneksi duel belum siap. Silakan coba lagi.');
   };
 
   const handleToggleReady = () => {
@@ -439,7 +456,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
   // --- RENDER 1: LOBBY SELECTOR (Quick, Create, Join, Leaderboard) ---
   if (screen === 'lobby_select') {
     return (
-      <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
+      <div className="learning-touch-targets space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
         {/* Top Header */}
         <div className="flex items-center justify-between">
           <button
@@ -451,7 +468,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
           </button>
           <div className="flex items-center gap-1 text-xs font-black text-amber-700 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
             <Trophy size={14} className="text-amber-500" />
-            <span>Liga Santri Mingguan</span>
+            <span>Arena Belajar</span>
           </div>
         </div>
 
@@ -459,14 +476,14 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
         <div className="bg-gradient-to-r from-cyan-600 via-teal-600 to-sky-700 text-white rounded-3xl p-5 shadow-sm relative overflow-hidden">
           <div className="relative z-10 space-y-1">
             <span className="text-[10px] font-black uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full inline-block">
-              Multiplayer Real-Time Arena
+              Arena Duel Santri
             </span>
             <h2 className="text-xl sm:text-2xl font-black font-heading flex items-center gap-2">
               <Swords size={24} />
               <span>Duel Kuis Santri</span>
             </h2>
             <p className="text-xs text-cyan-100 font-medium max-w-sm">
-              Tantang teman secara live atau bertanding dengan santri online se-Indonesia!
+              Siapkan hafalanmu dan pilih tantangan bersama teman.
             </p>
           </div>
           <div className="absolute -right-4 -bottom-4 text-7xl opacity-20 pointer-events-none">
@@ -617,25 +634,27 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
         {/* Tab 4: Weekly Leaderboard (with calibrated bots rule) */}
         {lobbySubTab === 'leaderboard' && (
           <div className="space-y-3">
-            <div className="p-3.5 bg-gradient-to-r from-amber-50 to-yellow-50 border-2 border-amber-200 rounded-3xl shadow-xs flex items-center justify-between text-xs">
+            <div className="p-3.5 bg-gradient-to-r from-amber-50 to-yellow-50 border-2 border-amber-200 rounded-3xl shadow-xs flex flex-wrap gap-2 items-center justify-between text-xs">
               <div className="flex items-center gap-2">
                 <span className="text-2xl">🏆</span>
                 <div>
                   <strong className="text-slate-900 font-black block font-heading">
-                    Peringkat Liga Santri Pekan Ini
+                    Peringkat Belajar Santri
                   </strong>
                   <span className="text-[10px] text-amber-800 font-medium">
-                    Reset dalam 3 hari, 8 jam • Hadiah +100 Bintang
+                    Berdasarkan XP belajar yang tercatat.
                   </span>
                 </div>
               </div>
               <span className="px-3 py-1 rounded-full bg-amber-500 text-white font-black text-[11px] shadow-xs">
-                Posisi: #{playerRank}
+                {playerRank ? `Posisi: #${playerRank}` : 'Belum ada posisi'}
               </span>
             </div>
 
             {/* Leaderboard Table */}
             <div className="bg-white border-2 border-slate-200 rounded-3xl divide-y divide-slate-100 overflow-hidden shadow-xs">
+              {leaderboardLoading && <p className="p-4 text-sm text-slate-600" role="status">Memuat peringkat…</p>}
+              {!leaderboardLoading && !leaderboardList.length && <p className="p-4 text-sm text-slate-600" role="status">{leaderboardError || 'Belum ada aktivitas belajar yang tercatat.'}</p>}
               {leaderboardList.map((item) => {
                 const isMe = item.isCurrentPlayer;
                 const isTop3 = item.rank <= 3;
@@ -708,7 +727,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
   // --- RENDER 2: ROOM LOBBY (Waiting for friend / countdown) ---
   if (screen === 'room_lobby') {
     return (
-      <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
+      <div className="learning-touch-targets space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
         {/* Room Header & Code Bar */}
         <div className="flex items-center justify-between">
           <button
@@ -861,7 +880,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
   // --- RENDER 3: LIVE PLAYING ARENA ---
   if (screen === 'playing') {
     return (
-      <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
+      <div className="learning-touch-targets space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
         {/* Top Match Bar: Exit & Timer */}
         <div className="flex items-center justify-between">
           <button
@@ -1054,7 +1073,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
 
   // --- RENDER 4: GAME OVER MODAL / SCREEN ---
   return (
-    <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
+    <div className="learning-touch-targets space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       <div className="bg-white border-2 border-amber-300 rounded-3xl p-6 shadow-xl text-center space-y-4 max-w-md mx-auto">
         <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-300 flex items-center justify-center text-4xl mx-auto shadow-md border-2 border-white animate-bounce">
           🏆

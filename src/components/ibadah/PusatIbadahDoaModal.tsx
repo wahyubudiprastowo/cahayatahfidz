@@ -196,6 +196,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
   const [testNotificationResult, setTestNotificationResult] = useState<'idle' | 'native' | 'in-app' | 'unavailable'>('idle');
   const [showAddCustomTime, setShowAddCustomTime] = useState<boolean>(false);
   const [customTimeInput, setCustomTimeInput] = useState<string>('20:00');
+  const [customReminderError, setCustomReminderError] = useState('');
   const [customNameInput, setCustomNameInput] = useState<string>('Murojaah Malam');
   const [prayerLocation, setPrayerLocation] = useState<PrayerLocation>(() => getStoredPrayerLocation());
   const [prayerTimes, setPrayerTimes] = useState<PrayerTimes>(() => getTodayPrayerTimes());
@@ -233,6 +234,21 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
     const interval = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(interval);
   }, [isOpen, childId]);
+
+  const prayerDate = `${currentTime.getFullYear()}-${currentTime.getMonth()}-${currentTime.getDate()}`;
+  const prayerOffset = currentTime.getTimezoneOffset();
+  useEffect(() => {
+    if (!isOpen) return;
+    const refresh = () => {
+      const location = getStoredPrayerLocation();
+      setPrayerLocation(location);
+      setPrayerTimes(getTodayPrayerTimes(location));
+    };
+    refresh();
+    window.addEventListener('cahaya:prayer-location', refresh);
+    window.addEventListener('pageshow', refresh);
+    return () => { window.removeEventListener('cahaya:prayer-location', refresh); window.removeEventListener('pageshow', refresh); };
+  }, [isOpen, prayerDate, prayerOffset]);
 
   if (!isOpen) return null;
 
@@ -349,13 +365,17 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
   const handleAddCustomTime = (e: React.FormEvent) => {
     e.preventDefault();
     if (!customTimeInput) return;
-    const updated = NotificationService.addReminder(
-      customNameInput || 'Murojaah Pilihan',
-      customTimeInput
-    );
-    setReminders(updated);
-    setShowAddCustomTime(false);
-    setCustomNameInput('Murojaah Malam');
+    setCustomReminderError('');
+    try {
+      const updated = NotificationService.addReminder(
+        customNameInput || 'Murojaah Pilihan',
+        customTimeInput
+      );
+      if (updated.length <= reminders.length) { setCustomReminderError('Maksimal 32 pengingat. Hapus salah satu pengingat atau periksa format jam.'); return; }
+      setReminders(updated);
+      setShowAddCustomTime(false);
+      setCustomNameInput('Murojaah Malam');
+    } catch { setCustomReminderError('Pengingat belum tersimpan. Periksa ruang penyimpanan perangkat.'); }
   };
 
   const completedAdabCount = AdabService.getCompletedCount(adabTasks);
@@ -677,25 +697,24 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
               {/* Tasks List */}
               <div className="space-y-2.5">
                 {adabTasks.map((task) => (
-                  <div
+                  <label
                     key={task.id}
-                    onClick={() => handleToggleAdabTask(task.id)}
-                    className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-start gap-3 select-none ${
+                    data-adab-task={task.id}
+                    className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-start gap-3 select-none focus-within:ring-2 focus-within:ring-cyan-500 ${
                       task.completed
                         ? 'bg-emerald-50/70 border-emerald-300 shadow-2xs'
                         : 'bg-white border-slate-200 hover:border-cyan-300'
                     }`}
                   >
-                    <button
-                      type="button"
-                      className="mt-0.5 text-2xl shrink-0 cursor-pointer"
-                    >
+                    <input type="checkbox" checked={task.completed} aria-label={task.title}
+                      onChange={() => handleToggleAdabTask(task.id)} className="sr-only" />
+                    <span aria-hidden="true" className="mt-0.5 text-2xl shrink-0">
                       {task.completed ? (
                         <CheckCircle2 size={24} className="text-emerald-600 fill-emerald-100" />
                       ) : (
                         <Circle size={24} className="text-slate-300 hover:text-cyan-500" />
                       )}
-                    </button>
+                    </span>
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
@@ -729,7 +748,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                         {task.dalilOrHikmah}
                       </p>
                     </div>
-                  </div>
+                  </label>
                 ))}
               </div>
             </div>
@@ -861,6 +880,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                     onSubmit={handleAddCustomTime}
                     className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2 animate-in fade-in"
                   >
+                    {customReminderError && <p role="alert" className="text-xs text-rose-700">{customReminderError}</p>}
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="text-[10px] font-bold text-slate-600 block mb-1">
@@ -868,6 +888,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                         </label>
                         <input
                           type="text"
+                          maxLength={100}
                           value={customNameInput}
                           onChange={(e) => setCustomNameInput(e.target.value)}
                           placeholder="Misal: Sebelum Tidur"

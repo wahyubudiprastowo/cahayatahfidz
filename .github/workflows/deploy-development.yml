@@ -25,6 +25,14 @@ jobs:
     environment:
       name: development
     steps:
+      - name: Verify deployment credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Set the CLOUDFLARE_API_TOKEN secret in this repository or deployment environment before deploying. Validation runs without it."
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           persist-credentials: false

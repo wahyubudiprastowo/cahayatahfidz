@@ -10,11 +10,17 @@ def entry(route):
  time.sleep(.3);ready("!document.querySelector('[aria-label=\"Susun Ayat Al-Qur’an\"]') && !!document.querySelector('[data-puzzle-entry]')")
  tap("document.querySelector('[data-puzzle-entry]')");ready("!!document.querySelector('[data-puzzle-active=true]')")
 def choose(word,scope='Pilihan kata'):
+ ready("[...document.querySelectorAll('[aria-label=\""+scope+"\"] button')].some(b=>b.textContent.trim()==="+json.dumps(word)+")")
  tap("[...document.querySelectorAll('[aria-label=\""+scope+"\"] button')].find(b=>b.textContent.trim()==="+json.dumps(word)+")")
 try:
  assert ev("JSON.parse(localStorage.getItem('cahaya_tahfiz_user_account')||'{}').isRegistered!==true"),'Isolated guest only'
- ev("for(const k of Object.keys(localStorage))if(k.startsWith('cahaya_puzzle_')&&k.endsWith('guest-child'))localStorage.removeItem(k);true")
- entry('beranda');choose(words[0]);assert ev("document.querySelectorAll('[data-filled=true]').length")==1
+ ev("for(const k of Object.keys(localStorage))if(k.startsWith('cahaya_puzzle_')&&k.endsWith('guest-child'))localStorage.removeItem(k);localStorage.removeItem('cahaya_tahfiz_ledger_guest-child');true")
+ entry('beranda')
+ tap("document.querySelector('[aria-label=\"Pilihan permainan\"]')")
+ ev("(()=>{const s=document.querySelector('[aria-label=\"Surah permainan\"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'114');s.dispatchEvent(new Event('change',{bubbles:true}));})();true")
+ tap("document.querySelector('[aria-label=\"Tutup pilihan\"]')")
+ ready("document.querySelector('[aria-label=\"Susun Ayat Al-Qur’an\"] h2')?.textContent.includes('An-Nas')&&!!document.querySelector('[data-puzzle-active=true]')")
+ choose(words[0]);assert ev("document.querySelectorAll('[data-filled=true]').length")==1
  wrong=ev("[...document.querySelectorAll('[aria-label=\"Pilihan kata\"] button')].find(b=>b.textContent.trim()!=="+json.dumps(words[1])+").textContent.trim()")
  choose(wrong);assert ev(heart)==4
  entry('tahfiz');assert ev("document.querySelectorAll('[data-filled=true]').length")==1;assert ev(heart)==4

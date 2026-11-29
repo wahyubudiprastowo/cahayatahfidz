@@ -31,6 +31,7 @@ const STORAGE_KEYS = {
   IN_APP_TOAST_LISTENER: 'cahaya_tahfiz_reminder_toast',
   PRAYER_REMINDER_SETTINGS: 'cahaya_tahfiz_prayer_reminder_settings',
   PRAYER_SCHEDULE: 'cahaya_tahfiz_prayer_schedule',
+  PRAYER_SCHEDULE_CONTEXT: 'cahaya_tahfiz_prayer_schedule_context',
   PRAYER_SCHEDULE_DATE: 'cahaya_tahfiz_prayer_schedule_date',
 };
 
@@ -85,6 +86,7 @@ interface AndroidNotificationBridge {
   scheduleNotifications?: (settings: string) => boolean;
   scheduleTestNotification?: () => boolean;
   requestNotificationPermission?: () => boolean | Promise<boolean>;
+  showNotificationWithMode?: (title: string, body: string, targetUrl: string, tag: string, sound: boolean) => boolean | Promise<boolean>;
   showNotification?: (
     title: string,
     body: string,
@@ -94,6 +96,7 @@ interface AndroidNotificationBridge {
 }
 
 class NotificationServiceManager {
+  private triggeredLog: Record<string, string> = {};
   private inAppListeners: InAppNotificationCallback[] = [];
   private checkInterval: NodeJS.Timeout | null = null;
 
@@ -217,13 +220,20 @@ class NotificationServiceManager {
   // Get stored reminders or defaults
   public getReminders(): ReminderSchedule[] {
     if (typeof window === 'undefined') return DEFAULT_REMINDERS;
-    const raw = localStorage.getItem(STORAGE_KEYS.REMINDER_SETTINGS);
-    if (!raw) {
-      this.saveReminders(DEFAULT_REMINDERS);
-      return DEFAULT_REMINDERS;
-    }
     try {
-      return JSON.parse(raw);
+      const raw = localStorage.getItem(STORAGE_KEYS.REMINDER_SETTINGS);
+      if (!raw) return DEFAULT_REMINDERS.map(reminder => ({ ...reminder }));
+      const value: unknown = JSON.parse(raw);
+      if (!Array.isArray(value)) return DEFAULT_REMINDERS.map(reminder => ({ ...reminder }));
+      const seen = new Set<string>();
+      return value.filter((item): item is ReminderSchedule => {
+        if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !item.id || seen.has(item.id)
+          || typeof item.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.time)) return false;
+        seen.add(item.id); return true;
+      }).slice(0, 32).map(item => ({ ...item, enabled: item.enabled === true, sound: item.sound !== false,
+        name: typeof item.name === 'string' ? item.name : 'Pengingat belajar',
+        title: typeof item.title === 'string' ? item.title : 'Waktunya belajar',
+        body: typeof item.body === 'string' ? item.body : '', tag: typeof item.tag === 'string' ? item.tag : `reminder-${item.id}` }));
     } catch {
       return DEFAULT_REMINDERS;
     }
@@ -240,8 +250,13 @@ class NotificationServiceManager {
     if (typeof window === 'undefined') return DEFAULT_PRAYER_REMINDER_SETTINGS;
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.PRAYER_REMINDER_SETTINGS);
-      if (!raw) return DEFAULT_PRAYER_REMINDER_SETTINGS;
-      return { ...DEFAULT_PRAYER_REMINDER_SETTINGS, ...JSON.parse(raw) };
+      const value = raw ? JSON.parse(raw) : {};
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid settings');
+      return { enabled: value.enabled === true,
+        minutesBefore: typeof value.minutesBefore === 'number' && Number.isFinite(value.minutesBefore) ? Math.max(0, Math.min(60, Math.trunc(value.minutesBefore))) : 10,
+        mode: value.mode === 'adzan' ? 'adzan' : 'vibrate',
+        prayers: Object.fromEntries(Object.entries(DEFAULT_PRAYER_REMINDER_SETTINGS.prayers).map(([key, fallback]) => [key,
+          typeof value.prayers?.[key] === 'boolean' ? value.prayers[key] : fallback])) as PrayerReminderSettings['prayers'] };
     } catch {
       return DEFAULT_PRAYER_REMINDER_SETTINGS;
     }
@@ -253,8 +268,12 @@ class NotificationServiceManager {
 
   public savePrayerSchedule(schedule: Record<string, string>): void {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(STORAGE_KEYS.PRAYER_SCHEDULE, JSON.stringify(schedule));
-    localStorage.setItem(STORAGE_KEYS.PRAYER_SCHEDULE_DATE, getTodayPrayerTimes().date);
+    try {
+      localStorage.setItem(STORAGE_KEYS.PRAYER_SCHEDULE, JSON.stringify(schedule));
+      const times = getTodayPrayerTimes();
+      localStorage.setItem(STORAGE_KEYS.PRAYER_SCHEDULE_DATE, times.date);
+      localStorage.setItem(STORAGE_KEYS.PRAYER_SCHEDULE_CONTEXT, this.prayerScheduleContext(times));
+    } catch { /* This is a cache; blocked/full storage must not break the prayer screen. */ }
   }
 
   /** Native alarms, unlike browser timers, keep working with the WebView closed. */
@@ -262,9 +281,8 @@ class NotificationServiceManager {
     const bridge = this.getAndroidBridge();
     if (!bridge?.scheduleNotifications) return false;
     try {
-      // Read raw settings here: getReminders() writes defaults and would recurse.
-      const raw = localStorage.getItem(STORAGE_KEYS.REMINDER_SETTINGS);
-      return bridge.scheduleNotifications(JSON.stringify({ reminders: raw ? JSON.parse(raw) : DEFAULT_REMINDERS,
+      // Use the same validated configuration as the UI, including legacy storage.
+      return bridge.scheduleNotifications(JSON.stringify({ reminders: this.getReminders(),
         prayer: this.getPrayerReminderSettings(), location: getStoredPrayerLocation() }));
     } catch { return false; }
   }
@@ -274,19 +292,22 @@ class NotificationServiceManager {
   public openExactAlarmSettings(): void { this.getAndroidBridge()?.openExactAlarmSettings?.(); }
   public scheduleBackgroundTest(): boolean { return !!this.getAndroidBridge()?.scheduleTestNotification?.(); }
 
+  private prayerScheduleContext(times: { date: string; timezone: string }): string {
+    const location = getStoredPrayerLocation();
+    return JSON.stringify([times.date, times.timezone, new Date().getTimezoneOffset(), location.latitude, location.longitude]);
+  }
+
   private getPrayerSchedule(): Record<string, string> {
-    if (typeof window === 'undefined') return {};
+    const times = getTodayPrayerTimes();
+    const fresh = { fajr: times.fajr, dhuhr: times.dhuhr, asr: times.asr, maghrib: times.maghrib, isha: times.isha };
+    // Date alone cannot identify a schedule after a GPS/timezone change. A failed
+    // storage write must not suppress this minute's foreground reminder.
     try {
-      const times = getTodayPrayerTimes();
-      if (localStorage.getItem(STORAGE_KEYS.PRAYER_SCHEDULE_DATE) !== times.date) {
-        const schedule = { fajr: times.fajr, dhuhr: times.dhuhr, asr: times.asr, maghrib: times.maghrib, isha: times.isha };
-        this.savePrayerSchedule(schedule);
-        return schedule;
+      if (localStorage.getItem(STORAGE_KEYS.PRAYER_SCHEDULE_CONTEXT) !== this.prayerScheduleContext(times)) {
+        this.savePrayerSchedule(fresh);
       }
-      return JSON.parse(localStorage.getItem(STORAGE_KEYS.PRAYER_SCHEDULE) || '{}') as Record<string, string>;
-    } catch {
-      return {};
-    }
+    } catch { /* Fresh solar calculation remains usable without persistent storage. */ }
+    return fresh;
   }
 
   // Toggle single reminder
@@ -308,6 +329,8 @@ class NotificationServiceManager {
   // Add custom reminder
   public addReminder(name: string, time: string, title?: string, body?: string): ReminderSchedule[] {
     const list = this.getReminders();
+    if (list.length >= 32 || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return list;
+    name = name.trim().slice(0, 100) || 'Murojaah Pilihan';
     const newReminder: ReminderSchedule = {
       id: `custom-${Date.now()}`,
       name,
@@ -338,6 +361,9 @@ class NotificationServiceManager {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
+      // A context suspended by autoplay policy may never emit oscillator.onended.
+      const closeContext = () => { void ctx.close().catch(() => {}); };
+      const cleanupTimer = window.setTimeout(closeContext, 2500);
 
       // Soft spiritual harmonic chord: C5 (523Hz), E5 (659Hz), G5 (784Hz), C6 (1046Hz)
       const notes = [523.25, 659.25, 783.99, 1046.5];
@@ -355,6 +381,7 @@ class NotificationServiceManager {
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(startTime);
+        osc.onended = () => { osc.disconnect(); gain.disconnect(); if (index === notes.length - 1) { window.clearTimeout(cleanupTimer); closeContext(); } };
         osc.stop(startTime + 1.3);
       });
     } catch {}
@@ -364,11 +391,14 @@ class NotificationServiceManager {
   public async triggerNotification(reminder: ReminderSchedule, isTest = false): Promise<boolean> {
     if (typeof window === 'undefined') return false;
 
-    // 1. Play gentle chime if sound enabled
-    if (reminder.kind === 'sholat') {
-      this.playPrayerAlert(reminder.alertMode || 'vibrate');
-    } else if (reminder.sound) {
-      this.playChimeSound();
+    const bridge = this.getAndroidBridge();
+    // Modern native delivery owns its sound channel; don't play a second alert in the WebView.
+    if (!bridge?.showNotificationWithMode) {
+      if (reminder.kind === 'sholat') {
+        this.playPrayerAlert(reminder.alertMode || 'vibrate');
+      } else if (reminder.sound) {
+        this.playChimeSound();
+      }
     }
 
     // 2. Notify in-app subscribers (active React components)
@@ -403,10 +433,14 @@ class NotificationServiceManager {
     };
 
     const targetUrl = reminder.kind === 'sholat' ? '/#/ibadah' : reminder.id.includes('calendar') || reminder.id.includes('adab') ? '/#/calendar' : '/#/tahfiz/murojaah';
-    const bridge = this.getAndroidBridge();
     if (bridge?.showNotification) {
       try {
-        if (await bridge.showNotification(title, reminder.body, targetUrl, reminder.tag || `reminder-${reminder.id}`)) return true;
+        const tag = reminder.tag || `reminder-${reminder.id}`;
+        const sound = reminder.kind === 'sholat' ? reminder.alertMode === 'adzan' : reminder.sound;
+        const delivered = bridge.showNotificationWithMode
+          ? await bridge.showNotificationWithMode(title, reminder.body, targetUrl, tag, sound)
+          : await bridge.showNotification(title, reminder.body, targetUrl, tag);
+        if (delivered) return true;
       } catch (error) {
         console.warn('Android notification bridge unavailable:', error);
       }
@@ -591,13 +625,19 @@ class NotificationServiceManager {
     ].join('-');
 
     const reminders = this.getReminders();
-    const logRaw = localStorage.getItem(STORAGE_KEYS.LAST_TRIGGERED_LOG);
-    let log: Record<string, string> = {};
-    if (logRaw) {
-      try {
-        log = JSON.parse(logRaw);
-      } catch {}
-    }
+    let stored: Record<string, string> = {};
+    try {
+      const value = JSON.parse(localStorage.getItem(STORAGE_KEYS.LAST_TRIGGERED_LOG) || '{}');
+      if (value && typeof value === 'object' && !Array.isArray(value)) stored = value;
+    } catch { /* Reminders remain available when storage is blocked. */ }
+    const oldest = new Date(now); oldest.setDate(oldest.getDate() - 2);
+    const cutoff = `${oldest.getFullYear()}-${String(oldest.getMonth()+1).padStart(2,'0')}-${String(oldest.getDate()).padStart(2,'0')}`;
+    const log = Object.fromEntries(Object.entries({ ...stored, ...this.triggeredLog }).filter(([key, value]) => key.slice(0, 10) >= cutoff && typeof value === 'string'));
+    const markTriggered = (key: string) => {
+      log[key] = currentTimeStr;
+      this.triggeredLog = log;
+      try { localStorage.setItem(STORAGE_KEYS.LAST_TRIGGERED_LOG, JSON.stringify(log)); } catch { /* In-memory dedup prevents repeated alerts this session. */ }
+    };
 
     for (const reminder of reminders) {
       if (!reminder.enabled) continue;
@@ -605,16 +645,15 @@ class NotificationServiceManager {
         const key = `${todayDateStr}_${reminder.id}`;
         // If not already triggered today for this minute
         if (log[key] !== currentTimeStr) {
-          log[key] = currentTimeStr;
-          localStorage.setItem(STORAGE_KEYS.LAST_TRIGGERED_LOG, JSON.stringify(log));
+          markTriggered(key);
           this.triggerNotification(reminder, false);
         }
       }
     }
 
     const prayerSettings = this.getPrayerReminderSettings();
-    const prayerSchedule = this.getPrayerSchedule();
     if (prayerSettings.enabled) {
+      const prayerSchedule = this.getPrayerSchedule();
       for (const [prayer, prayerTime] of Object.entries(prayerSchedule)) {
         if (!prayerSettings.prayers[prayer as keyof PrayerReminderSettings['prayers']] || !/^\d{2}:\d{2}$/.test(prayerTime)) continue;
         const [hour, minute] = prayerTime.split(':').map(Number);
@@ -625,8 +664,7 @@ class NotificationServiceManager {
         const id = `prayer-${prayer}`;
         const key = `${todayDateStr}_${id}`;
         if (log[key] === currentTimeStr) continue;
-        log[key] = currentTimeStr;
-        localStorage.setItem(STORAGE_KEYS.LAST_TRIGGERED_LOG, JSON.stringify(log));
+        markTriggered(key);
         this.triggerNotification({
           id,
           name: `Pengingat ${prayer}`,

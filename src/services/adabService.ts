@@ -127,7 +127,13 @@ export class AdabService {
     }
 
     try {
-      return JSON.parse(raw);
+      const saved = JSON.parse(raw);
+      if (!Array.isArray(saved)) throw new Error('Invalid task cache');
+      return INITIAL_ADAB_TASKS.map(task => {
+        const previous = saved.find(value => value?.id === task.id);
+        return { ...task, completed: previous?.completed === true,
+          completedAt: typeof previous?.completedAt === 'string' ? previous.completedAt : undefined };
+      });
     } catch {
       return INITIAL_ADAB_TASKS.map((t) => ({ ...t, completed: false }));
     }
@@ -169,7 +175,9 @@ export class AdabService {
         'ADAB_TASK',
         task.xpReward,
         task.starReward,
-        `Adab Santri: ${task.title}`
+        `Adab Santri: ${task.title}`,
+        'adab-task',
+        `${key}:${task.id}`
       );
     }
 

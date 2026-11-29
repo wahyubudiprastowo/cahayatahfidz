@@ -87,6 +87,10 @@ export class DuelWebSocketService {
         try {
           const parsed = JSON.parse(event.data);
           if (this.socket !== socket) return;
+          if (parsed?.type === 'ERROR') {
+            this.notify('ERROR', { error: typeof parsed.payload?.error === 'string' ? parsed.payload.error.slice(0, 240) : 'Autentikasi atau layanan duel belum tersedia.' });
+            return;
+          }
           if (parsed?.type === 'AUTHENTICATED') {
             if (this.authRefresh) clearTimeout(this.authRefresh);
             this.authenticated = true;
@@ -100,7 +104,7 @@ export class DuelWebSocketService {
                 this.authenticated = false;
                 this.isConnecting = true;
                 void this.authenticateSocket(socket, parsed.payload.childId);
-              }, Math.min(delay, 5 * 60_000));
+              }, Math.max(1_000, Math.min(delay - 15_000, 5 * 60_000)));
             }
             return;
           }
@@ -114,6 +118,7 @@ export class DuelWebSocketService {
       };
 
       socket.onerror = () => {
+        if (this.socket !== socket) return;
         this.notify('ERROR', { error: 'Gagal terhubung ke server duel' });
       };
 
@@ -135,6 +140,7 @@ export class DuelWebSocketService {
   }
 
   public disconnect(): void {
+    this.isConnecting = false;
     if (this.authRefresh) clearTimeout(this.authRefresh);
     this.authRefresh = null;
     this.authenticated = false;
