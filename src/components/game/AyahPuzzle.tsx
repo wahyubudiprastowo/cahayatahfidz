@@ -1,5 +1,6 @@
 import { readPuzzleBookmark, savePuzzleBookmark, clearPuzzleBookmark } from '../../services/puzzleBookmark';
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { usePuzzleDrag } from './usePuzzleDrag';
 import { createPortal } from 'react-dom';
 import { AyahData } from '../../types';
 import { getSurahAyahs, sanitizeWords, toArabicNumeral } from '../../data/quranData';
@@ -49,6 +50,7 @@ export function AyahPuzzle({ childId, onClose }: { childId: string; onClose: () 
   const wrongRef = useRef(new Set<number>());
   const missionRef = useRef({ active: false, step: 0 });
   const progress = useRef<{ placed: number[]; locked: boolean }>({ placed: [], locked: false });
+  const gameRoot = useRef<HTMLElement>(null);
   const paper = useRef<HTMLDivElement>(null);
   const choiceTray = useRef<HTMLDivElement>(null);
   const [choiceColumns, setChoiceColumns] = useState(2);
@@ -64,6 +66,9 @@ export function AyahPuzzle({ childId, onClose }: { childId: string; onClose: () 
   const loading = !error && (fetching || loadedFor !== contextKey);
   const recoveryChoices = useMemo(() => wordChoices(words, Array.from({ length: missionStep % Math.max(1, words.length) }, (_, i) => i)), [words, missionStep]);
   const missionTarget = words[missionStep % Math.max(1, words.length)];
+  const drag = usePuzzleDrag({ root: gameRoot, enabled: !loading && !error && !settings && !mission && hearts > 0 && reward === null,
+    context: `${contextKey}:${ayah?.ayahNumber}:${placed.length}:${settings}:${mission}:${hearts === 0}`,
+    onDrop: choose, onReturn: () => setFeedback('Kartumu kembali. Seret ke kotak emas, atau ketuk kartunya. Tidak ada hati yang berkurang.') });
 
   function commitHearts(value: number) {
     let persisted = true;
@@ -235,7 +240,7 @@ export function AyahPuzzle({ childId, onClose }: { childId: string; onClose: () 
   const pet = done ? CompanionService.getCompanionData(childId) : null;
   const fullSurah = rounds.length > 0 && rounds.every(a => solved[a.ayahNumber]);
   return createPortal(
-    <section role="dialog" aria-modal="true" aria-label="Susun Ayat Al-Qur’an" className="fixed inset-0 z-[90] flex flex-col bg-[#cfe9f5] text-[#234e53] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <section ref={gameRoot} role="dialog" aria-modal="true" aria-label="Susun Ayat Al-Qur’an" className="puzzle-playground fixed inset-0 z-[90] flex flex-col bg-[#cfe9f5] text-[#234e53] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <div className="relative mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col">
       <header className="flex shrink-0 items-center gap-2 px-2 pt-1">
         <button aria-label="Tutup Susun Ayat" onClick={onClose} className="h-11 w-11 shrink-0 rounded-xl bg-white/90 text-lg">×</button>
@@ -254,13 +259,13 @@ export function AyahPuzzle({ childId, onClose }: { childId: string; onClose: () 
         </div>
         <span key={profile.totalXp} className="puzzle-xp-pulse shrink-0 rounded-full bg-white px-2 py-1 text-xs font-bold text-amber-700">★ {profile.totalXp} XP</span>
       </div>
-      {celebration && <PuzzleCelebration moment={celebration} onDone={clearCelebration} />}
+      {celebration && <PuzzleCelebration moment={celebration} companion={pet ? {src: getCompanionAssetSrc(pet.species || 'lumi', pet.stage, 'proud'), name: pet.name} : undefined} onDone={clearCelebration} />}
       <div className="flex min-h-0 flex-1 flex-col [@media(max-height:500px)]:flex-row">
         <div className="mx-2 mb-1 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-t-[26px] rounded-b-xl border border-white/90 bg-[#fffef3] p-2 shadow-sm">
           <div className="shrink-0 rounded-2xl bg-[#91bb36] px-3 py-1 text-center text-white">
             <h3 lang="ar" className="font-ayah-puzzle text-xl leading-8">{meta?.nameArabic}</h3>
           </div>
-          <div ref={paper} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3 pt-2">
+          <div ref={paper} data-puzzle-paper className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3 pt-2">
             {loading ? <p role="status" className="py-6 text-center text-sm">ن · Memuat ayat…</p> : error ?
               <div role="alert" className="py-4 text-sm"><p>{error}</p><button className="mt-3 min-h-11 rounded-xl bg-sky-100 px-4" onClick={() => setRetry(v => v + 1)}>Coba lagi</button></div> :
               <div>
@@ -275,8 +280,8 @@ export function AyahPuzzle({ childId, onClose }: { childId: string; onClose: () 
                         const hint = hasWordHint(level, index);
                         const cursor = active && index === placed.length && !done;
                         return <React.Fragment key={index}>
-                          <span data-filled={active ? filled : undefined} data-hint={active ? !filled && hint : undefined} aria-label={filled || hint ? word : 'Kata ' + (index + 1) + ' belum diisi'}
-                            className={'inline-block min-w-[1.4em] rounded border-b border-dashed px-0.5 align-baseline ' + (filled ? 'border-transparent text-emerald-900 ' : 'border-[#c5d3b5] ') + (cursor ? 'bg-[#ffe893] ring-1 ring-[#ead36c]' : '')}>
+                          <span data-puzzle-drop-target={cursor && !loading && hearts > 0 ? true : undefined} data-filled={active ? filled : undefined} data-hint={active ? !filled && hint : undefined} aria-label={filled || hint ? word : 'Kata ' + (index + 1) + ' belum diisi'}
+                            className={'inline-block min-w-[1.4em] rounded border-b border-dashed px-0.5 align-baseline ' + (filled ? 'border-transparent text-emerald-900 ' + (active && index === placed.length - 1 ? 'puzzle-word-placed ' : '') : 'border-[#c5d3b5] ') + (cursor ? 'puzzle-drop-slot bg-[#ffe893] ring-1 ring-[#ead36c]' : '')}>
                             {filled ? word : hint ? <span className="text-[#536856] opacity-25">{word}</span> : <span className="inline-block w-[1.5em]" aria-hidden="true">&nbsp;</span>}
                           </span>{' '}
                         </React.Fragment>;
@@ -289,9 +294,9 @@ export function AyahPuzzle({ childId, onClose }: { childId: string; onClose: () 
           </div>
           <p className="shrink-0 text-center text-[10px] text-[#738273]">Halaman latihan {pageIndex + 1}/{pages.length || 1}{ayah ? ' · Ayat ' + ayah.ayahNumber : ''}</p>
         </div>
-        <footer className="max-h-[45%] shrink-0 overflow-y-auto rounded-t-2xl bg-white/95 px-3 pb-2 pt-2 [@media(max-height:500px)]:w-[40%] [@media(max-height:500px)]:max-h-full [@media(max-height:500px)]:overflow-y-auto">
+        <footer className="puzzle-choice-dock max-h-[45%] shrink-0 overflow-y-auto rounded-t-2xl bg-white/95 px-3 pb-2 pt-2 [@media(max-height:500px)]:w-[40%] [@media(max-height:500px)]:max-h-full [@media(max-height:500px)]:overflow-y-auto">
           <p role="status" aria-live="polite" className={'mb-2 text-xs leading-4 ' + (hearts === 0 ? 'text-rose-700' : 'text-[#3e655e]')}>
-            {feedback || 'Ketuk kata berikutnya. Kamu pasti bisa!'}
+            {feedback || 'Seret kartu ke kotak emas, atau ketuk. Kamu pasti bisa!'}
           </p>
           {!loading && !error && (hearts === 0 ?
             <div className="space-y-1"><button onClick={openMission} className="min-h-12 w-full rounded-xl bg-[#83aa31] px-3 text-sm font-bold text-white">Misi pemulihan · +2 hati</button><button onClick={onClose} className="min-h-11 w-full text-xs">Istirahat dulu</button></div> :
@@ -310,7 +315,11 @@ export function AyahPuzzle({ childId, onClose }: { childId: string; onClose: () 
               {journey.today.ayahs.length >= PUZZLE_DAILY_TARGET && <button onClick={onClose} className="min-h-11 w-full text-xs">Selesai untuk sekarang</button>}
             </div> :
               <div ref={choiceTray} dir="rtl" lang="ar" aria-label="Pilihan kata" className="grid gap-2" style={{ gridTemplateColumns: 'repeat(' + Math.max(1, choiceColumns) + ', minmax(0, 1fr))' }}>
-                {choices.map(id => <button key={id} disabled={wrongIds.includes(id)} onClick={() => choose(id)} className="min-h-14 rounded-xl border-b-[3px] border-[#d4cfc0] bg-[#fffdf4] px-1 py-2 font-ayah-puzzle text-[clamp(16px,4.5vw,21px)] leading-relaxed text-[#315b50] shadow-sm active:translate-y-px disabled:opacity-35">{words[id]}</button>)}
+                {choices.map((id, index) => <button key={id} {...drag.bind(id)} data-puzzle-choice={id} data-card-tone={index % 4} data-wrong={wrongIds.includes(id) || undefined} disabled={wrongIds.includes(id)}
+                  className="puzzle-word-card relative min-h-14 rounded-2xl border-2 border-b-4 px-3 py-2 font-ayah-puzzle text-[clamp(16px,4.5vw,21px)] leading-relaxed text-[#315b50] disabled:opacity-35">
+                  <svg aria-hidden="true" className="puzzle-card-grip" viewBox="0 0 12 12" width="10" height="10"><path d="M3 2v.1M8 2v.1M3 6v.1M8 6v.1M3 10v.1M8 10v.1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                  {words[id]}
+                </button>)}
               </div>)}
         </footer>
       </div>

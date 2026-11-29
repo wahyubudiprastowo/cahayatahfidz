@@ -64,6 +64,18 @@ jobs:
           node scripts/verifyBrightoriaV2.mjs
       - name: Asset history across fresh CI checkouts (fake bundler)
         run: node scripts/verifyAssetHistory.mjs
+      - name: Install browser for puzzle interaction regression
+        run: npx playwright-core install --with-deps chromium
+      - name: Touch and mouse puzzle drag regression (local fixture only)
+        run: |
+          npx vite --host 127.0.0.1 --port 5175 --strictPort > /tmp/puzzle-vite.log 2>&1 &
+          puzzle_vite_pid=$!
+          trap 'kill "$puzzle_vite_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:5175/tools/ui-audit/index.html > /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/auditPuzzleDrag.mjs
       - run: npm run build
       - name: Verify built chart dependencies remain deferred
         run: node scripts/verifyDeferredProgressBuild.mjs
