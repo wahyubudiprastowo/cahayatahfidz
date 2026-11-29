@@ -9,6 +9,7 @@ interface ArabicTextProps {
   activeWordIndex?: number | null;
   wordStatuses?: Array<'matched' | 'missing' | 'extra' | 'repeated' | 'substitution' | undefined>;
   hiddenWordIndices?: Set<number>;
+  errorWordIndices?: Set<number>;
   onWordClick?: (index: number) => void;
   fontSize?: 'normal' | 'large' | 'xl';
   fontFamily?: 'noto' | 'amiri';
@@ -24,6 +25,7 @@ export const ArabicText: React.FC<ArabicTextProps> = ({
   activeWordIndex = null,
   wordStatuses,
   hiddenWordIndices = new Set(),
+  errorWordIndices = new Set(),
   onWordClick,
   fontSize = 'large',
   fontFamily = 'noto',
@@ -39,20 +41,39 @@ export const ArabicText: React.FC<ArabicTextProps> = ({
     xl: 'text-4xl sm:text-5xl leading-[2.4]',
   };
 
-  // If in words mode (interactive practice, audio word tracking, or recall masking)
+  // If words array is empty but we need word-level rendering (e.g. error highlights, masking), tokenize fallback
+  const resolvedWords = React.useMemo(() => {
+    if (words && words.length > 0) return words;
+    if (!arabicText) return [];
+    return arabicText
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w, i) => ({
+        index: i,
+        arabic: w,
+        transliteration: '',
+        translation: '',
+        startMs: i * 600,
+        endMs: (i + 1) * 600,
+      }));
+  }, [words, arabicText]);
+
+  // If in words mode (interactive practice, audio word tracking, recall masking, or error highlighting)
   const isInteractiveWordMode =
     mode === 'words' ||
     showWordMasking ||
-    (activeWordIndex !== null && words && words.length > 0);
+    (errorWordIndices && errorWordIndices.size > 0) ||
+    (activeWordIndex !== null && resolvedWords.length > 0);
 
-  if (isInteractiveWordMode && words && words.length > 0) {
+  if (isInteractiveWordMode && resolvedWords.length > 0) {
     return (
       <div
         dir="rtl"
         lang="ar"
         className={`w-full text-right ${fontClass} ${sizeClasses[fontSize]} text-[#164C68] ${className}`}
       >
-        {words.map((w, idx) => {
+        {resolvedWords.map((w, idx) => {
           const isHidden = showWordMasking && hiddenWordIndices.has(idx);
           const isActive = activeWordIndex === idx;
           const wordStatus = wordStatuses?.[idx];
@@ -65,6 +86,7 @@ export const ArabicText: React.FC<ArabicTextProps> = ({
                 : wordStatus === 'repeated'
                   ? 'bg-orange-50 text-orange-800 ring-1 ring-orange-200'
                   : '';
+          const isError = errorWordIndices.has(idx);
 
           if (isHidden) {
             return (
@@ -81,6 +103,19 @@ export const ArabicText: React.FC<ArabicTextProps> = ({
                 title="Sentuh untuk bantuan"
               >
                 ••••
+              </span>
+            );
+          }
+
+          if (isError) {
+            return (
+              <span
+                key={idx}
+                onClick={() => onWordClick?.(idx)}
+                className="inline-block mx-1 px-2 py-0.5 rounded-xl bg-red-100 text-red-700 ring-2 ring-red-400 font-bold shadow-xs select-none cursor-pointer transition-all hover:bg-red-200 animate-pulse"
+                title="Kata ini perlu diperbaiki lafal/tajwidnya"
+              >
+                {w.arabic}
               </span>
             );
           }

@@ -1,8 +1,8 @@
 import { useAppAuth } from '../auth/ClerkAuthContext';
 import { getVerifiedAccountTier } from '../../services/accountAccess';
 import { PuzzleEntryCard } from '../game/PuzzleEntryCard';
-import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   Sparkles,
   Flame,
@@ -108,6 +108,8 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
   const learningBlocksCount = blockProgressList.filter((b) => b.state === 'LEARNING').length;
   const memorizedAyahsCount = ayahProgressList.filter((a) => a.memorized).length;
   const weakAyahsCount = ayahProgressList.filter((a) => a.needsReview).length;
+  const dueBlocks = useMemo(() => StorageService.getDueBlocksForChild(child.id), [child.id, blockProgressList]);
+  const dueBlocksCount = dueBlocks.length;
   const weeklyReport = WeeklyReportService.getWeeklyReport(child.id, 0);
 
   const adabTasks = AdabService.getDailyTasks(child.id);
@@ -538,28 +540,68 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
             </button>
           </div>
 
-          {/* 4. Murojaah Due Alert (if any weak ayahs exist) */}
-          {weakAyahsCount > 0 && (
-            <div
-              onClick={onOpenMurojaahDue}
-              className="bg-amber-50 border-2 border-amber-200 rounded-3xl p-4 shadow-xs flex items-center justify-between cursor-pointer hover:bg-amber-100/50 transition-all select-none"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl shrink-0">
-                  ⏱️
-                </div>
-                <div>
-                  <h4 className="text-sm font-black text-[#164C68] font-heading">
-                    Murojaah Diperlukan
-                  </h4>
-                  <p className="text-xs text-[#8C9BA7] font-semibold mt-0.5">
-                    Ada {weakAyahsCount} ayat yang perlu disegarkan hafalannya
-                  </p>
+          {/* 4. Spaced Repetition: Murojaah Hari Ini Ring Card */}
+          <div
+            onClick={onOpenMurojaahDue}
+            className={`border-2 rounded-3xl p-4 shadow-xs flex items-center justify-between cursor-pointer transition-all select-none hover:scale-[1.01] active:scale-95 ${
+              dueBlocksCount > 0
+                ? 'bg-gradient-to-r from-amber-50 via-rose-50 to-orange-50 border-amber-300 hover:border-amber-400'
+                : 'bg-emerald-50/70 border-emerald-200 hover:border-emerald-300'
+            }`}
+            title="Buka Sesi Muroja'ah Spaced Repetition"
+          >
+            <div className="flex items-center gap-3.5">
+              {/* Circular Progress Ring */}
+              <div className="relative w-12 h-12 flex items-center justify-center shrink-0">
+                <svg className="w-12 h-12 -rotate-90" viewBox="0 0 36 36">
+                  <path
+                    className="text-slate-200"
+                    strokeWidth="3.5"
+                    stroke="currentColor"
+                    fill="none"
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  />
+                  <path
+                    className={dueBlocksCount > 0 ? "text-amber-500" : "text-emerald-500"}
+                    strokeDasharray={dueBlocksCount > 0 ? "75, 100" : "100, 100"}
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    stroke="currentColor"
+                    fill="none"
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  />
+                </svg>
+                <div className="absolute inset-0 flex items-center justify-center font-black text-sm text-[#164C68] font-heading">
+                  {dueBlocksCount}
                 </div>
               </div>
-              <ChevronRight size={20} className="text-amber-700" />
+
+              <div>
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-black text-[#164C68] font-heading">
+                    Muroja'ah Hari Ini: {dueBlocksCount} Blok
+                  </h4>
+                  {dueBlocksCount > 0 && (
+                    <span className="bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">
+                      ⏰ Jatuh Tempo
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[#8C9BA7] font-semibold mt-0.5">
+                  {dueBlocksCount > 0
+                    ? `Ada ${dueBlocksCount} blok jatuh tempo menurut jadwal Spaced Repetition`
+                    : `Alhamdulillah! Semua jadwal muroja'ah hari ini sudah tuntas terjaga`}
+                </p>
+              </div>
             </div>
-          )}
+
+            <div className="flex items-center gap-2">
+              <span className="hidden sm:inline text-xs font-black text-[#08B9EF] bg-white border border-[#C9E1ED] px-3 py-1.5 rounded-xl shadow-2xs">
+                {dueBlocksCount > 0 ? 'Muroja\'ah Sekarang →' : 'Review Mandiri →'}
+              </span>
+              <ChevronRight size={20} className={dueBlocksCount > 0 ? "text-amber-700" : "text-emerald-700"} />
+            </div>
+          </div>
 
           {/* 5. Daily Quests Adventure Card (Petualangan Hari Ini) */}
           <DailyQuestsCard

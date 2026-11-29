@@ -57,6 +57,8 @@ const AiTokenTopupModal = React.lazy(() => import('./components/subscription/AiT
 const StarShopModal = React.lazy(() => import('./components/subscription/StarShopModal').then((module) => ({ default: module.StarShopModal })));
 const ShareModal = React.lazy(() => import('./components/common/ShareModal').then((module) => ({ default: module.ShareModal })));
 
+const MilestoneCelebrationModal = React.lazy(() => import('./components/companion/MilestoneCelebrationModal').then((module) => ({ default: module.MilestoneCelebrationModal })));
+
 type NavigationRoute = {
   tab: NavigationTab;
   subView?: string;
@@ -368,6 +370,35 @@ export default function App() {
     }, 60_000);
     return () => window.clearInterval(timer);
   }, [activeChild?.id, activeTab, accountTier]);
+  const [achievementCelebration, setAchievementCelebration] = useState<{
+    isOpen: boolean;
+    title: string;
+    desc: string;
+    icon: string;
+    bonusStars: number;
+    bonusXp: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const handleAchievementUnlocked = (e: any) => {
+      if (!activeChild?.id || e.detail?.childId !== activeChild.id) return;
+      const list = e.detail?.achievements;
+      if (list && list.length > 0) {
+        const ach = list[0];
+        setAchievementCelebration({
+          isOpen: true,
+          title: ach.title,
+          desc: ach.description,
+          icon: ach.icon || '🏆',
+          bonusStars: 0,
+          bonusXp: 0,
+        });
+        refreshChildData(activeChild.id);
+      }
+    };
+    window.addEventListener('cahaya_achievement_unlocked', handleAchievementUnlocked);
+    return () => window.removeEventListener('cahaya_achievement_unlocked', handleAchievementUnlocked);
+  }, [activeChild?.id]);
 
   // Emotive Expression: Thoughtful when exploring Al-Qur'an modules
   useEffect(() => {
@@ -866,6 +897,14 @@ export default function App() {
               }}
               onResumeLastSession={handleResumeLastSession}
               onOpenMurojaahDue={() => {
+                const dueBlocks = StorageService.getDueBlocksForChild(activeChild.id);
+                if (dueBlocks.length > 0) {
+                  setLastSession((prev: any) => ({
+                    ...prev,
+                    surahNumber: dueBlocks[0].surahNumber,
+                    blockNumber: dueBlocks[0].blockNumber,
+                  }));
+                }
                 setActiveTab('tahfiz');
                 navigateTahfiz('murojaah');
               }}
@@ -1446,8 +1485,22 @@ export default function App() {
               navigateTahfiz('ziadah_config');
             }}
           />
-        )}</React.Suspense>
-      </div>
+        )}
+
+        {/* Real Achievement Milestone Celebration Modal */}
+        {achievementCelebration?.isOpen && (
+          <MilestoneCelebrationModal
+            isOpen={achievementCelebration.isOpen}
+            type="achievement"
+            achievementTitle={achievementCelebration.title}
+            achievementDescription={achievementCelebration.desc}
+            achievementIcon={achievementCelebration.icon}
+            bonusStars={achievementCelebration.bonusStars}
+            bonusXp={achievementCelebration.bonusXp}
+            onClose={() => setAchievementCelebration(null)}
+          />
+        )}
+      </React.Suspense></div>
     </div>
   );
 }

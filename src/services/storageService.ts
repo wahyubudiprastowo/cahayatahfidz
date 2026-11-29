@@ -39,7 +39,7 @@ import {
   LearningGraph,
   LearningGraphStats,
 } from '../types';
-import { getLevelForXp, SESSION_MEDALS_CATALOG, getNextMedalMilestone } from '../data/levelsAndAchievements';
+import { getLevelForXp, SESSION_MEDALS_CATALOG, ACHIEVEMENTS_CATALOG, getNextMedalMilestone } from '../data/levelsAndAchievements';
 import {
   UserActivityItem,
   LeaderboardPlayerItem,
@@ -51,6 +51,7 @@ import {
 } from '../data/leaderboardAndActivityData';
 import { AudioDatabaseService } from './audioDatabaseService';
 import { SURAHS_METADATA } from '../data/surahsMetadata';
+import { MEMORIZATION_BLOCKS } from '../data/blocksData';
 import {
   ALL_LEARNING_NODES_MAP,
   ALL_LEARNING_NODES_LIST,
@@ -60,6 +61,7 @@ import {
   getDependentNodes,
 } from '../data/learningGraphData';
 import { AI_DAILY_QUOTAS } from '../config/pricing';
+import { calculateLeitnerNextReview, isBlockDueForReview, LEITNER_BOXES } from './murojaahHiding';
 
 const STORAGE_KEYS = {
   USER_ACCOUNT: 'cahaya_tahfiz_user_account',
@@ -3255,6 +3257,163 @@ export class StorageService {
     };
   }
 
+  /**
+   * Evaluates all 8 achievements from ACHIEVEMENTS_CATALOG + session milestones
+   * Local badges are motivational only; currency remains server-authoritative.
+   * Dispatches 'cahaya_achievement_unlocked' custom window event for UI modal & toast.
+   */
+  static checkAndUnlockAchievements(childId: string): AchievementBadge[] {
+    const existingBadges = this.getChildBadges(childId);
+    const existingIds = new Set(existingBadges.flatMap((b) => {
+      const key = b.id.replace(/^earned-/, '');
+      return [key.replace(/-\d+$/, ''), key.endsWith(`-${childId}`) ? key.slice(0, -(childId.length + 1)) : key];
+    }));
+    const newlyUnlocked: AchievementBadge[] = [];
+
+    const blocks = this.getBlockProgress(childId);
+    const memorizedBlocks = blocks.filter((b) => b.state === 'MEMORIZED');
+    const child = this.getChildren().find((entry) => entry.id === childId);
+    if (!child) return [];
+    const graph = this.getLearningGraph(childId);
+
+    // 1. hafalan-pertama
+    if (!existingIds.has('hafalan-pertama') && memorizedBlocks.length >= 1) {
+      newlyUnlocked.push({
+        id: `earned-hafalan-pertama-${Date.now()}`,
+        title: 'Hafalan Pertama',
+        description: 'Menghafal blok pertama surah dengan tuntas',
+        icon: '✨',
+        tier: 'bronze',
+        category: 'hafalan',
+        unlockedAt: new Date().toISOString(),
+      });
+    }
+
+    // 2. tujuh-hari-belajar
+    if (!existingIds.has('tujuh-hari-belajar') && (child?.streakDays || 0) >= 7) {
+      newlyUnlocked.push({
+        id: `earned-tujuh-hari-belajar-${Date.now()}`,
+        title: '7 Hari Belajar',
+        description: 'Menjaga streak belajar selama 7 hari berturut-turut',
+        icon: '🔥',
+        tier: 'silver',
+        category: 'streak',
+        unlockedAt: new Date().toISOString(),
+      });
+    }
+
+    // 3. sepuluh-blok-hafal
+    if (!existingIds.has('sepuluh-blok-hafal') && memorizedBlocks.length >= 10) {
+      newlyUnlocked.push({
+        id: `earned-sepuluh-blok-hafal-${Date.now()}`,
+        title: '10 Blok Hafal',
+        description: 'Menyelesaikan 10 blok hafalan dengan sempurna',
+        icon: '📚',
+        tier: 'gold',
+        category: 'hafalan',
+        unlockedAt: new Date().toISOString(),
+      });
+    }
+
+    // 4. surah-pertama
+    let hasFullSurah = false;
+    if (memorizedBlocks.length > 0) {
+      const surahIds = Array.from(new Set(memorizedBlocks.map((b) => b.surahNumber)));
+      for (const sNum of surahIds) {
+        const definitions = MEMORIZATION_BLOCKS[sNum] || [];
+        if (definitions.length > 0 && definitions.every((definition) => memorizedBlocks.some((b) => b.surahNumber === sNum && b.blockNumber === definition.blockNumber))) {
+          hasFullSurah = true;
+          break;
+        }
+      }
+    }
+    if (!existingIds.has('surah-pertama') && hasFullSurah) {
+      newlyUnlocked.push({
+        id: `earned-surah-pertama-${Date.now()}`,
+        title: 'Surah Pertama',
+        description: 'Menghafal 1 surah penuh dari awal sampai akhir',
+        icon: '🎉',
+        tier: 'gold',
+        category: 'hafalan',
+        unlockedAt: new Date().toISOString(),
+      });
+    }
+
+    // 5. seratus-ayat
+    const totalAyahs = memorizedBlocks.reduce((acc, b) => {
+      const defs = MEMORIZATION_BLOCKS[b.surahNumber] || [];
+      const match = defs.find((mb) => mb.blockNumber === b.blockNumber);
+      return acc + (match ? (match.endAyah - match.startAyah + 1) : 0);
+    }, 0);
+    if (!existingIds.has('seratus-ayat') && totalAyahs >= 100) {
+      newlyUnlocked.push({
+        id: `earned-seratus-ayat-${Date.now()}`,
+        title: '100 Ayat Dilafalkan',
+        description: 'Mendengar dan melafalkan 100 ayat Al-Qur\'an',
+        icon: '📖',
+        tier: 'silver',
+        category: 'hafalan',
+        unlockedAt: new Date().toISOString(),
+      });
+    }
+
+    // 6. seribu-bintang
+    if (!existingIds.has('seribu-bintang') && (child?.totalStars || 0) >= 1000) {
+      newlyUnlocked.push({
+        id: `earned-seribu-bintang-${Date.now()}`,
+        title: '1000 Bintang',
+        description: 'Mengumpulkan 1000 bintang kebaikan',
+        icon: '⭐',
+        tier: 'diamond',
+        category: 'stars',
+        unlockedAt: new Date().toISOString(),
+      });
+    }
+
+    // 7. iqra-explorer
+    const iqraMastered = graph.stats?.byKind?.iqra_page?.mastered || 0;
+    if (!existingIds.has('iqra-explorer') && iqraMastered >= 15) {
+      newlyUnlocked.push({
+        id: `earned-iqra-explorer-${Date.now()}`,
+        title: 'Iqra Explorer',
+        description: 'Menuntaskan seluruh materi huruf hijaiyah dan harakat',
+        icon: '🚀',
+        tier: 'gold',
+        category: 'iqra',
+        unlockedAt: new Date().toISOString(),
+      });
+    }
+
+    // 8. tajwid-master
+    const tajwidMastered = graph.stats?.byKind?.tajwid_topic?.mastered || 0;
+    if (!existingIds.has('tajwid-master') && tajwidMastered >= 5) {
+      newlyUnlocked.push({
+        id: `earned-tajwid-master-${Date.now()}`,
+        title: 'Tajwid Master',
+        description: 'Memahami hukum nun mati, qalqalah, dan makharijul huruf',
+        icon: '🎓',
+        tier: 'diamond',
+        category: 'tajwid',
+        unlockedAt: new Date().toISOString(),
+      });
+    }
+
+    if (newlyUnlocked.length > 0) {
+      const updated = [...existingBadges, ...newlyUnlocked];
+      this.saveChildBadges(childId, updated);
+
+      try {
+        window.dispatchEvent(
+          new CustomEvent('cahaya_achievement_unlocked', {
+            detail: { childId, achievements: newlyUnlocked },
+          })
+        );
+      } catch {}
+    }
+
+    return newlyUnlocked;
+  }
+
   // --- Blocks Progress ---
   static getBlockProgress(childId: string): ChildBlockProgress[] {
     const data = localStorage.getItem(STORAGE_KEYS.BLOCKS_PREFIX + childId);
@@ -3308,6 +3467,348 @@ export class StorageService {
       localStorage.setItem(STORAGE_KEYS.BLOCKS_PREFIX + childId, JSON.stringify(blocks));
       return 1;
     }
+  }
+
+  /**
+   * Records the outcome of a Spaced Repetition (Leitner) Murojaah review.
+   * Success -> Box promotes (1->2->4->7->15 days interval).
+   * Review Required -> Box demotes (resets interval to earlier step).
+   */
+  static recordBlockReview(
+    childId: string,
+    surahNumber: number,
+    blockNumber: number,
+    isSuccess: boolean
+  ): {
+    block: ChildBlockProgress;
+    previousBox: number;
+    newBox: number;
+    intervalDays: number;
+    nextReviewAt: string;
+  } {
+    const blocks = this.getBlockProgress(childId);
+    let block = blocks.find((b) => b.surahNumber === surahNumber && b.blockNumber === blockNumber);
+    const now = new Date().toISOString();
+
+    const currentBox = block?.box || 1;
+    const { previousBox, newBox, intervalDays, nextReviewAt } = calculateLeitnerNextReview(currentBox, isSuccess);
+
+    const nextState: ChildBlockProgress['state'] = isSuccess
+      ? block?.state === 'MEMORIZED' || newBox >= 4 ? 'MEMORIZED' : 'LEARNING'
+      : 'REVIEW_REQUIRED';
+
+    if (block) {
+      block.box = newBox;
+      block.nextReviewAt = nextReviewAt;
+      block.lastReviewedAt = now;
+      block.lastPracticedAt = now;
+      block.state = nextState;
+      block.consecutiveSuccess = isSuccess ? (block.consecutiveSuccess || 0) + 1 : 0;
+      block.repeatCount = (block.repeatCount || 0) + 1;
+      if (isSuccess && newBox >= 4 && !block.memorizedAt) {
+        block.memorizedAt = now;
+      }
+    } else {
+      block = {
+        id: `${surahNumber}-${blockNumber}`,
+        childId,
+        surahNumber,
+        blockNumber,
+        state: nextState,
+        repeatCount: 1,
+        lastPracticedAt: now,
+        lastReviewedAt: now,
+        box: newBox,
+        nextReviewAt,
+        consecutiveSuccess: isSuccess ? 1 : 0,
+        memorizedAt: isSuccess && newBox >= 4 ? now : undefined,
+      };
+      blocks.push(block);
+    }
+
+    localStorage.setItem(STORAGE_KEYS.BLOCKS_PREFIX + childId, JSON.stringify(blocks));
+    return {
+      block,
+      previousBox,
+      newBox,
+      intervalDays,
+      nextReviewAt,
+    };
+  }
+
+  /**
+   * Retrieves all blocks currently due for Spaced Repetition review
+   */
+  static getDueBlocksForChild(childId: string): ChildBlockProgress[] {
+    const blocks = this.getBlockProgress(childId);
+    return blocks.filter((b) => isBlockDueForReview(b.nextReviewAt, b.state));
+  }
+
+  // --- Tahfiz 3-Step Core Workflow & Graph Gating ---
+  static setBlockDengarCompleted(childId: string, surahNumber: number, blockNumber: number, completed = true): void {
+    const blocks = this.getBlockProgress(childId);
+    let block = blocks.find((b) => b.surahNumber === surahNumber && b.blockNumber === blockNumber);
+    const now = new Date().toISOString();
+    if (block) {
+      block.dengarCompleted = completed;
+      block.lastPracticedAt = now;
+    } else {
+      block = {
+        id: `${surahNumber}-${blockNumber}`,
+        childId,
+        surahNumber,
+        blockNumber,
+        state: 'LEARNING',
+        repeatCount: 1,
+        lastPracticedAt: now,
+        dengarCompleted: completed,
+      };
+      blocks.push(block);
+    }
+    localStorage.setItem(STORAGE_KEYS.BLOCKS_PREFIX + childId, JSON.stringify(blocks));
+  }
+
+  static setBlockLatihanCompleted(childId: string, surahNumber: number, blockNumber: number, completed = true): void {
+    const blocks = this.getBlockProgress(childId);
+    let block = blocks.find((b) => b.surahNumber === surahNumber && b.blockNumber === blockNumber);
+    const now = new Date().toISOString();
+    if (block) {
+      block.latihanCompleted = completed;
+      block.lastPracticedAt = now;
+      if (block.state === 'NOT_STARTED') block.state = 'LEARNING';
+    } else {
+      block = {
+        id: `${surahNumber}-${blockNumber}`,
+        childId,
+        surahNumber,
+        blockNumber,
+        state: 'LEARNING',
+        repeatCount: 1,
+        lastPracticedAt: now,
+        latihanCompleted: completed,
+      };
+      blocks.push(block);
+    }
+    localStorage.setItem(STORAGE_KEYS.BLOCKS_PREFIX + childId, JSON.stringify(blocks));
+  }
+
+  static setBlockHafalanPassed(childId: string, surahNumber: number, blockNumber: number, score: number): void {
+    const blocks = this.getBlockProgress(childId);
+    let block = blocks.find((b) => b.surahNumber === surahNumber && b.blockNumber === blockNumber);
+    const now = new Date().toISOString();
+    const isSuccess = score >= 70;
+    if (block) {
+      block.hafalanScore = Math.max(block.hafalanScore || 0, score);
+      block.lastPracticedAt = now;
+      if (isSuccess) {
+        block.state = 'MEMORIZED';
+        block.memorizedAt = now;
+      }
+    } else {
+      block = {
+        id: `${surahNumber}-${blockNumber}`,
+        childId,
+        surahNumber,
+        blockNumber,
+        state: isSuccess ? 'MEMORIZED' : 'LEARNING',
+        repeatCount: 1,
+        lastPracticedAt: now,
+        memorizedAt: isSuccess ? now : undefined,
+        hafalanScore: score,
+      };
+      blocks.push(block);
+    }
+    localStorage.setItem(STORAGE_KEYS.BLOCKS_PREFIX + childId, JSON.stringify(blocks));
+
+    // Also update graph node mastery
+    this.updateNodeMastery(childId, `hafalan-block-${surahNumber}-${blockNumber}`, { score });
+  }
+
+  static setBlockManualBypass(childId: string, surahNumber: number, blockNumber: number, bypassed = true): void {
+    const blocks = this.getBlockProgress(childId);
+    let block = blocks.find((b) => b.surahNumber === surahNumber && b.blockNumber === blockNumber);
+    const now = new Date().toISOString();
+    if (block) {
+      block.isManualUnlocked = bypassed;
+    } else {
+      block = {
+        id: `${surahNumber}-${blockNumber}`,
+        childId,
+        surahNumber,
+        blockNumber,
+        state: 'LEARNING',
+        repeatCount: 0,
+        lastPracticedAt: now,
+        isManualUnlocked: bypassed,
+      };
+      blocks.push(block);
+    }
+    localStorage.setItem(STORAGE_KEYS.BLOCKS_PREFIX + childId, JSON.stringify(blocks));
+  }
+
+  static isHafalanBlockLocked(childId: string, surahNumber: number, blockNumber: number): boolean {
+    // Al-Fatihah Block 1 is always unlocked baseline
+    if (surahNumber === 1 && blockNumber === 1) return false;
+
+    const blocks = this.getBlockProgress(childId);
+    const block = blocks.find((b) => b.surahNumber === surahNumber && b.blockNumber === blockNumber);
+    if (block?.isManualUnlocked) return false;
+
+    // Check Learning Graph node status
+    try {
+      const graph = this.getLearningGraph(childId);
+      const nodeId = `hafalan-block-${surahNumber}-${blockNumber}`;
+      const progress = graph.userProgress?.[nodeId];
+      if (progress && progress.status === 'locked') {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  }
+
+  static getBlockWorkflowProgress(childId: string, surahNumber: number, blockNumber: number): {
+    dengarPct: number;
+    latihanPct: number;
+    hafalanPct: number;
+    isLocked: boolean;
+  } {
+    const blocks = this.getBlockProgress(childId);
+    const block = blocks.find((b) => b.surahNumber === surahNumber && b.blockNumber === blockNumber);
+    const isLocked = this.isHafalanBlockLocked(childId, surahNumber, blockNumber);
+
+    let dengarPct = 0;
+    if (block?.dengarCompleted) {
+      dengarPct = 100;
+    } else if (block?.repeatCount && block.repeatCount > 0) {
+      dengarPct = 50;
+    }
+
+    let latihanPct = 0;
+    if (block?.latihanCompleted || block?.state === 'MEMORIZED') {
+      latihanPct = 100;
+    } else if (block?.state === 'LEARNING' || (block?.repeatCount && block.repeatCount > 1)) {
+      latihanPct = 50;
+    }
+
+    let hafalanPct = 0;
+    if (block?.hafalanScore && block.hafalanScore >= 70) {
+      hafalanPct = 100;
+    } else if (block?.hafalanScore && block.hafalanScore > 0) {
+      hafalanPct = 50;
+    } else if (block?.state === 'MEMORIZED') {
+      hafalanPct = 100;
+    }
+
+    return { dengarPct, latihanPct, hafalanPct, isLocked };
+  }
+
+  // --- Iqra Milestone Gate System (Every 5 Pages) ---
+  static getIqraMilestonesPassed(childId: string): Record<string, { score: number; passed: boolean; passedAt: string }> {
+    const raw = localStorage.getItem(`cahaya_tahfiz_iqra_milestones_${childId}`);
+    try {
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch { return {}; }
+  }
+
+  static isIqraMilestonePassed(childId: string, jilid: string, milestonePage: number): boolean {
+    const milestones = this.getIqraMilestonesPassed(childId);
+    const key = `jilid_${jilid}_p${milestonePage}`;
+    return Boolean(milestones[key]?.passed);
+  }
+
+  static setIqraMilestonePassed(childId: string, jilid: string, milestonePage: number, score: number): void {
+    const milestones = this.getIqraMilestonesPassed(childId);
+    const key = `jilid_${jilid}_p${milestonePage}`;
+    if (!Number.isFinite(score) || score < 0 || score > 100) return;
+    if (milestones[key]?.passed) return;
+    const passed = score >= 70;
+    milestones[key] = {
+      score,
+      passed,
+      passedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(`cahaya_tahfiz_iqra_milestones_${childId}`, JSON.stringify(milestones));
+
+    // Also update unified curriculum graph node
+    this.updateNodeMastery(childId, `iqra-${jilid}-p${milestonePage}`, { score });
+  }
+
+  static isIqraPageLockedByMilestone(childId: string, jilid: string, targetPage: number): { locked: boolean; requiredMilestone?: number } {
+    if (targetPage <= 5) return { locked: false };
+
+    // Calculate preceding milestone checkpoints
+    const lastMilestone = Math.floor((targetPage - 1) / 5) * 5;
+    for (let prevMilestone = 5; prevMilestone <= lastMilestone; prevMilestone += 5) {
+      const passed = this.isIqraMilestonePassed(childId, jilid, prevMilestone);
+      if (!passed) {
+        return { locked: true, requiredMilestone: prevMilestone };
+      }
+    }
+
+    return { locked: false };
+  }
+
+  /**
+   * Increments the child's daily streak non-punitively when >= 1 quest is completed.
+   * If streak reaches 7 days, unlocks the "7 Hari Belajar" badge.
+   */
+  static incrementStreakIfEligible(childId: string): {
+    streakDays: number;
+    isNewStreakDay: boolean;
+    unlockedSevenDayBadge: boolean;
+  } {
+    const children = this.getChildren();
+    const child = children.find((c) => c.id === childId);
+    if (!child) return { streakDays: 0, isNewStreakDay: false, unlockedSevenDayBadge: false };
+
+    const today = new Date().toISOString().split('T')[0];
+    if (child.lastActiveDate === today) {
+      return { streakDays: child.streakDays || 1, isNewStreakDay: false, unlockedSevenDayBadge: false };
+    }
+
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    let newStreak = 1;
+    if (child.lastActiveDate === yesterday) {
+      newStreak = (child.streakDays || 0) + 1;
+    } else {
+      newStreak = 1; // Non-punitive fresh start
+    }
+
+    child.streakDays = newStreak;
+    child.lastActiveDate = today;
+    this.updateChild(childId, {
+      streakDays: newStreak,
+      lastActiveDate: today,
+    });
+
+    let unlockedSevenDayBadge = false;
+    if (newStreak >= 7) {
+      const badges = this.getChildBadges(childId);
+      if (!badges.some((b) => b.id.includes('tujuh-hari-belajar'))) {
+        const sevenDayBadge: AchievementBadge = {
+          id: `earned-tujuh-hari-belajar-${childId}`,
+          title: '7 Hari Belajar',
+          description: 'Menjaga streak belajar selama 7 hari berturut-turut',
+          icon: '🔥',
+          tier: 'gold',
+          sessionsMilestone: 7,
+          unlockedAt: new Date().toISOString(),
+          category: 'full_session',
+        };
+        badges.push(sevenDayBadge);
+        this.saveChildBadges(childId, badges);
+        unlockedSevenDayBadge = true;
+      }
+    }
+
+    return {
+      streakDays: newStreak,
+      isNewStreakDay: true,
+      unlockedSevenDayBadge,
+    };
   }
 
   // --- Ayah Progress ---
@@ -3458,6 +3959,13 @@ export class StorageService {
           totalStars: newStars,
           level: lvlConfig.level,
         });
+      }
+
+      // Check achievements engine (avoiding recursive loop for achievement rewards)
+      if (referenceType !== 'achievement') {
+        try {
+          this.checkAndUnlockAchievements(childId);
+        } catch {}
       }
     }
 
@@ -5575,6 +6083,8 @@ export class StorageService {
     const exams = this.getExamSchedules(childId);
     const allAdab = this.getAdabTasks(childId);
     const activeGoal = this.getActiveSmartGoal(childId);
+    const blocks = this.getBlockProgress(childId);
+    const todayDateStr = new Date().toISOString().split('T')[0];
 
     for (let day = 1; day <= daysInMonth; day++) {
       const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -5584,6 +6094,18 @@ export class StorageService {
         activeGoal?.dailyPortions && Array.isArray(activeGoal.dailyPortions)
           ? activeGoal.dailyPortions.find((p) => p.date === dateStr)
           : undefined;
+
+      // Find blocks due for Spaced Repetition review on this date
+      const dueBlocksOnDate = blocks.filter((b) => {
+        if (b.nextReviewAt) {
+          const bDate = b.nextReviewAt.split('T')[0];
+          if (dateStr === todayDateStr) {
+            return bDate <= dateStr;
+          }
+          return bDate === dateStr;
+        }
+        return dateStr === todayDateStr && (b.state === 'REVIEW_REQUIRED' || b.state === 'LEARNING');
+      });
 
       // Deterministic activity presence based on day of week or recorded logs
       const dayOfWeek = new Date(year, month - 1, day).getDay();
@@ -5602,6 +6124,10 @@ export class StorageService {
         examPassed: examOnDate ? examOnDate.status === 'passed' : false,
         hasSmartGoal: !!smartPortion,
         smartGoalPortion: smartPortion || undefined,
+        hasSpacedRepetitionDue: dueBlocksOnDate.length > 0,
+        dueBlocksCount: dueBlocksOnDate.length,
+        dueBlocks: dueBlocksOnDate,
+        dueBoxLevels: Array.from(new Set(dueBlocksOnDate.map((b) => b.box || 1))),
         totalStars:
           (adabCompleted * 5) +
           (hasMurojaah ? 15 : 0) +
@@ -5613,7 +6139,8 @@ export class StorageService {
           (hasZiadah ? 1 : 0) +
           (adabCompleted > 0 ? 1 : 0) +
           (examOnDate ? 1 : 0) +
-          (smartPortion ? 1 : 0),
+          (smartPortion ? 1 : 0) +
+          (dueBlocksOnDate.length > 0 ? 1 : 0),
       };
     }
 

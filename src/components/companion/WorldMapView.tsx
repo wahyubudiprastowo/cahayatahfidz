@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Compass,
@@ -35,6 +35,7 @@ import {
 } from '../../data/companionData';
 import { CompanionService } from '../../services/companionService';
 import { ACHIEVEMENTS_CATALOG } from '../../data/levelsAndAchievements';
+import { SURAHS_METADATA } from '../../data/surahsMetadata';
 import { StorageService } from '../../services/storageService';
 import { PuzzleAchievements } from '../game/PuzzleAchievements';
 import { PLAN_LIMITS } from '../../data/planFeatures';
@@ -206,6 +207,30 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   }, [initialTab]);
 
   const stageConfig = getStageForXp(companion.xp);
+
+  const completedSurahs = useMemo(() => {
+    const blocks = StorageService.getBlockProgress(child.id);
+    const memorized = blocks.filter((b) => b.state === 'MEMORIZED');
+    const surahIds = Array.from(new Set(memorized.map((b) => b.surahNumber)));
+    const list: { number: number; name: string; ayahs: number }[] = [];
+    for (const sNum of surahIds) {
+      const blocksInSurah = blocks.filter((b) => b.surahNumber === sNum);
+      if (blocksInSurah.length > 0 && blocksInSurah.every((b) => b.state === 'MEMORIZED')) {
+        const meta = SURAHS_METADATA.find((s) => s.number === sNum);
+        list.push({
+          number: sNum,
+          name: meta?.nameLatin || `Surah ${sNum}`,
+          ayahs: meta?.ayahCount || 7,
+        });
+      }
+    }
+    return list;
+  }, [child.id]);
+
+  const iqraMilestonesCount = useMemo(() => {
+    const milestones = StorageService.getIqraMilestonesPassed(child.id);
+    return Object.values(milestones).filter((m) => m.passed).length;
+  }, [child.id]);
 
   // Handle purchasing/placing room decorations
   const handleToggleRoomItem = (itemId: string) => {
@@ -1031,6 +1056,100 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               {roomActionNotice}
             </div>
           )}
+
+          {/* --- ETALASE CAPAIAN BELAJAR NYATA: Mini Mushaf per Surah Tuntas & Karpet Motivasi Iqra --- */}
+          <div className="bg-gradient-to-r from-amber-50/90 via-emerald-50/80 to-cyan-50/90 border-2 border-amber-200/80 rounded-3xl p-4 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-amber-400 text-amber-950 flex items-center justify-center font-black text-sm shadow-xs">
+                  🏛️
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-[#164C68] font-heading uppercase tracking-wider">
+                    Etalase Capaian Belajar Nyata
+                  </h4>
+                  <p className="text-[10px] text-[#8C9BA7] font-semibold">
+                    Kamar ini adalah cermin progres belajarmu, bukan dekorasi semu
+                  </p>
+                </div>
+              </div>
+              <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                {completedSurahs.length} Surah • {iqraMilestonesCount} Gerbang Iqra
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              {/* 1. Mini Mushaf Surah Tuntas */}
+              <div className="p-3 bg-white/95 rounded-2xl border border-amber-200 shadow-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black text-[#164C68] flex items-center gap-1.5">
+                    <BookOpen size={14} className="text-amber-500" />
+                    <span>Mini Mushaf Surah Tuntas</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                    {completedSurahs.length} Selesai
+                  </span>
+                </div>
+
+                {completedSurahs.length > 0 ? (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {completedSurahs.map((surah) => (
+                      <div
+                        key={surah.number}
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-300/80 shadow-xs text-xs"
+                        title={`Surah ${surah.name} (${surah.ayahs} Ayat) - Lulus Mutqin!`}
+                      >
+                        <QuranBookVisual size={20} />
+                        <div className="text-left">
+                          <span className="font-black text-[#164C68] block text-[11px] leading-tight">
+                            {surah.name}
+                          </span>
+                          <span className="text-[9px] text-emerald-700 font-bold">
+                            ✓ {surah.ayahs} Ayat Mutqin
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-2.5 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center">
+                    <p className="text-[11px] text-[#8C9BA7] font-medium">
+                      Selesaikan setoran hafalan 1 surah penuh untuk meletakkan Mini Mushaf Emas pertamamu di sini! 📖✨
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Karpet Motivasi Berkah per Milestone Iqra */}
+              <div className="p-3 bg-white/95 rounded-2xl border border-emerald-200 shadow-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black text-[#164C68] flex items-center gap-1.5">
+                    <PrayerRugVisual size={16} />
+                    <span>Karpet Motivasi Milestone Iqra</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                    {iqraMilestonesCount} Titik Terlewati
+                  </span>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-200 flex items-center gap-3">
+                  <PrayerRugVisual size={42} />
+                  <div className="text-left text-xs">
+                    <span className="font-black text-emerald-900 block text-[11px]">
+                      {iqraMilestonesCount >= 10
+                        ? 'Karpet Permadani Zamrud Khatam'
+                        : iqraMilestonesCount >= 5
+                        ? 'Karpet Permadani Safir Tartil'
+                        : 'Karpet Permadani Nurul Hijaiyah'}
+                    </span>
+                    <p className="text-[10px] text-emerald-700 font-medium">
+                      Terbentang anggun mencerminkan kelulusan halaman Iqra & penguasaan makhraj.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
 
           {/* Companion Traits Growth Tree Breakdown */}
           <div className="bg-white border border-[#C9E1ED] rounded-3xl p-4 shadow-xs space-y-2.5">

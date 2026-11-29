@@ -989,6 +989,30 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
                         )}
                       </div>
 
+                      {/* Spaced Repetition Due Badge (Color per Box) */}
+                      {ov?.hasSpacedRepetitionDue && (
+                        <span
+                          title={`Muroja'ah Spaced Repetition: ${ov.dueBlocksCount} blok jatuh tempo (${(ov.dueBoxLevels || []).map((b: number) => `Box ${b}`).join(', ')})`}
+                          className="w-full my-0.5 px-1 py-0.5 rounded text-[8px] font-black text-white flex items-center justify-center gap-0.5 shadow-2xs truncate"
+                          style={{
+                            backgroundColor:
+                              ov.dueBoxLevels?.[0] === 5
+                                ? '#EC4899'
+                                : ov.dueBoxLevels?.[0] === 4
+                                ? '#8B5CF6'
+                                : ov.dueBoxLevels?.[0] === 3
+                                ? '#F59E0B'
+                                : ov.dueBoxLevels?.[0] === 2
+                                ? '#10B981'
+                                : '#3B82F6',
+                          }}
+                        >
+                          <span>⏰</span>
+                          <span className="hidden sm:inline">Jatuh tempo</span>
+                          <span>({ov.dueBlocksCount})</span>
+                        </span>
+                      )}
+
                       {/* Badges / Dots on this day */}
                       <div className="flex items-center justify-center gap-0.5 sm:gap-1 w-full pt-1 flex-wrap">
                         {hasSmartGoal && (
@@ -1038,7 +1062,11 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
               </div>
 
               {/* CALENDAR LEGEND */}
-              <div className="p-3 bg-white rounded-2xl border border-slate-200 grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px] font-bold text-slate-600">
+              <div className="p-3 bg-white rounded-2xl border border-slate-200 grid grid-cols-2 sm:grid-cols-6 gap-2 text-[10px] font-bold text-slate-600">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+                  <span>⏰ Jatuh Tempo (SR)</span>
+                </div>
                 <div className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                   <span>Murojaah</span>
@@ -1173,6 +1201,41 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
                   </div>
                 );
               })()}
+
+              {/* Spaced Repetition Muroja'ah Due Banner for Selected Date */}
+              {monthOverview[selectedDate]?.hasSpacedRepetitionDue && (
+                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 via-rose-50 to-orange-50 border-2 border-amber-300 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-rose-500 text-white flex items-center justify-center text-lg shadow-xs shrink-0">
+                      ⏰
+                    </div>
+                    <div>
+                      <h5 className="text-xs font-black text-[#164C68] flex items-center gap-1.5">
+                        <span>Muroja'ah Spaced Repetition: {monthOverview[selectedDate].dueBlocksCount} Blok Jatuh Tempo</span>
+                        <span className="text-[10px] bg-rose-600 text-white px-2 py-0.2 rounded-full font-bold">
+                          Jatuh Tempo
+                        </span>
+                      </h5>
+                      <p className="text-[11px] text-[#8C9BA7] font-medium">
+                        Jadwal pengulangan otomatis (Leitner) agar hafalan tetap mutqin dan terjaga
+                      </p>
+                    </div>
+                  </div>
+
+                  {onNavigateToMurojaah && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onNavigateToMurojaah();
+                      }}
+                      className="px-3.5 py-1.5 rounded-xl bg-[#08B9EF] hover:bg-[#07a4d5] text-white text-xs font-black shadow-xs cursor-pointer active:scale-95 transition-all flex items-center gap-1"
+                    >
+                      <span>Muroja'ah Sekarang →</span>
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* 6 SUB TABS */}
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1.5 pt-1">

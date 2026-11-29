@@ -115,6 +115,7 @@ export const COMPANION_STAGES: StageConfig[] = [
     badgeColor: '#08B9EF',
     storyQuote: 'Telur ini bercahaya lembut setiap kali kamu mendengarkan ayat Al-Qur\'an...',
     unlockedAbility: 'Dengarkan ayat pertama untuk membantu telur ini menetas!',
+    milestoneDescription: 'Menunggu sesi belajar pertama untuk menetas',
   },
   {
     id: 'hatchling',
@@ -126,6 +127,7 @@ export const COMPANION_STAGES: StageConfig[] = [
     badgeColor: '#81E850',
     storyQuote: 'Ciiit! Lumi telah menetas! Matanya berbinar mendengar hafalan barumu.',
     unlockedAbility: 'Membuka Akses Kamar Lumi & Penanaman Benih Cahaya.',
+    milestoneDescription: 'Selesai 1 sesi belajar pertama (Dengar / Iqra / Ziadah)',
   },
   {
     id: 'little',
@@ -137,6 +139,7 @@ export const COMPANION_STAGES: StageConfig[] = [
     badgeColor: '#B797F6',
     storyQuote: 'Lumi melompat riang! Telinganya bersinar saat kamu melafalkan makhraj yang benar.',
     unlockedAbility: 'Membuka Peta Dunia: Lembah Murojaah & Hutan Tajwid.',
+    milestoneDescription: 'Tuntas 10 halaman Iqra atau materi membaca dasar',
   },
   {
     id: 'explorer',
@@ -148,6 +151,7 @@ export const COMPANION_STAGES: StageConfig[] = [
     badgeColor: '#FF946F',
     storyQuote: 'Bintang kebaikan menerangi jalan kita menuju puncak Gunung Hafalan!',
     unlockedAbility: 'Membuka Rumah Pohon Belajar & Koleksi Kartu Surah.',
+    milestoneDescription: 'Tuntas menghafal 1 surah penuh dari awal hingga akhir',
   },
   {
     id: 'guardian',
@@ -159,6 +163,7 @@ export const COMPANION_STAGES: StageConfig[] = [
     badgeColor: '#FFD83E',
     storyQuote: 'Cahaya Al-Qur\'an menjaga hatimu tetap bersih dan penuh kasih sayang.',
     unlockedAbility: 'Membuka Observatorium Bintang & Mahkota Hafiz.',
+    milestoneDescription: 'Minimal 5 blok hafalan di Spaced Repetition Box ≥ 3',
   },
   {
     id: 'master',
@@ -170,8 +175,14 @@ export const COMPANION_STAGES: StageConfig[] = [
     badgeColor: '#164C68',
     storyQuote: 'Mahkota kemuliaan tersemat indah bagi keluarga pencinta Al-Qur\'an.',
     unlockedAbility: 'Seluruh Wilayah Dunia & Koleksi Legenda Terbuka.',
+    milestoneDescription: '10 blok hafalan di SR Box ≥ 4 atau kelulusan Iqra 6 / Juz 30',
   },
 ];
+
+export function getStageConfig(stageId: CompanionStage): StageConfig {
+  const found = COMPANION_STAGES.find((s) => s.id === stageId);
+  return found || COMPANION_STAGES[0];
+}
 
 export function getStageForXp(xp: number): StageConfig {
   for (let i = COMPANION_STAGES.length - 1; i >= 0; i--) {

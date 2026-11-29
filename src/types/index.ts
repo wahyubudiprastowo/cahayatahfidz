@@ -322,6 +322,14 @@ export interface ChildBlockProgress {
   repeatCount: number;
   lastPracticedAt: string;
   memorizedAt?: string;
+  box?: number; // Leitner box: 1 to 5 (Spaced Repetition)
+  nextReviewAt?: string; // ISO date string when review is due
+  lastReviewedAt?: string; // ISO date string of last review
+  consecutiveSuccess?: number; // count of continuous successful reviews
+  dengarCompleted?: boolean; // Step 1 Dengar completed + drill passed
+  latihanCompleted?: boolean; // Step 2 Latihan completed (60%->30%->0% + memory check)
+  hafalanScore?: number; // Step 3 Hafalan highest passing score
+  isManualUnlocked?: boolean; // Parent/Teacher manual bypass (Jalur TNI/Khusus)
 }
 
 export interface ChildAyahProgress {
@@ -522,7 +530,9 @@ export type PointsEventType =
   | 'ADAB_TASK'
   | 'SMART_GOAL'
   | 'COMPLETE_SESSION'
-  | 'MEDAL_ACHIEVEMENT';
+  | 'MEDAL_ACHIEVEMENT'
+  | 'PARENT_REWARD'
+  | 'TREASURE_CHEST';
 
 export interface PointsLedgerEntry {
   id: string;
@@ -553,9 +563,9 @@ export interface AchievementBadge {
   description: string;
   icon: string;
   tier: MedalTier;
-  sessionsMilestone: number;
+  sessionsMilestone?: number;
   unlockedAt: string;
-  category?: 'full_session' | 'surah' | 'adab';
+  category?: 'full_session' | 'surah' | 'adab' | 'hafalan' | 'streak' | 'iqra' | 'tajwid' | 'game' | 'stars';
 }
 
 export interface IqraItem {
