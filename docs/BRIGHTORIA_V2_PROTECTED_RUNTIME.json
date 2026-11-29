@@ -1,0 +1,35 @@
+{
+  "pulau-kasrah-3d.html": {
+    "runtimeSha256": "fe5870e50fd1c99e0766364876b43e4771ca90fced48fd68b77c863bdd664bb1",
+    "metadataSha256": "4e2bca932e67556d7e1a7e894c2a6c06313ceb334766799cdaf1d70daa4fd40e",
+    "inputDirection": "function inputDirection() {\n    var x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), z = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);\n    if (drag) {\n      var length = Math.hypot(drag.dx, drag.dy);\n      if (length > 10) { x = drag.dx / length; z = drag.dy / length; }\n    }\n    var magnitude = Math.hypot(x, z);\n    return magnitude > 0 ? { x: x / magnitude, z: z / magnitude } : { x: 0, z: 0 };\n  }"
+  },
+  "pulau-dhammah-3d.html": {
+    "runtimeSha256": "fe5870e50fd1c99e0766364876b43e4771ca90fced48fd68b77c863bdd664bb1",
+    "metadataSha256": "cd50e96cd9aa1e99f65dfc45f835b004259e8be0d8c58f8bf4f1d03abe5a92f6"
+  },
+  "lintasan-mad-3d.html": {
+    "runtimeSha256": "fe5870e50fd1c99e0766364876b43e4771ca90fced48fd68b77c863bdd664bb1",
+    "metadataSha256": "11ffddb046fb93d959aebec607a289b413bc89969a82dc37b77436b54581e2ca"
+  },
+  "pulau-syaddah-3d.html": {
+    "runtimeSha256": "fe5870e50fd1c99e0766364876b43e4771ca90fced48fd68b77c863bdd664bb1",
+    "metadataSha256": "58507f9b107dbc06d657bc33bb92c13041c290183c5e9345e98585083c524b3b",
+    "inputDirection": "function inputDirection() {\n    var x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), z = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);\n    if (drag) {\n      var length = Math.hypot(drag.dx, drag.dy);\n      if (length > 10) { x = drag.dx / length; z = drag.dy / length; }\n    }\n    var magnitude = Math.hypot(x, z);\n    return magnitude > 0 ? { x: x / magnitude, z: z / magnitude } : { x: 0, z: 0 };\n  }"
+  },
+  "kota-al-3d.html": {
+    "runtimeSha256": "fe5870e50fd1c99e0766364876b43e4771ca90fced48fd68b77c863bdd664bb1",
+    "metadataSha256": "fb7fe003e1c33d796e4de8c3556af3f03d849e9aaf1aba88f61d915996b13ad5",
+    "inputDirection": "function inputDirection() {\n    var x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), z = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);\n    if (drag) {\n      var length = Math.hypot(drag.dx, drag.dy);\n      if (length > 10) { x = drag.dx / length; z = drag.dy / length; }\n    }\n    var magnitude = Math.hypot(x, z);\n    return magnitude > 0 ? { x: x / magnitude, z: z / magnitude } : { x: 0, z: 0 };\n  }"
+  },
+  "pulau-fathah-3d.html": {
+    "runtimeSha256": "fe5870e50fd1c99e0766364876b43e4771ca90fced48fd68b77c863bdd664bb1",
+    "metadataSha256": "b2afce8d663fa2801eda0024782d514f32d67858a7e2be25914c62ae58dfd299",
+    "inputDirection": "function inputDirection() {\n    var x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), z = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);\n    if (drag) {\n      var length = Math.hypot(drag.dx, drag.dy);\n      if (length > 10) { x = drag.dx / length; z = drag.dy / length; }\n    }\n    var magnitude = Math.hypot(x, z);\n    return magnitude > 0 ? { x: x / magnitude, z: z / magnitude } : { x: 0, z: 0 };\n  }"
+  },
+  "pulau-sukun-3d.html": {
+    "runtimeSha256": "fe5870e50fd1c99e0766364876b43e4771ca90fced48fd68b77c863bdd664bb1",
+    "metadataSha256": "3bd6079b303df9035104b98b5576a73874756361ac076c2feb97aed6283a9d66",
+    "inputDirection": "function inputDirection() {\n    var x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), z = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);\n    if (drag) {\n      var length = Math.hypot(drag.dx, drag.dy);\n      if (length > 10) { x = drag.dx / length; z = drag.dy / length; }\n    }\n    var magnitude = Math.hypot(x, z);\n    return magnitude > 0 ? { x: x / magnitude, z: z / magnitude } : { x: 0, z: 0 };\n  }"
+  }
+}

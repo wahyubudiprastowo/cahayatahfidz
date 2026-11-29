@@ -24,9 +24,9 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   return (
     <nav
       aria-label="Navigasi Utama"
-      className="xl:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#C9E1ED] shadow-[0_-4px_16px_rgba(22,76,104,0.06)] pb-[env(safe-area-inset-bottom)]"
+      className="xl:hidden sticky bottom-0 z-40 w-full shrink-0 min-h-[4.75rem] bg-white/95 backdrop-blur-md border-t border-[#C9E1ED] shadow-[0_-4px_16px_rgba(22,76,104,0.06)] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="max-w-md md:max-w-3xl lg:max-w-5xl mx-auto grid grid-cols-5 h-16 items-center px-2">
+      <div className="max-w-md md:max-w-3xl lg:max-w-5xl mx-auto grid grid-cols-5 min-h-[4.75rem] items-center px-2">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -35,6 +35,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
             <button
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
+              aria-current={isActive ? 'page' : undefined}
               aria-label={tab.id === 'tahfiz' && tab.badge ? `Tahfiz: ${tab.badge} ayat untuk diulang. Buka daftar latihan.` : tab.label}
               className={`flex flex-col items-center justify-center min-h-[48px] min-w-[48px] py-1 transition-all duration-150 relative rounded-2xl ${
                 isActive ? 'text-[#08B9EF]' : 'text-[#8C9BA7] hover:text-[#164C68]'

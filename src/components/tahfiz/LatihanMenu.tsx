@@ -27,7 +27,7 @@ export const LatihanMenu: React.FC<LatihanMenuProps> = ({
   return (
     <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Friendly Motivation Banner */}
-      <div className="bg-[#FFF5EB] border border-orange-200 rounded-3xl p-5 shadow-xs flex items-center gap-3.5">
+      <div className="bg-[#FFF5EB] border border-orange-200 rounded-3xl p-3 sm:p-5 shadow-xs flex items-center gap-3">
         <div className="w-12 h-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center text-2xl shrink-0">
           ⭐
         </div>
@@ -52,15 +52,15 @@ export const LatihanMenu: React.FC<LatihanMenuProps> = ({
         {/* Ziadah Card */}
         <button
           onClick={onSelectZiadah}
-          className="w-full bg-gradient-to-r from-[#81E850] to-[#72d741] text-[#164C68] rounded-3xl p-5 shadow-md shadow-green-500/20 active:scale-[0.99] transition-all text-left flex items-center justify-between group cursor-pointer"
+          className="w-full bg-gradient-to-r from-[#81E850] to-[#72d741] text-[#164C68] rounded-3xl p-3 sm:p-5 shadow-md shadow-green-500/20 active:scale-[0.99] transition-all text-left flex items-center justify-between gap-2 group cursor-pointer"
         >
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-white/90 text-green-700 flex items-center justify-center shadow-xs shrink-0 text-2xl">
+          <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
+            <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-2xl bg-white/90 text-green-700 flex items-center justify-center shadow-xs shrink-0 text-xl sm:text-2xl">
               🌱
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h4 className="text-xl font-black font-heading text-[#164C68]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h4 className="text-base sm:text-xl font-black font-heading text-[#164C68]">
                   Ziyadah
                 </h4>
                 <span className="px-2 py-0.5 rounded-full bg-white/70 text-[10px] font-bold text-green-900">
@@ -75,7 +75,7 @@ export const LatihanMenu: React.FC<LatihanMenuProps> = ({
               </div>
             </div>
           </div>
-          <div className="w-10 h-10 rounded-full bg-white/80 flex items-center justify-center text-[#164C68] group-hover:translate-x-1 transition-transform">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 rounded-full bg-white/80 flex items-center justify-center text-[#164C68] group-hover:translate-x-1 transition-transform">
             <ChevronRight size={22} strokeWidth={2.5} />
           </div>
         </button>
@@ -83,14 +83,14 @@ export const LatihanMenu: React.FC<LatihanMenuProps> = ({
         {/* Murojaah Card */}
         <button
           onClick={onSelectMurojaah}
-          className="w-full bg-gradient-to-r from-[#B797F6] to-[#a07ced] text-white rounded-3xl p-5 shadow-md shadow-purple-500/20 active:scale-[0.99] transition-all text-left flex items-center justify-between group cursor-pointer"
+          className="w-full bg-gradient-to-r from-[#B797F6] to-[#a07ced] text-white rounded-3xl p-3 sm:p-5 shadow-md shadow-purple-500/20 active:scale-[0.99] transition-all text-left flex items-center justify-between gap-2 group cursor-pointer"
         >
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-white/90 text-purple-600 flex items-center justify-center shadow-xs shrink-0 text-2xl">
+          <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
+            <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-2xl bg-white/90 text-purple-600 flex items-center justify-center shadow-xs shrink-0 text-xl sm:text-2xl">
               ⏱️
             </div>
             <div>
-              <h4 className="text-xl font-black font-heading text-white">
+              <h4 className="text-base sm:text-xl font-black font-heading text-white">
                 Murojaah
               </h4>
               <p className="text-xs text-purple-100 font-semibold mt-1">
@@ -101,7 +101,7 @@ export const LatihanMenu: React.FC<LatihanMenuProps> = ({
               </div>
             </div>
           </div>
-          <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white group-hover:translate-x-1 transition-transform">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 rounded-full bg-white/20 flex items-center justify-center text-white group-hover:translate-x-1 transition-transform">
             <ChevronRight size={22} strokeWidth={2.5} />
           </div>
         </button>
@@ -113,7 +113,7 @@ export const LatihanMenu: React.FC<LatihanMenuProps> = ({
           TERAKHIR KAMU LATIH
         </span>
 
-        <div className="bg-white border border-[#C9E1ED] rounded-3xl p-4 shadow-xs flex items-center justify-between">
+        <div className="bg-white border border-[#C9E1ED] rounded-3xl p-3 sm:p-4 shadow-xs flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-green-50 text-green-600 border border-green-200 flex items-center justify-center text-xl shrink-0">
               🌱

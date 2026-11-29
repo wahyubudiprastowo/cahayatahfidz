@@ -113,6 +113,24 @@ export class CompanionService {
     return initialData;
   }
 
+  /** Three distinct verses/day can brighten the pet; repeat levels never farm bonuses. */
+  static celebratePuzzle(childId: string, verse: string, day: string): { awarded: boolean; name: string; xp: number } {
+    const companion = this.getCompanionData(childId);
+    const care = companion.puzzleCare?.day === day ? companion.puzzleCare : { day, verses: [] };
+    if (care.verses.includes(verse) || care.verses.length >= 3) return { awarded: false, name: companion.name, xp: 0 };
+    companion.puzzleCare = { day, verses: [...care.verses, verse] };
+    companion.xp += 3;
+    companion.happiness = Math.min(100, (companion.happiness ?? 80) + 3);
+    companion.energy = Math.min(100, (companion.energy ?? 75) + 1);
+    companion.traits.explorer = (companion.traits.explorer || 0) + 1;
+    companion.stage = getStageForXp(companion.xp).id;
+    companion.gardenDays[getTodayDayIndex()] = true;
+    companion.mood = 'proud';
+    companion.dialogueMessage = `Kamu menyusun ayat dengan teliti! ${companion.name} ikut senang. Pilih tantangan berikutnya, atau istirahat dulu.`;
+    this.saveCompanionData(companion);
+    return { awarded: true, name: companion.name, xp: 3 };
+  }
+
   static saveCompanionData(data: CompanionData): void {
     localStorage.setItem(COMPANION_KEY_PREFIX + data.childId, JSON.stringify(data));
   }

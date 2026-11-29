@@ -1,5 +1,6 @@
 import React from 'react';
 import { Share2 } from 'lucide-react';
+import { useShareVisibility } from '../../hooks/useShareVisibility';
 
 interface CardShareButtonProps {
   onShare: (e: React.MouseEvent) => void;
@@ -17,6 +18,8 @@ export const CardShareButton: React.FC<CardShareButtonProps> = ({
   variant = 'floating',
 }) => {
   const isFloating = variant === 'floating';
+  const [hidden] = useShareVisibility();
+  if (hidden) return null;
 
   return (
     <button

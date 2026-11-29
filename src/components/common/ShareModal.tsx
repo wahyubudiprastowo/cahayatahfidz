@@ -25,12 +25,14 @@ interface ShareModalProps {
   isOpen: boolean;
   onClose: () => void;
   payload: SharePayload | null;
+  onHideQuickAction?: () => void;
 }
 
 export const ShareModal: React.FC<ShareModalProps> = ({
   isOpen,
   onClose,
   payload,
+  onHideQuickAction,
 }) => {
   const [copied, setCopied] = useState<boolean>(false);
 
@@ -265,6 +267,16 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 )}
               </button>
             </div>
+
+            {onHideQuickAction && (
+              <button
+                type="button"
+                onClick={onHideQuickAction}
+                className="min-h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-500 hover:border-cyan-200 hover:text-[#164C68] transition-colors cursor-pointer"
+              >
+                Sembunyikan tombol Bagikan di dashboard
+              </button>
+            )}
           </div>
         </motion.div>
       </div>

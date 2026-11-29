@@ -32,7 +32,7 @@ class AppLoadBoundary extends Component<{ children: ReactNode }, { failed: boole
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('/sw.js')
+      .register('/sw.js', { updateViaCache: 'none' })
       .then((reg) => {
         // Registration successful & actively check for newest version
         reg.update();
@@ -49,11 +49,19 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 
   // Automatically refresh when a new service worker version activates so user gets fresh assets
   let refreshing = false;
+  let wasControlled = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // First installation already has the current shell; avoid a second cold load.
+    if (!wasControlled) { wasControlled = true; return; }
     if (!refreshing) {
       refreshing = true;
       window.location.reload();
     }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !navigator.onLine) return;
+    void navigator.serviceWorker.getRegistration().then(reg => reg?.update()).catch(() => {});
   });
 
   // Listen to message from SW notification click
@@ -63,7 +71,15 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       if (action === 'view_calendar' || data?.url?.includes('calendar')) {
         window.location.hash = '#/calendar';
       } else if (action === 'open_murojaah' || data?.url?.includes('murojaah')) {
-        window.location.hash = '#/murojaah';
+        window.location.hash = '#/tahfiz/murojaah';
+      } else if (typeof data?.url === 'string') {
+        try {
+          const target = new URL(data.url, window.location.origin);
+          if (target.origin === window.location.origin) {
+            if (target.pathname === window.location.pathname) window.location.hash = target.hash || '#/beranda';
+            else window.location.assign(target.href);
+          }
+        } catch { /* Invalid notification targets must not interrupt the application. */ }
       }
     }
   });

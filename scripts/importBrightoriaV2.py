@@ -1,0 +1,122 @@
+"""Merge audited ZIP gameplay into existing offline shells, preserving mobile budgets.
+Usage: python3 scripts/importBrightoriaV2.py <extracted-game-folder> <pre-v11-snapshots>
+The second directory must contain the pre-update canonical HTML snapshots.
+Rejects already-updated snapshots; the lobby is reviewed separately.
+"""
+import json
+from pathlib import Path
+import re
+import sys
+import subprocess
+
+root = Path(__file__).resolve().parents[1]
+source = Path(sys.argv[1])
+baseline = Path(sys.argv[2])
+target = root / 'public/games/brightoria'
+profile = "var profileSuffix = ':profile:' + encodeURIComponent(new URLSearchParams(location.search).get('profile') || 'guest');"
+for file in sorted(source.glob('*.html')):
+    if file.name == 'arcade-3d.html':
+        continue
+    name = file.stem
+    shell = (baseline / file.name).read_text()
+    scripts = list(re.finditer(r'<script\b[^>]*>(.*?)</script>', shell, re.S))
+    old = scripts[-1][1]
+    assert 'var LEVELS =' not in old, 'Use an immutable pre-v11 snapshot'
+    incoming = list(re.finditer(r'<script\b[^>]*>(.*?)</script>', file.read_text(), re.S))[-1][1]
+    node = r"""
+import {parseSync} from 'rolldown/utils';
+let input='';for await (const chunk of process.stdin) input+=chunk;
+function functions(source){
+  const {program,errors}=parseSync('game.js',source);if(errors.length)throw Error(JSON.stringify(errors));
+  let body;
+  function walk(n){if(!n||typeof n!=='object')return;
+    if(n.type==='FunctionExpression'&&(!body||n.body.end-n.body.start>body.end-body.start))body=n.body;
+    for(const v of Object.values(n)){if(Array.isArray(v))v.forEach(walk);else if(v&&typeof v==='object')walk(v);}
+  }walk(program);
+  return Object.fromEntries(body.body.filter(n=>n.type==='FunctionDeclaration').map(n=>[n.id.name,{start:n.start,end:n.end,text:source.slice(n.start,n.end)}]));
+}
+const d=JSON.parse(input);process.stdout.write(JSON.stringify({current:functions(d.current),incoming:functions(d.incoming)}));
+"""
+    functions = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', node], input=json.dumps({'current': old, 'incoming': incoming}).encode(), cwd=root))
+    patches = []
+    for key in ['startCountdown', 'resize', 'frame']:
+        item = functions['incoming'][key]
+        if key == 'startCountdown':
+            replacement = "function startCountdown(done) { if (readyTimer) clearTimeout(readyTimer); readyTimer = null; readyEl.style.display = 'none'; done(); }"
+        elif key == 'resize':
+            replacement = functions['current'][key]['text']
+        else:
+            replacement = functions['current']['frame']['text']
+            replacement = replacement.replace('placeCamera(dt, now);', 'placeCamera(dt, now);\n      billboardCards();')
+            hud_start = item['text'].index('      scoreEl.textContent')
+            hud_end = item['text'].index('      var seconds', hud_start)
+            replacement = re.sub(r"      scoreEl.textContent[^\n]*\n", lambda _: item['text'][hud_start:hud_end], replacement)
+        patches.append((item['start'], item['end'], replacement))
+    for a, b, replacement in sorted(patches, reverse=True):
+        incoming = incoming[:a] + replacement + incoming[b:]
+    incoming = incoming.replace("var canvas = document.getElementById('game');", "var canvas = document.getElementById('game');\n  var mobileQuality = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;\n  " + profile)
+    incoming = incoming.replace('antialias: true, alpha: true, powerPreference:', 'antialias: !mobileQuality, alpha: true, powerPreference:')
+    incoming = incoming.replace('renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));', 'renderer.setPixelRatio(mobileQuality ? 1 : Math.min(2, window.devicePixelRatio || 1));')
+    incoming = incoming.replace('renderer.shadowMap.enabled = true;', 'renderer.shadowMap.enabled = !mobileQuality;')
+    incoming = incoming.replace('if (!parentWindow) return;\n    try { post({ type: \'renders\'', 'if (!parentWindow || GAME.studioPreview !== true) return;\n    try { post({ type: \'renders\'')
+    # The deferred font render path must also stay editor-only.
+    incoming = incoming.replace("      try { post({ type: 'renders', renders: renderSlots(256) });", "      if (!parentWindow || GAME.studioPreview !== true) return;\n      try { post({ type: 'renders', renders: renderSlots(256) });")
+    loop_prefix = old[old.index('  var last = performance.now();'):old.index('  function frame(now)')]
+    incoming = incoming.replace('  var last = performance.now();\n', loop_prefix)
+    telemetry = old[old.index('  window.__cahayaGamePerformance ='):old.index('  setTimeout(function () {', old.index('  window.__cahayaGamePerformance ='))]
+    telemetry = telemetry.replace('frames: renderFrames,', 'frames: renderFrames, cardMeshes: CARD_MESHES.length, cardTextures: Object.keys(cardTexCache).length,')
+    incoming = incoming.replace('  window.__renderSlots = renderSlots;', '  window.__renderSlots = renderSlots;\n' + telemetry)
+    # Keep design coordinates, halve only mobile backing texture resolution.
+    marker = "    c.width = W; c.height = H;\n    var g = c.getContext('2d');"
+    assert marker in incoming, name
+    incoming = incoming.replace(marker, "    var textureScale = mobileQuality ? 0.5 : 1;\n    c.width = W * textureScale; c.height = H * textureScale;\n    var g = c.getContext('2d');\n    g.scale(textureScale, textureScale);", 1)
+    incoming = incoming.replace('tex.anisotropy = 8;', 'tex.anisotropy = mobileQuality ? 1 : 8;')
+    incoming = incoming.replace('group.traverse(function (node) {\n      if (node.geometry)', 'group.traverse(function (node) {\n      var cardIndex = CARD_MESHES.indexOf(node);\n      if (cardIndex >= 0) CARD_MESHES.splice(cardIndex, 1);\n      if (node.geometry)')
+    incoming = incoming.replace('if (!placed) return;', 'if (!placed) { disposeGroup(node); return; }')
+    incoming = incoming.replace("+ ISLAND.id + ':levels';", "+ ISLAND.id + ':levels' + profileSuffix;")
+    incoming = incoming.replace("+ ISLAND.id + ':best'", "+ ISLAND.id + ':best' + profileSuffix")
+    # Isolate both new level progress and the pre-existing high score by child.
+    incoming = re.sub(r"(var \w*(?:KEY|Key)\s*=\s*[^;]+)(;)", lambda m: m[1] + (' + profileSuffix' if 'local' not in m[1] and 'profileSuffix' not in m[1] and ':voxel:' in m[1] else '') + m[2], incoming)
+    incoming = incoming.replace('if (savedProg && savedProg.unlocked)', 'if (savedProg && savedProg.unlocked && Array.isArray(savedProg.stars))')
+    incoming = re.sub(r'savedProg.stars\[(\d)\] \| 0', r'Math.max(0, Math.min(3, savedProg.stars[\1] | 0))', incoming)
+    # Preserve compact intro/toast styling while retaining new level controls.
+    for start, end in [('  card.style.padding', '  var toast'), ('  toast.style.boxSizing', '  var toastTimer')]:
+        a = old.find(start)
+        if a >= 0:
+            block = old[a:old.index(end, a)]
+            if start.startswith('  card'):
+                block += "  card.style.boxSizing = 'border-box';\n  card.style.width = 'min(calc(100vw - 24px), 380px)';\n  card.style.maxHeight = 'calc(100dvh - 24px)';\n  card.style.overflowY = 'auto';\n  card.style.pointerEvents = 'auto';\n"
+            destination = incoming.index(end)
+            incoming = incoming[:destination] + block + incoming[destination:]
+    incoming = incoming.replace('min(86vw,560px)', 'min(calc(100vw - 24px),380px)')
+    incoming = incoming.replace('min-width:8.8em;', 'min-width:0;flex:1 1 90px;min-height:64px;font-size:12px;')
+    incoming = incoming.replace("margin-top:1.15em;display:none;gap:.55em;", "margin-top:10px;display:none;gap:6px;")
+    incoming = incoming.replace('return performance.now() - endedAt > 600;', "return phase === 'title' || performance.now() - endedAt > 600;")
+    incoming = incoming.replace("  var readyEl =", "  card.addEventListener('click', function (event) { if (event.target.closest('button, details, summary, a')) return; if (phase !== 'playing' && canRestart()) startAfterCard(); });\n  var readyEl =")
+    incoming = incoming.replace("function refreshLetters() {\n    letterCache = {};", "function refreshLetters() {\n    Object.keys(cardTexCache).forEach(function (key) { cardTexCache[key].dispose(); });\n    cardTexCache = {};\n    letterCache = {};")
+    if name == 'kota-al-3d':
+        refreshStart = incoming.index('  function refreshLetters()')
+        refreshEnd = incoming.index('\n  function ', refreshStart + 10)
+        incoming = incoming[:refreshStart] + incoming[refreshStart:refreshEnd].replace('Math.round(crate.x)', 'Math.round(peek.crate.x)') + incoming[refreshEnd:]
+    incoming = incoming.replace("  toast.style.boxSizing = 'border-box';", "  toast.style.boxSizing = 'border-box';\n  toast.style.width = 'max-content';")
+    incoming = incoming.replace("b.style.opacity = open ? '1' : '.5';", "b.disabled = !open;\n        b.style.opacity = open ? '1' : '.5';")
+    if name == 'pulau-syaddah-3d':
+        incoming = incoming.replace("+ ISLAND.pairsPerRound + ' pasangan'", "+ level.goal")
+        incoming = incoming.replace('if (closeTimer > 0 && closers.length) { /* let mismatches close first */ }', 'if (closeTimer > 0 && closers.length) return;')
+    if name == 'lintasan-mad-3d':
+        incoming = incoming.replace('CONSONANTS[ci].say.slice(0, -1) + CONSONANTS[ci].say.slice(-1) + MAD_LETTERS[mi].tail', 'CONSONANTS[ci].say.slice(0, -1) + MAD_LETTERS[mi].tail + MAD_LETTERS[mi].tail')
+        incoming = incoming.replace('  var COMBOS = [];', "  function spellMad(combo) { return combo.ch + (combo.mad === 'ا' ? '\\u064e' : combo.mad === 'و' ? '\\u064f' : '\\u0650') + combo.mad; }\n  var COMBOS = [];")
+        for variable in ['combo', 'exEntry', 'targetCombo', 'lane', 'wave.lanes[wave.targetLane]']:
+            incoming = incoming.replace(variable + '.ch + ' + variable + '.mad', 'spellMad(' + variable + ')')
+    incoming = incoming.replace('var mesh = new THREE.Mesh(new THREE.PlaneGeometry(size * (wide ? 16 / 9 : 1), size), mat);', 'var visualSize = size * (mobileQuality ? (fixed ? 0.8 : 0.68) : 0.86);\n    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(visualSize * (wide ? 16 / 9 : 1), visualSize), mat);')
+    incoming = incoming.replace(" + ' \\u2014 ' + level.desc", '')
+    incoming = incoming.replace("targetEl.style.top = width < 480 ? '52px' : '1.7vmin';", "targetEl.style.top = '56px';")
+    layout = (root / 'scripts/brightoria/compactGameLayout.js').read_text()
+    incoming = incoming.replace('  /* 14. STATE', layout + '\n  /* 14. STATE')
+    # Text-only brand adaptation; retain attribution comments above the IIFE.
+    split = incoming.index('(function ()')
+    incoming = incoming[:split] + incoming[split:].replace('Brightoria', 'Cahaya Tahfidz').replace('BRIGHTORIA', 'CAHAYA TAHFIDZ').replace('Bri ', 'Lumi ')
+    last = scripts[-1]
+    output = shell[:last.start(1)] + incoming + shell[last.end(1):]
+    (target / (name + '.html')).write_text(output)
+    print(name, len(output.encode()))

@@ -263,9 +263,9 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
     <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Surah & Block Selector Bar */}
       <div className="bg-white border border-[#C9E1ED] rounded-3xl p-3.5 shadow-xs flex flex-wrap gap-2 items-center justify-between">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
           <label className="text-xs font-bold text-[#8C9BA7]">Surah:</label>
-          <div className="min-w-[180px] flex-1"><SurahSearchField value={surahSearch} onChange={setSurahSearch} /></div>
+          <div className="min-w-0 w-full sm:min-w-[180px] sm:flex-1"><SurahSearchField value={surahSearch} onChange={setSurahSearch} /></div>
           <select
             aria-label="Pilih surah untuk didengar"
             value={selectedSurahNumber}
@@ -279,7 +279,7 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
               setSelectedSurahNumber(next);
               setSurahSearch('');
             }}
-            className="bg-[#EEF8FF] border border-[#C9E1ED] text-xs font-bold text-[#164C68] rounded-xl px-2.5 py-1.5 focus:outline-[#08B9EF]"
+            className="min-w-0 max-w-full bg-[#EEF8FF] border border-[#C9E1ED] text-xs font-bold text-[#164C68] rounded-xl px-2.5 py-1.5 focus:outline-[#08B9EF]"
           >
             {accessibleSurahs.map((s) => (
               <option key={s.number} value={s.number}>
@@ -310,7 +310,7 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
 
       {/* Direct Ayah Selection Buttons (Allows listening one-by-one!) */}
       <div className="bg-white border border-[#C9E1ED] rounded-3xl p-3.5 shadow-xs space-y-2">
-        <div className="flex items-center justify-between text-xs font-bold">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
           <span className="flex items-center gap-1.5 text-[#164C68]">
             <ListMusic size={14} className="text-[#08B9EF]" /> PILIH AYAT LANGSUNG:
           </span>
@@ -368,12 +368,12 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
         </div>
 
         {/* Repetition Controls */}
-        <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
           <div>
             <label className="text-[11px] font-bold text-[#8C9BA7] block mb-1">
               Ulang Tiap Ayat:
             </label>
-            <div className="flex gap-1">
+            <div className="grid grid-cols-4 gap-1">
               {[1, 3, 5, 7].map((count) => (
                 <button
                   key={count}
@@ -397,7 +397,7 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
             <label className="text-[11px] font-bold text-[#8C9BA7] block mb-1">
               Ulang Blok:
             </label>
-            <div className="flex gap-1">
+            <div className="grid grid-cols-4 gap-1">
               {[1, 3, 5, -1].map((count) => (
                 <button
                   key={count}
@@ -467,7 +467,7 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
       </div>
 
       {/* Audio Player Controls */}
-      <div className="bg-white border border-[#C9E1ED] rounded-3xl p-4 shadow-sm flex items-center justify-between">
+      <div className="bg-white border border-[#C9E1ED] rounded-3xl p-3 sm:p-4 shadow-sm grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-1">
         <button
           onClick={handleSpeedToggle}
           className="flex items-center justify-center w-11 h-11 rounded-2xl bg-[#EEF8FF] text-[#164C68] font-bold text-xs hover:bg-[#d9effc] active:scale-95 transition-all"
@@ -476,11 +476,11 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
           {playbackSpeed}x
         </button>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-center gap-1 sm:gap-3">
           <button
             onClick={handlePrev}
             aria-label="Ayat Sebelumnya"
-            className="w-12 h-12 rounded-2xl bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-[#d9effc] active:scale-95 transition-all"
+            className="w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-2xl bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-[#d9effc] active:scale-95 transition-all"
           >
             <SkipBack size={22} />
           </button>
@@ -488,7 +488,7 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
           <button
             onClick={handlePlayPause}
             aria-label={playbackState === 'PLAYING' ? 'Jeda' : 'Putar'}
-            className="w-16 h-16 rounded-full bg-[#08B9EF] text-white flex items-center justify-center shadow-lg shadow-cyan-500/30 hover:bg-[#07a6d7] active:scale-95 transition-all"
+            className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 rounded-full bg-[#08B9EF] text-white flex items-center justify-center shadow-lg shadow-cyan-500/30 hover:bg-[#07a6d7] active:scale-95 transition-all"
           >
             {playbackState === 'PLAYING' ? (
               <Pause size={28} className="fill-white" />
@@ -500,7 +500,7 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
           <button
             onClick={handleNext}
             aria-label="Ayat Berikutnya"
-            className="w-12 h-12 rounded-2xl bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-[#d9effc] active:scale-95 transition-all"
+            className="w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-2xl bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-[#d9effc] active:scale-95 transition-all"
           >
             <SkipForward size={22} />
           </button>

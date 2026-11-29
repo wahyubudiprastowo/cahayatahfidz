@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { ChildProfile, UserAccount, PointsLedgerEntry } from '../../types';
 import { StorageService } from '../../services/storageService';
+import { PuzzleAchievements } from '../game/PuzzleAchievements';
 import {
   getLevelForXp,
   ACHIEVEMENTS_CATALOG,
@@ -794,6 +795,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
       </div>
 
       {/* General Quran & Sunnah Achievements */}
+      <PuzzleAchievements childId={activeChild.id} />
       <div className="space-y-2.5 pt-1">
         <span className="text-xs font-black text-[#8C9BA7] uppercase tracking-wider block px-1">
           LENCANA AKTIVITAS & PRESTASI QUR'AN

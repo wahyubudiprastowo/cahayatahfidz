@@ -128,7 +128,7 @@ export const DailyDurationBarChart: React.FC<DailyDurationBarChartProps> = ({
         {onOpenReport && (
           <button
             onClick={onOpenReport}
-            className="hidden sm:flex items-center gap-1 py-1.5 px-3 rounded-xl bg-[#EEF8FF] hover:bg-[#d9effc] text-[#164C68] text-xs font-bold border border-[#C9E1ED] shadow-2xs cursor-pointer transition-all active:scale-95 shrink-0"
+            className="hidden sm:flex min-h-11 items-center gap-1 py-1.5 px-3 rounded-xl bg-[#EEF8FF] hover:bg-[#d9effc] text-[#164C68] text-xs font-bold border border-[#C9E1ED] shadow-2xs cursor-pointer transition-all active:scale-95 shrink-0"
             title="Buka Rapor Mingguan Lengkap"
           >
             <span>Rapor Lengkap</span>
@@ -303,7 +303,7 @@ export const DailyDurationBarChart: React.FC<DailyDurationBarChartProps> = ({
         {onOpenReport && (
           <button
             onClick={onOpenReport}
-            className="sm:hidden text-xs font-bold text-[#08B9EF] flex items-center gap-1 cursor-pointer"
+            className="sm:hidden min-h-11 px-1 text-xs font-bold text-[#08B9EF] flex items-center gap-1 cursor-pointer"
           >
             <span>Buka Laporan Orang Tua Lengkap</span>
             <ChevronRight size={13} />

@@ -2,6 +2,7 @@ export interface DailyProgressPoint {
   dayKey: string; // '2026-09-28'
   dayName: string; // 'Senin', 'Selasa', dll.
   shortDate: string; // '28 Sep'
+  ayatSusun: number;
   ayatHafal: number; // Jumlah ayat baru dihafal (Ziadah)
   ayatMurojaah: number; // Jumlah ayat diulang (Murojaah)
   totalAyat: number; // Total ayat dilatih
@@ -43,6 +44,7 @@ export interface WeeklyReportData {
   endDate: string;
 
   // Aggregate Metrics
+  totalAyatSusun: number;
   totalAyatHafalBaru: number;
   totalAyatMurojaah: number;
   totalAyatDisentuh: number;

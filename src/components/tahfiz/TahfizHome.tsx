@@ -1,3 +1,4 @@
+import { PuzzleEntryCard } from '../game/PuzzleEntryCard';
 import React, { useState } from 'react';
 import {
   Headphones,
@@ -16,6 +17,7 @@ import { SURAHS_METADATA } from '../../data/surahsMetadata';
 import { StorageService } from '../../services/storageService';
 import { CardShareButton } from '../common/CardShareButton';
 import { ShareModal } from '../common/ShareModal';
+import { AyahPuzzle } from '../game/AyahPuzzle';
 
 interface TahfizHomeProps {
   activeChild: ChildProfile;
@@ -48,6 +50,7 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
   onOpenReview,
 }) => {
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
+  const [showPuzzle, setShowPuzzle] = useState(false);
   const activeSmartGoal = StorageService.getActiveSmartGoal(activeChild.id);
   const todayStr = new Date().toISOString().split('T')[0];
   const todayPortion =
@@ -55,17 +58,20 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
       ? activeSmartGoal.dailyPortions.find((p) => p.date === todayStr) || activeSmartGoal.dailyPortions[0]
       : undefined;
 
+  if (showPuzzle) return <AyahPuzzle childId={activeChild.id} onClose={() => setShowPuzzle(false)} />;
+
   return (
     <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Hero Banner Card */}
-      <div className="bg-gradient-to-r from-[#08B9EF] to-[#0496c4] text-white rounded-3xl p-5 shadow-[0_6px_20px_rgba(8,185,239,0.25)] relative overflow-hidden">
+      <PuzzleEntryCard childId={activeChild.id} onOpen={() => setShowPuzzle(true)} />
+      <div className="bg-gradient-to-r from-[#08B9EF] to-[#0496c4] text-white rounded-3xl p-4 sm:p-5 shadow-[0_6px_20px_rgba(8,185,239,0.25)] relative overflow-hidden">
         <div className="absolute top-0 right-0 w-36 h-36 bg-white/10 rounded-full -mr-10 -mt-10 blur-xl pointer-events-none" />
         <div className="flex items-center gap-3 mb-1 relative z-10">
           <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center text-white text-lg">
             ⭐
           </div>
           <div>
-            <h2 className="text-xl font-bold font-heading">Tahfiz</h2>
+            <h2 className="text-lg sm:text-xl font-bold font-heading">Tahfiz</h2>
             <p className="text-xs text-cyan-100 font-medium">
               3 langkah menghafal — pilih caramu ✨
             </p>
@@ -100,7 +106,7 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
       )}
 
       {/* Continue Last Session Card (Matches Screenshot Al-Kahf) */}
-      <div className="bg-gradient-to-r from-[#FF7A50] to-[#FF946F] text-white rounded-3xl p-5 shadow-[0_6px_18px_rgba(255,122,80,0.25)] relative overflow-hidden flex items-center justify-between group">
+      <div className="bg-gradient-to-r from-[#FF7A50] to-[#FF946F] text-white rounded-3xl p-4 pt-12 sm:p-5 sm:pt-5 shadow-[0_6px_18px_rgba(255,122,80,0.25)] relative overflow-hidden flex items-center justify-between group">
         {/* Card Share Button (Hidden on desktop until hover, sleek on mobile) */}
         <CardShareButton
           onShare={(e) => {
@@ -115,7 +121,7 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
             <span className="animate-spin text-[10px]">↻</span> Lanjutkan
           </span>
           <div className="flex items-baseline gap-2">
-            <h3 className="text-2xl font-black font-heading tracking-tight">
+            <h3 className="text-xl sm:text-2xl font-black font-heading tracking-tight">
               {lastSession.surahName}
             </h3>
             <span className="font-quran text-xl text-white/95">
@@ -154,7 +160,7 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
             {onOpenCalendar && (
               <button
                 onClick={onOpenCalendar}
-                className="px-2.5 py-1 rounded-xl bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all"
+                className="min-h-11 px-2.5 py-1 rounded-xl bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all"
               >
                 <CalendarIcon size={12} />
                 <span>Kalender</span>
@@ -197,7 +203,7 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
                         onSelectStep('latihan');
                       }
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95"
+                    className="min-h-11 px-3 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95"
                   >
                     <BookOpen size={13} />
                     <span>Latih Sekarang ➔</span>
@@ -206,7 +212,7 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
                 {onOpenSmartGoalWizard && (
                   <button
                     onClick={onOpenSmartGoalWizard}
-                    className="p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer rounded-lg hover:bg-slate-100"
+                    className="min-h-11 min-w-11 p-2 text-slate-400 hover:text-slate-700 cursor-pointer rounded-lg hover:bg-slate-100 flex items-center justify-center"
                     title="Ganti Target Sepekan"
                   >
                     <Target size={16} />

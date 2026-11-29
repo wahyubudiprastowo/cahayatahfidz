@@ -1,3 +1,4 @@
+import { readPuzzleJourney, PUZZLE_DAILY_TARGET } from '../../services/puzzleJourney';
 import React, { useState } from 'react';
 import { Compass, CheckCircle2, Star, Sparkles, Gift } from 'lucide-react';
 import { DailyQuest } from '../../types/companion';
@@ -8,13 +9,16 @@ interface DailyQuestsCardProps {
   childId: string;
   onNavigateToModule: (actionType: DailyQuest['actionType']) => void;
   onQuestsUpdated: () => void;
+  onOpenPuzzle?: () => void;
 }
 
 export const DailyQuestsCard: React.FC<DailyQuestsCardProps> = ({
   childId,
   onNavigateToModule,
   onQuestsUpdated,
+  onOpenPuzzle,
 }) => {
+  const puzzleCount = Math.min(PUZZLE_DAILY_TARGET, readPuzzleJourney(childId).today.ayahs.length);
   const quests = CompanionService.getDailyQuests(childId);
   const isBonusClaimed = CompanionService.isDailyBonusClaimed(childId);
   const allCompleted = quests.every((q) => q.completed);
@@ -31,9 +35,9 @@ export const DailyQuestsCard: React.FC<DailyQuestsCardProps> = ({
   };
 
   return (
-    <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-5 shadow-xs space-y-3.5">
+    <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-3 sm:p-5 shadow-xs space-y-3.5">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-400 to-orange-400 text-white flex items-center justify-center text-sm shadow-xs">
             <Compass size={18} />
@@ -53,6 +57,11 @@ export const DailyQuestsCard: React.FC<DailyQuestsCardProps> = ({
         </span>
       </div>
 
+      {onOpenPuzzle && <button onClick={onOpenPuzzle} data-puzzle-daily-mission className="min-h-20 w-full rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left text-[#164C68]">
+        <span className="flex items-center justify-between gap-2 text-sm font-bold"><span>🧩 Jejak 3 Ayat</span><span>{puzzleCount}/{PUZZLE_DAILY_TARGET}</span></span>
+        <span className="mt-1 block text-xs leading-5">{puzzleCount >= PUZZLE_DAILY_TARGET ? 'Tuntas hari ini! Kamu boleh istirahat atau menjelajah lagi.' : 'Susun ayat berbeda bersama pet. Pilih langkah kecil berikutnya.'}</span>
+        <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-emerald-100"><span className="block h-full bg-emerald-500" style={{width: `${puzzleCount / PUZZLE_DAILY_TARGET * 100}%`}} /></span>
+      </button>}
       {/* Quests List */}
       <div className="space-y-2.5">
         {quests.map((quest) => {

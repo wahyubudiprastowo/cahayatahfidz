@@ -39,8 +39,10 @@ import { CompanionService } from '../../services/companionService';
 import { getStageForXp } from '../../data/companionData';
 import { getAyahAudioUrl } from '../../data/recitersData';
 import { WeeklyReportService } from '../../services/weeklyReportService';
-import { WeeklyProgressCharts } from '../progress/WeeklyProgressCharts';
-import { DailyDurationBarChart } from '../progress/DailyDurationBarChart';
+import { ProgressLoadBoundary } from '../progress/ProgressLoadBoundary';
+
+const WeeklyProgressCharts = React.lazy(() => import('../progress/WeeklyProgressCharts').then(module => ({ default: module.WeeklyProgressCharts })));
+const DailyDurationBarChart = React.lazy(() => import('../progress/DailyDurationBarChart').then(module => ({ default: module.DailyDurationBarChart })));
 import { Button } from '../common/Button';
 import { EvaluationEngine } from '../../services/evaluationEngine';
 import { useAppAuth } from '../auth/ClerkAuthContext';
@@ -609,14 +611,14 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
               return (
                 <div className="space-y-3.5">
                   {/* Daily Memorization Duration Bar Chart */}
-                  <DailyDurationBarChart
+                  <ProgressLoadBoundary><React.Suspense fallback={<p role="status" className="min-h-60 py-4 text-center text-sm">Memuat grafik belajar…</p>}><DailyDurationBarChart
                     report={summaryReport}
                     onOpenReport={() => setActiveTab('weekly_report')}
                     title="Tren Durasi Belajar Sepekan"
                     subtitle="Waktu hafalan & murojaah harian santri (Senin – Minggu)"
                     compact={true}
                     showSummaryCards={false}
-                  />
+                  /></React.Suspense></ProgressLoadBoundary>
 
                   {/* Summary Metric Cards */}
                   <div className="grid grid-cols-2 gap-3">
@@ -852,7 +854,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                   </div>
 
                   {/* Visual Recharts Section */}
-                  <WeeklyProgressCharts report={report} />
+                  <ProgressLoadBoundary><React.Suspense fallback={<p role="status" className="min-h-60 py-4 text-center text-sm">Memuat grafik rapor…</p>}><WeeklyProgressCharts report={report} /></React.Suspense></ProgressLoadBoundary>
 
                   {/* Parent Guidance & Strengths */}
                   <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-2 text-xs">

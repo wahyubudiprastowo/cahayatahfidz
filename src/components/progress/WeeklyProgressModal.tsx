@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   ChevronLeft,
@@ -18,8 +19,11 @@ import {
 } from 'lucide-react';
 import { ChildProfile } from '../../types';
 import { WeeklyReportService } from '../../services/weeklyReportService';
-import { WeeklyProgressCharts } from './WeeklyProgressCharts';
+import { ProgressLoadBoundary } from './ProgressLoadBoundary';
 import { Button } from '../common/Button';
+import { useShareVisibility } from '../../hooks/useShareVisibility';
+
+const WeeklyProgressCharts = React.lazy(() => import('./WeeklyProgressCharts').then(module => ({ default: module.WeeklyProgressCharts })));
 
 interface WeeklyProgressModalProps {
   isOpen: boolean;
@@ -34,6 +38,17 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
 }) => {
   const [weekOffset, setWeekOffset] = useState<number>(0); // 0 = current week, -1 = last week
   const [copied, setCopied] = useState<boolean>(false);
+  const [hideShare] = useShareVisibility();
+  useEffect(() => {
+    if (!isOpen) return;
+    const close = (event: Event) => {
+      if (event.defaultPrevented || (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Escape')) return;
+      event.preventDefault(); onClose();
+    };
+    window.addEventListener('cahaya:android-back', close);
+    window.addEventListener('keydown', close);
+    return () => { window.removeEventListener('cahaya:android-back', close); window.removeEventListener('keydown', close); };
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -48,25 +63,25 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-4 sm:p-6 max-w-xl w-full shadow-2xl relative my-6 max-h-[92dvh] flex flex-col animate-in zoom-in-95 duration-200">
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Rapor progres mingguan" className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
+      <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-4 sm:p-6 max-w-xl w-full shadow-2xl relative min-h-0 max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] flex flex-col animate-in zoom-in-95 duration-200">
         {/* Header Bar */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-11 h-11 rounded-2xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-2xl shadow-xs">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <div className="w-11 h-11 shrink-0 rounded-2xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-2xl shadow-xs">
               {activeChild.avatar}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-black text-[#164C68] font-heading">
-                  Rapor Progres Mingguan
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h2 className="text-sm sm:text-base font-black text-[#164C68] font-heading">
+                  Rapor mingguan
                 </h2>
-                <span className="text-[10px] font-bold text-cyan-800 bg-cyan-100 px-2 py-0.5 rounded-full">
+                <span className="max-w-full truncate text-[10px] font-bold text-cyan-800 bg-cyan-100 px-2 py-0.5 rounded-full">
                   {report.childName}
                 </span>
               </div>
-              <p className="text-[11px] text-[#8C9BA7] font-semibold">
+              <p className="hidden sm:block text-[11px] text-[#8C9BA7] font-semibold">
                 Grafik visual pencapaian hafalan Al-Qur'an anak
               </p>
             </div>
@@ -75,7 +90,7 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
           <button
             onClick={onClose}
             aria-label="Tutup rapor mingguan"
-            className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-slate-200 transition-colors cursor-pointer"
+            className="h-11 w-11 shrink-0 rounded-full bg-[#EEF8FF] text-[#164C68] flex items-center justify-center hover:bg-slate-200 transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -83,12 +98,18 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
 
         {/* Scrollable Content Body */}
         <div className="overflow-y-auto py-3 space-y-4 pr-1">
+          <section data-puzzle-weekly className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-[#164C68]">
+            <h3 className="text-sm font-bold">🧩 Jejak Susun Ayat</h3>
+            <p className="mt-1 text-sm"><strong>{report.totalAyatSusun}</strong> ayat disusun dalam latihan harian pekan ini.</p>
+            <p className="mt-1 text-xs leading-5 text-slate-600">Masuk hari aktif dan XP. Tidak dihitung sebagai hafalan baru atau skor bacaan.</p>
+          </section>
           {/* Week Selector Bar */}
           <div className="flex items-center justify-between bg-[#EEF8FF] p-2 rounded-2xl border border-[#C9E1ED]">
             <button
               onClick={() => setWeekOffset((prev) => prev - 1)}
               disabled={weekOffset <= -2}
-              className={`p-1.5 rounded-xl border transition-all flex items-center gap-1 text-xs font-bold cursor-pointer ${
+              aria-label="Pekan sebelumnya"
+              className={`min-h-11 min-w-11 justify-center p-1.5 rounded-xl border transition-all flex items-center gap-1 text-xs font-bold cursor-pointer ${
                 weekOffset <= -2
                   ? 'text-slate-300 border-transparent cursor-not-allowed'
                   : 'bg-white text-[#164C68] border-[#C9E1ED] hover:bg-slate-50'
@@ -110,7 +131,8 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
             <button
               onClick={() => setWeekOffset((prev) => prev + 1)}
               disabled={weekOffset >= 0}
-              className={`p-1.5 rounded-xl border transition-all flex items-center gap-1 text-xs font-bold cursor-pointer ${
+              aria-label="Pekan berikutnya"
+              className={`min-h-11 min-w-11 justify-center p-1.5 rounded-xl border transition-all flex items-center gap-1 text-xs font-bold cursor-pointer ${
                 weekOffset >= 0
                   ? 'text-slate-300 border-transparent cursor-not-allowed'
                   : 'bg-white text-[#164C68] border-[#C9E1ED] hover:bg-slate-50'
@@ -122,29 +144,32 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
           </div>
 
           {/* Honor & Recognition Banner */}
-          <div className="p-4 bg-gradient-to-r from-amber-500 via-orange-400 to-amber-600 rounded-3xl text-white shadow-md shadow-amber-500/20 space-y-1.5 relative overflow-hidden">
+          {report.hariAktif === 0 ? <div className="rounded-2xl border border-sky-200 bg-sky-50 p-3 text-[#164C68]">
+            <h3 className="text-sm font-bold">🌱 Mulai dari satu latihan</h3>
+            <p className="mt-1 text-xs leading-relaxed">Belum ada aktivitas pekan ini. Catatan belajarmu akan muncul setelah latihan.</p>
+          </div> : <div className="p-3 sm:p-4 bg-gradient-to-r from-amber-500 via-orange-400 to-amber-600 rounded-3xl text-white shadow-md shadow-amber-500/20 space-y-1.5 relative overflow-hidden">
             <div className="absolute right-2 -bottom-2 text-6xl opacity-15 select-none pointer-events-none">
               {report.badgeIcon}
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full inline-block backdrop-blur-xs">
                 Apresiasi Pekan Ini
               </span>
-              <span className="text-xs font-bold bg-white text-amber-800 px-2 py-0.5 rounded-full">
+              <span className="shrink-0 whitespace-nowrap text-xs font-bold bg-white text-amber-800 px-2 py-0.5 rounded-full">
                 ⭐ {report.totalBintangMingguan} Bintang
               </span>
             </div>
 
-            <h3 className="text-lg font-black font-heading flex items-center gap-2">
+            <h3 className="text-base sm:text-lg font-black font-heading flex items-center gap-2">
               <span>{report.badgeIcon}</span>
-              <span>{report.titleBadge}</span>
+              <span>{report.titleBadge.replace(/^[^\p{L}\p{N}]+/u, '')}</span>
             </h3>
 
             <p className="text-xs text-amber-50 leading-relaxed font-medium">
               "{report.encouragementMessage}"
             </p>
-          </div>
+          </div>}
 
           {/* 4 Essential KPI Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -165,11 +190,11 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
             </div>
 
             <div className="bg-[#EEF8FF]/70 border border-[#C9E1ED] rounded-2xl p-3 text-center">
-              <span className="text-[10px] font-bold text-[#8C9BA7] uppercase block">Skor Mutqin</span>
+              <span className="text-[10px] font-bold text-[#8C9BA7] uppercase block">Skor latihan</span>
               <span className="text-xl font-black text-purple-600 font-heading mt-0.5 block">
-                {report.rataRataSkor}%
+                {report.rataRataSkor === 0 ? '—' : `${report.rataRataSkor}%`}
               </span>
-              <span className="text-[10px] text-purple-700 font-medium">Mumtaz</span>
+              <span className="text-[10px] text-purple-700 font-medium">{report.rataRataSkor === 0 ? 'Belum ada penilaian' : 'Rata-rata latihan'}</span>
             </div>
 
             <div className="bg-[#EEF8FF]/70 border border-[#C9E1ED] rounded-2xl p-3 text-center">
@@ -187,14 +212,14 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-black text-[#8C9BA7] uppercase tracking-wider">
-                GRAFIK PENCAPAIAN VISUAL (RECHARTS)
+                GRAFIK BELAJAR
               </span>
               <span className="text-[11px] font-bold text-[#08B9EF]">
                 Interaktif & Terinci
               </span>
             </div>
 
-            <WeeklyProgressCharts report={report} />
+          <ProgressLoadBoundary><React.Suspense fallback={<p role="status" className="min-h-60 py-4 text-center text-sm text-[#164C68]">Memuat grafik rapor…</p>}><WeeklyProgressCharts report={report} /></React.Suspense></ProgressLoadBoundary>
           </div>
 
           {/* Surah Breakdown Progress */}
@@ -274,8 +299,8 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="pt-3 border-t border-slate-100 flex items-center gap-2 shrink-0">
-          <Button
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2 shrink-0">
+          {!hideShare && <Button
             variant="outline"
             size="md"
             className="flex-1"
@@ -283,7 +308,7 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
             icon={copied ? <Check size={16} className="text-emerald-600" /> : <Share2 size={16} />}
           >
             {copied ? 'Tersalin ke Clipboard!' : 'Bagikan Ringkasan Rapor'}
-          </Button>
+          </Button>}
 
           <Button
             variant="primary"
@@ -294,6 +319,6 @@ export const WeeklyProgressModal: React.FC<WeeklyProgressModalProps> = ({
           </Button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   );
 };

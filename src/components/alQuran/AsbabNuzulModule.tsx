@@ -83,7 +83,7 @@ export const AsbabNuzulModule: React.FC<AsbabNuzulModuleProps> = ({ childId, onB
 
     return (
       <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             onClick={() => {
               SoundEffects.stopSpeaking();
@@ -95,7 +95,7 @@ export const AsbabNuzulModule: React.FC<AsbabNuzulModuleProps> = ({ childId, onB
             <ArrowLeft size={16} />
             <span>Kembali ke 18 Kisah</span>
           </button>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => handleToggleNarration(selectedStory)}
               className={`px-3 py-1.5 rounded-full text-xs font-black flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
@@ -292,6 +292,10 @@ export const AsbabNuzulModule: React.FC<AsbabNuzulModuleProps> = ({ childId, onB
           return (
             <div
               key={story.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`Baca kisah ${story.title}`}
+              onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedStory(story); } }}
               onClick={() => setSelectedStory(story)}
               className="bg-white border-2 border-[#C9E1ED] hover:border-[#08B9AA] rounded-3xl p-3.5 shadow-xs hover:shadow-md transition-all cursor-pointer select-none group flex flex-col justify-between"
             >

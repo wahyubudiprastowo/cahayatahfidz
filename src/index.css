@@ -1,11 +1,56 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'Cahaya Puzzle Quran';
+  src: url('/fonts/NotoNaskhArabic-Full.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+.font-ayah-puzzle { font-family: 'Cahaya Puzzle Quran', 'Noto Naskh Arabic', serif; direction: rtl; }
+
+/* Learning controls retain their typography while meeting a minimum touch size.
+   Native sliders/check boxes keep their own track/label sizing. */
+.learning-touch-targets :where(button, select, input:not([type]), input[type="text"], input[type="search"], input[type="number"]) { min-height: 44px; }
+.learning-touch-targets :where(button) { min-width: 44px; }
+
+/* Compact game chrome: visible 36px surface inside a 48px touch target. */
+.world-hud-action { position: relative; isolation: isolate; background: transparent; }
+.world-hud-action::before {
+  content: ''; position: absolute; inset: 6px; z-index: -1; pointer-events: none;
+  border-radius: 10px; background: rgb(15 23 42 / 88%); border: 1px solid rgb(255 255 255 / 20%);
+}
+.world-hud-action:hover::before { background: #0f172a; }
+.world-hud-action:focus-visible { outline: 2px solid #67e8f9; outline-offset: 0; border-radius: 12px; }
+
+/* Sakuga's secondary reaction is confined to optional account actions. */
+:root { --sk-acc: #08b9ef; --sk-ink: #164c68; --sk-soft: #d8f2fa; }
+sakuga-button.quiet-action {
+  --sk-ink: #164c68;
+  --sk-card: #ffffff;
+  --sk-acc: #08b9ef;
+  max-width: 100%;
+}
+sakuga-button.quiet-action::part(button) {
+  min-height: 48px;
+  max-width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #c9e1ed;
+  box-shadow: 0 2px 4px rgb(22 76 104 / 8%);
+  font: 700 12px/1.5 var(--font-sans);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 @layer base {
   :root {
     --font-sans: 'Nunito', 'Fredoka', system-ui, -apple-system, sans-serif;
     --font-heading: 'Fredoka', 'Nunito', sans-serif;
     --font-quran: 'Noto Naskh Arabic', 'Amiri', serif;
   }
+
+  #root { width: 100%; min-width: 0; min-height: 100dvh; }
 
   html, body {
     overflow-x: hidden;
@@ -200,3 +245,14 @@
   }
 }
 
+
+@keyframes puzzle-reward-enter { from { opacity: 0; transform: translateY(10px) scale(.92); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes puzzle-reward-spark { 0% { opacity: 0; transform: translate(0,0) scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--spark-x),var(--spark-y)) scale(1); } }
+@keyframes puzzle-xp-pulse { 50% { transform: scale(1.12); background-color: #fef3c7; } }
+.puzzle-reward-enter { animation: puzzle-reward-enter 350ms ease-out both; }
+.puzzle-reward-spark { animation: puzzle-reward-spark 800ms ease-out both; }
+.puzzle-xp-pulse { animation: puzzle-xp-pulse 500ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .puzzle-reward-enter, .puzzle-xp-pulse { animation: none; }
+  .puzzle-reward-spark { display: none; }
+}

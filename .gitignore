@@ -1,6 +1,7 @@
 node_modules/
 build/
 dist/
+/artifacts/android/
 coverage/
 .DS_Store
 *.log
@@ -9,3 +10,10 @@ coverage/
 .neon
 # Local benchmark audio and result files can contain sensitive recordings.
 tmp/
+
+.cache/cahaya-asset-history/
+/artifacts/brightoria-v2/
+
+# Python audit caches are generated locally.
+__pycache__/
+*.py[cod]

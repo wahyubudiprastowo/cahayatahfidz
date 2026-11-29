@@ -36,6 +36,7 @@ import {
 import { CompanionService } from '../../services/companionService';
 import { ACHIEVEMENTS_CATALOG } from '../../data/levelsAndAchievements';
 import { StorageService } from '../../services/storageService';
+import { PuzzleAchievements } from '../game/PuzzleAchievements';
 import { PLAN_LIMITS } from '../../data/planFeatures';
 import { AdventureTrailMap } from './AdventureTrailMap';
 import { CompanionSprite } from './CompanionSprite';
@@ -49,8 +50,92 @@ import {
 import { CardShareButton } from '../common/CardShareButton';
 import { ShareModal, SharePayload } from '../common/ShareModal';
 import { LeaderboardAndActivityView } from '../game/LeaderboardAndActivityView';
-import { World3DExplorer } from '../game/World3DExplorer';
 import { getDecorationAssetSrc } from './assetCatalog';
+
+const World3DExplorer = React.lazy(() => import('../game/World3DExplorer').then(module => ({ default: module.World3DExplorer })));
+
+const HIJAIYAH_3D_GAMES = [
+  {
+    id: 'brightoria_arcade',
+    title: 'Lobi Pulau Hijaiyah',
+    subtitle: 'Pilih petualanganmu',
+    description: 'Lobi permainan 3D Cahaya Tahfidz untuk memilih pulau harakat.',
+    icon: '🗺️',
+    gradient: 'from-[#164C68] via-[#0e638b] to-[#08B9EF]',
+    gamePath: '/games/brightoria/arcade-3d.html',
+    cover: '/games/brightoria/covers/pulau-fathah.jpg',
+  },
+  {
+    id: 'brightoria_fathah',
+    title: 'Taman Fathah',
+    subtitle: 'Bunyi “a”',
+    description: 'Temukan huruf berharakat fathah sebelum bunganya layu.',
+    icon: '🌷',
+    gradient: 'from-emerald-500 via-teal-500 to-cyan-600',
+    gamePath: '/games/brightoria/pulau-fathah-3d.html',
+    cover: '/games/brightoria/covers/pulau-fathah.jpg',
+  },
+  {
+    id: 'brightoria_kasrah',
+    title: 'Pulau Kasrah',
+    subtitle: 'Bunyi “i”',
+    description: 'Tangkap huruf kasrah yang menyelam di pulau 3D.',
+    icon: '🌊',
+    gradient: 'from-sky-500 via-blue-600 to-indigo-700',
+    gamePath: '/games/brightoria/pulau-kasrah-3d.html',
+    cover: '/games/brightoria/covers/pulau-kasrah.jpg',
+  },
+  {
+    id: 'brightoria_dhammah',
+    title: 'Langit Dhammah',
+    subtitle: 'Bunyi “u”',
+    description: 'Ketuk balon huruf dhammah sebelum terbang pergi.',
+    icon: '🎈',
+    gradient: 'from-violet-500 via-purple-600 to-fuchsia-600',
+    gamePath: '/games/brightoria/pulau-dhammah-3d.html',
+    cover: '/games/brightoria/covers/pulau-dhammah.jpg',
+  },
+  {
+    id: 'brightoria_sukun',
+    title: 'Gua Sukun & Tanwin',
+    subtitle: 'Sukun + tanwin',
+    description: 'Sentuh kristal sukun dan tangkap meteor tanwin.',
+    icon: '💎',
+    gradient: 'from-slate-700 via-indigo-800 to-slate-950',
+    gamePath: '/games/brightoria/pulau-sukun-3d.html',
+    cover: '/games/brightoria/covers/pulau-sukun.jpg',
+  },
+  {
+    id: 'brightoria_syaddah',
+    title: 'Kebun Syaddah',
+    subtitle: 'Huruf bertasydid',
+    description: 'Temukan pasangan huruf syaddah di kebun voxel yang cerah.',
+    icon: '🌿',
+    gradient: 'from-lime-500 via-emerald-600 to-teal-700',
+    gamePath: '/games/brightoria/pulau-syaddah-3d.html',
+    cover: '/games/brightoria/covers/pulau-syaddah.jpg',
+  },
+  {
+    id: 'brightoria_mad',
+    title: 'Lintasan Mad',
+    subtitle: 'Panjang bacaan',
+    description: 'Jelajahi lintasan mad dan kenali panjang bacaan dengan seru.',
+    icon: '🚂',
+    gradient: 'from-orange-500 via-rose-600 to-red-700',
+    gamePath: '/games/brightoria/lintasan-mad-3d.html',
+    cover: '/games/brightoria/covers/lintasan-mad.jpg',
+  },
+  {
+    id: 'brightoria_kota_al',
+    title: 'Kota Al',
+    subtitle: 'Lam ta’rif',
+    description: 'Temukan kata yang tepat di kota Al dan selesaikan misi bahasa Arab.',
+    icon: '🏙️',
+    gradient: 'from-cyan-600 via-blue-700 to-indigo-900',
+    gamePath: '/games/brightoria/kota-al-3d.html',
+    cover: '/games/brightoria/covers/kota-al.jpg',
+  },
+] as const;
 
 const renderDecorationVisual = (id: string, fallbackIcon: string, size = 42) => {
   const suppliedAsset = getDecorationAssetSrc(id);
@@ -69,6 +154,7 @@ interface WorldMapViewProps {
   child: ChildProfile;
   companion: CompanionData;
   initialTab?: 'map' | 'games' | 'room' | 'collection' | 'leaderboard';
+  onMainTabChange?: (tab: 'map' | 'games' | 'room' | 'collection' | 'leaderboard') => void;
   onNavigateToLand: (tab: 'tahfiz' | 'alquran', subView?: string) => void;
   onRefreshCompanion: () => void;
   // Mini-game launcher
@@ -83,6 +169,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   child,
   companion,
   initialTab = 'map',
+  onMainTabChange,
   onNavigateToLand,
   onRefreshCompanion,
   onLaunchMiniGame,
@@ -92,6 +179,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   onOpenStarShop,
 }) => {
   const [activeMainTab, setActiveMainTab] = useState<'map' | 'games' | 'room' | 'collection' | 'leaderboard'>(initialTab);
+  useEffect(() => { onMainTabChange?.(activeMainTab); }, [activeMainTab, onMainTabChange]);
   const [selectedLand, setSelectedLand] = useState<WorldLand | null>(null);
   const [mapFilter, setMapFilter] = useState<'all' | 'tahfiz' | 'alquran'>('all');
   const [mapViewMode, setMapViewMode] = useState<'trail' | 'cards' | '3d'>('trail');
@@ -137,9 +225,11 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   return (
     <div className="space-y-4 pb-24 animate-in fade-in duration-200">
       {/* 5-Tab Main Navigation Header */}
-      <div className="bg-white border border-[#C9E1ED] rounded-3xl p-1.5 shadow-xs grid grid-cols-5 gap-1 text-center">
+      <div className="bg-white border border-[#C9E1ED] rounded-3xl p-1.5 shadow-xs grid grid-cols-5 gap-1 text-center min-h-[4.75rem]">
         <button
           onClick={() => setActiveMainTab('map')}
+          aria-pressed={activeMainTab === 'map'}
+          aria-label="Peta Dunia"
           className={`py-2 px-1 rounded-2xl text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer ${
             activeMainTab === 'map'
               ? 'bg-[#08B9EF] text-white shadow-sm'
@@ -147,11 +237,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
           }`}
         >
           <Compass size={18} />
-          <span className="text-[10px] sm:text-[11px] font-heading truncate">Peta Dunia</span>
+          <span className="text-xs font-semibold"><span className="sm:hidden">Peta</span><span className="hidden sm:inline">Peta Dunia</span></span>
         </button>
 
         <button
           onClick={() => setActiveMainTab('games')}
+          aria-pressed={activeMainTab === 'games'}
+          aria-label="Arena Game"
           className={`py-2 px-1 rounded-2xl text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer ${
             activeMainTab === 'games'
               ? 'bg-[#FF946F] text-white shadow-sm'
@@ -159,11 +251,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
           }`}
         >
           <Gamepad2 size={18} />
-          <span className="text-[10px] sm:text-[11px] font-heading truncate">Arena Game</span>
+          <span className="text-xs font-semibold"><span className="sm:hidden">Game</span><span className="hidden sm:inline">Arena Game</span></span>
         </button>
 
         <button
           onClick={() => setActiveMainTab('leaderboard')}
+          aria-pressed={activeMainTab === 'leaderboard'}
+          aria-label="Peringkat"
           className={`py-2 px-1 rounded-2xl text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer ${
             activeMainTab === 'leaderboard'
               ? 'bg-[#FFD83E] text-amber-950 shadow-sm'
@@ -171,11 +265,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
           }`}
         >
           <Trophy size={18} />
-          <span className="text-[10px] sm:text-[11px] font-heading truncate">Peringkat</span>
+          <span className="text-xs font-semibold"><span className="sm:hidden">Skor</span><span className="hidden sm:inline">Peringkat</span></span>
         </button>
 
         <button
           onClick={() => setActiveMainTab('room')}
+          aria-pressed={activeMainTab === 'room'}
+          aria-label="Kamar"
           className={`py-2 px-1 rounded-2xl text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer ${
             activeMainTab === 'room'
               ? 'bg-[#B797F6] text-white shadow-sm'
@@ -183,11 +279,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
           }`}
         >
           <Home size={18} />
-          <span className="text-[10px] sm:text-[11px] font-heading truncate">Kamar</span>
+          <span className="text-xs font-semibold"><span className="sm:hidden">Kamar</span><span className="hidden sm:inline">Kamar</span></span>
         </button>
 
         <button
           onClick={() => setActiveMainTab('collection')}
+          aria-pressed={activeMainTab === 'collection'}
+          aria-label="Koleksi"
           className={`py-2 px-1 rounded-2xl text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer ${
             activeMainTab === 'collection'
               ? 'bg-[#81E850] text-[#164C68] shadow-sm'
@@ -195,7 +293,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
           }`}
         >
           <BookOpen size={18} />
-          <span className="text-[10px] sm:text-[11px] font-heading truncate">Koleksi</span>
+          <span className="text-xs font-semibold"><span className="sm:hidden">Koleksi</span><span className="hidden sm:inline">Koleksi</span></span>
         </button>
       </div>
 
@@ -210,17 +308,17 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
           className="space-y-4"
         >
           {/* World Header Banner */}
-          <div className="bg-gradient-to-r from-[#164C68] via-[#0e638b] to-[#08B9EF] text-white rounded-3xl p-5 shadow-md relative overflow-hidden">
+          <div className="bg-gradient-to-r from-[#164C68] via-[#0e638b] to-[#08B9EF] text-white rounded-3xl p-3 sm:p-5 shadow-md relative overflow-hidden">
             <div className="relative z-10 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] text-cyan-200 font-bold uppercase tracking-wider flex items-center gap-1.5">
                   <span>🗺️</span> Peta Petualangan Cahaya
                 </span>
-                <span className="bg-white/20 backdrop-blur-xs px-2.5 py-0.5 rounded-full text-[11px] font-black">
+                <span className="shrink-0 whitespace-nowrap bg-white/20 backdrop-blur-xs px-2.5 py-0.5 rounded-full text-[11px] font-black">
                   Level {child.level}
                 </span>
               </div>
-              <h2 className="text-xl font-black font-heading tracking-tight">
+              <h2 className="text-base sm:text-xl font-black font-heading tracking-tight">
                 Peta Petualangan Al-Qur'an
               </h2>
               <p className="text-xs text-cyan-100 font-medium leading-relaxed max-w-md">
@@ -248,40 +346,46 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               </div>
 
               {/* View Mode Toggle: Interactive Trail vs Directory vs 3D World */}
-              <div className="pt-2 flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-3 gap-1.5 pt-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
                 <button
                   onClick={() => setMapViewMode('trail')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  aria-pressed={mapViewMode === 'trail'}
+                  aria-label="Jalur Petualangan 2D"
+                    className={`min-h-11 px-1 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                     mapViewMode === 'trail'
                       ? 'bg-[#FFD83E] text-[#164C68] shadow-sm font-black'
                       : 'bg-white/15 text-white hover:bg-white/25 font-semibold'
                   }`}
                 >
                   <MapIcon size={14} />
-                  <span>Jalur Petualangan 2D</span>
+                  <span className="sm:hidden">Jalur 2D</span><span className="hidden sm:inline">Jalur Petualangan 2D</span>
                 </button>
                 <button
                   onClick={() => setMapViewMode('cards')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  aria-pressed={mapViewMode === 'cards'}
+                  aria-label="Daftar Wilayah"
+                    className={`min-h-11 px-1 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                     mapViewMode === 'cards'
                       ? 'bg-[#FFD83E] text-[#164C68] shadow-sm font-black'
                       : 'bg-white/15 text-white hover:bg-white/25 font-semibold'
                   }`}
                 >
                   <LayoutList size={14} />
-                  <span>Daftar Wilayah</span>
+                  <span className="sm:hidden">Daftar</span><span className="hidden sm:inline">Daftar Wilayah</span>
                 </button>
                 <button
                   onClick={() => setMapViewMode('3d')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs ${
+                  aria-pressed={mapViewMode === '3d'}
+                  aria-label="Jelajah 3D Cahaya"
+                    className={`min-h-11 px-1 sm:px-3.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs ${
                     mapViewMode === '3d'
                       ? 'bg-[#81E850] text-[#164C68] shadow-md font-black ring-2 ring-emerald-300'
                       : 'bg-emerald-500/30 text-white hover:bg-emerald-500/40 font-bold'
                   }`}
                 >
                   <Globe size={14} />
-                  <span>🌐 Jelajah 3D Online (ZuperVerse)</span>
-                  <span className="text-[9px] px-1.5 py-0.5 bg-emerald-700/90 text-white rounded-full font-black animate-pulse">
+                  <span className="sm:hidden">Jelajah 3D</span><span className="hidden sm:inline">Jelajah 3D Cahaya</span>
+                  <span className="hidden sm:inline text-[9px] px-1.5 py-0.5 bg-emerald-700/90 text-white rounded-full font-black">
                     LIVE 3D
                   </span>
                 </button>
@@ -449,6 +553,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               exit={{ opacity: 0, scale: 0.98 }}
               transition={{ duration: 0.25 }}
             >
+              <React.Suspense fallback={<div role="status" className="rounded-2xl border border-cyan-200 bg-white p-4 text-sm text-[#164C68]">Menyiapkan Jelajah 3D…</div>}>
               <World3DExplorer
                 child={child}
                 companion={companion}
@@ -458,6 +563,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 onBackTo2DMap={() => setMapViewMode('trail')}
                 userAccount={currentUserAccount}
               />
+              </React.Suspense>
             </motion.div>
           )}
         </motion.div>
@@ -467,16 +573,16 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
       {activeMainTab === 'games' && (
         <div className="space-y-4 animate-in fade-in">
           {/* Header */}
-          <div className="bg-gradient-to-r from-orange-400 via-amber-500 to-yellow-500 text-white rounded-3xl p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-gradient-to-r from-orange-400 via-amber-500 to-yellow-500 text-white rounded-3xl p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <span className="text-[11px] text-orange-100 font-bold uppercase tracking-wider">
                 Taman Bermain Santri
               </span>
-              <h2 className="text-xl font-black font-heading tracking-tight mt-0.5">
-                8 Arena Mini-Game Al-Qur'an
+              <h2 className="text-lg font-bold font-heading tracking-tight mt-0.5">
+                Arena Mini-Game Cahaya Tahfidz
               </h2>
               <p className="text-xs text-orange-100 font-medium mt-0.5">
-                Kuis ceria tanpa tekanan dengan materi Al-Qur'an terverifikasi!
+                Kuis ceria, latihan hafalan, duel santri, dan petualangan Pulau Hijaiyah 3D.
               </p>
 
               {/* Status Access Badge */}
@@ -504,10 +610,64 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               </div>
             </div>
 
-            <div className="text-4xl p-2 bg-white/20 rounded-2xl backdrop-blur-xs self-start sm:self-auto">
+            <div className="hidden sm:block text-3xl p-2 bg-white/20 rounded-2xl self-start sm:self-auto">
               🎮
             </div>
           </div>
+
+          {/* Dedicated category for the imported Brightoria bundle */}
+          <section className="rounded-3xl border border-slate-700/80 bg-[radial-gradient(circle_at_top_right,#1d4f73,transparent_42%),linear-gradient(145deg,#080d18,#111827_58%,#0b1220)] p-4 sm:p-5 shadow-[0_18px_45px_rgba(8,15,30,0.24)]">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-[0.16em] text-cyan-300">
+                  CAHAYA ARCADE · PULAU HIJAIYAH
+                </span>
+                <h3 className="text-lg sm:text-xl font-black font-heading text-white mt-1">
+                  Jelajah Pulau Cahaya 3D
+                </h3>
+                <p className="text-xs text-slate-300 font-medium mt-1 max-w-2xl">
+                  Pulau harakat bergaya arcade untuk belajar fathah, kasrah, dhammah, sukun, tanwin,
+                  syaddah, mad, dan lam ta’rif melalui petualangan 3D.
+                </p>
+              </div>
+              <span className="shrink-0 inline-flex items-center gap-1.5 rounded-md bg-emerald-400/15 border border-emerald-300/30 text-emerald-300 px-3 py-1.5 text-[10px] font-black">
+                ✨ {HIJAIYAH_3D_GAMES.length} PETUALANGAN · GRATIS
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+              {HIJAIYAH_3D_GAMES.map((game) => (
+                <button
+                  key={game.id}
+                  type="button"
+                  onClick={() => onLaunchMiniGame(game.id)}
+                  className="group text-left rounded-2xl overflow-hidden border border-slate-700 bg-[#111827] shadow-[0_8px_20px_rgba(0,0,0,0.25)] hover:border-cyan-400/70 hover:shadow-[0_12px_28px_rgba(8,185,239,0.2)] hover:-translate-y-1 transition-all cursor-pointer"
+                  aria-label={`Buka ${game.title}`}
+                >
+                  <div className={`h-28 sm:h-36 bg-gradient-to-br ${game.gradient} relative flex items-center justify-center overflow-hidden`}>
+                    <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.14)_0_1px,transparent_1px_18px)] opacity-40" />
+                    <div className="absolute -right-5 -bottom-7 w-28 h-28 rounded-full bg-white/15 blur-sm" />
+                    <span className="relative text-5xl drop-shadow-[0_5px_5px_rgba(0,0,0,0.35)] group-hover:scale-110 transition-transform">{game.icon}</span>
+                    <img src={game.cover} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover" />
+                    <span className="absolute top-2 left-2 rounded-md bg-slate-950/55 border border-white/20 px-2 py-1 text-[9px] font-black text-white uppercase tracking-wide">
+                      3D
+                    </span>
+                    <span className="absolute top-2 right-2 rounded-md bg-slate-950/55 px-2 py-1 text-[9px] font-black text-emerald-300 uppercase tracking-wide">
+                      FREE TO PLAY
+                    </span>
+                  </div>
+                  <div className="p-3">
+                    <h4 className="text-sm sm:text-base font-bold text-slate-100 leading-tight">{game.title} 3D</h4>
+                    <p className="text-[10px] font-bold text-cyan-300 mt-1">{game.subtitle}</p>
+                    <p className="text-xs text-slate-400 font-medium leading-relaxed mt-1.5 line-clamp-2 min-h-9">{game.description}</p>
+                    <div className="mt-3 w-full rounded-lg bg-emerald-400/15 border border-emerald-300/20 group-hover:bg-emerald-400 text-emerald-300 group-hover:text-slate-950 text-[10px] font-black text-center py-2.5 transition-colors">
+                      ▶ MAIN SEKARANG
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
 
           {/* Quick Access to Global Duel Leaderboard */}
           <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 rounded-3xl p-4 text-white shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -544,7 +704,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             {[
               {
                 id: 'world_3d',
-                title: 'Semesta 3D Santri (ZuperVerse) 🌐',
+                title: 'Dunia Jelajah Cahaya 3D 🌐',
                 isProOnly: false,
                 defaultTag: '3D ONLINE MULTIPLAYER 🌐',
                 desc: 'Jelajah 10 Bioma Al-Qur\'an, kumpulkan bintang 3D emas, kirim salam online, dan kuis sambung ayat di pulau 3D!',
@@ -591,7 +751,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 title: 'Susun Ayat',
                 isProOnly: false,
                 defaultTag: 'PEMAIN TUNGGAL',
-                desc: 'Ketik & urutkan kata menjadi ayat yang tepat sebelum waktu habis!',
+                desc: 'Susun kata acak menjadi ayat. Tiga tingkat petunjuk dan hadiah XP tiap ayat selesai.',
                 icon: '🧩',
                 badgeBg: 'bg-sky-600',
                 bannerGradient: 'from-cyan-600 via-sky-600 to-indigo-700',
@@ -999,7 +1159,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               <button
                 key={st.id}
                 onClick={() => setCollectionSubTab(st.id as any)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                   collectionSubTab === st.id
                     ? 'bg-[#08B9EF] text-white shadow-xs'
                     : 'text-[#8C9BA7] hover:text-[#164C68]'
@@ -1142,7 +1302,9 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 
           {/* 3. Badges */}
           {collectionSubTab === 'badges' && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div className="space-y-3">
+              <PuzzleAchievements childId={child.id} />
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {ACHIEVEMENTS_CATALOG.map((ach) => (
                 <div
                   key={ach.id}
@@ -1155,6 +1317,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   </p>
                 </div>
               ))}
+              </div>
             </div>
           )}
 

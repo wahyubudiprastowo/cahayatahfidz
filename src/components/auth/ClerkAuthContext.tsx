@@ -23,7 +23,7 @@ const defaultAuth: AppAuthContextValue = {
   getToken: async () => null,
 };
 
-const AppAuthContext = createContext<AppAuthContextValue>(defaultAuth);
+export const AppAuthContext = createContext<AppAuthContextValue>(defaultAuth);
 
 /**
  * Bridges Clerk into the app without making the entire app depend on Clerk.

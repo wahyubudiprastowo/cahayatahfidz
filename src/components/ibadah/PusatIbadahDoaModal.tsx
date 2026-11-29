@@ -29,6 +29,9 @@ import {
   ShieldCheck,
   AlertCircle,
   Zap,
+  MapPin,
+  LocateFixed,
+  Radio,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ChildProfile } from '../../types';
@@ -37,8 +40,17 @@ import {
   NotificationService,
   ReminderSchedule,
   DEFAULT_REMINDERS,
+  NotificationCapability,
 } from '../../services/notificationService';
 import { useAppAuth } from '../auth/ClerkAuthContext';
+import {
+  DEFAULT_PRAYER_LOCATION,
+  getStoredPrayerLocation,
+  getTodayPrayerTimes,
+  PrayerLocation,
+  PrayerTimes,
+  requestPrayerLocation,
+} from '../../services/prayerTimeService';
 
 interface PusatIbadahDoaModalProps {
   isOpen: boolean;
@@ -168,10 +180,27 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
   const [permissionStatus, setPermissionStatus] = useState<NotificationPermission | 'unsupported'>(
     () => NotificationService.getPermissionStatus()
   );
+  const [notificationCapability, setNotificationCapability] = useState<NotificationCapability>(() =>
+    NotificationService.getCapability()
+  );
+  const [pushRegistration, setPushRegistration] = useState<'idle' | 'ready' | 'failed' | 'login'>('idle');
+  const [backgroundTest, setBackgroundTest] = useState(false);
+  const [exactAlarms, setExactAlarms] = useState(() => NotificationService.hasExactNativeAlarms());
+  useEffect(() => {
+    const refresh = () => { setPermissionStatus(NotificationService.getPermissionStatus()); setExactAlarms(NotificationService.hasExactNativeAlarms()); };
+    window.addEventListener('cahaya:native-notification-permission', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { window.removeEventListener('cahaya:native-notification-permission', refresh); document.removeEventListener('visibilitychange', refresh); };
+  }, []);
   const [testNotificationSent, setTestNotificationSent] = useState<boolean>(false);
+  const [testNotificationResult, setTestNotificationResult] = useState<'idle' | 'native' | 'in-app' | 'unavailable'>('idle');
   const [showAddCustomTime, setShowAddCustomTime] = useState<boolean>(false);
   const [customTimeInput, setCustomTimeInput] = useState<string>('20:00');
   const [customNameInput, setCustomNameInput] = useState<string>('Murojaah Malam');
+  const [prayerLocation, setPrayerLocation] = useState<PrayerLocation>(() => getStoredPrayerLocation());
+  const [prayerTimes, setPrayerTimes] = useState<PrayerTimes>(() => getTodayPrayerTimes());
+  const [locationMessage, setLocationMessage] = useState<string>('');
+  const [prayerReminderSettings, setPrayerReminderSettings] = useState(() => NotificationService.getPrayerReminderSettings());
 
   // Clock state
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
@@ -187,6 +216,19 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
     setAdabTasks(AdabService.getDailyTasks(childId));
     setReminders(NotificationService.getReminders());
     setPermissionStatus(NotificationService.getPermissionStatus());
+    setNotificationCapability(NotificationService.getCapability());
+    const location = getStoredPrayerLocation();
+    const times = getTodayPrayerTimes(location);
+    setPrayerLocation(location);
+    setPrayerTimes(times);
+    setPrayerReminderSettings(NotificationService.getPrayerReminderSettings());
+    NotificationService.savePrayerSchedule({
+      fajr: times.fajr,
+      dhuhr: times.dhuhr,
+      asr: times.asr,
+      maghrib: times.maghrib,
+      isha: times.isha,
+    });
 
     const interval = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(interval);
@@ -194,15 +236,34 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Prayer times baseline (WIB)
   const prayerSchedule = [
-    { name: 'Subuh', time: '04:36', icon: Sunrise, color: 'text-amber-500', isGoldenHafalan: true },
-    { name: 'Terbit', time: '05:52', icon: Sun, color: 'text-orange-400', isGoldenHafalan: false },
-    { name: 'Dzuhur', time: '11:58', icon: Sun, color: 'text-yellow-500', isGoldenHafalan: false },
-    { name: 'Ashar', time: '15:14', icon: Sunset, color: 'text-orange-500', isGoldenHafalan: false },
-    { name: 'Maghrib', time: '17:59', icon: Moon, color: 'text-indigo-400', isGoldenHafalan: true },
-    { name: 'Isya', time: '19:08', icon: Moon, color: 'text-purple-500', isGoldenHafalan: false },
+    { id: 'fajr', name: 'Subuh', time: prayerTimes.fajr, icon: Sunrise, color: 'text-amber-500', isGoldenHafalan: true },
+    { id: 'sunrise', name: 'Terbit', time: prayerTimes.sunrise, icon: Sun, color: 'text-orange-400', isGoldenHafalan: false },
+    { id: 'dhuhr', name: 'Dzuhur', time: prayerTimes.dhuhr, icon: Sun, color: 'text-yellow-500', isGoldenHafalan: false },
+    { id: 'asr', name: 'Ashar', time: prayerTimes.asr, icon: Sunset, color: 'text-orange-500', isGoldenHafalan: false },
+    { id: 'maghrib', name: 'Maghrib', time: prayerTimes.maghrib, icon: Moon, color: 'text-indigo-400', isGoldenHafalan: true },
+    { id: 'isha', name: 'Isya', time: prayerTimes.isha, icon: Moon, color: 'text-purple-500', isGoldenHafalan: false },
   ];
+
+  const handleRequestPrayerLocation = async () => {
+    setLocationMessage('Membaca lokasi perangkat…');
+    try {
+      const location = await requestPrayerLocation();
+      const times = getTodayPrayerTimes(location);
+      setPrayerLocation(location);
+      setPrayerTimes(times);
+      NotificationService.savePrayerSchedule({ fajr: times.fajr, dhuhr: times.dhuhr, asr: times.asr, maghrib: times.maghrib, isha: times.isha });
+      setLocationMessage('Lokasi GPS aktif. Jadwal sudah disesuaikan.');
+    } catch (error) {
+      setLocationMessage(error instanceof Error ? error.message : 'Lokasi belum dapat dibaca.');
+    }
+  };
+
+  const updatePrayerReminderSettings = (patch: Partial<typeof prayerReminderSettings>) => {
+    const next = { ...prayerReminderSettings, ...patch };
+    setPrayerReminderSettings(next);
+    NotificationService.savePrayerReminderSettings(next);
+  };
 
   // Adab Task Toggler
   const handleToggleAdabTask = (taskId: string) => {
@@ -225,11 +286,15 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
 
   // Notification Permission Request
   const handleRequestPermission = async () => {
+    if (notificationCapability === 'in-app-only') {
+      setPermissionStatus('unsupported');
+      return;
+    }
     const granted = await NotificationService.requestPermission();
     setPermissionStatus(granted ? 'granted' : NotificationService.getPermissionStatus());
     if (granted) {
       const token = await getToken();
-      if (token) void NotificationService.registerServerSubscription(token);
+      if (notificationCapability !== 'android-bridge') setPushRegistration(token ? (await NotificationService.registerServerSubscription(token) ? 'ready' : 'failed') : 'login');
       confetti({
         particleCount: 50,
         spread: 70,
@@ -255,7 +320,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
   // Test Notification
   const handleTestNotification = async () => {
     setTestNotificationSent(true);
-    await NotificationService.triggerNotification(
+    const delivered = await NotificationService.triggerNotification(
       {
         id: 'test-reminder',
         name: 'Uji Coba Pengingat',
@@ -267,6 +332,9 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
         tag: 'test-reminder',
       },
       true
+    );
+    setTestNotificationResult(
+      delivered ? 'native' : notificationCapability === 'in-app-only' ? 'in-app' : 'unavailable'
     );
     setTimeout(() => setTestNotificationSent(false), 3000);
   };
@@ -339,139 +407,160 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
         <button
           onClick={onClose}
           aria-label={isFullPage ? 'Kembali' : 'Tutup'}
-          className="absolute top-4 right-4 z-20 min-h-[36px] min-w-[36px] px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+          className="absolute top-3 right-3 z-20 min-h-11 min-w-11 px-2 sm:px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 flex items-center justify-center gap-1.5 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
         >
-          {isFullPage ? <span>← Kembali</span> : <X size={16} />}
+          {isFullPage ? <><span className="sm:hidden" aria-hidden="true">←</span><span className="hidden sm:inline">← Kembali</span></> : <X size={16} />}
         </button>
       )}
 
         {/* TOP HEADER */}
-        <div className="pt-7 pb-5 px-4 sm:px-6 bg-gradient-to-b from-sky-50 via-cyan-50/40 to-white border-b border-slate-100 space-y-3">
-          <div className="flex items-center gap-3">
-            <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-[#08B9EF] to-teal-400 text-white flex items-center justify-center text-2xl shadow-md ring-4 ring-cyan-100 shrink-0">
+        <div className="px-3 pb-3 pt-4 sm:pt-7 sm:pb-5 sm:px-6 bg-gradient-to-b from-sky-50 via-cyan-50/40 to-white border-b border-slate-100 space-y-3">
+          <div className="flex items-center gap-3 pr-12 sm:pr-16">
+            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-gradient-to-tr from-[#08B9EF] to-teal-400 text-white flex items-center justify-center text-xl sm:text-2xl shadow-md ring-4 ring-cyan-100 shrink-0">
               🕌
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl sm:text-2xl font-black font-heading text-[#164C68] tracking-tight">
-                  Pusat Ibadah, Adab & Doa Santri
+                <h2 className="text-base sm:text-2xl leading-tight font-black font-heading text-[#164C68] tracking-tight break-words">
+                  <span className="sm:hidden">Belajar Ibadah & Doa</span><span className="hidden sm:inline">Pusat Ibadah, Adab & Doa Santri</span>
                 </h2>
-                <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                <span className="hidden sm:inline text-[10px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
                   HARIAN & PWA
                 </span>
               </div>
-              <p className="text-xs text-slate-600 font-medium">
+              <p className="hidden sm:block text-xs leading-relaxed text-slate-600 font-medium">
                 Jadwal sholat 5 waktu, waktu emas tahfiz, misi adab harian berhadiah XP/Bintang, doa santri, & notifikasi murojaah.
               </p>
             </div>
           </div>
 
           {/* TAB NAVIGATION */}
-          <div className="flex items-center gap-1.5 pt-1 border-t border-slate-100 overflow-x-auto no-scrollbar pb-1">
+          <div className="flex items-stretch gap-1.5 overflow-x-auto border-t border-slate-100 pb-1 pt-1 [&>button]:shrink-0 [&>button]:min-w-20">
             <button
               type="button"
               onClick={() => setActiveTab('jadwal')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              className={`min-h-11 px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold leading-tight transition-all cursor-pointer whitespace-normal sm:whitespace-nowrap text-center flex items-center justify-center gap-1.5 ${
                 activeTab === 'jadwal'
                   ? 'bg-[#164C68] text-white shadow-xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
               <Clock size={13} />
-              <span>Jadwal Sholat</span>
+              <span className="sm:hidden">Jadwal</span><span className="hidden sm:inline">Jadwal Sholat</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('adab')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              className={`min-h-11 px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold leading-tight transition-all cursor-pointer whitespace-normal sm:whitespace-nowrap text-center flex items-center justify-center gap-1.5 ${
                 activeTab === 'adab'
                   ? 'bg-[#164C68] text-white shadow-xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
               <Sparkles size={13} className="text-amber-400" />
-              <span>Daily Task Adab ({completedAdabCount}/{adabTasks.length})</span>
+              <span className="sm:hidden">Adab {completedAdabCount}/{adabTasks.length}</span><span className="hidden sm:inline">Daily Task Adab ({completedAdabCount}/{adabTasks.length})</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('notifikasi')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              className={`min-h-11 px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold leading-tight transition-all cursor-pointer whitespace-normal sm:whitespace-nowrap text-center flex items-center justify-center gap-1.5 ${
                 activeTab === 'notifikasi'
                   ? 'bg-[#164C68] text-white shadow-xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
               <Bell size={13} className="text-rose-400" />
-              <span>Pengingat Murojaah</span>
+              <span className="sm:hidden">Pengingat</span><span className="hidden sm:inline">Pengingat Murojaah</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('doa')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              className={`min-h-11 px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold leading-tight transition-all cursor-pointer whitespace-normal sm:whitespace-nowrap text-center flex items-center justify-center gap-1.5 ${
                 activeTab === 'doa'
                   ? 'bg-[#164C68] text-white shadow-xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
               <BookOpen size={13} />
-              <span>Koleksi Doa</span>
+              <span className="sm:hidden">Doa</span><span className="hidden sm:inline">Koleksi Doa</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('tasbih')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              className={`min-h-11 px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold leading-tight transition-all cursor-pointer whitespace-normal sm:whitespace-nowrap text-center flex items-center justify-center gap-1.5 ${
                 activeTab === 'tasbih'
                   ? 'bg-[#164C68] text-white shadow-xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
               <Heart size={13} />
-              <span>Tasbih Digital</span>
+              <span className="sm:hidden">Tasbih</span><span className="hidden sm:inline">Tasbih Digital</span>
             </button>
           </div>
         </div>
 
         {/* TAB CONTENTS */}
-        <div className="p-5 sm:p-6 space-y-4 max-h-[500px] overflow-y-auto">
+        <div className={'p-3 sm:p-6 space-y-4 ' + (isFullPage ? '' : 'max-h-[calc(100dvh-15rem)] sm:max-h-[500px] overflow-y-auto')}>
           {/* TAB 1: JADWAL SHOLAT & WAKTU EMAS HAFALAN */}
           {activeTab === 'jadwal' && (
             <div className="space-y-4">
+              <div className="p-3.5 bg-sky-50 border border-sky-200 rounded-2xl space-y-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-[#164C68]">
+                      <MapPin size={14} className="text-sky-600 shrink-0" />
+                      <span>Lokasi jadwal salat</span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-slate-600 truncate">{prayerLocation.label} · {prayerTimes.timezone}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRequestPrayerLocation}
+                    className="min-h-11 shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-white border border-sky-300 px-3 text-[11px] font-black text-sky-800 hover:bg-sky-100"
+                  >
+                    <LocateFixed size={14} />
+                    <span>Gunakan GPS</span>
+                  </button>
+                </div>
+                {locationMessage && <p className="text-[11px] font-semibold text-sky-800" role="status">{locationMessage}</p>}
+              </div>
+
               {/* Golden Hours Alert Banner */}
-              <div className="p-4 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white rounded-3xl shadow-md space-y-1.5">
+              <div className="p-3.5 sm:p-4 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white rounded-3xl shadow-md space-y-1.5">
                 <div className="flex items-center gap-2">
                   <span className="text-xl">✨</span>
                   <h4 className="text-sm font-black font-heading tracking-tight">
-                    Waktu Emas Menghafal Al-Qur'an (Golden Hours)
+                    Belajar setelah salat
                   </h4>
                 </div>
                 <p className="text-xs text-amber-50 leading-relaxed font-medium">
-                  Menurut ulama tahfiz, <strong>Ba'da Subuh</strong> (05:00–06:30) dan <strong>Ba'da Maghrib</strong> (18:15–19:00) adalah waktu konsentrasi santri untuk menyerap hafalan baru (Ziyadah) dan memperkuat Murojaah.
+                  Setelah Subuh atau Maghrib, pilih waktu belajar singkat yang nyaman. Sesuaikan dengan jadwal salat daerahmu.
                 </p>
               </div>
 
               {/* Live Clock & Schedule Grid */}
-              <div className="p-4 bg-[#EEF8FF] border border-[#C9E1ED] rounded-3xl space-y-3">
+              <div className="p-3.5 sm:p-4 bg-[#EEF8FF] border border-[#C9E1ED] rounded-3xl space-y-3">
                 <div className="flex items-center justify-between text-xs text-[#164C68]">
                   <span className="font-bold flex items-center gap-1.5">
                     <Clock size={14} className="text-[#08B9EF]" />
                     <span>Waktu Saat Ini:</span>
                   </span>
                   <span className="font-mono font-black text-sm text-[#08B9EF]">
-                    {currentTime.toLocaleTimeString('id-ID')} WIB
+                    {currentTime.toLocaleTimeString('id-ID', { timeZone: prayerTimes.timezone })} {prayerTimes.timezone === 'Asia/Jayapura' ? 'WIT' : prayerTimes.timezone === 'Asia/Makassar' ? 'WITA' : 'WIB'}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2">
                   {prayerSchedule.map((p) => {
                     const IconComp = p.icon;
                     return (
                       <div
                         key={p.name}
-                        className={`p-3 rounded-2xl text-center border transition-all ${
+                        className={`p-2.5 sm:p-3 rounded-2xl text-center border transition-all ${
                           p.isGoldenHafalan
                             ? 'bg-amber-50/90 border-amber-300 shadow-2xs'
                             : 'bg-white border-slate-200'
@@ -495,6 +584,39 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                 </div>
               </div>
 
+              <div className="p-3.5 bg-white border border-emerald-200 rounded-2xl space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h4 className="text-xs font-black text-[#164C68] flex items-center gap-1.5"><BellRing size={14} className="text-emerald-600" /> Reminder 10 menit sebelum salat</h4>
+                    <p className="mt-0.5 text-[11px] text-slate-500">Aktifkan pengingat untuk waktu Subuh, Dzuhur, Ashar, Maghrib, dan Isya.</p>
+                  </div>
+                  <label className="min-w-11 min-h-11 flex items-center justify-center cursor-pointer" title="Aktifkan reminder salat">
+                    <input
+                      type="checkbox"
+                      checked={prayerReminderSettings.enabled}
+                      onChange={(event) => updatePrayerReminderSettings({ enabled: event.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <span className="relative block h-5 w-9 rounded-full bg-slate-200 peer-checked:bg-emerald-500 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => updatePrayerReminderSettings({ mode: 'vibrate' })} className={`min-h-11 rounded-xl border px-2 text-xs font-black flex items-center justify-center gap-1.5 ${prayerReminderSettings.mode === 'vibrate' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}`}>
+                    <Radio size={14} /> Getar
+                  </button>
+                  <button type="button" onClick={() => updatePrayerReminderSettings({ mode: 'adzan' })} className={`min-h-11 rounded-xl border px-2 text-xs font-black flex items-center justify-center gap-1.5 ${prayerReminderSettings.mode === 'adzan' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}`}>
+                    <Volume2 size={14} /> Suara
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((id) => {
+                    const label = id === 'fajr' ? 'Subuh' : id === 'dhuhr' ? 'Dzuhur' : id === 'asr' ? 'Ashar' : id === 'maghrib' ? 'Maghrib' : 'Isya';
+                    return <button key={id} type="button" onClick={() => updatePrayerReminderSettings({ prayers: { ...prayerReminderSettings.prayers, [id]: !prayerReminderSettings.prayers[id] } })} className={`min-h-11 rounded-xl px-2.5 text-[11px] font-bold border ${prayerReminderSettings.prayers[id] ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>{prayerReminderSettings.prayers[id] ? '✓ ' : ''}{label}</button>;
+                  })}
+                </div>
+                <p className="text-[10px] text-slate-500">Mode suara memakai nada perangkat di Android, atau pengingat suara saat halaman web terbuka. Rekaman adzan penuh belum tersedia.</p>
+              </div>
+
               {/* Quick Jump to Murojaah Reminder */}
               <div
                 onClick={() => setActiveTab('notifikasi')}
@@ -509,7 +631,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                       Ingin diingatkan otomatis saat waktu murojaah tiba?
                     </span>
                     <span className="text-[11px] text-emerald-800">
-                      Aktifkan notifikasi browser lokal harian (Subuh, Ashar, Maghrib)
+                      Aktifkan reminder salat berbasis GPS dan murojaah harian
                     </span>
                   </div>
                 </div>
@@ -618,7 +740,9 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
             <div className="space-y-4">
               {/* Permission Status Alert */}
               <div className={`p-4 rounded-3xl border space-y-2 ${
-                permissionStatus === 'granted'
+                notificationCapability === 'in-app-only'
+                  ? 'bg-sky-50 border-sky-300 text-sky-950'
+                  : permissionStatus === 'granted'
                   ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
                   : permissionStatus === 'denied'
                   ? 'bg-rose-50 border-rose-300 text-rose-950'
@@ -626,7 +750,9 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
               }`}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    {permissionStatus === 'granted' ? (
+                    {notificationCapability === 'in-app-only' ? (
+                      <ShieldCheck size={20} className="text-sky-600" />
+                    ) : permissionStatus === 'granted' ? (
                       <BellRing size={20} className="text-emerald-600" />
                     ) : permissionStatus === 'denied' ? (
                       <BellOff size={20} className="text-rose-600" />
@@ -634,8 +760,12 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                       <Bell size={20} className="text-amber-600" />
                     )}
                     <h4 className="text-xs sm:text-sm font-black font-heading">
-                      Status Notifikasi Browser: {
-                        permissionStatus === 'granted'
+                      Status Pengingat: {
+                        notificationCapability === 'android-bridge'
+                          ? permissionStatus === 'granted' ? 'Izin Android aktif' : 'Izin Android belum aktif'
+                          : notificationCapability === 'in-app-only'
+                          ? 'Mode aplikasi: hanya tampil di dalam aplikasi'
+                          : permissionStatus === 'granted'
                           ? 'Aktif & Siap Mengingatkan ✅'
                           : permissionStatus === 'denied'
                           ? 'Izin Diblokir Browser ❌'
@@ -646,25 +776,40 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                 </div>
 
                 <p className="text-[11px] leading-relaxed">
-                  {permissionStatus === 'granted'
-                    ? 'Browser lokal Anda akan memunculkan notifikasi pop-up dan suara pengingat murojaah otomatis pada jam yang dijadwalkan di bawah ini.'
+                  {notificationCapability === 'android-bridge'
+                    ? permissionStatus === 'granted' ? 'Pengingat dijadwalkan oleh Android dan tetap dapat tiba saat aplikasi ditutup. Paksa berhenti dari pengaturan Android menghentikan pengingat sampai aplikasi dibuka lagi.' : 'Izinkan notifikasi Android untuk menerima pengingat di panel perangkat.'
+                    : notificationCapability === 'in-app-only'
+                    ? 'WebView Android ini tidak menyediakan API notifikasi native atau Push. Pengingat tetap tampil sebagai banner dan suara selama aplikasi terbuka; untuk notifikasi latar belakang gunakan PWA/Chrome atau APK dengan bridge Android.'
+                    : permissionStatus === 'granted'
+                    ? 'Pengingat pribadi berjalan selama halaman terbuka. Izin notifikasi saja belum menjadwalkan pengingat ketika browser ditutup. Web Push akun digunakan untuk pengumuman; jadwal pribadi latar belakang belum tersedia di web.'
                     : permissionStatus === 'denied'
                     ? 'Izin notifikasi diblokir pada pengaturan browser. Silakan klik ikon gembok di bilah alamat browser untuk mengizinkan notifikasi aplikasi ini.'
                     : 'Aktifkan izin notifikasi sekali klik agar anak tidak melewatkan jadwal murojaah harian meskipun sedang membuka tab lain.'}
                 </p>
 
-                {permissionStatus !== 'granted' && (
+                {notificationCapability !== 'in-app-only' && permissionStatus !== 'granted' && (
                   <button
                     type="button"
                     onClick={handleRequestPermission}
-                    className="py-2 px-4 rounded-xl bg-[#164C68] hover:bg-[#08B9EF] text-white font-black text-xs cursor-pointer shadow-xs transition-colors flex items-center gap-1.5"
+                    className="min-h-11 py-2 px-4 rounded-xl bg-[#164C68] hover:bg-[#08B9EF] text-white font-black text-xs cursor-pointer shadow-xs transition-colors flex items-center gap-1.5"
                   >
                     <Bell size={14} />
-                    <span>Aktifkan Izin Notifikasi Browser Sekarang</span>
+                    <span>{notificationCapability === 'android-bridge' ? 'Izinkan notifikasi Android' : 'Izinkan notifikasi browser'}</span>
                   </button>
                 )}
               </div>
 
+              {notificationCapability === 'native' && permissionStatus === 'granted' && <div className="rounded-2xl border border-sky-200 bg-sky-50 p-3 text-xs leading-5">
+                <p>{pushRegistration === 'ready' ? 'Web Push pengumuman berhasil terdaftar untuk akun ini.' : pushRegistration === 'failed' ? 'Pendaftaran Web Push gagal. Periksa koneksi dan coba lagi.' : pushRegistration === 'login' ? 'Masuk untuk mendaftarkan Web Push akun.' : 'Izin browser aktif. Periksa pendaftaran Web Push akun secara terpisah.'}</p>
+                <button className="mt-2 min-h-11 rounded-xl bg-white px-3 font-bold" onClick={async () => { const token = await getToken(); setPushRegistration(token ? (await NotificationService.registerServerSubscription(token) ? 'ready' : 'failed') : 'login'); }}>Hubungkan Web Push</button>
+              </div>}
+              {NotificationService.hasNativeScheduler() && <div className="space-y-2 rounded-2xl border border-sky-200 bg-sky-50 p-3 text-xs leading-5">
+                <p>{exactAlarms ? 'Alarm tepat waktu diizinkan Android.' : 'Android dapat menunda alarm. Izinkan Alarm & pengingat agar jadwal lebih tepat.'}</p>
+                {!exactAlarms && <button className="min-h-11 rounded-xl bg-white px-3 font-bold" onClick={() => NotificationService.openExactAlarmSettings()}>Atur alarm tepat waktu</button>}
+                <p>Mode suara Android saat ini memakai nada pengingat perangkat. Rekaman adzan penuh belum tersedia.</p>
+                <button disabled={permissionStatus !== 'granted'} className="min-h-11 rounded-xl bg-[#164C68] px-3 font-bold text-white disabled:opacity-50" onClick={() => setBackgroundTest(NotificationService.scheduleBackgroundTest())}>Uji latar belakang · 30 detik</button>
+                {backgroundTest && <p role="status">Uji dijadwalkan. Tekan Home, lalu periksa panel notifikasi setelah 30 detik. Tanpa izin alarm tepat waktu, Android dapat menundanya.</p>}
+              </div>}
               {/* Action Buttons: Test Notification */}
               <div className="flex items-center justify-between gap-3 p-3.5 bg-[#EEF8FF] border border-[#C9E1ED] rounded-2xl flex-wrap">
                 <div>
@@ -680,11 +825,20 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                   type="button"
                   onClick={handleTestNotification}
                   disabled={testNotificationSent}
-                  className="py-2 px-4 rounded-xl bg-gradient-to-r from-[#08B9EF] to-teal-500 hover:opacity-90 text-white font-black text-xs cursor-pointer shadow-xs transition-all active:scale-95 flex items-center gap-1.5 shrink-0"
+                  className="min-h-11 py-2 px-4 rounded-xl bg-gradient-to-r from-[#08B9EF] to-teal-500 hover:opacity-90 text-white font-black text-xs cursor-pointer shadow-xs transition-all active:scale-95 flex items-center gap-1.5 shrink-0"
                 >
                   <Zap size={14} />
-                  <span>{testNotificationSent ? 'Notifikasi Terkirim! ✨' : 'Kirim Uji Coba Sekarang'}</span>
+                  <span>{testNotificationSent ? 'Uji Coba Diproses…' : 'Kirim Uji Coba Sekarang'}</span>
                 </button>
+                {testNotificationResult !== 'idle' && (
+                  <span className="basis-full text-[11px] text-slate-600">
+                    {testNotificationResult === 'native'
+                      ? 'Uji coba berhasil dikirim ke kanal notifikasi perangkat.'
+                      : testNotificationResult === 'in-app'
+                      ? 'Uji coba tampil sebagai pengingat di dalam aplikasi (WebView belum mendukung notifikasi Android native).'
+                      : 'Uji coba belum dikirim. Periksa izin notifikasi perangkat atau gunakan PWA/Chrome.'}
+                  </span>
+                )}
               </div>
 
               {/* Reminder Schedules List */}
@@ -694,7 +848,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowAddCustomTime(!showAddCustomTime)}
-                    className="text-[#08B9EF] hover:underline flex items-center gap-1 cursor-pointer font-bold"
+                    className="min-h-11 text-[#08B9EF] hover:underline flex items-center gap-1 cursor-pointer font-bold"
                   >
                     <Plus size={13} />
                     <span>Tambah Jam Pengingat</span>
@@ -717,7 +871,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                           value={customNameInput}
                           onChange={(e) => setCustomNameInput(e.target.value)}
                           placeholder="Misal: Sebelum Tidur"
-                          className="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white focus:border-[#08B9EF] outline-hidden font-bold"
+                          className="min-h-11 w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white focus:border-[#08B9EF] outline-hidden font-bold"
                         />
                       </div>
                       <div>
@@ -728,7 +882,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                           type="time"
                           value={customTimeInput}
                           onChange={(e) => setCustomTimeInput(e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white focus:border-[#08B9EF] outline-hidden font-bold font-mono"
+                          className="min-h-11 w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white focus:border-[#08B9EF] outline-hidden font-bold font-mono"
                         />
                       </div>
                     </div>
@@ -737,13 +891,13 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowAddCustomTime(false)}
-                        className="px-3 py-1 text-xs text-slate-500 font-bold hover:text-slate-800"
+                        className="min-h-11 px-3 py-1 text-xs text-slate-500 font-bold hover:text-slate-800"
                       >
                         Batal
                       </button>
                       <button
                         type="submit"
-                        className="px-3.5 py-1 rounded-xl bg-[#164C68] text-white text-xs font-bold hover:bg-[#08B9EF]"
+                        className="min-h-11 px-3.5 py-1 rounded-xl bg-[#164C68] text-white text-xs font-bold hover:bg-[#08B9EF]"
                       >
                         Simpan Jadwal
                       </button>
@@ -762,13 +916,13 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                           : 'bg-slate-50/70 border-slate-200 opacity-60'
                       }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <div className="w-12 h-12 rounded-xl bg-cyan-50 border border-cyan-200 text-[#08B9EF] flex items-center justify-center font-mono font-black text-sm shrink-0">
                           {r.time}
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <h4 className="text-xs font-black text-[#164C68]">
+                            <h4 className="text-xs font-black text-[#164C68] break-words">
                               {r.name}
                             </h4>
                             {r.id === 'subuh' && (
@@ -777,21 +931,21 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                          <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
                             {r.body}
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <label className="relative inline-flex items-center cursor-pointer">
+                        <label className="relative inline-flex min-w-11 min-h-11 items-center justify-center cursor-pointer" title={`${r.enabled ? 'Nonaktifkan' : 'Aktifkan'} ${r.name}`}>
                           <input
                             type="checkbox"
                             checked={r.enabled}
                             onChange={(e) => handleToggleReminder(r.id, e.target.checked)}
                             className="sr-only peer"
                           />
-                          <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+                          <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[13px] after:left-[6px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
                         </label>
 
                         {r.id.startsWith('custom-') && (
@@ -801,7 +955,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                               const updated = NotificationService.deleteReminder(r.id);
                               setReminders(updated);
                             }}
-                            className="p-1 text-slate-400 hover:text-red-500 transition-colors"
+                            className="min-w-11 min-h-11 flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors"
                             title="Hapus Jadwal"
                           >
                             <Trash2 size={14} />
@@ -830,7 +984,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                   <button
                     key={c.id}
                     onClick={() => setSelectedCategory(c.id as any)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                       selectedCategory === c.id
                         ? 'bg-[#164C68] text-white shadow-xs'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -856,7 +1010,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleSpeakDoa(doa)}
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                          className={`min-w-11 min-h-11 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
                             playingDoaId === doa.id
                               ? 'bg-emerald-500 text-white animate-pulse'
                               : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
@@ -868,7 +1022,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCopyDoa(doa)}
-                          className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+                          className="min-w-11 min-h-11 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
                           title="Salin Doa"
                         >
                           {copiedDoaId === doa.id ? (
@@ -924,7 +1078,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                       setTasbihTarget(z.target);
                       setTasbihCount(0);
                     }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       tasbihZikir === z.name
                         ? 'bg-[#164C68] text-white shadow-xs'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -978,7 +1132,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setTasbihCount(0)}
-                  className="py-1.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 flex items-center justify-center gap-1.5 mx-auto transition-colors cursor-pointer"
+                  className="min-h-11 py-1.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 flex items-center justify-center gap-1.5 mx-auto transition-colors cursor-pointer"
                 >
                   <RotateCcw size={12} />
                   <span>Reset Hitungan</span>

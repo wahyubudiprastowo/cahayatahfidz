@@ -1,3 +1,4 @@
+import { readPuzzleJourney, puzzleDay } from './puzzleJourney';
 import { StorageService } from './storageService';
 import {
   DailyProgressPoint,
@@ -21,6 +22,7 @@ export class WeeklyReportService {
     const blockProgress = StorageService.getBlockProgress(child.id);
     const ledger = StorageService.getLedger(child.id);
     const recordings = StorageService.getRecordings(child.id);
+    const puzzle = readPuzzleJourney(child.id);
 
     // Calculate dates for Monday-Sunday of the target week
     const now = new Date();
@@ -43,7 +45,7 @@ export class WeeklyReportService {
       'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
     ];
 
-    const todayStr = now.toISOString().split('T')[0];
+    const todayStr = puzzleDay(now);
 
     // Generate 7 days data
     const dailyData: DailyProgressPoint[] = [];
@@ -51,19 +53,19 @@ export class WeeklyReportService {
     for (let i = 0; i < 7; i++) {
       const dayDate = new Date(monday);
       dayDate.setDate(monday.getDate() + i);
-      const dayKey = dayDate.toISOString().split('T')[0];
+      const dayKey = puzzleDay(dayDate);
       const isToday = dayKey === todayStr;
       const isPastOrToday = dayDate <= now;
 
       // Filter ledger entries for this specific day
       const dayEntries = ledger.filter((entry) => {
-        const entryDate = entry.createdAt.split('T')[0];
+        const entryDate = puzzleDay(new Date(entry.createdAt));
         return entryDate === dayKey;
       });
 
       // Filter recordings for this day
       const dayRecordings = recordings.filter((r) => {
-        const recDate = r.createdAt.split('T')[0];
+        const recDate = puzzleDay(new Date(r.createdAt));
         return recDate === dayKey;
       });
 
@@ -80,7 +82,7 @@ export class WeeklyReportService {
         dayEntries.forEach((e) => {
           bintang += e.stars;
           xp += e.points;
-          if (e.eventType === 'PRACTICE_AYAH' || e.eventType === 'COMPLETE_BLOCK' || e.eventType === 'MEMORIZE_BLOCK') {
+          if ((e.eventType === 'PRACTICE_AYAH' && e.referenceType !== 'daily_quest') || e.eventType === 'COMPLETE_BLOCK' || e.eventType === 'MEMORIZE_BLOCK') {
             hafalCount += 1;
           } else if (e.eventType === 'MUROJAAH') {
             murojaahCount += 1;
@@ -114,6 +116,7 @@ export class WeeklyReportService {
 
       dailyData.push({
         dayKey,
+        ayatSusun: new Set((puzzle.practice[dayKey] || []).map(key => key.split(':').slice(0, 2).join(':'))).size,
         dayName: dayNames[i],
         shortDate: `${dayDate.getDate()} ${monthNames[dayDate.getMonth()]}`,
         ayatHafal: isPastOrToday ? hafalCount : 0,
@@ -137,7 +140,7 @@ export class WeeklyReportService {
     const rataRataSkor = validScores.length > 0
       ? Math.round(validScores.reduce((acc, d) => acc + d.skorKelancaran, 0) / validScores.length)
       : 0;
-    const hariAktif = dailyData.filter((d) => d.totalAyat > 0).length;
+    const hariAktif = dailyData.filter((d) => d.totalAyat > 0 || d.ayatSusun > 0).length;
     const totalBintangMingguan = dailyData.reduce((acc, d) => acc + d.bintang, 0);
     const totalXpMingguan = dailyData.reduce((acc, d) => acc + d.xp, 0);
 
@@ -261,6 +264,7 @@ export class WeeklyReportService {
       endDate: sunday.toISOString(),
 
       totalAyatHafalBaru,
+      totalAyatSusun: dailyData.reduce((sum, day) => sum + day.ayatSusun, 0),
       totalAyatMurojaah,
       totalAyatDisentuh,
       totalMenitBelajar,

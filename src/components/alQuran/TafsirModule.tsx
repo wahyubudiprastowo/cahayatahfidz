@@ -199,13 +199,13 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
     return (
       <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
         {/* Top Navigation */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             onClick={() => {
               stopAllAudio();
               setSelectedSurahNumber(null);
             }}
-            className="flex items-center gap-1.5 text-xs font-bold text-[#164C68] hover:text-[#08B9EF] bg-white border border-[#C9E1ED] px-3 py-1.5 rounded-2xl shadow-xs cursor-pointer"
+            className="min-h-11 flex items-center gap-1.5 text-xs font-bold text-[#164C68] hover:text-[#08B9EF] bg-white border border-[#C9E1ED] px-3 py-1.5 rounded-2xl shadow-xs cursor-pointer"
           >
             <ArrowLeft size={16} />
             <span>Pilih Surah Lain</span>
@@ -249,7 +249,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
             <button
               onClick={() => setSelectedAyahNumber((prev) => Math.max(1, prev - 1))}
               disabled={selectedAyahNumber <= 1}
-              className="w-9 h-9 rounded-xl bg-[#EEF8FF] disabled:opacity-40 text-[#164C68] flex items-center justify-center border border-[#C9E1ED] hover:bg-[#ddf2fd] shrink-0 cursor-pointer"
+              className="w-11 h-11 rounded-xl bg-[#EEF8FF] disabled:opacity-40 text-[#164C68] flex items-center justify-center border border-[#C9E1ED] hover:bg-[#ddf2fd] shrink-0 cursor-pointer"
               title="Ayat Sebelumnya"
             >
               <ChevronLeft size={16} />
@@ -261,7 +261,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
                 <button
                   key={num}
                   onClick={() => setSelectedAyahNumber(num)}
-                  className={`min-w-[42px] h-9 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                  className={`min-w-11 h-11 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
                     selectedAyahNumber === num
                       ? 'bg-[#FFD83E] text-[#164C68] shadow-xs font-black scale-105 ring-2 ring-amber-300'
                       : 'bg-[#EEF8FF] text-[#164C68] hover:bg-[#d9effc] border border-[#C9E1ED]'
@@ -276,7 +276,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
             <button
               onClick={() => setSelectedAyahNumber((prev) => Math.min(totalAyahs, prev + 1))}
               disabled={selectedAyahNumber >= totalAyahs}
-              className="w-9 h-9 rounded-xl bg-[#EEF8FF] disabled:opacity-40 text-[#164C68] flex items-center justify-center border border-[#C9E1ED] hover:bg-[#ddf2fd] shrink-0 cursor-pointer"
+              className="w-11 h-11 rounded-xl bg-[#EEF8FF] disabled:opacity-40 text-[#164C68] flex items-center justify-center border border-[#C9E1ED] hover:bg-[#ddf2fd] shrink-0 cursor-pointer"
               title="Ayat Berikutnya"
             >
               <ChevronRight size={16} />
@@ -312,7 +312,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
                   onClick={() =>
                     playAyahRecitation(selectedSurahNumber, currentAyahTafsir.ayahNumber)
                   }
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
+                  className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
                     isPlayingAyahAudio
                       ? 'bg-amber-500 text-slate-950 animate-pulse font-black'
                       : 'bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200'
@@ -338,7 +338,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
                       currentAyahTafsir.ayahNumber
                     )
                   }
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
+                  className={`min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
                     isNarratingTafsir
                       ? 'bg-rose-500 text-white animate-pulse font-black'
                       : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
@@ -401,7 +401,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
               <button
                 onClick={() => setSelectedAyahNumber((prev) => Math.max(1, prev - 1))}
                 disabled={selectedAyahNumber <= 1}
-                className="px-3.5 py-2 rounded-xl bg-slate-100 disabled:opacity-40 text-xs font-bold text-[#164C68] hover:bg-slate-200 flex items-center gap-1 cursor-pointer"
+                className="min-h-11 px-3.5 py-2 rounded-xl bg-slate-100 disabled:opacity-40 text-xs font-bold text-[#164C68] hover:bg-slate-200 flex items-center gap-1 cursor-pointer"
               >
                 <ChevronLeft size={14} />
                 <span>Ayat Sebelumnya</span>
@@ -410,7 +410,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
               <button
                 onClick={() => setSelectedAyahNumber((prev) => Math.min(totalAyahs, prev + 1))}
                 disabled={selectedAyahNumber >= totalAyahs}
-                className="px-3.5 py-2 rounded-xl bg-[#08B9EF] disabled:opacity-40 text-xs font-bold text-white hover:bg-[#07a6d7] flex items-center gap-1 cursor-pointer"
+                className="min-h-11 px-3.5 py-2 rounded-xl bg-[#08B9EF] disabled:opacity-40 text-xs font-bold text-white hover:bg-[#07a6d7] flex items-center gap-1 cursor-pointer"
               >
                 <span>Ayat Berikutnya</span>
                 <ChevronRight size={14} />
@@ -449,7 +449,7 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
 
       {/* Category Filter Chips */}
       <div className="flex items-center justify-between text-xs font-bold text-[#8C9BA7] gap-2 flex-wrap">
-        <div className="flex gap-1.5 p-1 bg-slate-100 rounded-2xl">
+        <div className="flex max-w-full gap-1.5 overflow-x-auto rounded-2xl bg-slate-100 p-1 [&>button]:min-h-11 [&>button]:shrink-0">
           <button
             onClick={() => setCategoryFilter('all')}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
@@ -490,47 +490,48 @@ export const TafsirModule: React.FC<TafsirModuleProps> = ({
       <div className="space-y-2.5">
         {filteredSurahs.map((surah) => {
           return (
-            <div
+            <button type="button"
               key={surah.number}
               onClick={() => {
                 setSelectedSurahNumber(surah.number);
                 setSelectedAyahNumber(1);
               }}
-              className="border-2 border-[#C9E1ED] hover:border-amber-400 bg-white rounded-3xl p-4 shadow-xs flex items-center justify-between cursor-pointer select-none group transition-all hover:shadow-md"
+              aria-label={`Buka tafsir ${surah.nameLatin}`}
+              className="min-h-16 w-full gap-2 border-2 border-[#C9E1ED] hover:border-amber-400 bg-white rounded-3xl p-3 sm:p-4 text-left shadow-xs flex items-center justify-between cursor-pointer select-none group transition-all hover:shadow-md"
             >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl border-2 border-amber-200 bg-amber-50 text-amber-900 flex items-center justify-center font-black text-xs font-heading group-hover:bg-amber-100 transition-colors">
+              <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+                <div className="w-9 h-9 shrink-0 rounded-2xl border-2 border-amber-200 bg-amber-50 text-amber-900 flex items-center justify-center font-black text-xs font-heading group-hover:bg-amber-100 transition-colors">
                   {surah.number}
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-sm font-black text-[#164C68] font-heading group-hover:text-amber-800 transition-colors">
+                <div className="min-w-0">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
+                    <h4 className="truncate text-sm font-black text-[#164C68] font-heading group-hover:text-amber-800 transition-colors">
                       {surah.nameLatin}
                     </h4>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-100 text-emerald-800 border-emerald-300">
                       ✓ Tersedia
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 mt-0.5 text-[11px] text-[#8C9BA7] font-semibold">
+                  <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 mt-0.5 text-[11px] text-[#8C9BA7] font-semibold">
                     <span>{surah.translation}</span>
                     <span>•</span>
                     <span>{surah.ayahCount} ayat</span>
-                    <span>•</span>
-                    <span className="text-emerald-700 font-bold">Kemenag RI</span>
+                    <span className="hidden sm:inline">•</span>
+                    <span className="hidden sm:inline text-emerald-700 font-bold">Kemenag RI</span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5">
-                <span className="font-quran text-xl text-amber-900 font-bold">
+              <div className="flex max-w-[32%] shrink-0 items-center gap-1.5">
+                <span className="truncate font-quran text-lg sm:text-xl text-amber-900 font-bold">
                   {surah.nameArabic}
                 </span>
                 <ChevronRight
                   size={18}
-                  className="text-amber-600 group-hover:translate-x-1 transition-transform"
+                  className="shrink-0 text-amber-600 group-hover:translate-x-1 transition-transform"
                 />
               </div>
-            </div>
+            </button>
           );
         })}
       </div>

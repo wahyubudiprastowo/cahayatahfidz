@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Flame,
@@ -71,6 +71,27 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [showChildMenu, setShowChildMenu] = useState<boolean>(false);
   const [showParentMenu, setShowParentMenu] = useState<boolean>(false);
+  const [showHeaderActions, setShowHeaderActions] = useState(false);
+  useEffect(() => { setShowHeaderActions(false); }, [activeTab, title]);
+  useEffect(() => {
+    if (!showHeaderActions && !showChildMenu && !showParentMenu) return;
+    const close = (event: Event) => {
+      if (event.defaultPrevented || (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Escape')) return;
+      const dialog = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].filter(d => d.getBoundingClientRect().width > 0).at(-1);
+      // Let a player or another modal above the header handle its own Back action.
+      if (dialog && !['Ruang Profil Santri', 'Menu Orang Tua dan Wali'].includes(dialog.ariaLabel || '')) return;
+      event.preventDefault();
+      if (dialog?.ariaLabel === 'Menu Orang Tua dan Wali') setShowParentMenu(false);
+      else if (dialog?.ariaLabel === 'Ruang Profil Santri') setShowChildMenu(false);
+      else setShowHeaderActions(false);
+    };
+    window.addEventListener('cahaya:android-back', close);
+    window.addEventListener('keydown', close);
+    return () => {
+      window.removeEventListener('cahaya:android-back', close);
+      window.removeEventListener('keydown', close);
+    };
+  }, [showHeaderActions, showChildMenu, showParentMenu]);
   const registeredChildren = childrenList.filter((child) => child.id !== 'guest-child');
 
   // 5 Clean Core Learning Navigation Tabs on Desktop (Anti-clutter)
@@ -89,7 +110,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-30 bg-[#EEF8FF]/95 backdrop-blur-md px-3 sm:px-5 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 border-b border-[#C9E1ED]/60 flex flex-wrap md:flex-nowrap items-center justify-between gap-y-1.5 min-h-[58px] min-w-0">
+      <header className="sticky top-0 z-30 bg-[#EEF8FF]/95 backdrop-blur-md px-3 sm:px-5 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 border-b border-[#C9E1ED]/60 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 min-h-[58px] min-w-0">
         {/* Zone 1: Left Brand or Back Button */}
         <div className="flex items-center gap-2.5 shrink-0">
           {onBack ? (
@@ -123,42 +144,14 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Zone 2: Center Primary Navigation (Desktop) or Title (Mobile) */}
-        <div className="flex-1 px-2 flex justify-center min-w-0">
-          {activeTab && onTabChange ? (
-            <div className="hidden xl:flex items-center gap-1 bg-white/90 border border-[#C9E1ED] p-1 rounded-2xl shadow-xs">
-              {desktopTabs.map((t) => {
-                const Icon = t.icon;
-                const isActive = activeTab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    onClick={() => onTabChange(t.id)}
-                    className={`flex min-h-11 items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer relative whitespace-nowrap ${
-                      isActive
-                        ? 'bg-[#08B9EF] text-white shadow-xs'
-                        : 'text-[#8C9BA7] hover:text-[#164C68] hover:bg-slate-100/70'
-                    }`}
-                  >
-                    <Icon size={14} strokeWidth={isActive ? 2.5 : 2} />
-                    <span>{t.label}</span>
-                    {t.badge ? (
-                      <span title={`${t.badge} ayat ditandai untuk diulang; bukan kuota AI atau nilai bacaan`} className="bg-[#FF946F] text-white text-[9px] font-black px-1.5 py-0.2 rounded-full border border-white">
-                        {t.badge} ulang
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-
+        <div className="flex-1 px-1 sm:px-2 flex justify-center min-w-0 overflow-hidden">
           {/* Mobile Center Title */}
-          <div className={`${activeTab && onTabChange ? 'xl:hidden' : ''} text-center overflow-hidden px-1`}>
-            <h1 className="text-xs sm:text-sm font-bold text-[#164C68] truncate font-heading tracking-tight">
+          <div className={`text-center overflow-hidden px-1`}>
+            <h1 className="text-sm font-bold text-[#164C68] truncate font-heading tracking-tight">
               {title || 'Cahaya Tahfiz'}
             </h1>
             {subtitle && (
-              <p className="text-[9px] sm:text-[10px] text-[#8C9BA7] font-medium truncate -mt-0.5">
+              <p className="text-[11px] text-[#8C9BA7] font-medium truncate">
                 {subtitle}
               </p>
             )}
@@ -166,7 +159,8 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Zone 3: Right Unified Stats & Clearly Separated Child vs Parent Triggers */}
-        <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-1.5 md:w-auto md:shrink-0 md:flex-nowrap xl:gap-2">
+        <button type="button" aria-label="Menu akun dan kalender" aria-expanded={showHeaderActions} aria-controls="header-actions" onClick={() => setShowHeaderActions(value => !value)} className="md:hidden min-h-12 shrink-0 rounded-xl border border-[#C9E1ED] bg-white px-3 text-sm font-semibold text-[#164C68]">{showHeaderActions ? 'Tutup' : 'Menu'}</button>
+        <div id="header-actions" onClickCapture={event => { if ((event.target as HTMLElement).closest('[aria-label="Buka Kalender & Evaluasi Santri"],[aria-label^="Profil Santri:"],[aria-label="Menu Orang Tua & Dasbor Wali"]')) setShowHeaderActions(false); }} className={`${showHeaderActions ? 'flex' : 'hidden'} absolute top-full inset-x-3 mt-1 z-40 min-w-0 flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#C9E1ED] bg-white p-3 shadow-lg md:relative md:inset-auto md:mt-0 md:flex md:w-auto md:shrink-0 md:flex-nowrap md:border-0 md:bg-transparent md:p-0 md:shadow-none xl:gap-2`}>
           {import.meta.env.VITE_CLERK_PUBLISHABLE_KEY && <ClerkAuthControls />}
           {rightAction ? (
             rightAction
@@ -272,6 +266,36 @@ export const Header: React.FC<HeaderProps> = ({
           ) : (
             <div className="w-8" />
           )}
+        </div>
+        <div className="hidden xl:block w-full basis-full" aria-label="Navigasi desktop" data-desktop-navigation>
+          {activeTab && onTabChange ? (
+            <div className="hidden xl:flex w-full items-center justify-center gap-1 bg-white/90 border border-[#C9E1ED] p-1 rounded-2xl shadow-xs">
+              {desktopTabs.map((t) => {
+                const Icon = t.icon;
+                const isActive = activeTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => onTabChange(t.id)}
+                    className={`flex min-w-0 flex-1 justify-center min-h-11 items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-xl text-sm font-bold transition-all cursor-pointer relative whitespace-nowrap ${
+                      isActive
+                        ? 'bg-[#08B9EF] text-white shadow-xs'
+                        : 'text-[#8C9BA7] hover:text-[#164C68] hover:bg-slate-100/70'
+                    }`}
+                  >
+                    <Icon size={14} strokeWidth={isActive ? 2.5 : 2} />
+                    <span>{t.label}</span>
+                    {t.badge ? (
+                      <span title={`${t.badge} ayat ditandai untuk diulang; bukan kuota AI atau nilai bacaan`} className="bg-[#FF946F] text-white text-[9px] font-black px-1.5 py-0.2 rounded-full border border-white">
+                        {t.badge} ulang
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
         </div>
       </header>
 

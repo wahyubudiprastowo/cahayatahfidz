@@ -1,4 +1,8 @@
+import { useAppAuth } from '../auth/ClerkAuthContext';
+import { getVerifiedAccountTier } from '../../services/accountAccess';
+import { PuzzleEntryCard } from '../game/PuzzleEntryCard';
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Sparkles,
   Flame,
@@ -24,11 +28,14 @@ import { CompanionData } from '../../types/companion';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
 import { LivingCompanionCard } from '../companion/LivingCompanionCard';
 import { DailyQuestsCard } from '../companion/DailyQuestsCard';
-import { WeeklyProgressModal } from '../progress/WeeklyProgressModal';
-import { DailyDurationBarChart } from '../progress/DailyDurationBarChart';
+import { DeferredDailyDurationChart } from '../progress/DeferredDailyDurationChart';
+import { ProgressLoadBoundary } from '../progress/ProgressLoadBoundary';
 import { WeeklyReportService } from '../../services/weeklyReportService';
 import { StorageService } from '../../services/storageService';
 import { AdabService } from '../../services/adabService';
+
+const AyahPuzzle = React.lazy(() => import('../game/AyahPuzzle').then(module => ({ default: module.AyahPuzzle })));
+const WeeklyProgressModal = React.lazy(() => import('../progress/WeeklyProgressModal').then(module => ({ default: module.WeeklyProgressModal })));
 
 interface BerandaHomeProps {
   child: ChildProfile;
@@ -80,8 +87,20 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
   onOpenCalendar,
   onOpenSmartGoalWizard,
 }) => {
+  const [showPuzzle, setShowPuzzle] = useState(false);
   const [showWeeklyModal, setShowWeeklyModal] = useState<boolean>(false);
+  useEffect(() => {
+    if (!showWeeklyModal) return;
+    const close = (event: Event) => {
+      if (event.defaultPrevented || (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Escape')) return;
+      event.preventDefault(); setShowWeeklyModal(false);
+    };
+    window.addEventListener('cahaya:android-back', close);
+    window.addEventListener('keydown', close);
+    return () => { window.removeEventListener('cahaya:android-back', close); window.removeEventListener('keydown', close); };
+  }, [showWeeklyModal]);
   const [academySlide, setAcademySlide] = useState<number>(0);
+  const [academyExpanded, setAcademyExpanded] = useState(false);
   const [showAcademySlide, setShowAcademySlide] = useState<boolean>(() => {
     try { return sessionStorage.getItem('cahaya_academy_slide_dismissed') !== '1'; } catch { return true; }
   });
@@ -93,16 +112,18 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
 
   const adabTasks = AdabService.getDailyTasks(child.id);
   const completedAdabCount = AdabService.getCompletedCount(adabTasks);
-  const isPro = StorageService.isProAccount(userAccount);
+  const auth = useAppAuth();
+  const dashboardTier = getVerifiedAccountTier(auth.isLoaded && auth.isSignedIn, auth.userId, userAccount || StorageService.getUserAccount());
+  const isPro = dashboardTier === 'pro';
   // A signed-in Free account may still be using the temporary guest child
   // before completing profile setup. It must retain Free entitlements.
-  const isGuestWorkspace = !userAccount?.isRegistered;
+  const isGuestWorkspace = dashboardTier === 'guest';
 
   useEffect(() => {
-    if (!isGuestWorkspace || !showAcademySlide) return;
+    if (!isGuestWorkspace || !showAcademySlide || !academyExpanded) return;
     const timer = window.setInterval(() => setAcademySlide((current) => (current + 1) % 3), 7000);
     return () => window.clearInterval(timer);
-  }, [isGuestWorkspace, showAcademySlide]);
+  }, [isGuestWorkspace, showAcademySlide, academyExpanded]);
 
   const activeSmartGoal = StorageService.getActiveSmartGoal(child.id);
   const todayDateStr = new Date().toISOString().split('T')[0];
@@ -116,39 +137,32 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
 
   return (
     <div className="pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
-      {!isGuestWorkspace && (
-        <section className="mb-5 overflow-hidden rounded-[2rem] border border-cyan-100 bg-gradient-to-r from-white via-cyan-50/80 to-amber-50/80 p-4 shadow-sm sm:p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cyan-500 text-2xl shadow-sm">☀️</div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-black uppercase tracking-[0.14em] text-cyan-700">Assalamu’alaikum, {userAccount?.parentName || 'Ananda'}</p>
-                <h1 className="mt-0.5 truncate font-heading text-xl font-black tracking-tight text-[#164C68] sm:text-2xl">Lanjutkan perjalanan hafalanmu</h1>
-                <p className="mt-1 text-xs font-medium text-slate-500">Profil belajar aktif: <strong className="text-[#164C68]">{child.name}</strong> · ditemani {companion.name || 'Lumi'}</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-2 sm:min-w-[330px]">
-              <div className="rounded-2xl border border-amber-100 bg-white/85 px-3 py-2 text-center shadow-xs"><span className="block text-lg font-black text-amber-500">{child.level}</span><span className="text-[10px] font-bold text-slate-500">Level</span></div>
-              <div className="rounded-2xl border border-cyan-100 bg-white/85 px-3 py-2 text-center shadow-xs"><span className="block text-lg font-black text-cyan-600">{child.totalXp.toLocaleString('id-ID')}</span><span className="text-[10px] font-bold text-slate-500">XP</span></div>
-              <div className="rounded-2xl border border-rose-100 bg-white/85 px-3 py-2 text-center shadow-xs"><span className="block text-lg font-black text-rose-500">{child.streakDays}</span><span className="text-[10px] font-bold text-slate-500">Hari streak</span></div>
-            </div>
-          </div>
-        </section>
-      )}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+      <section aria-label="Mulai belajar" className="mb-4 space-y-3">
+        <div className="grid grid-cols-2 gap-3">
+          <button onClick={() => onNavigateToTahfizStep('dengar')} className="flex min-h-20 min-w-0 items-center gap-2.5 rounded-2xl border border-cyan-200 bg-white p-3 text-left shadow-xs hover:bg-cyan-50"><Headphones size={22} className="shrink-0 text-cyan-600" /><span className="min-w-0"><span className="block text-sm font-bold text-[#164C68]">Dengarkan ayat</span><span className="mt-1 block text-xs leading-4 text-slate-500">Mulai dengan menyimak</span></span></button>
+          <button onClick={() => onOpenIbadahModal?.('jadwal')} className="flex min-h-20 min-w-0 items-center gap-2.5 rounded-2xl border border-amber-200 bg-white p-3 text-left shadow-xs hover:bg-amber-50"><Clock size={22} className="shrink-0 text-amber-600" /><span className="min-w-0"><span className="block text-sm font-bold text-[#164C68]">Waktu sholat</span><span className="mt-1 block text-xs leading-4 text-slate-500">Jadwal & pengingat</span></span></button>
+        </div>
+        <PuzzleEntryCard childId={child.id} onOpen={() => setShowPuzzle(true)} />
+      </section>
+      {showPuzzle && <React.Suspense fallback={<div role="status" className="fixed inset-0 z-[90] flex items-center justify-center bg-sky-50 text-sm">Menyiapkan Susun Ayat…</div>}><AyahPuzzle key={child.id} childId={child.id} onClose={() => { setShowPuzzle(false); onRefreshCompanion(); }} /></React.Suspense>}
+      <div className="grid grid-cols-1 items-start gap-3 sm:gap-4 lg:grid-cols-12">
         {/* === COLUMN 1 (LEFT / MAIN STAGE: Sahabat Belajar & Learning Report) === */}
-        <div className="lg:col-span-7 space-y-4">
+        <div className="lg:col-span-7 space-y-3">
+          {!isGuestWorkspace && <section data-login-welcome className="rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-white p-3 text-[#164C68] shadow-xs">
+            <div className="flex min-w-0 items-center gap-3"><span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-100 text-xl">☀️</span><div className="min-w-0"><h1 className="break-words text-sm font-bold">Assalamu’alaikum, {child.name}</h1><p className="mt-1 text-xs leading-5 text-slate-600">Lanjutkan satu langkah kecil bersama {companion.name || 'Lumi'}.</p></div></div>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold"><span className="rounded-lg bg-cyan-50 px-2 py-1">Level {child.level}</span><span className="rounded-lg bg-amber-50 px-2 py-1">★ {child.totalXp.toLocaleString('id-ID')} XP</span><span className="rounded-lg bg-rose-50 px-2 py-1">🔥 {child.streakDays} hari</span></div>
+          </section>}
           {isGuestWorkspace && (
-            <div className="rounded-3xl border-2 border-cyan-200 bg-gradient-to-br from-cyan-50 via-white to-amber-50 p-5 shadow-sm">
+            <div className="rounded-3xl border-2 border-cyan-200 bg-gradient-to-br from-cyan-50 via-white to-amber-50 p-4 sm:p-5 shadow-sm">
               <div className="flex items-start gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cyan-500 text-2xl shadow-sm">🌱</div>
+                <div className="flex h-9 w-9 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl bg-cyan-500 text-xl shadow-sm">🌱</div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-black uppercase tracking-wider text-cyan-700">Selamat datang di Cahaya Tahfiz</p>
-                  <h2 className="mt-1 text-xl font-black text-[#164C68] font-heading">Mulai perjalanan hafalanmu</h2>
-                  <p className="mt-1 text-sm font-medium leading-relaxed text-slate-600">Data belajar masih kosong karena kamu sedang memakai Mode Tamu. Buat profil santri agar progres, bintang, dan hafalan tersimpan di akunmu.</p>
+                  <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-cyan-700">Selamat datang, santri!</p>
+                  <h2 className="mt-1 text-base sm:text-xl font-black text-[#164C68] font-heading">Mulai dari satu ayat</h2>
+                  <p className="mt-1 text-xs sm:text-sm font-medium leading-relaxed text-slate-600">Coba belajar sebagai tamu. Daftar untuk menyimpan progres di akun.</p>
                   {onOpenAuth && (
-                    <button onClick={() => onOpenAuth('register')} className="mt-3 min-h-11 rounded-2xl bg-[#164C68] px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-cyan-700">
-                      Daftar Gratis & Mulai Belajar <ChevronRight size={14} className="ml-1 inline" />
+                    <button onClick={() => onOpenAuth('register')} className="mt-3 min-h-11 rounded-2xl bg-[#164C68] px-4 py-2.5 text-xs sm:text-sm font-black text-white shadow-sm transition hover:bg-cyan-700">
+                      Daftar & simpan progres <ChevronRight size={14} className="ml-1 inline" />
                     </button>
                   )}
                 </div>
@@ -156,7 +170,9 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
             </div>
           )}
           {isGuestWorkspace && (
-            showAcademySlide && <div className="paper-cut-panel relative overflow-hidden rounded-3xl border border-[#D9C7A7] bg-gradient-to-br from-[#FFF9ED] via-[#F7F0E2] to-[#E8F4F8] p-4 shadow-sm sm:p-5">
+            showAcademySlide && <details onToggle={event => setAcademyExpanded(event.currentTarget.open)} className="paper-cut-panel relative overflow-hidden rounded-3xl border border-[#D9C7A7] bg-gradient-to-br from-[#FFF9ED] via-[#F7F0E2] to-[#E8F4F8] p-3 shadow-sm sm:p-5">
+              <summary className="flex min-h-11 cursor-pointer items-center text-xs font-bold text-[#8A6A38]">🌱 Teman belajar keluarga · lihat informasi</summary>
+              <div className="relative pt-12">
               <button aria-label="Tutup informasi" onClick={() => { setShowAcademySlide(false); try { sessionStorage.setItem('cahaya_academy_slide_dismissed', '1'); } catch {} }} className="absolute right-3 top-3 z-10 min-h-11 rounded-full bg-white/70 px-2.5 py-1 text-xs font-black text-[#8A6A38] hover:bg-white">Tutup</button>
               <div className="flex min-h-[170px] items-center gap-4 pr-12">
                 <div className="paper-poster-scene hidden h-36 w-32 shrink-0 overflow-hidden rounded-2xl sm:block" aria-hidden="true">
@@ -189,7 +205,8 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
               <div className="mt-3 flex items-center justify-center gap-1.5" aria-label="Slide informasi">
                 {[0, 1, 2].map((slide) => <button key={slide} type="button" onClick={() => setAcademySlide(slide)} aria-label={`Slide ${slide + 1}`} aria-current={academySlide === slide ? 'true' : undefined} className="flex min-h-11 min-w-11 items-center justify-center rounded-full"><span className={`h-1.5 rounded-full transition-all ${academySlide === slide ? 'w-7 bg-[#164C68]' : 'w-2 bg-[#CDBB9C]'}`} /></button>)}
               </div>
-            </div>
+              </div>
+            </details>
           )}
           {/* 1. Living Companion Card (Hero with Sahabat Belajar, Care Actions & Interactive Weekly Garden) */}
           <LivingCompanionCard
@@ -411,10 +428,12 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
         </div>
 
         {/* === COLUMN 2 (RIGHT / ACTIONS & CURRICULUM SHORTCUTS) === */}
-        <div className="space-y-4 lg:col-span-5">
+        <div className="space-y-3 lg:col-span-5">
           {/* Conversion card: Guest -> Free -> Pro */}
           {!isPro && !isGuestWorkspace && (
-            <div className="relative overflow-hidden bg-gradient-to-br from-[#164C68] via-[#0F354A] to-[#1E293B] text-white rounded-3xl p-5 shadow-xl border-2 border-amber-300/80 space-y-3.5 animate-in fade-in duration-300">
+          <details data-pro-details className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-[#164C68]">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-xs font-bold"><span>👑 Pilihan paket PRO</span><span>Lihat manfaat</span></summary>
+          <div className="relative mt-2 overflow-hidden bg-gradient-to-br from-[#164C68] via-[#0F354A] to-[#1E293B] text-white rounded-3xl p-4 sm:p-5 shadow-xl border-2 border-amber-300/80 space-y-3.5 animate-in fade-in duration-300">
               {/* Background Glow Accents */}
               <div className="absolute -right-8 -top-8 w-32 h-32 bg-amber-400/20 rounded-full blur-2xl pointer-events-none" />
               <div className="absolute -left-8 -bottom-8 w-28 h-28 bg-[#08B9EF]/20 rounded-full blur-2xl pointer-events-none" />
@@ -482,19 +501,20 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                 </div>
               </div>
             </div>
+          </details>
           )}
 
           {/* 3. Continue Learning Last Session Card */}
           <div
             onClick={onResumeLastSession}
-            className="bg-gradient-to-r from-[#FF7A50] to-[#FF946F] text-white rounded-3xl p-5 shadow-md shadow-orange-500/25 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-transform hover:shadow-lg group"
+            className="bg-gradient-to-r from-[#FF7A50] to-[#FF946F] text-white rounded-3xl p-3 sm:p-5 shadow-md shadow-orange-500/25 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-transform hover:shadow-lg group"
           >
             <div className="space-y-1">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/25 text-[11px] font-bold">
                 {isGuestWorkspace ? '▶ Coba Sekarang' : '↻ Lanjutkan Belajar'}
               </span>
               <div className="flex items-baseline gap-2">
-                <h3 className="text-2xl font-black font-heading tracking-tight">
+              <h3 className="text-xl sm:text-2xl font-black font-heading tracking-tight">
                   {lastSession.surahName}
                 </h3>
                 <span className="font-quran text-xl text-white/95">
@@ -546,6 +566,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
             childId={child.id}
             onNavigateToModule={onNavigateToModule as any}
             onQuestsUpdated={onRefreshCompanion}
+            onOpenPuzzle={() => setShowPuzzle(true)}
           />
 
           {/* Live Recent User Activities & Leaderboard Preview Card */}
@@ -719,7 +740,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
           </div>
 
           {/* Weekly rhythm stays in the right column; the parent grid remains in normal flow so it cannot overlap the full-width worship panel. */}
-          <DailyDurationBarChart
+          <DeferredDailyDurationChart
             report={weeklyReport}
             onOpenReport={() => setShowWeeklyModal(true)}
             title="Ritme Belajar Sepekan"
@@ -801,20 +822,20 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/10">
-              <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('jadwal')} className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
+              <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('jadwal')} className="min-h-11 py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
                 🕌 Jadwal Sholat 5 Waktu
               </button>
-              <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('adab')} className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
+              <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('adab')} className="min-h-11 py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
                 🌟 Misi Adab Santri
               </button>
-              <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('doa')} className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
+              <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('doa')} className="min-h-11 py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
                 📖 Doa Harian
               </button>
-              <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('tasbih')} className="py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
+              <button onClick={() => onOpenIbadahModal && onOpenIbadahModal('tasbih')} className="min-h-11 py-1 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all">
                 📿 Tasbih Digital
               </button>
               {onOpenCalendar && (
-                <button onClick={onOpenCalendar} className="py-1 px-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black whitespace-nowrap cursor-pointer transition-all shadow-xs">
+                <button onClick={onOpenCalendar} className="min-h-11 py-1 px-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black whitespace-nowrap cursor-pointer transition-all shadow-xs">
                   📅 Kalender Santri
                 </button>
               )}
@@ -824,11 +845,11 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
       </div>
 
       {/* Weekly Progress Report Modal (Visual Charts with Recharts) */}
-      <WeeklyProgressModal
+      {showWeeklyModal && <ProgressLoadBoundary onClose={() => setShowWeeklyModal(false)}><React.Suspense fallback={createPortal(<div role="dialog" aria-modal="true" aria-label="Memuat rapor mingguan" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-white/95 p-4 text-[#164C68]"><p role="status" className="text-sm">Memuat rapor mingguan…</p><button type="button" onClick={() => setShowWeeklyModal(false)} className="min-h-11 rounded-xl bg-sky-50 px-4 text-sm font-bold">Tutup rapor</button></div>, document.body)}><WeeklyProgressModal
         isOpen={showWeeklyModal}
         onClose={() => setShowWeeklyModal(false)}
         activeChild={child}
-      />
+      /></React.Suspense></ProgressLoadBoundary>}
     </div>
   );
 };

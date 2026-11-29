@@ -305,6 +305,23 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
   const [showBadgeModal, setShowBadgeModal] = useState<boolean>(false);
   const [showMilestoneGameModal, setShowMilestoneGameModal] = useState<boolean>(false);
 
+  // Consume native Back/Escape at the visible overlay before route navigation.
+  useEffect(() => {
+    if (!showPagePicker && !showBadgeModal && !showGraduationModal && !showMilestoneGameModal && !showGuestRestrictionModal && !showProRestrictionModal) return;
+    const close = (event: Event) => {
+      if (event.defaultPrevented || (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Escape')) return;
+      event.preventDefault();
+      if (showProRestrictionModal) setShowProRestrictionModal(false);
+      else if (showGuestRestrictionModal) setShowGuestRestrictionModal(false);
+      else if (showMilestoneGameModal) setShowMilestoneGameModal(false);
+      else if (showGraduationModal) setShowGraduationModal(false);
+      else if (showBadgeModal) setShowBadgeModal(false);
+      else setShowPagePicker(false);
+    };
+    window.addEventListener('cahaya:android-back', close); window.addEventListener('keydown', close);
+    return () => { window.removeEventListener('cahaya:android-back', close); window.removeEventListener('keydown', close); };
+  }, [showPagePicker, showBadgeModal, showGraduationModal, showMilestoneGameModal, showGuestRestrictionModal, showProRestrictionModal]);
+
   // Interactive Quiz / Tantangan Tunjuk Cepat
   const [isQuizMode, setIsQuizMode] = useState<boolean>(false);
   const [quizTarget, setQuizTarget] = useState<{ rowIdx: number; itemIdx: number; arabic: string } | null>(null);

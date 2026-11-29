@@ -53,6 +53,7 @@ export interface CompanionData {
   gardenDays: boolean[]; // 7 days of current week (Mon-Sun: [true, false, ...])
   gardenWeekId: string; // e.g. "2026-W40"
   gardenWateredToday?: boolean;
+  puzzleCare?: { day: string; verses: string[] };
   seedsCount: number; // Benih Cahaya collected
   lastActiveDate: string;
   lastPetAt?: string;

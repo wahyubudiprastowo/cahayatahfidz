@@ -1,3 +1,5 @@
+import { getStoredPrayerLocation, getTodayPrayerTimes } from './prayerTimeService';
+
 /**
  * Notification Service for Cahaya Tahfiz
  * Local browser (PWA) push notifications for daily murojaah reminders
@@ -12,12 +14,31 @@ export interface ReminderSchedule {
   enabled: boolean;
   sound: boolean;
   tag: string;
+  kind?: 'murojaah' | 'sholat';
+  alertMode?: 'vibrate' | 'adzan';
+}
+
+export interface PrayerReminderSettings {
+  enabled: boolean;
+  minutesBefore: number;
+  mode: 'vibrate' | 'adzan';
+  prayers: Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', boolean>;
 }
 
 const STORAGE_KEYS = {
   REMINDER_SETTINGS: 'cahaya_tahfiz_reminder_settings',
   LAST_TRIGGERED_LOG: 'cahaya_tahfiz_reminder_last_triggered',
   IN_APP_TOAST_LISTENER: 'cahaya_tahfiz_reminder_toast',
+  PRAYER_REMINDER_SETTINGS: 'cahaya_tahfiz_prayer_reminder_settings',
+  PRAYER_SCHEDULE: 'cahaya_tahfiz_prayer_schedule',
+  PRAYER_SCHEDULE_DATE: 'cahaya_tahfiz_prayer_schedule_date',
+};
+
+export const DEFAULT_PRAYER_REMINDER_SETTINGS: PrayerReminderSettings = {
+  enabled: false,
+  minutesBefore: 10,
+  mode: 'vibrate',
+  prayers: { fajr: true, dhuhr: true, asr: true, maghrib: true, isha: true },
 };
 
 export const DEFAULT_REMINDERS: ReminderSchedule[] = [
@@ -55,6 +76,23 @@ export const DEFAULT_REMINDERS: ReminderSchedule[] = [
 
 export type InAppNotificationCallback = (reminder: ReminderSchedule) => void;
 
+export type NotificationCapability = 'native' | 'android-bridge' | 'in-app-only';
+
+interface AndroidNotificationBridge {
+  getNotificationPermission?: () => string;
+  canScheduleExactAlarms?: () => boolean;
+  openExactAlarmSettings?: () => void;
+  scheduleNotifications?: (settings: string) => boolean;
+  scheduleTestNotification?: () => boolean;
+  requestNotificationPermission?: () => boolean | Promise<boolean>;
+  showNotification?: (
+    title: string,
+    body: string,
+    targetUrl: string,
+    tag?: string,
+  ) => boolean | Promise<boolean>;
+}
+
 class NotificationServiceManager {
   private inAppListeners: InAppNotificationCallback[] = [];
   private checkInterval: NodeJS.Timeout | null = null;
@@ -68,14 +106,49 @@ class NotificationServiceManager {
     return typeof window !== 'undefined' && 'Notification' in window;
   }
 
+  public getCapability(): NotificationCapability {
+    if (this.getAndroidBridge()?.showNotification) return 'android-bridge';
+    if (this.isSupported()) return 'native';
+    return 'in-app-only';
+  }
+
+  private getAndroidBridge(): AndroidNotificationBridge | null {
+    if (typeof window === 'undefined') return null;
+    const candidate = (window as unknown as { AndroidCahayaTahfidz?: unknown; AndroidBridge?: unknown; CahayaTahfidzAndroid?: unknown });
+    for (const value of [candidate.AndroidCahayaTahfidz, candidate.AndroidBridge, candidate.CahayaTahfidzAndroid]) {
+      if (value && typeof value === 'object') return value as AndroidNotificationBridge;
+    }
+    return null;
+  }
+
   // Get current permission status: 'granted' | 'denied' | 'default' | 'unsupported'
   public getPermissionStatus(): NotificationPermission | 'unsupported' {
+    const nativePermission = this.getAndroidBridge()?.getNotificationPermission?.();
+    if (nativePermission === 'granted' || nativePermission === 'denied' || nativePermission === 'default') return nativePermission;
     if (!this.isSupported()) return 'unsupported';
     return Notification.permission;
   }
 
   // Request browser permission
   public async requestPermission(): Promise<boolean> {
+    const bridge = this.getAndroidBridge();
+    if (bridge?.requestNotificationPermission) {
+      try {
+        if (bridge.getNotificationPermission) {
+          if (this.getPermissionStatus() === 'granted') { this.syncNativeSchedules(); return true; }
+          return await new Promise<boolean>(resolve => {
+            const finish = () => { cleanup(); const granted = this.getPermissionStatus() === 'granted'; if (granted) this.syncNativeSchedules(); resolve(granted); };
+            const timer = window.setTimeout(finish, 60000);
+            const cleanup = () => { clearTimeout(timer); window.removeEventListener('cahaya:native-notification-permission', finish); };
+            window.addEventListener('cahaya:native-notification-permission', finish);
+            try { const accepted = bridge.requestNotificationPermission!(); if (accepted === false) finish(); } catch { finish(); }
+          });
+        }
+        return Boolean(await bridge.requestNotificationPermission());
+      } catch {
+        return false;
+      }
+    }
     if (!this.isSupported()) return false;
     try {
       const permission = await Notification.requestPermission();
@@ -92,7 +165,8 @@ class NotificationServiceManager {
       if (!keyResponse.ok) return false;
       const { publicKey } = await keyResponse.json() as { publicKey?: string };
       if (!publicKey) return false;
-      const registration = await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.register('/sw.js');
+      const registration = await navigator.serviceWorker.ready;
       const existing = await registration.pushManager.getSubscription();
       const subscription = existing || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.decodeBase64Url(publicKey) as unknown as BufferSource });
       const response = await fetch('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ subscription }) });
@@ -106,13 +180,13 @@ class NotificationServiceManager {
   public async hasServerSubscription(): Promise<boolean> {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
     const registration = await navigator.serviceWorker.getRegistration('/sw.js');
-    return Boolean(await registration?.pushManager.getSubscription());
+    return Boolean(await registration?.pushManager?.getSubscription());
   }
 
   public async unregisterServerSubscription(token: string): Promise<boolean> {
     if (!token || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
     const registration = await navigator.serviceWorker.getRegistration('/sw.js');
-    const subscription = await registration?.pushManager.getSubscription();
+    const subscription = await registration?.pushManager?.getSubscription();
     if (!subscription) return true;
     const response = await fetch('/api/push/unsubscribe', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ endpoint: subscription.endpoint }) });
     if (!response.ok) return false;
@@ -159,6 +233,60 @@ class NotificationServiceManager {
   public saveReminders(reminders: ReminderSchedule[]): void {
     if (typeof window === 'undefined') return;
     localStorage.setItem(STORAGE_KEYS.REMINDER_SETTINGS, JSON.stringify(reminders));
+    this.syncNativeSchedules();
+  }
+
+  public getPrayerReminderSettings(): PrayerReminderSettings {
+    if (typeof window === 'undefined') return DEFAULT_PRAYER_REMINDER_SETTINGS;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.PRAYER_REMINDER_SETTINGS);
+      if (!raw) return DEFAULT_PRAYER_REMINDER_SETTINGS;
+      return { ...DEFAULT_PRAYER_REMINDER_SETTINGS, ...JSON.parse(raw) };
+    } catch {
+      return DEFAULT_PRAYER_REMINDER_SETTINGS;
+    }
+  }
+
+  public savePrayerReminderSettings(settings: PrayerReminderSettings): void {
+    if (typeof window !== 'undefined') { localStorage.setItem(STORAGE_KEYS.PRAYER_REMINDER_SETTINGS, JSON.stringify(settings)); this.syncNativeSchedules(); }
+  }
+
+  public savePrayerSchedule(schedule: Record<string, string>): void {
+    if (typeof window === 'undefined') return;
+    localStorage.setItem(STORAGE_KEYS.PRAYER_SCHEDULE, JSON.stringify(schedule));
+    localStorage.setItem(STORAGE_KEYS.PRAYER_SCHEDULE_DATE, getTodayPrayerTimes().date);
+  }
+
+  /** Native alarms, unlike browser timers, keep working with the WebView closed. */
+  public syncNativeSchedules(): boolean {
+    const bridge = this.getAndroidBridge();
+    if (!bridge?.scheduleNotifications) return false;
+    try {
+      // Read raw settings here: getReminders() writes defaults and would recurse.
+      const raw = localStorage.getItem(STORAGE_KEYS.REMINDER_SETTINGS);
+      return bridge.scheduleNotifications(JSON.stringify({ reminders: raw ? JSON.parse(raw) : DEFAULT_REMINDERS,
+        prayer: this.getPrayerReminderSettings(), location: getStoredPrayerLocation() }));
+    } catch { return false; }
+  }
+
+  public hasNativeScheduler(): boolean { return !!this.getAndroidBridge()?.scheduleNotifications; }
+  public hasExactNativeAlarms(): boolean { return !!this.getAndroidBridge()?.canScheduleExactAlarms?.(); }
+  public openExactAlarmSettings(): void { this.getAndroidBridge()?.openExactAlarmSettings?.(); }
+  public scheduleBackgroundTest(): boolean { return !!this.getAndroidBridge()?.scheduleTestNotification?.(); }
+
+  private getPrayerSchedule(): Record<string, string> {
+    if (typeof window === 'undefined') return {};
+    try {
+      const times = getTodayPrayerTimes();
+      if (localStorage.getItem(STORAGE_KEYS.PRAYER_SCHEDULE_DATE) !== times.date) {
+        const schedule = { fajr: times.fajr, dhuhr: times.dhuhr, asr: times.asr, maghrib: times.maghrib, isha: times.isha };
+        this.savePrayerSchedule(schedule);
+        return schedule;
+      }
+      return JSON.parse(localStorage.getItem(STORAGE_KEYS.PRAYER_SCHEDULE) || '{}') as Record<string, string>;
+    } catch {
+      return {};
+    }
   }
 
   // Toggle single reminder
@@ -237,7 +365,9 @@ class NotificationServiceManager {
     if (typeof window === 'undefined') return false;
 
     // 1. Play gentle chime if sound enabled
-    if (reminder.sound) {
+    if (reminder.kind === 'sholat') {
+      this.playPrayerAlert(reminder.alertMode || 'vibrate');
+    } else if (reminder.sound) {
       this.playChimeSound();
     }
 
@@ -263,7 +393,7 @@ class NotificationServiceManager {
       requireInteraction: true,
       vibrate: [200, 100, 200, 100, 200],
       data: {
-        url: reminder.id.includes('calendar') || reminder.id.includes('adab') ? '/#calendar' : '/#murojaah',
+        url: reminder.kind === 'sholat' ? '/#/ibadah' : reminder.id.includes('calendar') || reminder.id.includes('adab') ? '/#/calendar' : '/#/tahfiz/murojaah',
         reminderId: reminder.id,
       },
       actions: [
@@ -272,6 +402,16 @@ class NotificationServiceManager {
       ],
     };
 
+    const targetUrl = reminder.kind === 'sholat' ? '/#/ibadah' : reminder.id.includes('calendar') || reminder.id.includes('adab') ? '/#/calendar' : '/#/tahfiz/murojaah';
+    const bridge = this.getAndroidBridge();
+    if (bridge?.showNotification) {
+      try {
+        if (await bridge.showNotification(title, reminder.body, targetUrl, reminder.tag || `reminder-${reminder.id}`)) return true;
+      } catch (error) {
+        console.warn('Android notification bridge unavailable:', error);
+      }
+    }
+
     // Try service worker registration first (ensures push arrives when installed on Android Launcher)
     if ('serviceWorker' in navigator) {
       try {
@@ -279,7 +419,7 @@ class NotificationServiceManager {
         if (!reg) {
           reg = await navigator.serviceWorker.register('/sw.js');
         }
-        if (reg && reg.showNotification) {
+        if (reg && typeof reg.showNotification === 'function') {
           await reg.showNotification(title, options);
           if ('setAppBadge' in navigator) {
             (navigator as any).setAppBadge(1).catch(() => {});
@@ -297,6 +437,7 @@ class NotificationServiceManager {
         const notif = new Notification(title, options);
         notif.onclick = () => {
           window.focus();
+          window.location.hash = new URL(targetUrl, window.location.origin).hash;
           notif.close();
         };
         return true;
@@ -308,6 +449,27 @@ class NotificationServiceManager {
     return false;
   }
 
+  private playPrayerAlert(mode: 'vibrate' | 'adzan'): void {
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate(mode === 'vibrate' ? [300, 150, 300, 150, 600] : [250, 120, 250]);
+    }
+    if (mode !== 'adzan' || typeof window === 'undefined') return;
+    try {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance('Allahu Akbar, Allahu Akbar. Waktunya persiapan sholat.');
+        utterance.lang = 'ar-SA';
+        utterance.rate = 0.72;
+        utterance.volume = 1;
+        window.speechSynthesis.speak(utterance);
+      } else {
+        this.playChimeSound();
+      }
+    } catch {
+      this.playChimeSound();
+    }
+  }
+
   // Explicit Android Launcher Push Notification Trigger
   public async triggerAndroidPushNotification(
     title: string,
@@ -317,6 +479,21 @@ class NotificationServiceManager {
     if (typeof window === 'undefined') return false;
 
     this.playChimeSound();
+
+    const bridge = this.getAndroidBridge();
+    if (bridge?.requestNotificationPermission) {
+      try {
+        await bridge.requestNotificationPermission();
+      } catch {}
+    }
+
+    if (bridge?.showNotification) {
+      try {
+        if (await bridge.showNotification(title, body, targetUrl, `android-launcher-push-${Date.now()}`)) return true;
+      } catch (error) {
+        console.warn('Android notification bridge unavailable:', error);
+      }
+    }
 
     if ('Notification' in window && Notification.permission !== 'granted') {
       try {
@@ -347,7 +524,7 @@ class NotificationServiceManager {
         if (!reg) {
           reg = await navigator.serviceWorker.register('/sw.js');
         }
-        if (reg && reg.showNotification) {
+        if (reg && typeof reg.showNotification === 'function') {
           await reg.showNotification(title, options);
           if ('setAppBadge' in navigator) {
             (navigator as any).setAppBadge(1).catch(() => {});
@@ -387,18 +564,31 @@ class NotificationServiceManager {
     if (typeof window === 'undefined') return;
     if (this.checkInterval) clearInterval(this.checkInterval);
 
+    this.syncNativeSchedules();
+    this.checkScheduledReminders();
     this.checkInterval = setInterval(() => {
       this.checkScheduledReminders();
     }, 25000); // Check every 25 seconds
+
+    const wake = () => { if (document.visibilityState === 'hidden') return; this.syncNativeSchedules(); this.checkScheduledReminders(); };
+    window.addEventListener('cahaya:prayer-location', wake);
+    window.addEventListener('pageshow', wake);
+    window.addEventListener('visibilitychange', wake);
   }
 
   // Check if any reminder matches current minute
   private checkScheduledReminders(): void {
+    // The OS owns scheduled deliveries. Running both paths would duplicate notifications/audio.
+    if (this.hasNativeScheduler()) return;
     const now = new Date();
     const hours = now.getHours().toString().padStart(2, '0');
     const minutes = now.getMinutes().toString().padStart(2, '0');
     const currentTimeStr = `${hours}:${minutes}`;
-    const todayDateStr = now.toISOString().split('T')[0];
+    const todayDateStr = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+    ].join('-');
 
     const reminders = this.getReminders();
     const logRaw = localStorage.getItem(STORAGE_KEYS.LAST_TRIGGERED_LOG);
@@ -419,6 +609,36 @@ class NotificationServiceManager {
           localStorage.setItem(STORAGE_KEYS.LAST_TRIGGERED_LOG, JSON.stringify(log));
           this.triggerNotification(reminder, false);
         }
+      }
+    }
+
+    const prayerSettings = this.getPrayerReminderSettings();
+    const prayerSchedule = this.getPrayerSchedule();
+    if (prayerSettings.enabled) {
+      for (const [prayer, prayerTime] of Object.entries(prayerSchedule)) {
+        if (!prayerSettings.prayers[prayer as keyof PrayerReminderSettings['prayers']] || !/^\d{2}:\d{2}$/.test(prayerTime)) continue;
+        const [hour, minute] = prayerTime.split(':').map(Number);
+        const reminderDate = new Date(now);
+        reminderDate.setHours(hour, minute - prayerSettings.minutesBefore, 0, 0);
+        const reminderTime = `${String(reminderDate.getHours()).padStart(2, '0')}:${String(reminderDate.getMinutes()).padStart(2, '0')}`;
+        if (reminderTime !== currentTimeStr) continue;
+        const id = `prayer-${prayer}`;
+        const key = `${todayDateStr}_${id}`;
+        if (log[key] === currentTimeStr) continue;
+        log[key] = currentTimeStr;
+        localStorage.setItem(STORAGE_KEYS.LAST_TRIGGERED_LOG, JSON.stringify(log));
+        this.triggerNotification({
+          id,
+          name: `Pengingat ${prayer}`,
+          time: reminderTime,
+          title: `🕌 Persiapan Sholat ${prayer === 'fajr' ? 'Subuh' : prayer === 'dhuhr' ? 'Dzuhur' : prayer === 'asr' ? 'Ashar' : prayer === 'maghrib' ? 'Maghrib' : 'Isya'}`,
+          body: `Waktu sholat dimulai sekitar ${prayerTime}. Bersiaplah dengan tenang, ya.`,
+          enabled: true,
+          sound: prayerSettings.mode === 'adzan',
+          tag: id,
+          kind: 'sholat',
+          alertMode: prayerSettings.mode,
+        }, false);
       }
     }
   }

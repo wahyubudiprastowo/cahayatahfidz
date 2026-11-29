@@ -13,15 +13,27 @@ import { SharePayload } from './ShareModal';
 interface FloatingSocialShareDockProps {
   onOpenShareModal: (payload?: SharePayload) => void;
   defaultPayload?: SharePayload;
+  hidden?: boolean;
 }
 
 export const FloatingSocialShareDock: React.FC<FloatingSocialShareDockProps> = ({
   onOpenShareModal,
   defaultPayload,
+  hidden = false,
 }) => {
-  // Collapsed by default on small mobile screens to keep view clean, expanded on desktop
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+  // Keep sharing available without letting the dock compete with the dashboard.
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return localStorage.getItem('cahaya_tahfiz_share_dock_expanded') !== '1';
+  });
   const [copied, setCopied] = useState<boolean>(false);
+
+  if (hidden) return null;
+
+  const setDockCollapsed = (collapsed: boolean) => {
+    setIsCollapsed(collapsed);
+    localStorage.setItem('cahaya_tahfiz_share_dock_expanded', collapsed ? '0' : '1');
+  };
 
   const currentUrl = typeof window !== 'undefined' ? window.location.href : 'https://cahaya-tahfiz.app';
   const title = defaultPayload?.title || "Cahaya Tahfiz - Belajar & Hafalan Al-Qur'an Anak Berbasis AI";
@@ -161,7 +173,7 @@ export const FloatingSocialShareDock: React.FC<FloatingSocialShareDockProps> = (
 
             {/* 4. Collapse Toggle Button (chevron right > exactly like Parroto screenshot) */}
             <button
-              onClick={() => setIsCollapsed(true)}
+              onClick={() => setDockCollapsed(true)}
               title="Sembunyikan Menu Share"
               className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-50 hover:bg-slate-200 text-slate-500 hover:text-slate-800 border border-slate-200 flex items-center justify-center transition-colors cursor-pointer mt-0.5"
             >
@@ -174,7 +186,7 @@ export const FloatingSocialShareDock: React.FC<FloatingSocialShareDockProps> = (
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 20 }}
-            onClick={() => setIsCollapsed(false)}
+            onClick={() => setDockCollapsed(false)}
             title="Tampilkan Menu Share"
             className="flex items-center gap-1 bg-white/95 hover:bg-white backdrop-blur-md text-[#164C68] hover:text-[#08B9EF] border border-[#C9E1ED] shadow-lg py-2 px-1.5 sm:px-2 rounded-l-2xl cursor-pointer hover:shadow-xl transition-all group"
           >

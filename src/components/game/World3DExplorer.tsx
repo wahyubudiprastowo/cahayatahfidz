@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import {
   Compass,
@@ -612,28 +613,35 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
   // UI state
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [rendererError, setRendererError] = useState<string | null>(null);
+  const [mobilePlayer] = useState(() => matchMedia('(pointer: coarse)').matches || innerWidth < 1024);
   const [activeNearbyLand, setActiveNearbyLand] = useState<WorldLand | null>(null);
   const [nearbyDistance, setNearbyDistance] = useState<number>(999);
   const [collectedStarsCount, setCollectedStarsCount] = useState<number>(0);
   const organicOnlineCountRef = useRef<number>(computeOrganicOnlineSantriCount());
   const [onlineCount, setOnlineCount] = useState<number>(() => organicOnlineCountRef.current);
   const [liveChatLogs, setLiveChatLogs] = useState<Array<{ sender: string; text: string; id: string }>>([
-    { id: 'msg-0', sender: 'Ustadz AI', text: 'Selamat datang di Semesta 3D Santri! Jelajahi bioma Al-Qur\'an dan temukan bintang ilmu.' },
+    { id: 'msg-0', sender: 'Ustadz AI', text: 'Selamat datang di Dunia Jelajah Cahaya! Jelajahi bioma Al-Qur\'an dan temukan bintang ilmu.' },
   ]);
   const [mySpeechBubble, setMySpeechBubble] = useState<string | null>(null);
   const [showControlsGuide, setShowControlsGuide] = useState(false);
   const [showSalamMenu, setShowSalamMenu] = useState(false);
   const [customChatText, setCustomChatText] = useState('');
   const [isAudioMuted, setIsAudioMuted] = useState(false);
+  const audioMutedRef = useRef(isAudioMuted);
+  audioMutedRef.current = isAudioMuted;
   const [activeIslandChallenge, setActiveIslandChallenge] = useState<{
     islandTitle: string;
     islandIcon: string;
     question: IslandChallengeQuestion;
   } | null>(null);
   const [challengeFeedback, setChallengeFeedback] = useState<'correct' | 'wrong' | null>(null);
+  const challengeAnswerLockedRef = useRef(false);
   const [nearCarpet, setNearCarpet] = useState(false);
   const [isRidingCarpet, setIsRidingCarpet] = useState(false);
   const nearCarpetRef = useRef(false);
+  const overlayOpenRef = useRef(false);
+  overlayOpenRef.current = showControlsGuide || showSalamMenu || !!activeIslandChallenge;
   const isRidingCarpetRef = useRef(false);
 
   // Player state refs (to avoid recreation inside Three loop)
@@ -651,16 +659,35 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
   const landmarkObjectsRef = useRef<Array<{ land: WorldLand; x: number; z: number; ringMesh: THREE.Mesh; titleSprite: THREE.Object3D }>>([]);
 
   // Toggle Fullscreen
-  const handleToggleFullscreen = () => {
-    if (!containerRef.current) return;
-    if (!document.fullscreenElement) {
-      containerRef.current.requestFullscreen().catch(() => {});
-      setIsFullscreen(true);
-    } else {
-      document.exitFullscreen().catch(() => {});
-      setIsFullscreen(false);
+  useEffect(() => {
+    const syncFullscreen = () => setIsFullscreen(document.fullscreenElement === containerRef.current);
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  const handleToggleFullscreen = async () => {
+    const container = containerRef.current;
+    if (!container) return;
+    try {
+      if (document.fullscreenElement === container) await document.exitFullscreen();
+      else if (container.requestFullscreen) await container.requestFullscreen();
+    } catch {
+      // A denied browser request must not leave a false fullscreen layout behind.
+      setIsFullscreen(document.fullscreenElement === container);
     }
   };
+
+  useEffect(() => {
+    const handleAndroidBack = (event: Event) => {
+      event.preventDefault();
+      if (showControlsGuide) setShowControlsGuide(false);
+      else if (showSalamMenu) setShowSalamMenu(false);
+      else if (activeIslandChallenge) setActiveIslandChallenge(null);
+      else onBackTo2DMap?.();
+    };
+    window.addEventListener('cahaya:android-back', handleAndroidBack);
+    return () => window.removeEventListener('cahaya:android-back', handleAndroidBack);
+  }, [showControlsGuide, showSalamMenu, activeIslandChallenge, onBackTo2DMap]);
 
   // Broadcast salam
   const handleSendSalam = (salamText: string) => {
@@ -728,6 +755,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
   // Start island-specific challenge tailored to current land
   const handleOpenIslandChallenge = () => {
+    challengeAnswerLockedRef.current = false;
     const landId = activeNearbyLand ? activeNearbyLand.id : 'central_plaza';
     const islandQuestions = ISLAND_SPECIFIC_CHALLENGES[landId] || ISLAND_SPECIFIC_CHALLENGES['central_plaza'];
     const randomQuestion = islandQuestions[Math.floor(Math.random() * islandQuestions.length)];
@@ -741,7 +769,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
   };
 
   const handleAnswerChallenge = (index: number) => {
-    if (!activeIslandChallenge) return;
+    if (!activeIslandChallenge || challengeAnswerLockedRef.current) return;
+    challengeAnswerLockedRef.current = true;
     if (index === activeIslandChallenge.question.correctIndex) {
       setChallengeFeedback('correct');
       if (!isAudioMuted) SoundEffects.playCorrectSound();
@@ -760,7 +789,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     } else {
       setChallengeFeedback('wrong');
       if (!isAudioMuted) SoundEffects.playWrongSound();
-      setTimeout(() => setChallengeFeedback(null), 1500);
+      setTimeout(() => { challengeAnswerLockedRef.current = false; setChallengeFeedback(null); }, 1500);
     }
   };
 
@@ -770,10 +799,24 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
-    if (!canvas || !container) return;
+    if (!canvas || !container || rendererError) return;
 
     let isDisposed = false;
     let animFrameId: number;
+    const mobileQuality = matchMedia('(pointer: coarse)').matches || innerWidth < 1024;
+    const frameInterval = mobileQuality ? 1000 / 30 : 0;
+    const isWorldVisible = () => {
+      if (document.hidden) return false;
+      const bounds = container.getBoundingClientRect();
+      const scroller = container.closest('main')?.getBoundingClientRect();
+      return !document.hidden && bounds.bottom > Math.max(0, scroller?.top ?? 0)
+        && bounds.top < Math.min(innerHeight, scroller?.bottom ?? innerHeight)
+        && bounds.right > 0 && bounds.left < innerWidth;
+    };
+    const releaseMovement = () => {
+      keysPressedRef.current = {};
+      joystickDirRef.current = { x: 0, y: 0, active: false };
+    };
 
     // 1. Scene, Camera, Renderer
     const scene = new THREE.Scene();
@@ -782,15 +825,28 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
     const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 450);
 
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: !mobileQuality,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setRendererError('Perangkat ini belum dapat membuka grafis 3D. Kamu tetap bisa menjelajahi pulau melalui peta 2D.');
+      return;
+    }
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
+      releaseMovement();
+      setRendererError('Grafis 3D terhenti. Kembali ke peta untuk melanjutkan belajar atau mencoba lagi.');
+    };
+    canvas.addEventListener('webglcontextlost', handleContextLost);
+    window.addEventListener('blur', releaseMovement);
     renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(mobileQuality ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = !mobileQuality;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     // 2. Lighting (Golden Islamic Morning Sky)
     const sunLight = new THREE.DirectionalLight('#fffbeb', 1.4);
@@ -812,7 +868,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     const hemiLight = new THREE.HemisphereLight('#f0f9ff', '#86efac', 0.45);
     scene.add(hemiLight);
 
-    // 3. Floating Stylized Puffy Clouds (ZuperVerse aesthetic)
+    // 3. Floating Stylized Puffy Clouds (Cahaya aesthetic)
     const cloudsGroup = new THREE.Group();
     const cloudGeo = new THREE.DodecahedronGeometry(2.4);
     const cloudMat = new THREE.MeshLambertMaterial({
@@ -2424,6 +2480,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       const postElevation = getTerrainElevation(postX, postZ);
 
       const signpostGroup = new THREE.Group();
+      signpostGroup.scale.setScalar(mobileQuality ? 0.76 : 0.9);
       signpostGroup.position.set(postX, postElevation, postZ);
       signpostGroup.rotation.y = angle + Math.PI; // Face the incoming santri walking along the boardwalk
 
@@ -2459,12 +2516,17 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         bCtx.fillStyle = '#451a03';
         bCtx.font = 'bold 24px sans-serif';
         bCtx.textAlign = 'center';
-        bCtx.fillText(`${land.icon} ${land.name.split(' (')[0]}`, 160, 56);
+        const boardTitle = `${land.icon} ${land.name.split(' (')[0]}`;
+        let boardTitleSize = 24;
+        while (bCtx.measureText(boardTitle).width > 276 && boardTitleSize > 16) {
+          bCtx.font = `bold ${--boardTitleSize}px sans-serif`;
+        }
+        bCtx.fillText(boardTitle, 160, 56, 276);
 
         // Arabic Name
         bCtx.fillStyle = '#047857';
         bCtx.font = 'bold 20px sans-serif';
-        bCtx.fillText(land.arabicName || 'بِسْمِ اللَّهِ', 160, 96);
+        bCtx.fillText(land.arabicName || 'بِسْمِ اللَّهِ', 160, 96, 276);
 
         // 3 Golden Rating Stars
         bCtx.fillStyle = '#d97706';
@@ -3227,6 +3289,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     const nameSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(nameCanvas) }));
     nameSprite.position.set(0, 3.65, 0);
     nameSprite.scale.set(3.6, 0.9, 1);
+    nameSprite.visible = !mobileQuality;
     playerGroup.add(nameSprite);
 
     scene.add(playerGroup);
@@ -3291,13 +3354,15 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         pCtx.stroke();
 
         pCtx.fillStyle = '#ffffff';
-        pCtx.font = 'bold 22px sans-serif';
+        pCtx.font = mobileQuality ? 'bold 32px sans-serif' : 'bold 22px sans-serif';
         pCtx.textAlign = 'center';
-        pCtx.fillText(`${avatar} ${name} (${city})`, 150, 43);
+        pCtx.fillText(mobileQuality ? `${avatar} ${name}` : `${avatar} ${name} (${city})`, 150, 43, 264);
       }
-      const pSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(pCanvas) }));
+      const pSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(pCanvas), sizeAttenuation: !mobileQuality }));
       pSprite.position.set(0, 3.55, 0);
-      pSprite.scale.set(3.2, 0.78, 1);
+      const labelUnit = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, container.clientHeight);
+      pSprite.scale.set(mobileQuality ? 112 * labelUnit : 3.2, mobileQuality ? 28 * labelUnit : 0.78, 1);
+      rootGroup.userData.nameLabel = pSprite;
       detailedGroup.add(pSprite);
 
       rootGroup.add(detailedGroup);
@@ -3329,7 +3394,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     };
 
     // Initialize 25 active Indonesian santri bot peers with Autonomous Waypoint Exploration
-    SIMULATED_SANTRI_PEERS.forEach((sp, idx) => {
+    SIMULATED_SANTRI_PEERS.slice(0, mobileQuality ? 8 : 32).forEach((sp, idx) => {
       const pMesh = createPeerMesh(sp.name, sp.avatar, sp.city, sp.x, sp.z);
       const initialWaypoint = WORLD_EXPLORATION_WAYPOINTS[(idx * 3 + 1) % WORLD_EXPLORATION_WAYPOINTS.length];
       const botSpeed = 3.2 + (idx % 5) * 0.35;
@@ -3389,7 +3454,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         } else if (isGroundedRef.current) {
           playerVelRef.current.y = 8.8;
           isGroundedRef.current = false;
-          if (!isAudioMuted) SoundEffects.playRewardSound();
+          if (!audioMutedRef.current) SoundEffects.playRewardSound();
         }
         e.preventDefault();
       }
@@ -3403,7 +3468,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           isRidingCarpetRef.current = true;
           setIsRidingCarpet(true);
           confetti({ particleCount: 30, spread: 60, origin: { y: 0.6 } });
-          if (!isAudioMuted) SoundEffects.playRewardSound();
+          if (!audioMutedRef.current) SoundEffects.playRewardSound();
         }
       }
     };
@@ -3561,11 +3626,15 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     } catch {}
 
     // Server HTTP Polling Heartbeat for Cross-Device Realtime Multiplayer
+    let presenceInFlight = false;
+    const presenceAbort = new AbortController();
     const syncServerPresence = async () => {
-      if (isDisposed) return;
+      if (isDisposed || presenceInFlight || !isWorldVisible()) return;
+      presenceInFlight = true;
       try {
         const res = await fetch('/api/world3d/presence', {
           method: 'POST',
+          signal: presenceAbort.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             id: child.id,
@@ -3580,6 +3649,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         });
         if (res.ok) {
           const json = await res.json();
+          if (isDisposed) return;
           if (json.peers && Array.isArray(json.peers)) {
             const now = Date.now();
             json.peers.forEach((sp: any) => {
@@ -3630,25 +3700,42 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             setOnlineCount(organicOnlineCountRef.current + realPeers);
           }
         }
-      } catch {}
+      } catch {} finally { presenceInFlight = false; }
     };
 
-    const serverPresenceInterval = setInterval(syncServerPresence, 1600);
+    const serverPresenceInterval = setInterval(syncServerPresence, mobileQuality ? 4000 : 1600);
     syncServerPresence();
 
-    // 15. Main 60 FPS Render & Animation Loop
-    const clock = new THREE.Clock();
+    // 15. Adaptive render loop: capped at 30 FPS on mobile.
+    let lastFrameAt = 0;
+    let simulationTime = 0;
+    let renderedFrames = 0;
+    const debugCanvas = canvas as HTMLCanvasElement & { __cahayaWorldState?: () => unknown };
+    debugCanvas.__cahayaWorldState = () => ({
+      position: { ...playerPosRef.current }, velocity: { ...playerVelRef.current },
+      grounded: isGroundedRef.current, camera: { ...cameraAngleRef.current },
+      frames: renderedFrames, drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles, quality: mobileQuality ? 'mobile' : 'desktop',
+      pixelRatio: renderer.getPixelRatio(), peers: peersMapRef.current.size,
+      audioMuted: audioMutedRef.current, visible: isWorldVisible(),
+      cameraRight: new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).toArray(),
+      landmarks: landmarks.map((landmark) => ({ name: landmark.land.name, x: landmark.x, z: landmark.z })),
+    });
     let walkCycle = 0;
     let broadcastTimer = 0;
     let botSalamTimer = 0;
     let nextChatDelay = 5 + Math.random() * 6;
 
-    const animate = () => {
+    const animate = (now: number) => {
       if (isDisposed) return;
       animFrameId = requestAnimationFrame(animate);
 
-      const dt = Math.min(clock.getDelta(), 0.1);
-      const time = clock.getElapsedTime();
+      if (!isWorldVisible() || overlayOpenRef.current) { lastFrameAt = 0; return; }
+      if (lastFrameAt && now - lastFrameAt < frameInterval - 1) return;
+      const dt = lastFrameAt ? Math.min((now - lastFrameAt) / 1000, 0.1) : 1 / 30;
+      lastFrameAt = now;
+      simulationTime += dt;
+      const time = simulationTime;
 
       // --- PLAYER MOVEMENT LOGIC (Camera-Relative & Roblox Physics) ---
       let moveForward = 0;
@@ -3671,11 +3758,11 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       if (isMoving) {
         // True camera-relative vectors in right-handed 3D space:
         // Screen Forward points away from camera: (sin(yaw), cos(yaw))
-        // Screen Right points to the right on screen: (cos(yaw), -sin(yaw))
+        // The camera sits behind -Z at yaw 0, so screen-right points toward -X.
         const forwardX = Math.sin(camYaw);
         const forwardZ = Math.cos(camYaw);
-        const rightX = Math.cos(camYaw);
-        const rightZ = -Math.sin(camYaw);
+        const rightX = -Math.cos(camYaw);
+        const rightZ = Math.sin(camYaw);
 
         const worldDirX = moveForward * forwardX + moveRight * rightX;
         const worldDirZ = moveForward * forwardZ + moveRight * rightZ;
@@ -3793,7 +3880,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           }
           playerVelRef.current.y = 19.5; // massive high bounce!
           isGroundedRef.current = false;
-          if (!isAudioMuted) SoundEffects.playRewardSound();
+          if (!audioMutedRef.current) SoundEffects.playRewardSound();
           confetti({ particleCount: 35, spread: 70, origin: { y: 0.65 } });
         }
       });
@@ -3888,7 +3975,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             } catch (err) {
               console.warn('Star record notice:', err);
             }
-            if (!isAudioMuted) SoundEffects.playRewardSound();
+            if (!audioMutedRef.current) SoundEffects.playRewardSound();
             confetti({
               particleCount: 20,
               spread: 40,
@@ -4065,6 +4152,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           }
           peer.mesh.position.set(peer.x, botElevation + bounceY, peer.z);
           peer.mesh.rotation.y = peer.rotY;
+          const label = peer.mesh.userData.nameLabel as THREE.Sprite | undefined;
+          if (mobileQuality && label) label.visible = dist >= 3.5 && dist <= 18;
         }
       });
 
@@ -4217,6 +4306,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       }
 
       renderer.render(scene, camera);
+      renderedFrames++;
     };
 
     animFrameId = requestAnimationFrame(animate);
@@ -4226,16 +4316,26 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       camera.aspect = container.clientWidth / container.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(container.clientWidth, container.clientHeight);
+      if (mobileQuality) {
+        const unit = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, container.clientHeight);
+        peersMapRef.current.forEach((peer) => {
+          const label = peer.mesh?.userData.nameLabel as THREE.Sprite | undefined;
+          label?.scale.set(112 * unit, 28 * unit, 1);
+        });
+      }
     };
 
     window.addEventListener('resize', handleResize);
 
     return () => {
       isDisposed = true;
+      presenceAbort.abort();
+      delete debugCanvas.__cahayaWorldState;
       cancelAnimationFrame(animFrameId);
       clearInterval(serverPresenceInterval);
       clearInterval(onlineFluctuationInterval);
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('blur', releaseMovement);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       canvas.removeEventListener('mousedown', handleMouseDown);
@@ -4246,13 +4346,37 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       canvas.removeEventListener('touchmove', handleTouchMove);
       canvas.removeEventListener('touchend', handleTouchEnd);
       if (syncChannel) syncChannel.close();
+      const geometries = new Set<THREE.BufferGeometry>();
+      const materials = new Set<THREE.Material>();
+      const textures = new Set<THREE.Texture>();
+      scene.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if (mesh.geometry) geometries.add(mesh.geometry);
+        if (mesh.material) (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((material) => {
+          materials.add(material);
+          Object.values(material).forEach((value) => { if (value instanceof THREE.Texture) textures.add(value); });
+        });
+      });
+      textures.forEach((texture) => texture.dispose());
+      materials.forEach((material) => material.dispose());
+      geometries.forEach((geometry) => geometry.dispose());
+      sunLight.shadow.dispose();
+      scene.clear();
+      peersMapRef.current.clear();
+      starsListRef.current = [];
+      trampolinesRef.current = [];
+      landmarkObjectsRef.current = [];
+      renderer.renderLists.dispose();
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
       renderer.dispose();
+      renderer.forceContextLoss();
     };
-  }, [child.id, child.name, child.avatar, companion.species, isAudioMuted]);
+  }, [child.id, child.name, child.avatar, companion.species, rendererError]);
 
   // Roblox Dynamic Floating Touch Joystick State
   const [joystickActive, setJoystickActive] = useState(false);
   const [joystickOrigin, setJoystickOrigin] = useState({ x: 0, y: 0 });
+  const joystickOriginRef = useRef({ x: 0, y: 0 });
   const [joystickKnobPos, setJoystickKnobPos] = useState({ x: 0, y: 0 });
   const activeTouchIdRef = useRef<number | null>(null);
 
@@ -4267,6 +4391,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     const relY = rect ? touch.clientY - rect.top : touch.clientY;
 
     setJoystickOrigin({ x: relX, y: relY });
+    joystickOriginRef.current = { x: relX, y: relY };
     setJoystickKnobPos({ x: 0, y: 0 });
     setJoystickActive(true);
     joystickDirRef.current = { x: 0, y: 0, active: true };
@@ -4281,8 +4406,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         const curX = rect ? touch.clientX - rect.left : touch.clientX;
         const curY = rect ? touch.clientY - rect.top : touch.clientY;
 
-        const dx = curX - joystickOrigin.x;
-        const dy = curY - joystickOrigin.y;
+        const dx = curX - joystickOriginRef.current.x;
+        const dy = curY - joystickOriginRef.current.y;
         const dist = Math.hypot(dx, dy);
         const maxR = 46;
 
@@ -4350,45 +4475,55 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     }
   };
 
-  return (
+  const playerView = (
     <div
       ref={containerRef}
-      className={`relative w-full rounded-3xl overflow-hidden bg-slate-950 font-sans select-none ${
-        isFullscreen ? 'fixed inset-0 z-50 rounded-none h-screen w-screen' : 'h-[620px] sm:h-[680px] shadow-2xl border-2 border-cyan-400/40'
+      className={`w-full overflow-hidden bg-slate-950 font-sans select-none ${
+        mobilePlayer || isFullscreen ? 'fixed inset-0 z-[80] h-[100dvh] w-screen' : 'relative rounded-3xl h-[560px] sm:h-[680px] shadow-2xl border-2 border-cyan-400/40'
       }`}
     >
       {/* 3D WebGL Canvas */}
-      <canvas ref={canvasRef} className="w-full h-full block touch-none cursor-grab active:cursor-grabbing outline-none" />
+      <canvas ref={canvasRef} aria-label="Dunia Jelajah Cahaya 3D" tabIndex={0} className="w-full h-full block touch-none cursor-grab active:cursor-grabbing outline-none" />
+      {rendererError && (
+        <div role="alert" className="absolute inset-0 z-50 flex items-center justify-center bg-slate-950 p-5">
+          <div className="w-full max-w-xs space-y-4 rounded-2xl border border-cyan-400/40 p-4 text-sm leading-relaxed text-white">
+            <h2 className="font-bold text-cyan-300">Jelajah 3D belum tersedia</h2>
+            <p>{rendererError}</p>
+            {onBackTo2DMap && <button onClick={onBackTo2DMap} className="min-h-12 w-full rounded-xl bg-cyan-400 px-3 py-2 font-bold text-slate-950">Gunakan peta 2D</button>}
+          </div>
+        </div>
+      )}
 
       {/* TOP HUD BAR */}
-      <div className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-4 flex items-center justify-between pointer-events-none z-30">
+      <div className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-4 flex items-start justify-between gap-2 pointer-events-none z-30">
         {/* Left: Back, Profile & Level Info */}
-        <div className="flex items-center gap-2 pointer-events-auto">
+        <div className="flex min-w-0 max-w-[calc(100%-10rem)] flex-wrap items-center gap-1.5 pointer-events-auto">
           {onBackTo2DMap && (
             <button
               onClick={onBackTo2DMap}
-              className="min-h-11 px-3 py-1.5 rounded-2xl bg-slate-900/85 hover:bg-slate-900 border border-white/20 text-white font-bold text-xs flex items-center gap-1.5 backdrop-blur-md shadow-lg cursor-pointer active:scale-95 transition-all"
+              aria-label="Kembali ke Peta 2D"
+              className="world-hud-action min-h-12 min-w-12 px-3 py-1.5 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <ArrowLeft size={16} />
               <span className="hidden sm:inline">Peta 2D</span>
             </button>
           )}
 
-          <div className="flex items-center gap-2 bg-slate-900/85 border border-white/20 rounded-2xl px-3 py-1.5 backdrop-blur-md text-white shadow-lg">
-            <span className="text-base">{child.avatar}</span>
+          <div role="group" aria-label={`${child.name}, Level ${child.level}`} className="flex items-center gap-1 bg-slate-900/85 border border-white/20 rounded-xl px-1.5 py-1 text-white">
+            <span className="text-sm">{child.avatar}</span>
             <div>
-              <div className="text-xs font-black truncate max-w-[90px] sm:max-w-[130px]">{child.name}</div>
+              <div className="hidden min-[360px]:block text-xs leading-tight font-bold truncate max-w-[72px] sm:max-w-[110px]">{child.name}</div>
               <div className="text-[10px] text-cyan-300 font-bold">Level {child.level}</div>
             </div>
           </div>
 
           {/* Stars & Online Peers Counter */}
-          <div className="flex items-center gap-1.5 bg-amber-950/80 border border-amber-400/40 rounded-2xl px-2.5 py-1.5 backdrop-blur-md text-amber-200 shadow-lg text-xs font-black">
+          <div className="hidden sm:flex items-center gap-1.5 bg-amber-950/80 border border-amber-400/40 rounded-2xl px-2.5 py-1.5 backdrop-blur-md text-amber-200 shadow-lg text-xs font-black">
             <Star size={14} className="fill-amber-400 text-amber-400" />
             <span>{child.totalStars + collectedStarsCount}</span>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-emerald-950/80 border border-emerald-400/40 rounded-2xl px-2.5 py-1.5 backdrop-blur-md text-emerald-200 shadow-lg text-xs font-black">
+          <div className="hidden sm:flex items-center gap-1.5 bg-emerald-950/80 border border-emerald-400/40 rounded-2xl px-2.5 py-1.5 backdrop-blur-md text-emerald-200 shadow-lg text-xs font-black">
             <Users size={14} className="text-emerald-400" />
             <span>{onlineCount} Santri Online</span>
           </div>
@@ -4398,7 +4533,9 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         <div className="flex items-center gap-2 pointer-events-auto">
           <button
             onClick={() => setIsAudioMuted(!isAudioMuted)}
-            className="w-10 h-10 rounded-2xl bg-slate-900/85 hover:bg-slate-900 border border-white/20 text-white flex items-center justify-center backdrop-blur-md shadow-lg cursor-pointer active:scale-95 transition-all"
+            aria-label={isAudioMuted ? 'Nyalakan Audio' : 'Bisukan Audio'}
+            aria-pressed={isAudioMuted}
+            className="world-hud-action w-12 h-12 shrink-0 text-white flex items-center justify-center cursor-pointer"
             title={isAudioMuted ? 'Nyalakan Audio' : 'Bisukan Audio'}
           >
             {isAudioMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
@@ -4406,7 +4543,9 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
           <button
             onClick={() => setShowControlsGuide(!showControlsGuide)}
-            className="w-10 h-10 rounded-2xl bg-slate-900/85 hover:bg-slate-900 border border-white/20 text-cyan-300 flex items-center justify-center backdrop-blur-md shadow-lg cursor-pointer active:scale-95 transition-all"
+            aria-label="Panduan Kontrol"
+            aria-expanded={showControlsGuide}
+            className="world-hud-action w-12 h-12 shrink-0 text-cyan-300 flex items-center justify-center cursor-pointer"
             title="Panduan Kontrol"
           >
             <HelpCircle size={18} />
@@ -4414,7 +4553,9 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
           <button
             onClick={handleToggleFullscreen}
-            className="w-10 h-10 rounded-2xl bg-slate-900/85 hover:bg-slate-900 border border-white/20 text-white flex items-center justify-center backdrop-blur-md shadow-lg cursor-pointer active:scale-95 transition-all"
+            aria-label={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
+            aria-pressed={isFullscreen}
+            className="world-hud-action w-12 h-12 shrink-0 text-white flex items-center justify-center cursor-pointer"
             title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
           >
             {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
@@ -4429,7 +4570,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             ref={minimapCanvasRef}
             width={120}
             height={120}
-            className="w-[95px] h-[95px] sm:w-[110px] sm:h-[110px] rounded-full shadow-2xl border-2 border-cyan-400/60 bg-slate-950/80 backdrop-blur-md"
+            className="w-20 h-20 sm:w-[110px] sm:h-[110px] rounded-full shadow-2xl border-2 border-cyan-400/60 bg-slate-950/80 backdrop-blur-md"
           />
           <span className="absolute -bottom-1 inset-x-0 text-center text-[9px] font-black uppercase tracking-wider text-cyan-300 bg-slate-950/90 rounded-full px-1.5 py-0.2 border border-cyan-400/40">
             Radar Peta
@@ -4439,8 +4580,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
       {/* SPEECH BUBBLE OVER PLAYER */}
       {mySpeechBubble && (
-        <div className="absolute top-28 inset-x-0 flex justify-center pointer-events-none z-30 animate-in zoom-in duration-150">
-          <div className="bg-gradient-to-r from-cyan-400 to-teal-400 text-slate-950 font-black text-xs px-4 py-2 rounded-2xl shadow-2xl border-2 border-white ring-2 ring-cyan-400/40">
+        <div className="absolute top-44 inset-x-4 flex justify-center pointer-events-none z-30 animate-in zoom-in duration-150">
+          <div className="max-w-full break-words bg-gradient-to-r from-cyan-400 to-teal-400 text-slate-950 font-black text-xs px-4 py-2 rounded-2xl shadow-2xl border-2 border-white ring-2 ring-cyan-400/40">
             💬 {mySpeechBubble}
           </div>
         </div>
@@ -4463,7 +4604,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       )}
 
       {/* LIVE WORLD ACTIVITY & SALAM TICKER */}
-      <div className="absolute bottom-24 sm:bottom-28 left-3 sm:left-4 z-20 max-w-[260px] sm:max-w-[320px] pointer-events-none space-y-1">
+      {!mobilePlayer && <div className="absolute bottom-28 left-4 z-20 max-w-[320px] pointer-events-none space-y-1">
         {liveChatLogs.slice(0, 3).map((chat) => (
           <div
             key={chat.id}
@@ -4473,20 +4614,23 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             <span className="text-slate-200">{chat.text}</span>
           </div>
         ))}
-      </div>
+      </div>}
 
       {/* QUICK SALAM & CHAT BUTTON */}
-      <div className="absolute bottom-24 sm:bottom-6 left-3 sm:left-4 z-20 pointer-events-auto">
+      <div className={`absolute ${mobilePlayer ? 'top-20 left-3' : 'bottom-6 left-4'} z-20 pointer-events-auto`}>
         <button
+          aria-label="Sapa Santri"
+          title="Sapa Santri"
           onClick={() => setShowSalamMenu(!showSalamMenu)}
-          className="min-h-11 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black text-xs shadow-lg flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all border border-emerald-300/40"
+          className={`min-h-12 ${mobilePlayer ? 'min-w-12 px-2.5' : 'px-3.5'} py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer border border-emerald-300/40`}
         >
           <MessageCircle size={16} />
-          <span>Sapa Santri 💬</span>
+          {!mobilePlayer && <span>Sapa Santri</span>}
         </button>
 
-        {showSalamMenu && (
-          <div className="absolute bottom-12 left-0 w-72 sm:w-80 bg-slate-950/95 border-2 border-emerald-400/50 rounded-2xl p-3 shadow-2xl backdrop-blur-xl space-y-2.5 z-40 animate-in zoom-in-95 duration-150">
+        {showSalamMenu && createPortal(
+          <div role="dialog" aria-modal="true" aria-label="Sapa Santri" className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/80 p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div className="w-full max-w-sm max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto bg-slate-950 border-2 border-emerald-400/50 rounded-2xl p-3 shadow-2xl space-y-2.5 animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-1.5 border-b border-white/10">
               <span className="text-xs font-black uppercase text-emerald-300 flex items-center gap-1.5">
                 <MessageCircle size={14} />
@@ -4494,7 +4638,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               </span>
               <button
                 onClick={() => setShowSalamMenu(false)}
-                className="text-slate-400 hover:text-white p-0.5 cursor-pointer"
+                aria-label="Tutup Sapa Santri"
+                className="min-w-12 min-h-12 flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"
               >
                 <X size={14} />
               </button>
@@ -4516,14 +4661,14 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
                 value={customChatText}
                 onChange={(e) => setCustomChatText(e.target.value)}
                 placeholder="Ketik pesan chat manual..."
+                aria-label="Pesan untuk santri"
                 maxLength={75}
-                className="flex-1 bg-transparent px-2.5 py-1 text-xs text-white placeholder-slate-400 focus:outline-none"
-                autoFocus
+                className="min-w-0 min-h-12 flex-1 bg-transparent px-2.5 py-1 text-base text-white placeholder-slate-400 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!customChatText.trim()}
-                className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 text-white font-bold text-xs flex items-center gap-1 cursor-pointer transition-all shrink-0"
+                className="min-h-12 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 text-white font-bold text-xs flex items-center gap-1 cursor-pointer transition-all shrink-0"
               >
                 <Send size={12} />
                 <span>Kirim</span>
@@ -4537,8 +4682,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
                 {QUICK_SALAM_LIST.map((salam, idx) => (
                   <button
                     key={idx}
-                    onClick={() => handleSendSalam(salam)}
-                    className="w-full text-left p-1.5 rounded-xl text-xs font-medium bg-white/5 hover:bg-emerald-500/20 text-slate-200 hover:text-emerald-200 border border-white/5 hover:border-emerald-400/30 transition-all cursor-pointer truncate"
+                    onClick={() => { handleSendSalam(salam); setShowSalamMenu(false); }}
+                    className="min-h-12 w-full text-left p-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-emerald-500/20 text-slate-200 hover:text-emerald-200 border border-white/5 hover:border-emerald-400/30 transition-all cursor-pointer whitespace-normal break-words"
                   >
                     {salam}
                   </button>
@@ -4546,21 +4691,22 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               </div>
             </div>
           </div>
+          </div>, document.fullscreenElement || document.body
         )}
       </div>
 
       {/* PROXIMITY INTERACTIVE ACTION BAR (When near a landmark) */}
       {activeNearbyLand && (
-        <div className="absolute bottom-6 sm:bottom-7 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-30 pointer-events-auto max-w-md w-full">
-          <div className="bg-gradient-to-r from-slate-950/95 via-cyan-950/95 to-slate-950/95 border-2 border-cyan-400 rounded-3xl p-3.5 sm:p-4 shadow-[0_15px_40px_rgba(8,185,239,0.35)] backdrop-blur-xl text-white space-y-2.5 animate-in slide-in-from-bottom duration-200">
+        <div className="absolute bottom-40 sm:bottom-7 left-1/2 -translate-x-1/2 z-40 pointer-events-auto w-[calc(100%-2rem)] max-w-[300px] max-h-[40%] overflow-y-auto rounded-2xl">
+          <div className="bg-slate-950/95 border border-cyan-400/70 rounded-2xl p-2.5 shadow-lg text-white space-y-2 animate-in slide-in-from-bottom duration-200">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-cyan-400/20 border border-cyan-400/40 flex items-center justify-center text-2xl shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-6 h-6 rounded-lg bg-cyan-400/15 flex items-center justify-center text-sm shrink-0">
                   {activeNearbyLand.icon}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-sm font-black truncate">{activeNearbyLand.name}</div>
-                  <div className="text-[11px] text-cyan-300 font-bold truncate">{activeNearbyLand.tagline}</div>
+                  <div className="text-[13px] font-bold truncate">{activeNearbyLand.name.split(' (')[0]}</div>
+                  <div className="text-[11px] text-cyan-200 truncate">{activeNearbyLand.tagline}</div>
                 </div>
               </div>
               <span className="text-[10px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full font-bold border border-cyan-400/30">
@@ -4568,21 +4714,22 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => onNavigateToLand(activeNearbyLand.destinationTab, activeNearbyLand.destinationSubView)}
-                className="min-h-11 py-2 px-3 rounded-2xl bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 hover:from-cyan-300 hover:to-teal-300 text-slate-950 font-black text-xs shadow-md flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+                className="min-h-12 py-2 px-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Play size={15} />
-                <span>Masuk Materi 🚪</span>
+                <span>Masuk Materi</span>
               </button>
 
               <button
                 onClick={handleOpenIslandChallenge}
-                className="min-h-11 py-2 px-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black text-xs shadow-md flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+                aria-label="Tantangan Pulau"
+                className="min-h-12 py-2 px-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Sparkles size={15} className="text-amber-300" />
-                <span>Tantangan Pulau ⚔️</span>
+                <span className="whitespace-nowrap">Tantangan<span className="hidden min-[360px]:inline"> Pulau</span></span>
               </button>
             </div>
           </div>
@@ -4597,7 +4744,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
           onTouchMove={handleDynamicTouchMove}
           onTouchEnd={handleDynamicTouchEnd}
           onTouchCancel={handleDynamicTouchEnd}
-          className="absolute top-14 bottom-0 left-0 w-1/2 z-30 touch-none select-none pointer-events-auto"
+          className="absolute top-14 bottom-0 left-0 w-1/2 z-10 touch-none select-none pointer-events-auto"
         />
 
         {/* Floating Joystick Base (spawns under thumb when touched, or rests quietly at bottom-left when idle) */}
@@ -4606,9 +4753,9 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             left: joystickActive ? `${joystickOrigin.x}px` : '4.5rem',
             top: joystickActive ? `${joystickOrigin.y}px` : 'calc(100% - 6rem)',
             transform: 'translate(-50%, -50%)',
-            opacity: joystickActive ? 1 : 0.45,
+            opacity: showSalamMenu || showControlsGuide || activeIslandChallenge ? 0 : joystickActive ? 1 : 0.45,
           }}
-          className="absolute w-24 h-24 rounded-full bg-slate-950/70 border-2 border-cyan-400/60 backdrop-blur-md flex items-center justify-center transition-opacity pointer-events-none shadow-2xl z-30"
+          className="absolute w-20 h-20 rounded-full bg-slate-950/50 border border-cyan-400/60 flex items-center justify-center transition-opacity pointer-events-none z-30"
         >
           {/* Outer Direction Ring */}
           <div className="absolute inset-1 rounded-full border border-cyan-300/30" />
@@ -4617,7 +4764,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             style={{
               transform: `translate(${joystickKnobPos.x}px, ${joystickKnobPos.y}px)`,
             }}
-            className="w-11 h-11 rounded-full bg-gradient-to-tr from-cyan-400 to-teal-400 border-2 border-white shadow-lg pointer-events-none"
+            className="w-9 h-9 rounded-full bg-cyan-400 border border-white pointer-events-none"
           />
         </div>
 
@@ -4625,6 +4772,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         <button
           onTouchStart={handleVirtualJump}
           onClick={handleVirtualJump}
+          aria-label="Lompat"
           className="absolute bottom-7 right-5 w-16 h-16 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 border-2 border-white shadow-2xl flex flex-col items-center justify-center text-white font-black pointer-events-auto active:scale-90 transition-transform z-35 cursor-pointer select-none"
         >
           <span className="text-xl">⬆️</span>
@@ -4633,15 +4781,15 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       </div>
 
       {/* CONTROLS GUIDE MODAL */}
-      {showControlsGuide && (
-        <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
-          <div className="bg-slate-900 border-2 border-cyan-400 rounded-3xl p-5 max-w-sm w-full text-white space-y-3.5 shadow-2xl">
+      {showControlsGuide && createPortal(
+        <div role="dialog" aria-modal="true" aria-label="Panduan kontrol 3D" className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] z-[90] animate-in fade-in duration-150">
+          <div className="bg-slate-900 border border-cyan-400/70 rounded-2xl p-3 max-w-[360px] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto w-full text-white space-y-3 shadow-xl">
             <div className="flex items-center justify-between pb-2 border-b border-white/10">
               <div className="flex items-center gap-2">
-                <span className="text-2xl">🎮</span>
-                <h3 className="font-black text-sm text-cyan-300">Panduan Kontrol 3D Roblox Style</h3>
+                <span className="text-xl">🎮</span>
+                <h3 className="font-bold text-sm text-cyan-300">Panduan Jelajah 3D</h3>
               </div>
-              <button onClick={() => setShowControlsGuide(false)} className="text-slate-400 hover:text-white p-1">
+              <button aria-label="Tutup panduan kontrol" onClick={() => setShowControlsGuide(false)} className="min-w-12 min-h-12 shrink-0 flex items-center justify-center text-slate-400 hover:text-white">
                 <X size={18} />
               </button>
             </div>
@@ -4668,32 +4816,32 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
             <button
               onClick={() => setShowControlsGuide(false)}
-              className="w-full py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-xs cursor-pointer"
+              className="min-h-12 w-full py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-xs cursor-pointer"
             >
               Mengerti, Lanjutkan Petualangan! ✨
             </button>
           </div>
-        </div>
+        </div>, document.fullscreenElement || document.body
       )}
 
       {/* ISLAND-SPECIFIC EDUCATIONAL 3D CHALLENGE MODAL */}
-      {activeIslandChallenge && (
-        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div className="bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-cyan-400 rounded-3xl p-5 max-w-md w-full text-white space-y-4 shadow-2xl relative">
+      {activeIslandChallenge && createPortal(
+        <div role="dialog" aria-modal="true" aria-label="Tantangan pulau" className="fixed inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] z-[90] animate-in fade-in duration-200">
+          <div className="bg-slate-950 border border-cyan-400/70 rounded-2xl p-3 max-w-[360px] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto w-full text-white space-y-3 shadow-xl relative">
             <div className="flex items-center justify-between pb-2 border-b border-white/10">
-              <div className="flex items-center gap-2.5">
-                <span className="text-2xl">{activeIslandChallenge.islandIcon}</span>
-                <div>
-                  <h3 className="font-black text-sm text-cyan-300">Tantangan {activeIslandChallenge.islandTitle}</h3>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xl shrink-0">{activeIslandChallenge.islandIcon}</span>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-[13px] text-cyan-300">Tantangan {activeIslandChallenge.islandTitle.split(' (')[0]}</h3>
                   <span className="text-[10px] text-slate-400 font-bold">{activeIslandChallenge.question.surahInfo}</span>
                 </div>
               </div>
-              <button onClick={() => setActiveIslandChallenge(null)} className="text-slate-400 hover:text-white p-1">
+              <button aria-label="Tutup tantangan" onClick={() => setActiveIslandChallenge(null)} className="min-w-12 min-h-12 shrink-0 flex items-center justify-center text-slate-400 hover:text-white">
                 <X size={18} />
               </button>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-center space-y-1.5">
+            <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-center space-y-1.5">
               <span className="text-[10px] uppercase tracking-wider text-cyan-300 font-bold">Pertanyaan Kurikulum Pulau:</span>
               <p className="text-base font-bold text-amber-200 leading-relaxed">{activeIslandChallenge.question.prompt}</p>
               {activeIslandChallenge.question.hint && (
@@ -4707,8 +4855,9 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
                 {activeIslandChallenge.question.choices.map((choice, cIdx) => (
                   <button
                     key={cIdx}
+                    disabled={challengeFeedback !== null}
                     onClick={() => handleAnswerChallenge(cIdx)}
-                    className="p-3 rounded-2xl bg-white/10 hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400 text-left font-bold text-xs transition-all cursor-pointer flex items-center justify-between"
+                    className="min-h-12 px-3 py-2 rounded-xl bg-white/10 hover:bg-cyan-500/20 border border-white/15 hover:border-cyan-400 text-left font-bold text-sm transition-all cursor-pointer flex items-center justify-between"
                   >
                     <span className="text-slate-100">{choice}</span>
                     <span className="text-[10px] font-sans font-bold text-cyan-300 bg-white/10 px-2 py-0.5 rounded-full shrink-0 ml-2">
@@ -4731,8 +4880,9 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               </div>
             )}
           </div>
-        </div>
+        </div>, document.fullscreenElement || document.body
       )}
     </div>
   );
+  return mobilePlayer ? createPortal(playerView, document.body) : playerView;
 };

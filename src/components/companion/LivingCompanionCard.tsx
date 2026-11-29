@@ -936,7 +936,7 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
             </span>
             <button
               onClick={() => setShowGardenModal(true)}
-              className="text-[#8C9BA7] hover:text-[#08B9EF] transition-colors cursor-pointer"
+              className="min-h-11 min-w-11 flex items-center justify-center text-[#8C9BA7] hover:text-[#08B9EF] transition-colors cursor-pointer"
               title="Penjelasan Kebun Belajar"
             >
               <Info size={14} />

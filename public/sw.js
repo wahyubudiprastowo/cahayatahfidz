@@ -1,5 +1,6 @@
 // Service Worker for Cahaya Tahfiz Anak (PWA & Android Launcher Background Push)
-const CACHE_NAME = 'tahfiz-anak-v8-natural-organic-multiplayer';
+// Production builds stamp a content-derived revision into this cache name.
+const CACHE_NAME = 'tahfiz-anak-v9-build';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -24,14 +25,13 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (key.startsWith('tahfiz-anak-') && key !== CACHE_NAME) {
             return caches.delete(key);
           }
         })
       );
-    })
+    }).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -46,17 +46,20 @@ self.addEventListener('fetch', (event) => {
 
     // Always check for the latest HTML shell so a new deployment cannot leave
     // users stuck on an old JS asset hash.
-    if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+    const isAppShell = url.pathname === '/' || url.pathname === '/index.html';
+    if (event.request.mode === 'navigate' || isAppShell) {
+      // A game iframe is also a navigation. Never overwrite the app shell with it.
+      const cacheKey = isAppShell ? '/index.html' : event.request;
       event.respondWith(
-        fetch(event.request)
+        fetch(event.request, isAppShell ? { cache: 'no-store' } : undefined)
           .then((response) => {
             if (response.ok) {
               const clone = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
+              event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, clone)));
             }
             return response;
           })
-          .catch(() => caches.match('/index.html'))
+          .catch(async () => (await caches.match(cacheKey)) || Response.error())
       );
       return;
     }
@@ -72,7 +75,7 @@ self.addEventListener('fetch', (event) => {
             }
             return response;
           })
-          .catch(() => cached);
+          .catch(() => cached || Response.error());
       })
     );
   }
@@ -132,20 +135,26 @@ self.addEventListener('notificationclick', (event) => {
   let targetPath = notifData.url || '/';
 
   if (action === 'view_calendar') {
-    targetPath = '/#calendar';
+    targetPath = '/#/calendar';
   } else if (action === 'open_murojaah') {
-    targetPath = '/#murojaah';
+    targetPath = '/#/tahfiz/murojaah';
   }
+
+  if (targetPath === '/#murojaah' || targetPath === '/#/murojaah') targetPath = '/#/tahfiz/murojaah';
+  try {
+    const destination = new URL(targetPath, location.origin);
+    targetPath = destination.origin === location.origin ? destination.pathname + destination.search + destination.hash : '/#/beranda';
+  } catch { targetPath = '/#/beranda'; }
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       // If app window is already open, focus it and post message
       for (const client of clientList) {
-        if ('focus' in client) {
+        if ('focus' in client && ['/', '/index.html'].includes(new URL(client.url).pathname)) {
           client.postMessage({
             type: 'NOTIFICATION_CLICKED',
             action,
-            data: notifData,
+            data: { ...notifData, url: targetPath },
           });
           return client.focus();
         }

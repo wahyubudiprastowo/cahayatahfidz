@@ -107,10 +107,10 @@ const ARCHIPELAGO_POINTS: TrailPoint[] = [
   { id: 'echo_cave', landIndex: 3, x: 295, y: 920, biomeTheme: 'Gua Gema', regionTitle: 'Karang Kristal Ungu', stars: 3 },
   { id: 'iqra_village', landIndex: 4, x: 275, y: 700, biomeTheme: 'Desa Iqra', regionTitle: 'Ibukota Harapan', stars: 3 },
   { id: 'tajwid_forest', landIndex: 5, x: 470, y: 605, biomeTheme: 'Hutan Tajwid', regionTitle: 'Rimbaraya Tartil', stars: 3 },
-  { id: 'quran_river', landIndex: 6, x: 660, y: 615, biomeTheme: 'Sungai Al-Qur\'an', regionTitle: 'Air Terjun Cahaya', stars: 3 },
+  { id: 'quran_river', landIndex: 6, x: 700, y: 615, biomeTheme: 'Sungai Al-Qur\'an', regionTitle: 'Air Terjun Cahaya', stars: 3 },
   { id: 'word_garden', landIndex: 7, x: 270, y: 415, biomeTheme: 'Taman Kosakata', regionTitle: 'Kebun Mekar Firdaus', stars: 3 },
   { id: 'wisdom_library', landIndex: 8, x: 645, y: 380, biomeTheme: 'Pustaka Hikmah', regionTitle: 'Citadel Menara Awan', stars: 3 },
-  { id: 'story_camp', landIndex: 9, x: 480, y: 220, biomeTheme: 'Puncak Mahkota', regionTitle: 'Puncak Mahkota Hafiz', stars: 3 },
+  { id: 'story_camp', landIndex: 9, x: 480, y: 160, biomeTheme: 'Puncak Mahkota', regionTitle: 'Puncak Mahkota Hafiz', stars: 3 },
 ];
 
 // Map each island of the Adventure Map directly to unified Learning Graph nodes
@@ -317,12 +317,12 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
         </div>
 
         {/* View Mode Toggle & Position Shortcut */}
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:flex-nowrap">
           {/* Toggle Archipelago vs Journey */}
           <div className="p-1 bg-slate-100 rounded-2xl flex items-center border border-slate-200">
             <button
               onClick={() => setMapViewMode('archipelago')}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`min-h-11 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                 mapViewMode === 'archipelago'
                   ? 'bg-white text-[#164C68] shadow-sm font-black'
                   : 'text-slate-500 hover:text-slate-800'
@@ -334,7 +334,7 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
             </button>
             <button
               onClick={() => setMapViewMode('journey')}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`min-h-11 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                 mapViewMode === 'journey'
                   ? 'bg-white text-[#164C68] shadow-sm font-black'
                   : 'text-slate-500 hover:text-slate-800'
@@ -349,7 +349,7 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
           {/* Jump to Child's Current Level */}
           <button
             onClick={handleJumpToMyLevel}
-            className="py-1.5 px-3 rounded-xl bg-gradient-to-r from-[#2B9A9A] to-[#164C68] text-white font-black text-xs shadow-sm hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+            className="min-h-11 py-1.5 px-3 rounded-xl bg-gradient-to-r from-[#2B9A9A] to-[#164C68] text-white font-black text-xs shadow-sm hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
           >
             <CompanionSprite species={companion.species || 'lumi'} stage={stageConfig.id} mood="content" size={20} />
             <span>Posisiku</span>
@@ -474,8 +474,8 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
           <div
             className="absolute z-25"
             style={{
-              left: `${(285 / MAP_WIDTH) * 100}%`,
-              top: `${(810 / MAP_HEIGHT) * 100}%`,
+              left: `${(460 / MAP_WIDTH) * 100}%`,
+              top: `${(860 / MAP_HEIGHT) * 100}%`,
               transform: 'translate(-50%, -50%)',
             }}
           >
@@ -489,7 +489,7 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
               <div className="flex items-center justify-center">
                 {openedChest === 1 ? <RewardOrbVisual size={24} /> : <RewardStarVisual size={24} />}
               </div>
-              <span className="text-[8.5px] font-black text-[#164C68] bg-white/95 px-1.5 rounded-full -bottom-2 absolute border border-amber-300 shadow-xs">
+                <span className="hidden sm:block text-[8.5px] font-black text-[#164C68] bg-white/95 px-1.5 rounded-full -bottom-2 absolute border border-amber-300 shadow-xs">
                 {openedChest === 1 ? 'Terbuka' : 'Bonus'}
               </span>
             </motion.button>
@@ -514,7 +514,7 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
               <div className="flex items-center justify-center">
                 {openedChest === 2 ? <RewardStarVisual size={24} /> : <RewardOrbVisual size={24} />}
               </div>
-              <span className="text-[8.5px] font-black text-[#164C68] bg-white/95 px-1.5 rounded-full -bottom-2 absolute border border-purple-300 shadow-xs">
+                <span className="hidden sm:block text-[8.5px] font-black text-[#164C68] bg-white/95 px-1.5 rounded-full -bottom-2 absolute border border-purple-300 shadow-xs">
                 {openedChest === 2 ? 'Terbuka' : 'Bonus'}
               </span>
             </motion.button>
@@ -766,22 +766,24 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
       )}
 
       {/* Quick Level Stepper Navigation HUD */}
-      <div className="flex items-center justify-between gap-2 bg-white border border-[#C9E1ED] p-2 rounded-2xl shadow-xs">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 bg-white border border-[#C9E1ED] p-2 rounded-2xl shadow-xs">
         <button
           onClick={handleStepPrev}
+          aria-label="Pulau sebelumnya"
           disabled={activeLevelIdx === 0}
-          className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+          className={`min-w-0 min-h-12 py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
             activeLevelIdx === 0
               ? 'opacity-40 bg-slate-100 text-slate-400 cursor-not-allowed'
               : 'bg-[#EEF8FF] text-[#164C68] hover:bg-cyan-100 active:scale-95'
           }`}
         >
-          <ChevronLeft size={16} />
-          <span>Pulau Sebelumnya</span>
+          <ChevronLeft size={16} className="shrink-0" />
+          <span className="sm:hidden">Sebelumnya</span>
+          <span className="hidden sm:inline">Pulau Sebelumnya</span>
         </button>
 
-        <div className="px-3.5 py-1 bg-slate-50 border border-slate-200 rounded-xl text-center">
-          <span className="text-[10px] font-bold text-[#8C9BA7] block">Pulau Terfokus</span>
+        <div className="px-2 py-1 bg-slate-50 border border-slate-200 rounded-xl text-center">
+          <span className="text-[10px] font-bold text-[#8C9BA7] block">Pulau</span>
           <span className="text-xs font-black text-[#164C68] font-heading">
             {activeLevelIdx + 1} / {WORLD_LANDS.length}
           </span>
@@ -789,15 +791,17 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
 
         <button
           onClick={handleStepNext}
+          aria-label="Pulau berikutnya"
           disabled={activeLevelIdx === WORLD_LANDS.length - 1}
-          className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+          className={`min-w-0 min-h-12 py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
             activeLevelIdx === WORLD_LANDS.length - 1
               ? 'opacity-40 bg-slate-100 text-slate-400 cursor-not-allowed'
               : 'bg-[#08B9EF] text-white hover:bg-[#07a6d7] active:scale-95 shadow-xs'
           }`}
         >
-          <span>Pulau Berikutnya</span>
-          <ChevronRight size={16} />
+          <span className="sm:hidden">Berikutnya</span>
+          <span className="hidden sm:inline">Pulau Berikutnya</span>
+          <ChevronRight size={16} className="shrink-0" />
         </button>
       </div>
 
@@ -923,7 +927,7 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                             triggerCelebration();
                           }}
                           title="Latihan / Taklukkan Node"
-                          className="px-2 py-1 text-[10px] font-bold bg-[#EEF8FF] hover:bg-cyan-100 text-[#08B9EF] rounded-lg transition-all cursor-pointer active:scale-95"
+                          className="min-h-11 px-2 py-1 text-[10px] font-bold bg-[#EEF8FF] hover:bg-cyan-100 text-[#08B9EF] rounded-lg transition-all cursor-pointer active:scale-95"
                         >
                           Drill ⚡
                         </button>

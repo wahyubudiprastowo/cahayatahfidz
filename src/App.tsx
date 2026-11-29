@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { RouteLoadBoundary, RouteLoading } from './components/common/RouteLoadBoundary';
 import React, { useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import { NavigationTab, ChildProfile, ChildAyahProgress, UserAccount, MemorizationBlock, BroadcastAnnouncement } from './types';
 import { getVerifiedAccountTier } from './services/accountAccess';
@@ -22,6 +23,8 @@ import { Share2, X } from 'lucide-react';
 import { useAppAuth } from './components/auth/ClerkAuthContext';
 import { ClerkAccountBridge } from './components/auth/ClerkAccountBridge';
 import { AndroidInstallPrompt } from './components/common/AndroidInstallPrompt';
+import { useShareVisibility } from './hooks/useShareVisibility';
+import { QuietActionButton } from './components/common/QuietActionButton';
 
 const BerandaHome = React.lazy(() => import('./components/beranda/BerandaHome').then((module) => ({ default: module.BerandaHome })));
 const TahfizHome = React.lazy(() => import('./components/tahfiz/TahfizHome').then((module) => ({ default: module.TahfizHome })));
@@ -94,6 +97,14 @@ export default function App() {
   const [userAccount, setUserAccount] = useState<UserAccount>(() => StorageService.getUserAccount());
   const [childrenList, setChildrenList] = useState<ChildProfile[]>(() => StorageService.getChildren());
   const [activeChild, setActiveChild] = useState<ChildProfile>(() => StorageService.getActiveChild());
+  useEffect(() => {
+    const refresh = () => {
+      setActiveChild(StorageService.getActiveChild());
+      setChildrenList(StorageService.getChildren());
+    };
+    window.addEventListener('cahaya:points-updated', refresh);
+    return () => window.removeEventListener('cahaya:points-updated', refresh);
+  }, []);
   const { isSignedIn, userId: clerkUserId } = useAppAuth();
   const accountTier = getVerifiedAccountTier(isSignedIn, clerkUserId, userAccount);
   const presentationAccount = React.useMemo<UserAccount>(() => accountTier === 'pro' ? userAccount : {
@@ -194,6 +205,16 @@ export default function App() {
   const [checkoutPlanId, setCheckoutPlanId] = useState<string>('1_year');
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [showShareModal, setShowShareModal] = useState<boolean>(false);
+  const [hideShareQuickAction, setHideShareQuickAction] = useShareVisibility();
+
+  const hideDashboardShareAction = useCallback(() => {
+    setHideShareQuickAction(true);
+    setShowShareModal(false);
+  }, [setHideShareQuickAction]);
+
+  const showDashboardShareAction = useCallback(() => {
+    setHideShareQuickAction(false);
+  }, [setHideShareQuickAction]);
   const [ibadahInitialTab, setIbadahInitialTab] = useState<'jadwal' | 'adab' | 'doa' | 'tasbih' | 'notifikasi'>('jadwal');
   const [activeInAppReminder, setActiveInAppReminder] = useState<ReminderSchedule | null>(null);
   const [activeBroadcastNotice, setActiveBroadcastNotice] = useState<BroadcastAnnouncement | null>(null);
@@ -396,6 +417,8 @@ export default function App() {
   // useLayoutEffect runs synchronously before browser paint to prevent any overlapping audio or lingering UI states.
   useLayoutEffect(() => {
     GlobalAudioManager.stopAll();
+    const main = document.querySelector('main');
+    if (main) { main.scrollTop = 0; main.scrollLeft = 0; }
     return () => {
       GlobalAudioManager.stopAll();
     };
@@ -636,11 +659,11 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#D8EDF8] flex justify-center text-[#292742]">
+    <div className="min-h-dvh w-full min-w-0 bg-[#D8EDF8] flex justify-center text-[#292742]">
       <ClerkAccountBridge onAccountSynced={handleAccountSynced} />
       <AndroidInstallPrompt />
       {/* Responsive Container Shell (Adaptive phone canvas on mobile, expansive rich web layout on tablet & desktop) */}
-      <div className="w-full max-w-md md:max-w-4xl lg:max-w-6xl xl:max-w-7xl min-h-screen bg-[#EEF8FF] shadow-2xl relative border-x border-[#C9E1ED]/50 flex flex-col transition-all duration-300">
+      <div className="w-full min-w-0 max-w-md md:max-w-4xl lg:max-w-6xl xl:max-w-7xl min-h-screen h-dvh max-h-dvh bg-[#EEF8FF] shadow-2xl relative border-x border-[#C9E1ED]/50 flex flex-col">
         {/* Top Header with Responsive Desktop Navbar */}
         <Header
           title={headerTitle}
@@ -676,7 +699,8 @@ export default function App() {
           <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-3.5 sm:px-5 py-2 flex items-center justify-between text-xs font-bold shadow-xs border-b border-amber-600/30">
             <div className="flex items-center gap-2 truncate">
               <span className="text-sm shrink-0">✨</span>
-              <span className="truncate">
+              <span className="truncate sm:hidden">Mode Tamu · Coba belajar</span>
+              <span className="hidden truncate sm:inline">
                 <strong className="underline decoration-amber-200">Mode Tamu:</strong> Coba langsung fitur dasar! Daftar gratis via Gmail / WhatsApp untuk simpan hafalan & buka 22 Surah Juz 30 serta Iqra 1 penuh.
               </span>
             </div>
@@ -688,7 +712,7 @@ export default function App() {
                 }}
                 className="min-h-11 px-3 py-1 rounded-xl bg-white text-orange-950 font-black text-xs hover:bg-orange-50 active:scale-95 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
               >
-                Daftar Gratis (1-Klik)
+                Daftar Gratis
               </button>
             </div>
           </div>
@@ -696,19 +720,19 @@ export default function App() {
 
         {/* In-App Browser Reminder Banner */}
         {activeInAppReminder && (
-          <div className="mx-4 mt-2 mb-1 p-3.5 bg-gradient-to-r from-[#164C68] via-teal-800 to-emerald-800 text-white rounded-2xl shadow-xl border border-emerald-400/80 animate-in slide-in-from-top duration-300">
+          <div role="status" aria-live="polite" className="mx-3 sm:mx-4 mt-2 mb-1 p-3 bg-gradient-to-r from-[#164C68] via-teal-800 to-emerald-800 text-white rounded-2xl shadow-xl border border-emerald-400/80 animate-in slide-in-from-top duration-300">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-white/20 text-xl flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-white/20 text-lg flex items-center justify-center shrink-0">
                   🔔
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-xs sm:text-sm font-black font-heading text-amber-300">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="text-[11px] sm:text-sm font-black font-heading text-amber-300 leading-snug">
                       {activeInAppReminder.title}
                     </h4>
                     <span className="text-[9px] font-black px-1.5 py-0.2 rounded-md bg-emerald-400 text-slate-950">
-                      WAKTU MUROJAAH
+                      {activeInAppReminder.kind === 'sholat' ? 'PERSIAPAN SALAT' : 'WAKTU MUROJAAH'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-100 mt-0.5 line-clamp-2">
@@ -719,7 +743,7 @@ export default function App() {
 
               <button
                 onClick={() => setActiveInAppReminder(null)}
-                className="p-1 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer"
+                className="min-w-11 min-h-11 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer"
                 title="Tutup Notifikasi"
               >
                 <X size={15} />
@@ -729,13 +753,17 @@ export default function App() {
             <div className="flex items-center justify-end gap-2 mt-2 pt-2 border-t border-white/10">
               <button
                 onClick={() => {
+                  const isPrayer = activeInAppReminder.kind === 'sholat';
                   setActiveInAppReminder(null);
-                  setActiveTab('tahfiz');
-                  navigateTahfiz('murojaah');
+                  if (isPrayer) handleOpenIbadah('jadwal');
+                  else {
+                    setActiveTab('tahfiz');
+                    navigateTahfiz('murojaah');
+                  }
                 }}
-                className="py-1 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-xs cursor-pointer"
+                className="min-h-11 py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-xs cursor-pointer"
               >
-                Buka Murojaah Sekarang →
+                {activeInAppReminder.kind === 'sholat' ? 'Lihat Jadwal Salat →' : 'Buka Murojaah Sekarang →'}
               </button>
             </div>
           </div>
@@ -790,9 +818,9 @@ export default function App() {
         )}
 
         {/* Scrollable Content Container */}
-        <main className="flex-1 px-4 sm:px-6 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] xl:pb-8 overflow-y-auto">
-          {activeTab !== 'alquran' && (
-            <div className="mb-3 flex justify-end xl:hidden">
+        <main className={`${activeTab === 'tahfiz' || activeTab === 'alquran' ? 'learning-touch-targets ' : ''}min-h-0 flex-1 px-4 sm:px-6 pt-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] xl:pb-8 overflow-y-auto`}>
+          {activeTab === 'akun' && !hideShareQuickAction && (
+            <div className="mb-3 flex justify-end">
               <button
                 type="button"
                 onClick={() => {
@@ -804,14 +832,26 @@ export default function App() {
                   });
                   setShowShareModal(true);
                 }}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#C9E1ED] bg-white px-3 text-sm font-bold text-[#164C68] shadow-xs"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-[#C9E1ED] bg-white p-2.5 text-[#164C68] shadow-xs hover:border-cyan-200 hover:text-[#08B9EF] transition-colors"
                 aria-label="Bagikan halaman ini"
+                title="Bagikan halaman ini"
               >
-                <Share2 size={18} aria-hidden="true" /> Bagikan
+                <Share2 size={18} aria-hidden="true" />
               </button>
             </div>
           )}
-          <React.Suspense fallback={<div role="status" className="rounded-2xl border border-cyan-200 bg-white p-5 text-sm font-semibold text-[#164C68]">Menyiapkan halaman…</div>}>
+          {activeTab === 'akun' && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C9E1ED] bg-white p-3">
+              <div className="min-w-0 flex-1 basis-40">
+                <p className="text-sm font-bold text-[#164C68]">Tombol Bagikan</p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">{hideShareQuickAction ? 'Disembunyikan di semua menu dan kartu.' : 'Ditampilkan pada kartu dan menu Akun.'}</p>
+              </div>
+              <QuietActionButton onClick={hideShareQuickAction ? showDashboardShareAction : hideDashboardShareAction}>
+                {hideShareQuickAction ? 'Tampilkan tombol Bagikan' : 'Sembunyikan tombol Bagikan'}
+              </QuietActionButton>
+            </div>
+          )}
+          <RouteLoadBoundary key={`${activeTab}:${tahfizSubView}:${alQuranSubView}`}><React.Suspense fallback={<RouteLoading />}>
           {/* TAB 1: BERANDA */}
           {activeTab === 'beranda' && (
             <BerandaHome
@@ -1162,7 +1202,7 @@ export default function App() {
               }}
             />
           )}
-          </React.Suspense>
+          </React.Suspense></RouteLoadBoundary>
         </main>
 
         {/* Fixed Mobile Bottom Navigation */}
@@ -1297,6 +1337,7 @@ export default function App() {
         {/* Desktop share dock; mobile has one inline action above page content. */}
         {activeTab !== 'alquran' && (
           <FloatingSocialShareDock
+            hidden={hideShareQuickAction}
             onOpenShareModal={(payload) => {
               setSharePayload(
                 payload || {
@@ -1316,6 +1357,7 @@ export default function App() {
           isOpen={showShareModal}
           onClose={() => setShowShareModal(false)}
           payload={sharePayload}
+          onHideQuickAction={hideDashboardShareAction}
         />}</React.Suspense>
 
         {/* Dedicated Admin Portal, opened only through the configured route. */}

@@ -368,9 +368,10 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
     <div className="space-y-4 pb-[calc(7rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
       {/* Top Header & Surah Selector */}
       <div className="bg-white border border-[#C9E1ED] rounded-3xl p-3.5 shadow-xs flex flex-wrap gap-2 items-center justify-between">
-        <div className="flex items-center gap-2">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
           <label className="text-xs font-bold text-[#8C9BA7]">Surah:</label>
           <select
+            aria-label="Surah murojaah"
             value={selectedSurahNumber}
             onChange={(e) => {
               const num = Number(e.target.value);
@@ -382,7 +383,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
               setSelectedSurahNumber(num);
               setSelectedBlockNumber(1);
             }}
-            className="bg-[#EEF8FF] border border-[#C9E1ED] text-xs font-bold text-[#164C68] rounded-xl px-2.5 py-1.5 focus:outline-[#B797F6]"
+            className="min-w-0 max-w-full flex-1 bg-[#EEF8FF] border border-[#C9E1ED] text-xs font-bold text-[#164C68] rounded-xl px-2.5 py-1.5 focus:outline-[#B797F6]"
           >
             {accessibleSurahs.map((s) => (
               <option key={s.number} value={s.number}>
@@ -392,9 +393,10 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
           </select>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
           <label className="text-xs font-bold text-[#8C9BA7]">Blok:</label>
           <select
+            aria-label="Blok murojaah"
             value={activeBlock.blockNumber}
             onChange={(e) => {
               setSelectedBlockNumber(Number(e.target.value));
@@ -513,9 +515,9 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
           </div>
 
           {/* Main Quran Card with Progressive Masked Arabic Words */}
-          <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-6 shadow-sm min-h-[260px] flex flex-col justify-between text-center relative overflow-hidden">
+          <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-3 sm:p-6 shadow-sm min-h-[220px] flex flex-col justify-between text-center relative overflow-hidden">
             {/* Ayah Title & Hint prompt */}
-            <div className="flex items-center justify-between text-xs text-[#8C9BA7] font-semibold mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8C9BA7] font-semibold mb-2">
               <span className="font-bold uppercase tracking-wider bg-[#EEF8FF] text-[#08B9EF] px-2.5 py-0.5 rounded-full">
                 AYAT {currentAyah?.ayahNumber || activeBlock.startAyah}
               </span>
@@ -550,7 +552,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
             </div>
 
             {/* Progress Footer */}
-            <div className="flex items-center justify-between text-[11px] text-[#8C9BA7] font-semibold pt-2 border-t border-slate-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8C9BA7] font-semibold pt-2 border-t border-slate-100">
               <span>
                 Ayat {currentAyahIndex + 1} dari {ayahs.length || 1}
               </span>
@@ -564,7 +566,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
 
       {/* MODE 2: UJI HARAKAT HILANG & SETORAN SUARA (Gundul to Pop Harakat) */}
       {murojaahTab === 'harakat_voice' && (
-        <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-6 shadow-sm space-y-4 text-center animate-in fade-in">
+        <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-3 sm:p-6 shadow-sm space-y-4 text-center animate-in fade-in">
           <div className="flex items-center justify-between text-xs text-[#8C9BA7] font-semibold">
             <span className="font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-full flex items-center gap-1">
               <span>🎙️</span> AYAT {currentAyah?.ayahNumber || activeBlock.startAyah} (TEKS GUNDUL)
@@ -802,10 +804,11 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
       )}
 
       {/* Audio Player Controls */}
-      <div className="bg-white border border-[#C9E1ED] rounded-3xl p-4 shadow-sm flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs text-[#8C9BA7]">
+      <div className="bg-white border border-[#C9E1ED] rounded-3xl p-3 sm:p-4 shadow-sm flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex w-full min-w-0 items-center gap-2 text-xs text-[#8C9BA7] sm:w-auto">
           <Volume2 size={16} className="text-[#08B9EF]" />
           <select
+            aria-label="Qari murojaah"
             value={reciterId}
             onChange={(e) => {
               setReciterId(e.target.value);
@@ -814,7 +817,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
                 playerRef.current.loadCurrentAyah();
               }
             }}
-            className="bg-[#EEF8FF] text-[#164C68] font-bold rounded-lg px-2 py-1 border border-[#C9E1ED] max-w-[170px] truncate"
+            className="min-w-0 flex-1 bg-[#EEF8FF] text-[#164C68] font-bold rounded-lg px-2 py-1 border border-[#C9E1ED] max-w-full sm:max-w-[170px] truncate"
           >
             {RECITERS.map((r) => (
               <option key={r.id} value={r.id}>
@@ -824,9 +827,10 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
           </select>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-center gap-3">
           <button
             onClick={handlePrev}
+            aria-label="Ayat murojaah sebelumnya"
             disabled={currentAyahIndex === 0 || voiceIsRecording}
             className="w-11 h-11 rounded-2xl bg-[#EEF8FF] text-[#164C68] disabled:opacity-40 flex items-center justify-center hover:bg-[#d8eefc] active:scale-95 transition-all cursor-pointer"
           >
@@ -835,6 +839,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
 
           <button
             onClick={handlePlayPause}
+            aria-label={playbackState === 'PLAYING' ? 'Jeda murojaah' : 'Putar murojaah'}
             disabled={voiceIsRecording}
             className="w-14 h-14 rounded-full bg-[#B797F6] text-white disabled:opacity-40 flex items-center justify-center shadow-lg shadow-purple-400/30 hover:bg-[#a682ec] active:scale-95 transition-all cursor-pointer"
           >
@@ -843,6 +848,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
 
           <button
             onClick={handleNext}
+            aria-label="Ayat murojaah berikutnya"
             disabled={currentAyahIndex === ayahs.length - 1 || voiceIsRecording}
             className="w-11 h-11 rounded-2xl bg-[#EEF8FF] text-[#164C68] disabled:opacity-40 flex items-center justify-center hover:bg-[#d8eefc] active:scale-95 transition-all cursor-pointer"
           >
@@ -852,10 +858,10 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
       </div>
 
       {/* Honest Verification Gating Panel */}
-      <div className="p-3.5 bg-white border border-[#C9E1ED] rounded-2xl flex items-center justify-between gap-3 shadow-2xs">
-        <div className="flex items-center gap-2.5">
+      <div className="p-3.5 bg-white border border-[#C9E1ED] rounded-2xl flex flex-col items-start sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+        <div className="flex min-w-0 items-center gap-2.5">
           <div
-            className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+            className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${
               hasVoiceSetoranPassed || isParentConfirmed
                 ? 'bg-emerald-100 text-emerald-700'
                 : 'bg-slate-100 text-slate-500'
@@ -883,7 +889,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
           </div>
         </div>
 
-        <label className="flex items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 p-2 rounded-xl border border-slate-200 transition-colors">
+        <label className="flex min-h-11 min-w-11 items-center gap-1.5 cursor-pointer bg-slate-50 hover:bg-slate-100 p-2 rounded-xl border border-slate-200 transition-colors">
           <input
             type="checkbox"
             checked={isParentConfirmed}

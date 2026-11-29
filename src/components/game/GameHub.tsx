@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Gamepad2,
   Sparkles,
@@ -26,6 +27,7 @@ import { GlobalAudioManager } from '../../services/audioService';
 import { Button } from '../common/Button';
 import { RewardModal } from '../common/RewardModal';
 import { WorldMapView } from '../companion/WorldMapView';
+import { AyahPuzzle } from './AyahPuzzle';
 import { SantriDuelArena } from './SantriDuelArena';
 import { VoiceSttModal } from '../voice/VoiceSttModal';
 import { UserAccount } from '../../types';
@@ -58,6 +60,27 @@ export type GameType =
   | 'guess_surah'
   | null;
 
+type ExternalGameId =
+  | 'brightoria_arcade'
+  | 'brightoria_fathah'
+  | 'brightoria_kasrah'
+  | 'brightoria_dhammah'
+  | 'brightoria_sukun'
+  | 'brightoria_syaddah'
+  | 'brightoria_mad'
+  | 'brightoria_kota_al';
+
+const EXTERNAL_GAME_PATHS: Record<ExternalGameId, { title: string; path: string }> = {
+  brightoria_arcade: { title: 'Lobi Pulau Hijaiyah 3D', path: '/games/brightoria/arcade-3d.html' },
+  brightoria_fathah: { title: 'Taman Fathah 3D', path: '/games/brightoria/pulau-fathah-3d.html' },
+  brightoria_kasrah: { title: 'Pulau Kasrah 3D', path: '/games/brightoria/pulau-kasrah-3d.html' },
+  brightoria_dhammah: { title: 'Langit Dhammah 3D', path: '/games/brightoria/pulau-dhammah-3d.html' },
+  brightoria_sukun: { title: 'Gua Sukun & Tanwin 3D', path: '/games/brightoria/pulau-sukun-3d.html' },
+  brightoria_syaddah: { title: 'Kebun Syaddah 3D', path: '/games/brightoria/pulau-syaddah-3d.html' },
+  brightoria_mad: { title: 'Lintasan Mad 3D', path: '/games/brightoria/lintasan-mad-3d.html' },
+  brightoria_kota_al: { title: 'Kota Al 3D', path: '/games/brightoria/kota-al-3d.html' },
+};
+
 interface GameHubProps {
   childId: string;
   initialTab?: 'map' | 'games' | 'room' | 'collection' | 'leaderboard';
@@ -87,6 +110,56 @@ export const GameHub: React.FC<GameHubProps> = ({
   const isPro = accountTier === 'pro';
 
   const [activeGame, setActiveGame] = useState<GameType>(null);
+  const [externalGame, setExternalGame] = useState<ExternalGameId | null>(null);
+  const [lastHubTab, setLastHubTab] = useState(initialTab);
+  useEffect(() => { setLastHubTab(initialTab); }, [initialTab]);
+  const externalPlayerRef = useRef<HTMLDivElement>(null);
+  const [externalFullscreen, setExternalFullscreen] = useState(false);
+  const [fullscreenNotice, setFullscreenNotice] = useState('');
+  useEffect(() => {
+    const sync = () => setExternalFullscreen(!!externalPlayerRef.current && document.fullscreenElement === externalPlayerRef.current);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
+  const toggleExternalFullscreen = async () => {
+    const player = externalPlayerRef.current;
+    if (!player) return;
+    setFullscreenNotice('');
+    try {
+      if (document.fullscreenElement === player) await document.exitFullscreen();
+      else if (player.requestFullscreen) await player.requestFullscreen();
+      else setFullscreenNotice('Perangkat ini menampilkan permainan dalam layar aplikasi.');
+    } catch {
+      setFullscreenNotice('Layar penuh belum diizinkan. Permainan tetap dapat digunakan di sini.');
+    }
+  };
+  useEffect(() => {
+    if (!externalGame) return;
+    const handleAndroidBack = (event: Event) => {
+      event.preventDefault();
+      setExternalGame(null);
+      setFullscreenNotice('');
+    };
+    window.addEventListener('cahaya:android-back', handleAndroidBack);
+    return () => window.removeEventListener('cahaya:android-back', handleAndroidBack);
+  }, [externalGame]);
+
+  useEffect(() => {
+    if (externalGame !== 'brightoria_arcade') return;
+    const openHostedGame = (event: MessageEvent) => {
+      const frame = externalPlayerRef.current?.querySelector('iframe');
+      if (event.origin !== location.origin || event.source !== frame?.contentWindow || event.data?.type !== 'CAHAYA_OPEN_GAME' || typeof event.data.path !== 'string') return;
+      try {
+        const url = new URL(event.data.path, location.origin);
+        if (url.origin !== location.origin) return;
+        const entry = Object.entries(EXTERNAL_GAME_PATHS).find(([id, game]) => id !== 'brightoria_arcade' && game.path.replace(/\.html$/, '') === url.pathname.replace(/\.html$/, ''));
+        if (entry) setExternalGame(entry[0] as ExternalGameId);
+      } catch { /* Ignore malformed or unrecognized game messages. */ }
+    };
+    window.addEventListener('message', openHostedGame);
+    return () => window.removeEventListener('message', openHostedGame);
+  }, [externalGame]);
   const [score, setScore] = useState<number>(0);
   const [showCelebration, setShowCelebration] = useState<boolean>(false);
   const [showVoiceSttModal, setShowVoiceSttModal] = useState<boolean>(false);
@@ -299,7 +372,12 @@ export const GameHub: React.FC<GameHubProps> = ({
   );
 
   // Start selected game
-  const handleStartGame = (gameId: GameType) => {
+  const handleStartGame = (gameId: GameType | ExternalGameId) => {
+    if (gameId && gameId in EXTERNAL_GAME_PATHS) {
+      setActiveGame(null);
+      setExternalGame(gameId as ExternalGameId);
+      return;
+    }
     if (gameId === 'voice_stt') {
       setShowVoiceSttModal(true);
       return;
@@ -308,7 +386,7 @@ export const GameHub: React.FC<GameHubProps> = ({
       onOpenUpgradeModal?.();
       return;
     }
-    setActiveGame(gameId);
+    setActiveGame(gameId as GameType);
     setCurrentQuestionIndex(0);
     setScore(0);
 
@@ -784,6 +862,52 @@ export const GameHub: React.FC<GameHubProps> = ({
     );
   }
 
+  if (activeGame === 'arrange_ayah') return <AyahPuzzle childId={childId} onClose={() => { setActiveGame(null); setCompanionStateVersion(v => v + 1); }} />;
+
+  if (externalGame) {
+    const game = EXTERNAL_GAME_PATHS[externalGame];
+    const gamePath = `${game.path.replace(/\.html$/, '')}?v=20261129-5&profile=${encodeURIComponent(childId || 'guest')}${externalGame === 'brightoria_arcade' ? '&host=cahaya' : ''}`;
+    return createPortal(
+      <div ref={externalPlayerRef} className="fixed inset-0 z-[80] bg-[#08111b] flex flex-col pb-[env(safe-area-inset-bottom)]">
+        <div className="shrink-0 min-h-14 px-2 pt-[env(safe-area-inset-top)] bg-white border-b border-[#C9E1ED] flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (document.fullscreenElement === externalPlayerRef.current) void document.exitFullscreen().catch(() => {});
+              setFullscreenNotice('');
+              setExternalGame(null);
+            }}
+            aria-label="Kembali ke arena"
+            className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-xl bg-[#EEF8FF] text-[#164C68] hover:bg-[#DDF3FF] cursor-pointer"
+          >
+            <ArrowLeft size={16} />
+          </button>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#164C68]">
+            {game.title}
+          </span>
+          <button
+            type="button"
+            onClick={toggleExternalFullscreen}
+            aria-pressed={externalFullscreen}
+            className="min-h-12 shrink-0 inline-flex items-center rounded-xl border border-[#C9E1ED] px-3 text-sm font-semibold text-[#164C68] hover:border-[#08B9EF]"
+          >
+            {externalFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
+          </button>
+        </div>
+        {fullscreenNotice && <p role="status" className="shrink-0 bg-slate-900 px-3 py-2 text-xs leading-relaxed text-slate-200">{fullscreenNotice}</p>}
+        <div className="relative min-h-0 flex-1">
+        <iframe
+          title={game.title}
+          src={gamePath}
+          className="absolute inset-0 h-full w-full border-0"
+          allow="autoplay; fullscreen"
+        />
+        </div>
+      </div>
+      , document.body
+    );
+  }
+
   if (activeGame) {
     return (
       <div className="space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] animate-in fade-in duration-200">
@@ -913,149 +1037,6 @@ export const GameHub: React.FC<GameHubProps> = ({
           )
         )}
 
-        {/* 2. SUSUN AYAT (Interactive Puzzle Arrange) */}
-        {activeGame === 'arrange_ayah' && (
-          arrangeAyahItems.length === 0 ? (
-            renderEmptyGameState(
-              'Belum Ada Materi Susun Ayat',
-              'Game Susun Ayat melatih urutan hafalanmu. Yuk pilih surah untuk dihafal terlebih dahulu!'
-            )
-          ) : (
-          <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-5 shadow-sm space-y-4 text-center">
-            <div className="flex items-center justify-between text-xs text-[#8C9BA7]">
-              <span className="font-heading font-extrabold text-[#164C68] flex items-center gap-1.5">
-                <span>🧩</span> Susun Kata Menjadi Ayat
-              </span>
-              <span>{arrangeAyahItems[currentQuestionIndex].surah}</span>
-            </div>
-
-            {/* Source Label Badge */}
-            {arrangeAyahItems[currentQuestionIndex]?.sourceLabel && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-bold border border-emerald-200 shadow-xs">
-                <Sparkles size={12} className="text-emerald-600" />
-                <span>{arrangeAyahItems[currentQuestionIndex].sourceLabel}</span>
-              </div>
-            )}
-
-            <h3 className="text-base font-extrabold text-[#164C68] font-heading">
-              Ketuk kata-kata di bawah untuk menyusun urutan ayat yang benar:
-            </h3>
-
-            {/* Placed Word Target Slots */}
-            <div className="min-h-[90px] p-4 bg-[#EEF8FF] border-2 border-dashed border-[#08B9EF] rounded-3xl flex flex-wrap items-center justify-center gap-2" dir="rtl">
-              {placedWords.length === 0 ? (
-                <span className="text-xs text-[#8C9BA7] font-semibold italic select-none">
-                  (Ketuk kata di bawah untuk memasukkan ke sini)
-                </span>
-              ) : (
-                placedWords.map((word, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleRemoveWordFromSlot(word, idx)}
-                    className="px-3.5 py-2 rounded-2xl bg-white border-2 border-[#08B9EF] text-[#164C68] font-quran text-2xl font-bold shadow-xs hover:bg-rose-50 hover:border-rose-300 transition-all cursor-pointer animate-in zoom-in-75"
-                    title="Ketuk untuk membatalkan"
-                  >
-                    {word}
-                  </button>
-                ))
-              )}
-            </div>
-
-            {/* Available Word Bank */}
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-3xl space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-[#8C9BA7] uppercase tracking-wider block">
-                  Pilihan Kata:
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={handleShuffleArrangeWords}
-                    className="min-h-9 px-3 py-1 rounded-xl bg-white border border-[#C9E1ED] text-[11px] font-bold text-[#164C68] hover:bg-slate-100 flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-2xs"
-                    title="Acak posisi kata yang tersedia"
-                  >
-                    <Shuffle size={12} />
-                    <span>Acak</span>
-                  </button>
-                  <button
-                    onClick={() => handleResetArrangeWords(arrangeAyahItems[currentQuestionIndex])}
-                    className="min-h-9 px-3 py-1 rounded-xl bg-white border border-[#C9E1ED] text-[11px] font-bold text-rose-700 hover:bg-rose-50 flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-2xs"
-                    title="Kembalikan semua kata ke bank pilihan"
-                  >
-                    <RotateCcw size={12} />
-                    <span>Reset</span>
-                  </button>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-2" dir="rtl">
-                {availableWords.map((word, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleAddWordToSlot(word, idx)}
-                    className="px-4 py-2.5 rounded-2xl bg-white border-2 border-[#C9E1ED] hover:border-[#08B9EF] text-[#164C68] font-quran text-2xl font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
-                  >
-                    {word}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Check Button */}
-            {placedWords.length > 0 && arrangeFeedback !== 'correct' && (
-              <Button
-                variant="primary"
-                size="md"
-                fullWidth
-                onClick={() => handleCheckArrangement(arrangeAyahItems[currentQuestionIndex])}
-                icon={<CheckCircle2 size={16} />}
-              >
-                Periksa Urutan Ayat
-              </Button>
-            )}
-
-            {/* Feedback */}
-            {arrangeFeedback && (
-              <div className="space-y-3 animate-in fade-in pt-1">
-                <div
-                  className={`p-3.5 rounded-2xl text-xs font-semibold leading-relaxed ${
-                    arrangeFeedback === 'correct'
-                      ? 'bg-emerald-50 text-emerald-900 border border-emerald-200'
-                      : 'bg-rose-50 text-rose-900 border border-rose-200'
-                  }`}
-                >
-                  <p className="font-bold mb-1">
-                    {arrangeFeedback === 'correct' ? '🎉 Hebat Sekali! Susunan Ayatmu Benar!' : '⚠️ Urutan belum sesuai, coba tukar posisi katanya.'}
-                  </p>
-                  <p className="text-[11px] text-[#8C9BA7]">
-                    "{arrangeAyahItems[currentQuestionIndex].meaning}"
-                  </p>
-                </div>
-
-                {arrangeFeedback === 'correct' && (
-                  <Button
-                    variant="green"
-                    size="lg"
-                    fullWidth
-                    onClick={() => {
-                      if (currentQuestionIndex < arrangeAyahItems.length - 1) {
-                        const nextIdx = currentQuestionIndex + 1;
-                        setCurrentQuestionIndex(nextIdx);
-                        const nextItem = arrangeAyahItems[nextIdx];
-                        setPlacedWords([]);
-                        setAvailableWords([...nextItem.scrambledWords]);
-                        setArrangeFeedback(null);
-                      } else {
-                        handleFinishGame(25);
-                      }
-                    }}
-                  >
-                    {currentQuestionIndex < arrangeAyahItems.length - 1 ? 'Soal Susun Berikutnya' : 'Selesai & Buka Hadiah'}
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-          )
-        )}
 
         {/* 3. KATA YANG HILANG (Missing Word Detective) */}
         {activeGame === 'missing_word' && (
@@ -1930,7 +1911,8 @@ export const GameHub: React.FC<GameHubProps> = ({
       <WorldMapView
         child={activeChild}
         companion={companion}
-        initialTab={initialTab}
+        initialTab={lastHubTab}
+        onMainTabChange={setLastHubTab}
         userAccount={currentUserAccount}
         onOpenUpgradeModal={onOpenUpgradeModal}
         onOpenRegisterModal={onOpenRegisterModal}
@@ -1939,7 +1921,7 @@ export const GameHub: React.FC<GameHubProps> = ({
           onNavigateToLand?.(tab, subView);
         }}
         onRefreshCompanion={() => setCompanionStateVersion((v) => v + 1)}
-        onLaunchMiniGame={(gameId) => handleStartGame(gameId as GameType)}
+        onLaunchMiniGame={(gameId) => handleStartGame(gameId as GameType | ExternalGameId)}
       />
 
       {/* Guided Voice AI Speech-to-Text Modal */}

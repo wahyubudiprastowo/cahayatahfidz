@@ -1149,7 +1149,7 @@ export class StorageService {
     const t = tier || this.getAccountTier();
     if (t === 'pro') return true;
     // Guest gets trial games
-    const guestAllowed = ['hijaiyah_sound', 'world_3d', 'santri_duel', 'voice_stt'];
+    const guestAllowed = ['hijaiyah_sound', 'arrange_ayah', 'world_3d', 'santri_duel', 'voice_stt'];
     // Free Login gets educational games + multiplayer duel challenge + voice STT + world 3D
     const freeAllowed = ['hijaiyah_sound', 'arrange_ayah', 'audio_to_ayah', 'world_3d', 'santri_duel', 'voice_stt'];
     if (t === 'free') {
