@@ -1,3 +1,7 @@
+import { applyVerifiedMastery } from './src/services/masteryApplication';
+import { LearningRequestError, readLearningBody, validateMasteryInput, validateDuelInput } from './src/services/learningApiValidation';
+import { enforceApiRateLimit, handleWorldPresence, type PresenceNamespace } from './src/server/worldPresence';
+export { World3DPresence, ApiRateLimiter } from './src/server/worldPresence';
 import { alignRecitation } from './src/services/recitationAlignment';
 import { alignTilawah, expectedPositionFromCursor } from './src/services/tilawahAlignment';
 import { scopeTilawahWords } from './src/services/tilawahWordScope';
@@ -20,6 +24,8 @@ import { USTADZ_AI_SCORING_ENABLED, USTADZ_AI_NOTICE } from './src/config/recita
 import { isUuid } from './src/services/requestValidation';
 
 interface Env {
+  WORLD_PRESENCE?: PresenceNamespace;
+  API_RATE_LIMITER?: PresenceNamespace;
   ASSETS: { fetch(request: Request): Promise<Response> };
   ALLOW_DEV_IDENTITY?: string;
   DATABASE_URL?: string;
@@ -960,6 +966,10 @@ async function clerkUserId(request: Request, env: Env): Promise<string | null> {
 async function requireUser(request: Request, env: Env, options: { recordLogin?: boolean } = {}): Promise<UserRow | Response> {
   const clerkId = await clerkUserId(request, env);
   if (!clerkId) return errorJson('Autentikasi Clerk diperlukan', 401);
+  const pathname = new URL(request.url).pathname;
+  const category = pathname === '/api/world3d/presence' ? 'presence' : request.method === 'GET' ? 'read' : /^\/api\/(tilawah|recitation)(?:\/|$)/.test(pathname) ? 'stream' : 'write';
+  const limited = await enforceApiRateLimit(env.API_RATE_LIMITER, 'user:' + clerkId, category);
+  if (limited) return limited;
   const sql = db(env);
   const rows = await sql.query(
     `select u.id, u.clerk_user_id, u.email, u.display_name, u.role,
@@ -973,8 +983,9 @@ async function requireUser(request: Request, env: Env, options: { recordLogin?: 
     [clerkId]
   ) as UserRow[];
   if (!rows[0] || rows[0].is_suspended) return errorJson('Akun tidak ditemukan atau ditangguhkan', 403);
-  if (options.recordLogin !== false) {
-    const sessionId = request.headers.get('x-clerk-session-id') || null;
+  if (options.recordLogin === true) {
+    // Login recording is opt-in on /api/me; caller-supplied session headers are not trusted.
+    const sessionId = null;
     const ipAddress = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() || null;
     const userAgent = request.headers.get('User-Agent')?.slice(0, 500) || null;
     await sql.query(
@@ -1022,20 +1033,6 @@ function constantTimeEqual(a: string, b: string): boolean {
   return result === 0;
 }
 
-interface World3DPlayerPresence {
-  id: string;
-  name: string;
-  avatar: string;
-  city: string;
-  x: number;
-  z: number;
-  rotY: number;
-  isJumping: boolean;
-  salam?: string;
-  lastSeen: number;
-}
-const globalWorld3DPlayers = new Map<string, World3DPlayerPresence>();
-
 async function api(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -1050,6 +1047,14 @@ async function api(request: Request, env: Env): Promise<Response | null> {
   let processingChunkId: string | null = null;
 
   try {
+    if (/^\/api\/(world3d|mastery|duel|leaderboard|game-stats|activity|learning-events|rewards)(?:\/|$)/.test(path)) {
+      const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      if (env.API_RATE_LIMITER) {
+        const limited = await enforceApiRateLimit(env.API_RATE_LIMITER, 'ip:' + ip, 'ip');
+        if (limited) return limited;
+      }
+    }
+
     if (path === '/api/health' && method === 'GET') {
       if (!env.DATABASE_URL) return json({ ok: false, database: 'not_configured' }, 503);
       await db(env).query('select 1');
@@ -1071,54 +1076,9 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     }
 
     if (path === '/api/world3d/presence') {
-      const now = Date.now();
-      for (const [pid, p] of globalWorld3DPlayers.entries()) {
-        if (now - p.lastSeen > 12000) {
-          globalWorld3DPlayers.delete(pid);
-        }
-      }
-
-      if (method === 'POST') {
-        const body = (await readJson(request)) as Record<string, unknown>;
-        const playerId = String(body.id || '').trim();
-        if (playerId) {
-          globalWorld3DPlayers.set(playerId, {
-            id: playerId,
-            name: String(body.name || 'Santri').slice(0, 24),
-            avatar: String(body.avatar || '👦').slice(0, 8),
-            city: String(body.city || 'Indonesia').slice(0, 24),
-            x: Number(body.x) || 0,
-            z: Number(body.z) || 0,
-            rotY: Number(body.rotY) || 0,
-            isJumping: Boolean(body.isJumping),
-            salam: body.salam ? String(body.salam).slice(0, 80) : undefined,
-            lastSeen: now,
-          });
-        }
-      }
-
-      const peersList: Array<Omit<World3DPlayerPresence, 'lastSeen'>> = [];
-      for (const p of globalWorld3DPlayers.values()) {
-        peersList.push({
-          id: p.id,
-          name: p.name,
-          avatar: p.avatar,
-          city: p.city,
-          x: p.x,
-          z: p.z,
-          rotY: p.rotY,
-          isJumping: p.isJumping,
-          salam: p.salam,
-        });
-        if (peersList.length >= 250) break;
-      }
-
-      return json({
-        ok: true,
-        onlineCount: globalWorld3DPlayers.size,
-        peers: peersList,
-        serverTime: now,
-      });
+      const user = await requireUser(request, env, { recordLogin: false });
+      if (user instanceof Response) return user;
+      return handleWorldPresence(request, user, env.WORLD_PRESENCE, (sql, params) => db(env).query(sql, params));
     }
 
     if (path === '/api/pricing/plans' && method === 'GET') {
@@ -1193,7 +1153,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     }
 
     if (path === '/api/me' && method === 'GET') {
-      const user = await requireUser(request, env);
+      const user = await requireUser(request, env, { recordLogin: true });
       return user instanceof Response ? user : json({ user });
     }
 
@@ -1598,9 +1558,10 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     }
 
     if (path === '/api/mastery' && method === 'GET') {
-      const user = await requireUser(request, env);
+      const user = await requireUser(request, env, { recordLogin: false });
       if (user instanceof Response) return user;
       const childId = String(url.searchParams.get('childId') || '').trim();
+      if (childId && !isUuid(childId)) return errorJson('ID profil anak tidak valid', 400);
       if (!childId) return errorJson('childId wajib diisi', 400);
       const states = await db(env).query(
         `select ms.node_id, ms.state, ms.version, ms.updated_at
@@ -1614,75 +1575,16 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     if (path === '/api/mastery' && method === 'PUT') {
       const user = await requireUser(request, env);
       if (user instanceof Response) return user;
-      const body = await readJson(request);
-      const childId = String(body.childId || '').trim();
-      const nodeId = String(body.nodeId || '').trim().slice(0, 160);
-      const requestedScore = body.score == null ? null : Number(body.score);
-      const requestedDeltaMastery = body.deltaMastery == null ? null : Number(body.deltaMastery);
-      const requestedCompleted = body.completed === true;
-      const sourceEventId = String(body.sourceEventId || '').trim();
-      const expectedVersion = body.version == null ? null : Number(body.version);
-      if (!childId || !nodeId || (requestedScore !== null && (!Number.isFinite(requestedScore) || requestedScore < 0 || requestedScore > 100)) || (requestedDeltaMastery !== null && (!Number.isFinite(requestedDeltaMastery) || Math.abs(requestedDeltaMastery) > 100))) return errorJson('Data mastery tidak valid', 400);
-      const sql = db(env);
-      if (!sourceEventId) return errorJson('Mastery hanya dapat diperbarui dari event server terverifikasi', 409);
-      const verifiedEvent = await sql.query(
-        `select id, value_numeric from learning_events where id::text = $1 and child_id = $2 and user_id = $3 and status = 'verified' limit 1`,
-        [sourceEventId, childId, user.id]
-      ) as { id: string; value_numeric: number | null }[];
-      if (!verifiedEvent[0]) return errorJson('Event sumber mastery belum terverifikasi', 409);
-      const score = verifiedEvent[0].value_numeric == null ? null : Number(verifiedEvent[0].value_numeric);
-      if (score === null || !Number.isFinite(score)) return errorJson('Event sumber mastery tidak membawa nilai server', 409);
-      const deltaMastery = null;
-      const completed = false;
-      const child = await sql.query('select id from children where id = $1 and user_id = $2 limit 1', [childId, user.id]);
-      if (!child[0]) return errorJson('Profil anak tidak ditemukan', 404);
-      const currentRows = await sql.query('select state, version from mastery_states where child_id = $1 and node_id = $2 limit 1', [childId, nodeId]) as { state: any; version: number }[];
-      const current = currentRows[0]?.state || { nodeId, mastery: 0, status: 'available', timesPracticed: 0, easeFactor: 2.5, srIntervalDays: 1, consecutiveSuccess: 0, highestScore: 0 };
-      const currentVersion = Number(currentRows[0]?.version || 0);
-      if (expectedVersion !== null && expectedVersion !== currentVersion) return json({ error: 'Mastery berubah di perangkat lain', state: current, version: currentVersion }, 409);
-      const previousMastery = Number(current.mastery || 0);
-      const weight = Number(current.timesPracticed || 0) === 0 ? 1 : 0.6;
-      let mastery = previousMastery;
-      if (score !== null) mastery = Math.min(100, Math.round(mastery * (1 - weight) + score * weight));
-      else if (deltaMastery !== null) mastery = Math.min(100, Math.max(0, mastery + deltaMastery));
-      else if (completed) mastery = Math.max(mastery, 85);
-      const success = (score ?? mastery) >= 70;
-      const consecutiveSuccess = success ? Number(current.consecutiveSuccess || 0) + 1 : 0;
-      const intervalDays = consecutiveSuccess >= 4 ? Math.min(90, Math.round(Number(current.srIntervalDays || 7) * Number(current.easeFactor || 2.5))) : consecutiveSuccess === 3 ? 7 : consecutiveSuccess === 2 ? 3 : 1;
-      const nextReview = new Date(Date.now() + intervalDays * 86400000).toISOString().split('T')[0];
-      const state = { ...current, nodeId, mastery, status: mastery >= 70 ? 'mastered' : 'in_progress', timesPracticed: Number(current.timesPracticed || 0) + 1, lastPracticedAt: new Date().toISOString().split('T')[0], nextReviewDate: nextReview, srIntervalDays: intervalDays, consecutiveSuccess, highestScore: Math.max(Number(current.highestScore || 0), score || 0) };
-      const updated = await sql.query(
-        `insert into mastery_states (child_id, node_id, state, version)
-         values ($1, $2, $3::jsonb, 1)
-         on conflict (child_id, node_id) do update set state = excluded.state, version = mastery_states.version + 1, updated_at = now()
-         where mastery_states.version = $4
-         returning state, version, updated_at`,
-        [childId, nodeId, JSON.stringify(state), currentVersion]
-      );
-      if (!updated[0]) return errorJson('Mastery berubah di perangkat lain', 409);
-      let reward = null;
-      if (previousMastery < 70 && mastery >= 70) {
-        const rewardRows = await sql.query(
-          `with inserted as (
-             insert into reward_ledger (user_id, child_id, event_type, reference_type, reference_id, xp_delta, stars_delta, description)
-             values ($1, $2, 'COMPLETE_SESSION', 'learning_node', $3, 50, 5, $4)
-             on conflict (child_id, reference_type, reference_id) where reference_type is not null and reference_id is not null do nothing
-             returning xp_delta, stars_delta
-           ), updated_child as (
-             update children c set total_xp = c.total_xp + inserted.xp_delta, total_stars = c.total_stars + inserted.stars_delta, updated_at = now()
-             from inserted where c.id = $2 returning c.total_xp, c.total_stars
-           ) select inserted.xp_delta, inserted.stars_delta, updated_child.total_xp, updated_child.total_stars from inserted cross join updated_child`,
-          [user.id, childId, nodeId, `Tuntas belajar node: ${nodeId}`]
-        ) as any[];
-        reward = rewardRows[0] || { xp_delta: 0, stars_delta: 0 };
-      }
-      return json({ state: updated[0].state, version: Number(updated[0].version), reward });
+      const input = validateMasteryInput(await readLearningBody(request));
+      const result = await applyVerifiedMastery(db(env), user.id, input, SERVER_REWARD_RULES.COMPLETE_SESSION);
+      return json(result.payload, result.status);
     }
 
     if (path === '/api/leaderboard' && method === 'GET') {
-      const user = await requireUser(request, env);
+      const user = await requireUser(request, env, { recordLogin: false });
       if (user instanceof Response) return user;
       const childId = String(url.searchParams.get('childId') || '').trim();
+      if (childId && !isUuid(childId)) return errorJson('ID profil anak tidak valid', 400);
       const rows = await db(env).query(
         `with balances as (
            select c.id, c.name, c.streak_days, coalesce(sum(rl.xp_delta),0)::int as total_xp, coalesce(sum(rl.stars_delta),0)::int as total_stars
@@ -1699,14 +1601,15 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     }
 
     if (path === '/api/activity' && method === 'GET') {
-      const user = await requireUser(request, env);
+      const user = await requireUser(request, env, { recordLogin: false });
       if (user instanceof Response) return user;
       const rows = await db(env).query(
         `select le.id, le.child_id, c.name as child_name, le.event_type, le.feature_key, le.resource_key,
-           le.value_numeric, le.metadata, le.created_at
+           le.value_numeric, le.created_at
          from learning_events le join children c on c.id = le.child_id
-         where le.status = 'verified' and le.created_at >= now() - interval '30 days'
-         order by le.created_at desc limit 100`
+         where le.user_id = $1 and c.user_id = $1 and le.status = 'verified'
+           and le.created_at >= now() - interval '30 days'
+         order by le.created_at desc limit 100`, [user.id]
       );
       return json({ activities: rows });
     }
@@ -1714,18 +1617,8 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     if (path === '/api/duel/matches' && method === 'POST') {
       const user = await requireUser(request, env);
       if (user instanceof Response) return user;
-      const body = await readJson(request);
-      const childId = String(body.childId || '').trim();
-      const clientEventKey = String(body.clientEventKey || '').trim().slice(0, 180);
-      const outcome = String(body.outcome || '').trim();
-      const category = String(body.category || 'mix').trim().slice(0, 80) || 'mix';
-      const opponentName = String(body.opponentName || '').trim().slice(0, 120) || null;
-      const roomCode = String(body.roomCode || '').trim().slice(0, 80) || null;
-      const selfScore = Math.max(0, Math.min(10000, Math.floor(Number(body.selfScore || 0))));
-      const opponentScore = Math.max(0, Math.min(10000, Math.floor(Number(body.opponentScore || 0))));
-      const pointsAwarded = Math.max(0, Math.min(100, Math.floor(Number(body.pointsAwarded || 0))));
-      if (!childId || !clientEventKey || !['win', 'loss', 'draw', 'abandoned'].includes(outcome)) return errorJson('Hasil duel tidak valid', 400);
-      if (!Number.isFinite(selfScore) || !Number.isFinite(opponentScore) || !Number.isFinite(pointsAwarded)) return errorJson('Skor duel tidak valid', 400);
+      const body = validateDuelInput(await readLearningBody(request));
+      const { childId, clientEventKey, outcome, category, opponentName, roomCode, selfScore, opponentScore, pointsAwarded } = body;
       const sql = db(env);
       const child = await sql.query('select id from children where id = $1 and user_id = $2 limit 1', [childId, user.id]);
       if (!child[0]) return errorJson('Profil anak tidak ditemukan', 404);
@@ -1735,7 +1628,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14)
          on conflict (user_id, client_event_key) do nothing
          returning id, child_id, outcome, self_score, opponent_score, points_awarded, category, finished_at`,
-        [user.id, childId, opponentName, roomCode, category, outcome, selfScore, opponentScore, pointsAwarded, String(body.source || 'websocket').slice(0, 40), clientEventKey, JSON.stringify(body.metadata || {}), body.startedAt ? new Date(body.startedAt).toISOString() : null, body.finishedAt ? new Date(body.finishedAt).toISOString() : new Date().toISOString()]
+        [user.id, childId, opponentName, roomCode, category, outcome, selfScore, opponentScore, pointsAwarded, body.source, clientEventKey, body.metadata, body.startedAt, body.finishedAt]
       );
       if (!rows[0]) {
         const existing = await sql.query('select id, child_id, outcome, self_score, opponent_score, points_awarded, category, finished_at from duel_matches where user_id = $1 and client_event_key = $2 limit 1', [user.id, clientEventKey]);
@@ -1745,9 +1638,10 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     }
 
     if (path === '/api/duel/matches' && method === 'GET') {
-      const user = await requireUser(request, env);
+      const user = await requireUser(request, env, { recordLogin: false });
       if (user instanceof Response) return user;
       const childId = String(url.searchParams.get('childId') || '').trim();
+      if (childId && !isUuid(childId)) return errorJson('ID profil anak tidak valid', 400);
       const sql = db(env);
       const rows = await sql.query(
         `select dm.id, dm.child_id, dm.opponent_name, dm.category, dm.outcome, dm.self_score, dm.opponent_score, dm.points_awarded, dm.finished_at
@@ -1763,6 +1657,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const user = await requireUser(request, env);
       if (user instanceof Response) return user;
       const childId = String(url.searchParams.get('childId') || '').trim();
+      if (childId && !isUuid(childId)) return errorJson('ID profil anak tidak valid', 400);
       const sql = db(env);
       const rows = await sql.query(
         `select count(*) filter (where dm.validation_status = 'verified')::int as matches_total,
@@ -4415,6 +4310,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
 
     return errorJson('API route tidak ditemukan', 404);
   } catch (error: any) {
+    if (error instanceof LearningRequestError) return errorJson(error.message, error.status);
     const errorMessage = String(error?.message || 'Internal server error');
     const isSubrequestLimit = /too many subrequests by single worker invocation/i.test(errorMessage);
     if (processingChunkId && !isSubrequestLimit) {
@@ -4445,7 +4341,12 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         retryable: true,
       }, 503);
     }
-    return errorJson(errorMessage, 500);
+    if (/quota|compute.{0,30}(?:limit|exceeded)|exceeded.{0,30}limit/i.test(errorMessage)) {
+      console.warn('Database temporarily unavailable', path, 'quota');
+      return json({ok:false,error:'Layanan akun sementara belum tersedia. Silakan coba lagi nanti.',...(path === '/api/health' ? {database:'unavailable'} : {})},503,{'Retry-After':'300'});
+    }
+    console.error('API request failed', path, String(error?.code || 'unexpected'));
+    return errorJson('Layanan sementara mengalami gangguan. Silakan coba lagi.', 500);
   }
 }
 
@@ -4771,6 +4672,16 @@ export default {
     }
 
     const pathname = url.pathname;
+    const versionedGame = assetResponse.status === 200 && url.searchParams.has('v')
+      && /^\/games\/brightoria\/(?:arcade|pulau-fathah|pulau-kasrah|pulau-dhammah|pulau-sukun|pulau-syaddah|lintasan-mad|kota-al)-3d(?:\.html)?$/.test(pathname);
+    if (versionedGame) {
+      const headers = new Headers(finalResponse.headers);
+      headers.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
+      headers.set('CDN-Cache-Control', 'public, max-age=300');
+      headers.set('Cloudflare-CDN-Cache-Control', 'public, max-age=300');
+      headers.delete('Pragma'); headers.delete('Expires');
+      return new Response(finalResponse.body, {status:finalResponse.status,headers});
+    }
     const isHtmlOrSw = pathname === '/' || pathname === '/index.html' || pathname === '/sw.js' || finalResponse.headers.get('content-type')?.includes('text/html');
     if (isHtmlOrSw) {
       const newHeaders = new Headers(finalResponse.headers);

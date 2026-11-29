@@ -57,6 +57,7 @@
   compactAction.addEventListener('pointerdown', function (event) { event.stopPropagation(); });
   compactAction.addEventListener('click', function (event) {
     event.stopPropagation();
+    compactAction.blur();
     if (paused) { paused = false; showPause(); }
     else if (phase !== 'playing' && canRestart()) startAfterCard();
   });
@@ -66,7 +67,7 @@
     compactHelp.style.display = titleVisible ? 'block' : 'none';
     if (!titleVisible) compactHelp.open = false;
     if (compactExample) compactExample.style.display = titleVisible ? 'flex' : 'none';
-    compactAction.textContent = paused ? 'Lanjutkan' : phase === 'won' && levelNum < LEVELS.length ? 'Tingkat berikutnya' : phase === 'title' ? 'Mulai petualangan' : 'Main lagi';
+    compactAction.textContent = paused ? 'Lanjutkan' : phase === 'won' && !roundPractice && levelNum < LEVELS.length ? 'Tingkat berikutnya' : phase === 'title' ? 'Mulai petualangan' : 'Main lagi';
     if (paused) cardBody.textContent = 'Ketuk Lanjutkan untuk kembali bermain.';
   }
   showCard = function (title, body, hint) {
@@ -102,3 +103,46 @@
   goalBar.style.width = '100px';
   goalTag.style.display = 'none';
   targetEl.style.top = '56px';
+
+  practiceBtn.dataset.gamePractice = 'true';
+  practiceBtn.setAttribute('aria-pressed', 'false');
+  practiceBtn.style.minHeight = '44px';
+  againBtn.dataset.gameRetry = 'true';
+  againBtn.style.minHeight = '44px';
+  hintBtn.dataset.gameHint = 'true';
+  hintBtn.style.minHeight = '44px';
+  hintBtn.style.touchAction = 'manipulation';
+  timerEl.dataset.gameTimer = 'true';
+  previewEl.style.pointerEvents = 'none';
+  practiceBtn.addEventListener('click', function () {
+    practiceBtn.setAttribute('aria-pressed', String(practice));
+    syncCompactPanel();
+  });
+  // Measure the actual banner, including wrapped Arabic words, rather than font-relative offsets.
+  hudStyle.textContent = '.hud-timer{top:var(--game-tools-top,120px)!important;right:auto!important;left:16px!important;font-size:14px!important;max-width:calc(50vw - 24px);box-sizing:border-box}.hud-hint{top:var(--game-tools-top,120px)!important;right:16px!important;font-size:12px!important;max-width:calc(50vw - 24px);box-sizing:border-box}';
+  function positionCompactHud() {
+    var rect = targetEl.getBoundingClientRect();
+    hud.style.setProperty('--game-tools-top', Math.max(56, rect.bottom + 8) + 'px');
+  }
+  new ResizeObserver(positionCompactHud).observe(targetEl);
+  window.addEventListener('resize', positionCompactHud);
+  positionCompactHud();
+
+  if (typeof comboEl !== 'undefined') {
+    var compactStatus = document.createElement('div');
+    compactStatus.dataset.gameStatus = 'true';
+    compactStatus.style.cssText = 'position:absolute;left:16px;right:16px;top:calc(var(--game-tools-top,120px) + 52px);display:flex;justify-content:center;align-items:center;gap:8px;pointer-events:none';
+    hud.appendChild(compactStatus);
+    [comboEl, shieldEl].forEach(function (pill) {
+      compactStatus.appendChild(pill);
+      pill.style.position = 'static';
+      pill.style.setProperty('transform', 'none', 'important');
+      pill.style.fontSize = '11px';
+      pill.style.padding = '6px 10px';
+      pill.style.maxWidth = 'calc(50% - 4px)';
+      pill.style.boxSizing = 'border-box';
+      pill.style.letterSpacing = '.02em';
+    });
+    comboEl.dataset.gameCombo = 'true';
+    shieldEl.dataset.gameShield = 'true';
+  }

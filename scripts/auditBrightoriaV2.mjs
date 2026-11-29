@@ -3,21 +3,22 @@ import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 const base=process.env.AUDIT_BASE_URL || 'http://localhost:5175';
-const output='artifacts/brightoria-v2';mkdirSync(output,{recursive:true});
+const output=process.env.AUDIT_OUTPUT || '/tmp/cahaya-brightoria-v12-browser';mkdirSync(output,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROME_EXECUTABLE || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
 const page=await browser.newPage({viewport:{width:392,height:726},isMobile:true,hasTouch:true});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const cases=[['pulau-fathah','fathah'],['pulau-kasrah','kasrah'],['pulau-dhammah','dhammah'],['pulau-sukun','sukun-tanwin'],['pulau-syaddah','syaddah'],['lintasan-mad','mad'],['kota-al','alam']];
 const rows=[];
-const open=async(name,profile)=>{await page.goto(`${base}/games/brightoria/${name}-3d.html?profile=${profile}`);await page.waitForFunction(()=>typeof window.__gameState==='function');};
+const open=async(name,profile)=>{await page.goto(`${base}/games/brightoria/${name}-3d.html?profile=${profile}`);await page.waitForFunction(()=>typeof window.__gameState==='function').catch(error=>{throw new Error(name+': '+error.message+'; page errors: '+JSON.stringify(errors));});};
 try{
  for(const [name] of cases){
+  console.log('Checking',name);
   await open(name,'ui-qa');
   for(const [width,height] of [[320,568],[392,726],[726,392],[1280,720]]){
    await page.setViewportSize({width,height});await page.waitForTimeout(50);
-   const layout=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth+1,buttons:[...document.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height};})}));
+   const layout=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth+1,buttons:[...document.querySelectorAll('[data-game-panel] button')].filter(b=>b.getBoundingClientRect().height>0).map(b=>{const r=b.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height};})}));
    assert.equal(layout.overflow,false,`${name} ${width}px horizontal overflow`);
-   assert.equal(layout.buttons.length,4);
+   assert.equal(await page.locator('[data-game-panel] button').count(),6,'three levels, practice, retry, primary action');
    assert.ok(layout.buttons.every(b=>b.left>=-1&&b.right<=width+1&&b.height>=44),`${name} level button sizing`);
   }
   await page.setViewportSize({width:392,height:726});
@@ -42,7 +43,7 @@ try{
   await page.screenshot({path:`${output}/${name}-play.png`});assert.deepEqual(errors,[],name+' runtime errors');rows.push({name,...state});
  }
  // Exercise real round completion via the game's input autoplay, without changing scores.
- await open('pulau-dhammah','progression-qa');await page.locator('button:not(:disabled)').first().tap();
+ await open('pulau-dhammah','progression-qa');await page.locator('[data-game-action]').tap();
  const progression=[];
  for(let round=0;round<3;round++){
   const started=Date.now();

@@ -1,7 +1,7 @@
 """Merge audited ZIP gameplay into existing offline shells, preserving mobile budgets.
 Usage: python3 scripts/importBrightoriaV2.py <extracted-game-folder> <pre-v11-snapshots>
 The second directory must contain the pre-update canonical HTML snapshots.
-Rejects already-updated snapshots; the lobby is reviewed separately.
+Rejects missing HTML and already-updated snapshots; the lobby is reviewed separately.
 """
 import json
 from pathlib import Path
@@ -11,6 +11,7 @@ import subprocess
 
 root = Path(__file__).resolve().parents[1]
 source = Path(sys.argv[1])
+assert len(list(source.glob('*.html'))) == 8, 'Expected seven games and arcade HTML directly inside source root'
 baseline = Path(sys.argv[2])
 target = root / 'public/games/brightoria'
 profile = "var profileSuffix = ':profile:' + encodeURIComponent(new URLSearchParams(location.search).get('profile') || 'guest');"
@@ -47,10 +48,13 @@ const d=JSON.parse(input);process.stdout.write(JSON.stringify({current:functions
             replacement = functions['current'][key]['text']
         else:
             replacement = functions['current']['frame']['text']
-            replacement = replacement.replace('placeCamera(dt, now);', 'placeCamera(dt, now);\n      billboardCards();')
-            hud_start = item['text'].index('      scoreEl.textContent')
-            hud_end = item['text'].index('      var seconds', hud_start)
-            replacement = re.sub(r"      scoreEl.textContent[^\n]*\n", lambda _: item['text'][hud_start:hud_end], replacement)
+            replacement = re.sub(r'(placeCamera\((?:dt, )?now\);)', r'\1\n      billboardCards();', replacement)
+            # Copy the complete incoming HUD, including practice hearts/timer and lane hint.
+            hud_start = item['text'].index('      billboardCards();') + len('      billboardCards();\n') if '      billboardCards();' in item['text'] else item['text'].index('      pairsEl.textContent')
+            hud_end = item['text'].index('      renderer.render(scene, camera);', hud_start)
+            old_hud_start = replacement.index('      heartsEl.textContent') if '      heartsEl.textContent' in replacement else replacement.index('      pairsEl.textContent')
+            old_hud_end = replacement.index('      renderer.render(scene, camera);', old_hud_start)
+            replacement = replacement[:old_hud_start] + item['text'][hud_start:hud_end] + replacement[old_hud_end:]
         patches.append((item['start'], item['end'], replacement))
     for a, b, replacement in sorted(patches, reverse=True):
         incoming = incoming[:a] + replacement + incoming[b:]
@@ -79,6 +83,29 @@ const d=JSON.parse(input);process.stdout.write(JSON.stringify({current:functions
     incoming = re.sub(r"(var \w*(?:KEY|Key)\s*=\s*[^;]+)(;)", lambda m: m[1] + (' + profileSuffix' if 'local' not in m[1] and 'profileSuffix' not in m[1] and ':voxel:' in m[1] else '') + m[2], incoming)
     incoming = incoming.replace('if (savedProg && savedProg.unlocked)', 'if (savedProg && savedProg.unlocked && Array.isArray(savedProg.stars))')
     incoming = re.sub(r'savedProg.stars\[(\d)\] \| 0', r'Math.max(0, Math.min(3, savedProg.stars[\1] | 0))', incoming)
+    # Latch the completed round mode: changing the next-round toggle cannot advance a practice win.
+    incoming = incoming.replace('var practice = false;', 'var practice = false, roundPractice = false;')
+    incoming = incoming.replace("phase === 'won' && !practice", "phase === 'won' && !roundPractice")
+    incoming = incoming.replace('    applyLevelKnobs();\n    if (practice)', '    roundPractice = practice;\n    wrongLog = {}; wrongOrder = [];\n    clearTimeout(flashHint._t);\n    applyLevelKnobs();\n    if (practice)')
+    incoming = re.sub(r'hearts -= ([^;]+);', r'if (!practice) hearts -= \1;', incoming)
+    incoming = incoming.replace('hearts = practice ? 99 : R.hearts', 'hearts = R.hearts')
+    incoming = incoming.replace("if (phase !== 'playing') { showToast('Bantuan", "if (paused || phase !== 'playing') { showToast('Bantuan")
+    # A hint is an overlay only: allow world touch through it and never retain keyboard focus.
+    if name == 'pulau-syaddah-3d':
+        incoming = incoming.replace("    var txt = targetLetterEl.textContent || '?';", "    var hintTablet = firstPick || tablets.filter(function (t) { return t.state !== 'locked'; })[0];\n    var txt = hintTablet ? hintTablet.char + 'ّ' : targetLetterEl.textContent || '?';")
+    incoming = incoming.replace("    if (event.code === 'KeyM')", "    if (event.target.closest && event.target.closest('button, summary, details')) return;\n    if (event.code === 'KeyM')")
+    incoming = incoming.replace('    canvas.focus();', '    if (paused) return;\n    canvas.focus();')
+    incoming = incoming.replace('practice: practice, hints:', 'practice: practice, roundPractice: roundPractice, hints:')
+    incoming = incoming.replace('hearts: hearts,', 'hearts: practice ? null : hearts,')
+    incoming = incoming.replace('hearts: level.goal - score,', 'hearts: practice ? null : level.goal - score,')
+    incoming = incoming.replace("    if (practice && (next === 'won'", "    if (next !== 'playing' && typeof drag !== 'undefined' && drag) { drag = null; if (typeof joyBase !== 'undefined') joyBase.style.display = 'none'; }\n    if (practice && (next === 'won'")
+    if 'window.__v13 =' in incoming:
+        # Export telemetry only; the source's debug mutators can award arbitrary combo/boss points.
+        a = incoming.index('    up: function () { comboUp();')
+        b = incoming.index('\n  };', a)
+        incoming = incoming[:a] + incoming[b:]
+        incoming = incoming.replace("if (phase !== 'playing' || boss) return;", "if (practice || levelNum !== 3 || phase !== 'playing' || boss || bossSpawned) return;")
+        incoming = incoming.replace('  function consumeShield() {', '  function consumeShield() {\n    if (practice) return 0;')
     # Preserve compact intro/toast styling while retaining new level controls.
     for start, end in [('  card.style.padding', '  var toast'), ('  toast.style.boxSizing', '  var toastTimer')]:
         a = old.find(start)
@@ -115,7 +142,9 @@ const d=JSON.parse(input);process.stdout.write(JSON.stringify({current:functions
     incoming = incoming.replace('  /* 14. STATE', layout + '\n  /* 14. STATE')
     # Text-only brand adaptation; retain attribution comments above the IIFE.
     split = incoming.index('(function ()')
-    incoming = incoming[:split] + incoming[split:].replace('Brightoria', 'Cahaya Tahfidz').replace('BRIGHTORIA', 'CAHAYA TAHFIDZ').replace('Bri ', 'Lumi ')
+    incoming = incoming[:split] + incoming[split:].replace('Brightoria', 'Cahaya Tahfidz').replace('BRIGHTORIA', 'CAHAYA TAHFIDZ').replace('Bri ', 'Lumi ').replace('PERISAI BRI', 'PERISAI LUMI')
+    # Normalize export whitespace only inside the replaceable gameplay script.
+    incoming = re.sub(r'[ \t]+(?=\n)', '', incoming)
     last = scripts[-1]
     output = shell[:last.start(1)] + incoming + shell[last.end(1):]
     (target / (name + '.html')).write_text(output)

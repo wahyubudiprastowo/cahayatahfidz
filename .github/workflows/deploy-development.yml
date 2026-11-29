@@ -13,19 +13,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  validate:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/tarteelimp'
+    uses: ./.github/workflows/validate.yml
+
   deploy:
+    needs: validate
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/tarteelimp'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment:
       name: development
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run lint
+      - name: Restore development asset history
+        uses: actions/cache@v4
+        with:
+          path: .cache/cahaya-asset-history
+          key: cahaya-assets-development-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            cahaya-assets-development-${{ runner.os }}-
       - run: npm run build
+      - run: node scripts/verifyDeferredProgressBuild.mjs
       - name: Deploy isolated development Worker
         uses: cloudflare/wrangler-action@v3
         with:

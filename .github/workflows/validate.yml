@@ -1,0 +1,68 @@
+name: Offline validation
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          # Node 22.23 supports the built-in node:sqlite presence fixture.
+          node-version: '22.23.x'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      # Explicit offline allowlist: never glob scripts/verify*, which also
+      # contains authenticated Clerk and database mutation integration tests.
+      # No environment or inherited deployment secrets are used here.
+      - name: Main integration, world presence and Worker boundaries (local fixtures)
+        run: |
+          node --import tsx scripts/verifyMainIntegration.ts
+          node --import tsx scripts/verifyWorldPresence.ts
+          node --import tsx scripts/verifyWorkerBoundary.ts
+      - name: Mastery and duel security (project PGlite, local fixtures)
+        run: |
+          node --import tsx scripts/verifyMasterySecurity.ts
+          node --import tsx scripts/verifyDuelSecurity.ts
+      - name: Recitation, ASR and lifecycle regressions (mock transports)
+        run: |
+          npm run test:scoring
+          npm run test:asr
+          npm run test:tilawah:transport
+          npm run test:tilawah:scenarios
+          npm run test:coach:guidance
+          npm run test:coach:adaptive
+          npm run test:background
+      - name: Pricing, access policy and request validation
+        run: |
+          npm run test:pricing
+          npm run test:request-validation
+          node --import tsx scripts/verifyAccountAccess.ts
+          node --import tsx scripts/verifyAdminAccessPolicy.ts
+          node --import tsx scripts/verifyAdminNavigation.ts
+      - name: Quran data, selection, Iqra and puzzle regressions
+        run: |
+          npm run audit:quran
+          node --import tsx scripts/verifySurahSelection.ts
+          node --import tsx scripts/verifyIqraVoice.ts
+          node --import tsx scripts/verifyAyahPuzzle.ts
+      - name: Offline cache and game runtime regressions
+        run: |
+          node scripts/verifyServiceWorkerCache.mjs
+          # Includes the imported v13 static/runtime guards.
+          node scripts/verifyBrightoriaV2.mjs
+      - name: Asset history across fresh CI checkouts (fake bundler)
+        run: node scripts/verifyAssetHistory.mjs
+      - run: npm run build
+      - name: Verify built chart dependencies remain deferred
+        run: node scripts/verifyDeferredProgressBuild.mjs
+      - run: git diff --check

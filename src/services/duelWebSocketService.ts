@@ -2,6 +2,7 @@
  * Duel WebSocket Service - Real-Time Multiplayer Client for Duel Kuis Santri
  * Handles WebSocket connection, room synchronization, quick matching, and local fallback.
  */
+import { StorageService } from './storageService';
 
 export interface DuelPlayer {
   id: string;
@@ -36,11 +37,35 @@ export class DuelWebSocketService {
   private reconnectTimeout: any = null;
   private isConnecting: boolean = false;
   private url: string = '';
+  private authenticated = false;
+  private pending: Array<{ type: string; payload: any }> = [];
+  private authRefresh: ReturnType<typeof setTimeout> | null = null;
 
-  constructor() {
+  constructor(
+    private readonly getToken = () => StorageService.getCloudToken(),
+    private readonly getChildId = () => StorageService.getActiveChild()?.id,
+  ) {
     if (typeof window !== 'undefined') {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       this.url = `${protocol}//${window.location.host}/ws/duel`;
+    }
+  }
+
+  private async authenticateSocket(socket: WebSocket, expectedChildId?: string): Promise<void> {
+    try {
+      const token = await this.getToken();
+      const childId = this.getChildId();
+      if (this.socket !== socket || socket.readyState !== WebSocket.OPEN) return;
+      if (!token || !childId || (expectedChildId && childId !== expectedChildId)) {
+        this.notify('ERROR', { error: 'Masuk dan pilih profil anak untuk duel online.' });
+        socket.close(1000, 'Autentikasi diperlukan');
+        return;
+      }
+      // Tokens travel only in a frame, never in a URL or logs.
+      socket.send(JSON.stringify({ type: 'AUTH', payload: { token, childId } }));
+    } catch {
+      this.notify('ERROR', { error: 'Autentikasi duel tidak tersedia.' });
+      socket.close(1000, 'Autentikasi tidak tersedia');
     }
   }
 
@@ -52,16 +77,34 @@ export class DuelWebSocketService {
 
     this.isConnecting = true;
     try {
-      this.socket = new WebSocket(this.url);
+      const socket = new WebSocket(this.url);
+      this.socket = socket;
+      this.authenticated = false;
 
-      this.socket.onopen = () => {
-        this.isConnecting = false;
-        this.notify('CONNECTED', { status: 'connected' });
-      };
+      socket.onopen = () => { void this.authenticateSocket(socket); };
 
-      this.socket.onmessage = (event) => {
+      socket.onmessage = (event) => {
         try {
           const parsed = JSON.parse(event.data);
+          if (this.socket !== socket) return;
+          if (parsed?.type === 'AUTHENTICATED') {
+            if (this.authRefresh) clearTimeout(this.authRefresh);
+            this.authenticated = true;
+            this.isConnecting = false;
+            this.notify('CONNECTED', { status: 'connected', childId: parsed.payload?.childId });
+            for (const frame of this.pending.splice(0)) socket.send(JSON.stringify(frame));
+            const delay = Number(parsed.payload?.expiresAt) - Date.now();
+            if (Number.isFinite(delay) && delay > 0) {
+              this.authRefresh = setTimeout(() => {
+                if (this.socket !== socket) return;
+                this.authenticated = false;
+                this.isConnecting = true;
+                void this.authenticateSocket(socket, parsed.payload.childId);
+              }, Math.min(delay, 5 * 60_000));
+            }
+            return;
+          }
+          if (!this.authenticated) return;
           if (parsed && parsed.type) {
             this.notify(parsed.type, parsed.payload);
           }
@@ -70,15 +113,20 @@ export class DuelWebSocketService {
         }
       };
 
-      this.socket.onerror = (err) => {
-        console.warn('[Duel WS Error]', err);
+      socket.onerror = () => {
         this.notify('ERROR', { error: 'Gagal terhubung ke server duel' });
       };
 
-      this.socket.onclose = () => {
+      socket.onclose = (event) => {
+        if (this.socket !== socket) return;
+        if (this.authRefresh) clearTimeout(this.authRefresh);
+        this.authRefresh = null;
+        this.authenticated = false;
         this.isConnecting = false;
         this.socket = null;
+        this.pending = [];
         this.notify('DISCONNECTED', { status: 'disconnected' });
+        if (event.code === 4001) this.reconnectTimeout = setTimeout(() => this.connect(), 500);
       };
     } catch (e) {
       this.isConnecting = false;
@@ -87,6 +135,10 @@ export class DuelWebSocketService {
   }
 
   public disconnect(): void {
+    if (this.authRefresh) clearTimeout(this.authRefresh);
+    this.authRefresh = null;
+    this.authenticated = false;
+    this.pending = [];
     if (this.reconnectTimeout) {
       clearTimeout(this.reconnectTimeout);
       this.reconnectTimeout = null;
@@ -98,11 +150,15 @@ export class DuelWebSocketService {
   }
 
   public isConnected(): boolean {
-    return !!this.socket && this.socket.readyState === WebSocket.OPEN;
+    return this.authenticated && !!this.socket && this.socket.readyState === WebSocket.OPEN;
   }
 
   public send(type: string, payload: any = {}): boolean {
     if (!this.isConnected()) {
+      if (this.isConnecting && this.pending.length < 8) {
+        this.pending.push({ type, payload });
+        return true;
+      }
       return false;
     }
     try {

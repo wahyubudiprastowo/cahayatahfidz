@@ -122,7 +122,7 @@ export const TajwidModule: React.FC<TajwidModuleProps> = ({ childId, onBack, acc
             <button
               key={topic.id}
               onClick={() => handleSelectTopic(topic.id)}
-              className={`flex-1 min-w-[100px] py-2 px-3 rounded-xl text-xs font-bold transition-all text-center whitespace-nowrap ${
+              className={`flex-none min-w-[100px] py-2 px-3 rounded-xl text-xs font-bold transition-all text-center whitespace-nowrap ${
                 isSelected
                   ? 'bg-[#FF946F] text-white shadow-xs'
                   : 'text-[#8C9BA7] hover:text-[#164C68]'

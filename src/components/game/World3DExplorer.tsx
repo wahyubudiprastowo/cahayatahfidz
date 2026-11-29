@@ -23,6 +23,7 @@ import {
   Send,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { isUuid } from '../../services/requestValidation';
 import { ChildProfile, UserAccount } from '../../types';
 import { CompanionData, WorldLand, CompanionSpecies } from '../../types/companion';
 import { WORLD_LANDS } from '../../data/companionData';
@@ -192,44 +193,6 @@ export const GLOBAL_SANTRI_POOL: SantriPeerProfile[] = [
 
 // Active subset for 3D diorama exploration (32 active figurines)
 const SIMULATED_SANTRI_PEERS: SantriPeerProfile[] = GLOBAL_SANTRI_POOL.slice(0, 32);
-
-// Organic diurnal & session-based online santri count
-export const computeOrganicOnlineSantriCount = (): number => {
-  const now = new Date();
-  const hour = now.getHours();
-  const minute = now.getMinutes();
-
-  let base = 38;
-  if (hour >= 4 && hour < 7) {
-    // Shubuh & pagi mengaji
-    base = 65 + (hour - 4) * 8 + Math.floor(minute / 6);
-  } else if (hour >= 7 && hour < 11) {
-    // Waktu sekolah pagi
-    base = 42 + Math.floor(Math.sin(hour + minute / 30) * 8);
-  } else if (hour >= 11 && hour < 14) {
-    // Siang / istirahat Dzuhur
-    base = 74 + Math.floor(Math.sin(minute / 8) * 12);
-  } else if (hour >= 14 && hour < 16) {
-    // Siang menjelang Ashar
-    base = 56 + Math.floor(Math.cos(minute / 10) * 8);
-  } else if (hour >= 16 && hour < 18) {
-    // Sore Ba'da Ashar (ramai)
-    base = 96 + Math.floor(Math.sin(minute / 12) * 16);
-  } else if (hour >= 18 && hour < 21) {
-    // Prime Time Ba'da Maghrib & Isya (peak, tembus 100-140+)
-    base = 122 + Math.floor(Math.sin((hour - 18) * 1.5 + minute / 10) * 24);
-  } else if (hour >= 21 && hour < 23) {
-    // Malam murojaah santai
-    base = 72 - (hour - 21) * 16 + Math.floor(minute / 8);
-  } else {
-    // Larut malam / dini hari
-    base = 26 + Math.floor(Math.abs(Math.sin(hour * 2 + minute)) * 10);
-  }
-
-  // Session-specific randomized organic jitter (so each refresh is fresh)
-  const sessionJitter = Math.floor(Math.sin(Date.now() / 180000) * 14) + (Math.floor(Math.random() * 12) - 6);
-  return Math.max(24, Math.min(168, Math.round(base + sessionJitter)));
-};
 
 // 32 Curated World Exploration Waypoints across all biomes, paths, and landmarks
 const WORLD_EXPLORATION_WAYPOINTS: WorldWaypoint[] = [
@@ -618,8 +581,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
   const [activeNearbyLand, setActiveNearbyLand] = useState<WorldLand | null>(null);
   const [nearbyDistance, setNearbyDistance] = useState<number>(999);
   const [collectedStarsCount, setCollectedStarsCount] = useState<number>(0);
-  const organicOnlineCountRef = useRef<number>(computeOrganicOnlineSantriCount());
-  const [onlineCount, setOnlineCount] = useState<number>(() => organicOnlineCountRef.current);
+  const [onlineCount, setOnlineCount] = useState(0);
+  const [presenceState, setPresenceState] = useState<'solo' | 'online' | 'unavailable'>('solo');
   const [liveChatLogs, setLiveChatLogs] = useState<Array<{ sender: string; text: string; id: string }>>([
     { id: 'msg-0', sender: 'Ustadz AI', text: 'Selamat datang di Dunia Jelajah Cahaya! Jelajahi bioma Al-Qur\'an dan temukan bintang ilmu.' },
   ]);
@@ -712,23 +675,6 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
       });
       channel.close();
     } catch {}
-
-    // Also push to HTTP multiplayer presence
-    fetch('/api/world3d/presence', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: child.id,
-        name: child.name,
-        avatar: child.avatar,
-        city: 'Online',
-        x: playerPosRef.current.x,
-        z: playerPosRef.current.z,
-        rotY: playerRotRef.current,
-        isJumping: !isGroundedRef.current,
-        salam: salamText,
-      }),
-    }).catch(() => {});
 
     // Friendly simulated peer replies with organic variety and domestic/international identity
     setTimeout(() => {
@@ -3424,18 +3370,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         },
       });
     });
-    setOnlineCount(organicOnlineCountRef.current);
-
-    // Periodic organic online count fluctuation (simulates real-world santri joining and leaving)
-    const onlineFluctuationInterval = setInterval(() => {
-      if (isDisposed) return;
-      const targetBase = computeOrganicOnlineSantriCount();
-      const delta = (Math.random() > 0.48 ? 1 : -1) * (Math.floor(Math.random() * 2) + 1);
-      const drift = targetBase > organicOnlineCountRef.current ? 1 : targetBase < organicOnlineCountRef.current ? -1 : 0;
-      organicOnlineCountRef.current = Math.max(24, Math.min(168, organicOnlineCountRef.current + delta + drift));
-      const realPeers = Array.from(peersMapRef.current.keys()).filter((k) => !k.startsWith('peer-sim-')).length;
-      setOnlineCount(organicOnlineCountRef.current + realPeers);
-    }, 15000);
+    setOnlineCount(0);
 
     // 13. Input Handlers (Keyboard PC)
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -3607,8 +3542,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               targetRotY: data.rotY || 0,
             };
             peersMapRef.current.set(data.id, peer);
-            const realPeers = Array.from(peersMapRef.current.keys()).filter((k) => !k.startsWith('peer-sim-')).length;
-            setOnlineCount(organicOnlineCountRef.current + realPeers);
+
+
           } else {
             peer.targetX = data.x;
             peer.targetZ = data.z;
@@ -3628,19 +3563,22 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     // Server HTTP Polling Heartbeat for Cross-Device Realtime Multiplayer
     let presenceInFlight = false;
     const presenceAbort = new AbortController();
+    let presenceToken: string | null = null;
     const syncServerPresence = async () => {
       if (isDisposed || presenceInFlight || !isWorldVisible()) return;
       presenceInFlight = true;
       try {
+        const token = await StorageService.getCloudToken();
+        if (isDisposed) return;
+        if (!token || !isUuid(child.id)) { setPresenceState('solo'); setOnlineCount(0); return; }
+        presenceToken = token;
         const res = await fetch('/api/world3d/presence', {
           method: 'POST',
           signal: presenceAbort.signal,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           body: JSON.stringify({
-            id: child.id,
-            name: child.name,
-            avatar: child.avatar,
-            city: 'Online',
+            childId: child.id,
+            limit: mobileQuality ? 8 : 24,
             x: playerPosRef.current.x,
             z: playerPosRef.current.z,
             rotY: playerRotRef.current,
@@ -3650,6 +3588,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         if (res.ok) {
           const json = await res.json();
           if (isDisposed) return;
+          setPresenceState('online');
+          setOnlineCount(Number.isSafeInteger(json.onlineCount) ? json.onlineCount : 0);
           if (json.peers && Array.isArray(json.peers)) {
             const now = Date.now();
             json.peers.forEach((sp: any) => {
@@ -3696,14 +3636,15 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               }
             });
 
-            const realPeers = Array.from(peersMapRef.current.keys()).filter((k) => !k.startsWith('peer-sim-')).length;
-            setOnlineCount(organicOnlineCountRef.current + realPeers);
+
+
           }
         }
-      } catch {} finally { presenceInFlight = false; }
+        else if (!isDisposed) { setPresenceState(res.status === 401 || res.status === 403 ? 'solo' : 'unavailable'); setOnlineCount(0); }
+      } catch { if (!isDisposed) { setPresenceState('unavailable'); setOnlineCount(0); } } finally { presenceInFlight = false; }
     };
 
-    const serverPresenceInterval = setInterval(syncServerPresence, mobileQuality ? 4000 : 1600);
+    const serverPresenceInterval = setInterval(syncServerPresence, mobileQuality ? 6000 : 4000);
     syncServerPresence();
 
     // 15. Adaptive render loop: capped at 30 FPS on mobile.
@@ -4330,10 +4271,11 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
     return () => {
       isDisposed = true;
       presenceAbort.abort();
+      if (presenceToken) void fetch('/api/world3d/presence', {method:'DELETE',headers:{'Content-Type':'application/json',Authorization:`Bearer ${presenceToken}`},body:JSON.stringify({childId:child.id}),keepalive:true}).catch(()=>{});
       delete debugCanvas.__cahayaWorldState;
       cancelAnimationFrame(animFrameId);
       clearInterval(serverPresenceInterval);
-      clearInterval(onlineFluctuationInterval);
+
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('blur', releaseMovement);
       window.removeEventListener('keydown', handleKeyDown);
@@ -4525,7 +4467,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
 
           <div className="hidden sm:flex items-center gap-1.5 bg-emerald-950/80 border border-emerald-400/40 rounded-2xl px-2.5 py-1.5 backdrop-blur-md text-emerald-200 shadow-lg text-xs font-black">
             <Users size={14} className="text-emerald-400" />
-            <span>{onlineCount} Santri Online</span>
+            <span>{presenceState === 'online' ? `${onlineCount} santri online` : presenceState === 'solo' ? 'Mode solo' : 'Online belum tersedia'}</span>
           </div>
         </div>
 
@@ -4603,8 +4545,9 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
         </div>
       )}
 
-      {/* LIVE WORLD ACTIVITY & SALAM TICKER */}
+      {/* Local simulated companions, explicitly separate from authenticated presence. */}
       {!mobilePlayer && <div className="absolute bottom-28 left-4 z-20 max-w-[320px] pointer-events-none space-y-1">
+        <p className="text-[10px] text-slate-200 bg-slate-950/80 px-2 py-1 rounded-lg">Teman virtual · percakapan simulasi</p>
         {liveChatLogs.slice(0, 3).map((chat) => (
           <div
             key={chat.id}
@@ -4634,7 +4577,7 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
             <div className="flex items-center justify-between pb-1.5 border-b border-white/10">
               <span className="text-xs font-black uppercase text-emerald-300 flex items-center gap-1.5">
                 <MessageCircle size={14} />
-                Sapa Santri Online
+                Sapa Teman Virtual
               </span>
               <button
                 onClick={() => setShowSalamMenu(false)}
@@ -4645,7 +4588,8 @@ export const World3DExplorer: React.FC<World3DExplorerProps> = ({
               </button>
             </div>
 
-            {/* Manual Custom Chat Input */}
+            <p className="text-xs text-slate-300">Balasan teman virtual adalah simulasi di perangkat ini.</p>
+            {/* Local companion conversation */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();

@@ -54,11 +54,33 @@ Use only consented/licensed clips with transcript and ayah range. Record model v
 
 Android and iPhone physical devices, small Android/Samsung widths, tablet portrait/landscape, safe area, keyboard, denied microphone, Bluetooth microphone, background/lock, network loss, Stop during recording, and screen-reader labels.
 
+## Local API security regression checks
+
+After `npm ci`, run `npx tsx scripts/verifyMasterySecurity.ts` and
+`npx tsx scripts/verifyDuelSecurity.ts`. Both are self-contained: PGlite runs
+PostgreSQL in memory; the duel checks use loopback HTTP/WebSocket connections
+and injected identity-verification fixtures. Neither loads production credentials
+or contacts a production database. They verify application authorization and
+transaction behavior, not Clerk's signing infrastructure.
+
+Mastery uses the existing reward-ledger unique reference constraint for atomic
+event receipts, node reward deduplication and capped awards; no migration is
+required. Only authoritative events bound to a valid Quran ayah may update cloud
+mastery. Arbitrary curriculum nodes require a corresponding authoritative verifier
+before they can award cloud mastery or rewards.
+
+`/ws/duel` is hosted only by standalone Express (`server.ts`), with rooms and
+transport limits scoped to that process. The Cloudflare Worker deployment does
+**not** implement `/ws/duel` or global multiplayer matchmaking. These local
+transport fixes do not establish global production duel support. Local Express
+presence intentionally requires authentication and returns 503; shared presence
+requires the Worker's Durable Objects, including when testing with Wrangler dev.
+
 ## Blocked evidence
 
-- No ADB device is attached.
+- Physical Mi A1 ADB verification on 2026-11-29 covered the Brightoria v13 port; see `BRANCH_GAPS_AUDIT_2026-11-29.md`. This does not establish runtime behavior of the separate Tarteel reference APK.
 - Tarteel class-level static inspection is complete with JADX 0.7.1; runtime behavior remains unverified because the APK was not executed.
 - No licensed human-audio benchmark is available.
 - Authenticated identity/tier boundaries are verified, but no complete production human-audio Coach session is claimed in this audit.
-- No production deployment was performed from `tarteelimp`.
+- The combined branch patch was deployed on 2026-11-29. Authenticated positive cloud tests are currently blocked by the production Neon quota; anonymous API rejection and cache policy were verified on-device.
 - No licensed benchmark audio is present; WER/CER and latency remain `not_evaluated`.

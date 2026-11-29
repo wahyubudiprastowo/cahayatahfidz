@@ -6,6 +6,7 @@ import { AppAuthContext } from '../../src/components/auth/ClerkAuthContext';
 import { StorageService } from '../../src/services/storageService';
 import { CompanionService } from '../../src/services/companionService';
 import { AyahPuzzle } from '../../src/components/game/AyahPuzzle';
+import { World3DExplorer } from '../../src/components/game/World3DExplorer';
 import { BerandaHome } from '../../src/components/beranda/BerandaHome';
 
 const params = new URLSearchParams(location.search);
@@ -22,6 +23,7 @@ function Fixture() {
  const [version,refresh] = useState(0);
  useEffect(()=>{const downgrade=()=>{const a=StorageService.getUserAccount();localStorage.setItem('cahaya_tahfiz_user_account',JSON.stringify({...a,serverTier:'free'}));refresh(v=>v+1)};window.addEventListener('qa-tier-free',downgrade);return()=>window.removeEventListener('qa-tier-free',downgrade)},[]);
  const companion = CompanionService.getCompanionData(child.id);
+ if (params.get('view') === 'world') return <World3DExplorer child={child} companion={companion} onNavigateToLand={()=>{}} onLaunchMiniGame={()=>{}} onRefreshCompanion={()=>{}} onBackTo2DMap={()=>{}}/>;
  return <AppAuthContext.Provider value={{isLoaded:true,isSignedIn:signedIn,userId:signedIn?userId:null,getToken:async()=>null}}>
   {open ? <AyahPuzzle childId={child.id} onClose={()=>{setOpen(false);refresh(v=>v+1)}}/> : <main className="mx-auto max-w-7xl p-3" data-fixture-dashboard={version}><BerandaHome child={StorageService.getActiveChild()} companion={companion} lastSession={{surahNumber:114,surahName:'An-Nas',blockNumber:1,startAyah:1,endAyah:6,mode:'dengar'}} blockProgressList={[]} ayahProgressList={[]} userAccount={account} onNavigateToTahfizStep={()=>{}} onResumeLastSession={()=>{}} onOpenMurojaahDue={()=>{}} onOpenRoom={()=>{}} onOpenWorldMap={()=>{}} onRefreshCompanion={()=>refresh(v=>v+1)} onNavigateToModule={()=>{}} onOpenIbadahModal={()=>{}} /></main>}
  </AppAuthContext.Provider>;

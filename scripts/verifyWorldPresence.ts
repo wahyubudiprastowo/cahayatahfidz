@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { PresenceStore,RateLimitStore,World3DPresence,ApiRateLimiter,handleWorldPresence,enforceApiRateLimit,type DurableSql } from '../src/server/worldPresence';
+const id='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002';
+function database(){const db=new DatabaseSync(':memory:');const sql:DurableSql={exec(query,...params){const stmt=db.prepare(query);if(/^\s*(SELECT|.*RETURNING)/is.test(query)){const rows=stmt.all(...params);return{toArray:()=>rows as any}}stmt.run(...params);return{toArray:()=>[] as any}}};return{db,sql};}
+const first=database();let now=1_000_000;const a=new PresenceStore(first.sql,()=>now);
+const peer={id,name:'Santri aman',avatar:'🌱',city:'Online',x:0,z:0,rotY:0,isJumping:false};
+assert.equal(a.update(peer),true);a.update({...peer,x:2});assert.equal(a.list(id,8).onlineCount,1);
+// A recreated object sees the same durable data; replicas do not invent another online count.
+const recreated=new PresenceStore(first.sql,()=>now);assert.equal(recreated.list(other,8).onlineCount,1);
+assert.equal(recreated.list(other,8).peers[0].x,2);
+a.update({...peer,id:other,x:4});assert.equal(a.list(id,1).peers.length,1);
+assert.throws(()=>a.update({...peer,x:Infinity}));assert.throws(()=>a.update({...peer,z:1000}));
+now+=20_001;assert.equal(recreated.list(id,24).onlineCount,0);
+const rate=database();now=2_000_000;const limiter=new RateLimitStore(rate.sql,()=>now);
+for(let i=0;i<5;i++)assert.equal(limiter.check('read',5).allowed,true);
+assert.equal(limiter.check('read',5).allowed,false);assert.equal(new RateLimitStore(rate.sql,()=>now).check('read',5).allowed,false);
+now+=60_001;assert.equal(limiter.check('read',5).allowed,true);
+const limits=new ApiRateLimiter({storage:{sql:database().sql}});
+for(let i=0;i<60;i++)assert.equal((await limits.fetch(new Request('https://test',{method:'POST',body:'{"category":"write"}'}))).status,200);
+const rejected=await limits.fetch(new Request('https://test',{method:'POST',body:'{"category":"write"}'}));assert.equal(rejected.status,429);assert.ok(rejected.headers.get('Retry-After'));
+let calls=0;const room=new World3DPresence({storage:{sql:database().sql}});
+const ns={idFromName:(n:string)=>n,get:()=>({fetch:async(r:Request)=>{calls++;return room.fetch(r)}})};
+const request=(extra:any={},method='POST')=>new Request('https://app/api/world3d/presence',{method,body:JSON.stringify({...peer,childId:id,...extra})});
+const owned=async()=>[{id}];
+assert.equal((await handleWorldPresence(request(),{id:'owner'},undefined,owned)).status,503);
+assert.equal((await handleWorldPresence(request(),{id:'owner'},ns,async()=>[])).status,404);assert.equal(calls,0);
+assert.equal((await handleWorldPresence(request({x:Infinity}),{id:'owner'},ns,owned)).status,400);assert.equal(calls,0);
+const response=await handleWorldPresence(request({id:other,name:'Impersonated',city:'Private city'}),{id:'owner'},ns,owned);assert.equal(response.status,200);
+const peek=await room.fetch(new Request(`https://internal?viewer=${other}`));const payload=await peek.json() as any;
+assert.equal(payload.onlineCount,1);assert.equal(payload.peers[0].id,id);assert.equal(payload.peers[0].name,'Santri 0000');assert.equal(payload.peers[0].city,'Online');
+const gone=await handleWorldPresence(request({},'DELETE'),{id:'owner'},ns,owned);assert.equal((await gone.json() as any).onlineCount,0);
+assert.equal((await enforceApiRateLimit(undefined,'x','read'))?.status,503);
+console.log('Durable presence: persistence, TTL, owner isolation, server identity, bounded coordinates, removal and persistent 429 counters passed.');

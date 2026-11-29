@@ -866,7 +866,7 @@ export const GameHub: React.FC<GameHubProps> = ({
 
   if (externalGame) {
     const game = EXTERNAL_GAME_PATHS[externalGame];
-    const gamePath = `${game.path.replace(/\.html$/, '')}?v=20261129-5&profile=${encodeURIComponent(childId || 'guest')}${externalGame === 'brightoria_arcade' ? '&host=cahaya' : ''}`;
+    const gamePath = `${game.path.replace(/\.html$/, '')}?v=20261129-13&profile=${encodeURIComponent(childId || 'guest')}${externalGame === 'brightoria_arcade' ? '&host=cahaya' : ''}`;
     return createPortal(
       <div ref={externalPlayerRef} className="fixed inset-0 z-[80] bg-[#08111b] flex flex-col pb-[env(safe-area-inset-bottom)]">
         <div className="shrink-0 min-h-14 px-2 pt-[env(safe-area-inset-top)] bg-white border-b border-[#C9E1ED] flex items-center justify-between gap-2">

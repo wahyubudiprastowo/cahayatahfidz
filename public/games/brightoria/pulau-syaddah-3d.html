@@ -4319,7 +4319,7 @@ void main() {
   function starText(n) { var s = ''; for (var i = 0; i < 3; i++) s += i < n ? '\u2605' : '\u2606'; return s; }
   function startAfterCard() {
     if (phase === 'ready') return;
-    if (phase === 'won' && levelNum < LEVELS.length) start(levelNum + 1);
+    if (phase === 'won' && !roundPractice && levelNum < LEVELS.length) start(levelNum + 1);
     else start(levelNum);
   }
 
@@ -5031,6 +5031,24 @@ void main() {
   var PENTA = [523.25, 587.33, 659.25, 783.99, 880.0];
 
   /* 8. HUD */
+  function sfx(name) {
+    try {
+      var seq = {
+        power: [[523, 0.08, 0], [659, 0.08, 0.07], [880, 0.16, 0.14]],
+        combo: [[587, 0.07, 0], [740, 0.07, 0.06], [880, 0.14, 0.12]],
+        boss: [[165, 0.24, 0, 80], [125, 0.34, 0.18, 60]],
+        bosshit: [[320, 0.09, 0, 210], [235, 0.14, 0.08, 120]],
+        bosswin: [[523, 0.1, 0], [659, 0.1, 0.09], [784, 0.1, 0.18], [1046, 0.24, 0.27]],
+        shield: [[440, 0.1, 0], [660, 0.16, 0.08]]
+      }[name];
+      if (!seq) return;
+      for (var i = 0; i < seq.length; i++) {
+        (function (s) {
+          setTimeout(function () { try { blip(s[0], s[1], s[3] ? 'sawtooth' : 'triangle', 0.05, s[3] || s[0] * 1.35); } catch (e) { /* audio locked */ } }, Math.round(s[2] * 1000));
+        })(seq[i]);
+      }
+    } catch (e) { /* audio locked */ }
+  }
   function el(tag, css, parent) {
     var node = document.createElement(tag);
     node.style.cssText = css;
@@ -5055,6 +5073,16 @@ void main() {
     + 'border-radius:999px;padding:.16em .75em;box-shadow:0 2px 8px rgba(23,51,60,.16)', hud);
 
   var timerEl = el('div', pillCss + ';right:2.2vmin;font-variant-numeric:tabular-nums', hud);
+  timerEl.className = 'hud-timer';
+  var hudStyle = document.createElement('style');
+  hudStyle.textContent = '@media (max-width:620px){.hud-timer{top:calc(2.2vmin + 4.8em)!important}.hud-hint{top:calc(2.2vmin + 7.9em)!important}}';
+  document.head.appendChild(hudStyle);
+  var comboEl = el('div', 'position:absolute;left:50%;top:calc(2.2vmin + 4.1em);transform:translateX(-50%);display:none;pointer-events:none;padding:.28em 1em;border-radius:999px;background:rgba(148,23,55,.95);color:#fffdf7;font-weight:900;font-size:.85em;letter-spacing:.09em;box-shadow:0 6px 18px rgba(23,51,60,.3);transition:transform .14s;z-index:6', hud);
+  comboEl.textContent = 'COMBO x2';
+  var shieldEl = el('div', 'position:absolute;left:50%;top:calc(2.2vmin + 5.7em);transform:translateX(-50%);display:none;pointer-events:none;padding:.24em .9em;border-radius:999px;background:rgba(243,200,97,.96);color:#17333c;font-weight:900;font-size:.72em;letter-spacing:.07em;box-shadow:0 4px 12px rgba(23,51,60,.22);z-index:6', hud);
+  shieldEl.textContent = 'PERISAI AKTIF';
+  function refreshShieldEl() { shieldEl.style.display = shieldCount > 0 ? 'inline-flex' : 'none'; }
+
   var targetEl = el('div', 'position:absolute;left:50%;top:1.7vmin;transform:translateX(-50%);display:none;'
     + 'gap:.55em;align-items:center;padding:.3em 1.0em .3em .7em;border-radius:999px;background:rgba(255,253,247,.94);'
     + 'border:2px solid rgba(243,200,97,.85);box-shadow:0 6px 18px rgba(23,51,60,.16)', hud);
@@ -5079,6 +5107,32 @@ void main() {
   var cardTitle = el('div', 'font-size:2.3em;font-weight:800;letter-spacing:.02em;color:#941737;line-height:1.15', card);
   var cardBody = el('div', 'margin-top:.55em;opacity:.95;line-height:1.5;color:#17333c', card);
   var cardHint = el('div', 'margin-top:1em;font-weight:800;color:#198576', card);
+  var hintBtn = el('button', 'position:absolute;right:2.2vmin;top:calc(2.2vmin + 3.1em);pointer-events:auto;cursor:pointer;border-radius:999px;padding:.35em .85em;font-family:inherit;font-weight:800;font-size:.78em;border:2px solid rgba(25,133,118,.55);background:rgba(232,247,244,.95);color:#198576;box-shadow:0 4px 12px rgba(23,51,60,.14);display:none', hud);
+  hintBtn.textContent = 'BANTU (3)';
+  hintBtn.className = 'hud-hint';
+  hintBtn.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  hintBtn.addEventListener('click', function (ev) { ev.stopPropagation(); hintBtn.blur(); flashHint(); });
+  function flashHint() {
+    if (paused || phase !== 'playing') { showToast('Bantuan Lumi bisa dipakai saat bermain'); return; }
+    if (hints <= 0) { showToast('Bantuan Lumi sudah habis'); return; }
+    hints--;
+    hintBtn.textContent = 'BANTU (' + hints + ')';
+    var hintTablet = firstPick || tablets.filter(function (t) { return t.state !== 'locked'; })[0];
+    var txt = hintTablet ? hintTablet.char + 'ّ' : targetLetterEl.textContent || '?';
+    var say = targetSayEl.textContent || '';
+    if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
+    previewLetter.textContent = txt;
+    previewSay.textContent = say;
+    previewEl.style.opacity = '1';
+    previewEl.style.transform = 'translate(-50%,-50%) scale(1)';
+    try { blip(700, 0.12, 'triangle', 0.06, 980); } catch (e) { /* audio may be locked */ }
+    showToast('Lumi bantu: cari ' + txt + (say ? ' = ' + say : ''));
+    clearTimeout(flashHint._t);
+    flashHint._t = setTimeout(function () {
+      previewEl.style.opacity = '0';
+      previewEl.style.transform = 'translate(-50%,-50%) scale(.55)';
+    }, 2400);
+  }
   var stepsEl = el('div', 'margin-top:1em;display:none;gap:.45em .8em;justify-content:center;flex-wrap:wrap;max-width:36em;margin-left:auto;margin-right:auto', card);
   (function () {
     var steps = ISLAND.card.steps || [];
@@ -5125,7 +5179,7 @@ void main() {
       b.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
-        if (prog.unlocked >= li + 1) start(li + 1);
+        if (prog.unlocked >= li + 1) { start(li + 1); b.blur(); }
       });
       b.setLevel = function (i, open, active) {
         bNum.textContent = 'LEVEL ' + (i + 1);
@@ -5150,6 +5204,22 @@ void main() {
     }
   }
 
+  var practiceBtn = el('button', 'display:none;margin-top:.85em;pointer-events:auto;cursor:pointer;border-radius:14px;padding:.5em .95em;font-family:inherit;font-weight:800;font-size:.9em;border:2px solid rgba(148,23,55,.35);background:rgba(255,253,247,.96);color:#17333c;box-shadow:0 3px 10px rgba(23,51,60,.12)', card);
+  practiceBtn.textContent = 'MODE LATIHAN: MATI';
+  practiceBtn.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  practiceBtn.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    practice = !practice;
+    practiceBtn.textContent = practice ? 'MODE LATIHAN: NYALA' : 'MODE LATIHAN: MATI';
+    practiceBtn.style.background = practice ? 'rgba(232,247,244,.97)' : 'rgba(255,253,247,.96)';
+    practiceBtn.style.borderColor = practice ? 'rgba(25,133,118,.95)' : 'rgba(148,23,55,.35)';
+    showToast(practice ? 'Mode Latihan: tanpa waktu & tanpa musuh' : 'Mode Tantangan: waktu & musuh aktif');
+    practiceBtn.blur();
+  });
+  var againBtn = el('button', 'display:none;margin-top:.55em;pointer-events:auto;cursor:pointer;border-radius:14px;padding:.5em 1em;font-family:inherit;font-weight:800;font-size:.9em;border:2px solid rgba(25,133,118,.55);background:rgba(232,247,244,.97);color:#198576;box-shadow:0 3px 10px rgba(23,51,60,.12)', card);
+  againBtn.textContent = 'LATIH LAGI';
+  againBtn.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  againBtn.addEventListener('click', function (ev) { ev.stopPropagation(); againBtn.blur(); start(levelNum); });
   card.style.padding = '12px 14px';
   card.style.borderRadius = '16px';
   card.style.borderWidth = '1px';
@@ -5193,6 +5263,19 @@ void main() {
 
   /* 9. GAME STATE — the memory loop. */
   var phase = 'title', paused = false, score = 0, best = 0, timeLeft = R.duration;
+  var practice = false, roundPractice = false;
+  var hints = 3;
+  var wrongLog = {}, wrongOrder = [];
+  function noteWrong(label) {
+    comboReset();
+    if (!label) return;
+    if (!wrongLog[label]) { wrongLog[label] = 0; wrongOrder.push(label); }
+    wrongLog[label] += 1;
+  }
+  function wrongSummary() {
+    if (!wrongOrder.length) return '';
+    return wrongOrder.slice(0, 8).join('  ');
+  }
   var elapsed = 0, endedAt = 0, fps = 60;
   var firstPick = null, closeTimer = 0, closers = [];
   try { best = Number(window.localStorage.getItem('dsh-game-studio:voxel:' + ISLAND.id + ':best' + profileSuffix)) || 0; } catch (e) { best = 0; }
@@ -5248,15 +5331,253 @@ void main() {
     }, 350);
   }
 
+  /* ===== v13: POWER-UP & COMBO — orb emas berisi bantuan Lumi ===== */
+  var powerups = [], powerTimer = 9, shieldCount = 0, ghostFreeze = 0;
+  var comboStreak = 0, comboBest = 0;
+  var POWER_LABEL = { waktu: 'WAKTU +12 DTK', poin: 'POIN +3', perisai: 'PERISAI LUMI' };
+  function POWER_BOXES() {
+    return [
+      [0, 0, 0, 0.85, 0.85, 0.85, '#f3c861', true],
+      [0, 0.6, 0, 0.36, 0.32, 0.36, '#fff3d6', true],
+      [-0.58, 0.06, 0, 0.26, 0.26, 0.26, '#ffd76a', true], [0.58, 0.06, 0, 0.26, 0.26, 0.26, '#ffd76a', true],
+      [0, 0.06, -0.58, 0.26, 0.26, 0.26, '#ffd76a', true], [0, 0.06, 0.58, 0.26, 0.26, 0.26, '#ffd76a', true]
+    ];
+  }
+    function powerupSpot() {
+    for (var tries = 0; tries < 80; tries++) {
+      var ang = Math.random() * Math.PI * 2, rad = 4 + Math.random() * 5;
+      var x = hero.x + Math.cos(ang) * rad, z = hero.z + Math.sin(ang) * rad;
+      if (Math.abs(x) > N * 0.42 || Math.abs(z) > N * 0.42) continue;
+      if (!walkable(x, z)) continue;
+      return { x: x, y: groundAt(x, z), z: z };
+    }
+    return null;
+  }
+  function spawnPowerup() {
+    if (phase !== 'playing') return;
+    var kinds = ['waktu', 'poin', 'perisai'];
+    var kind = kinds[Math.floor(Math.random() * kinds.length)];
+    var pos = powerupSpot();
+    if (!pos) return;
+    var node = new THREE.Group();
+    var body = voxelModel(POWER_BOXES());
+    body.castShadow = true;
+    node.add(body);
+    var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: '#f3c861', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.75 }));
+    glow.scale.set(4.4, 4.4, 1);
+    node.add(glow);
+    node.position.set(pos.x, pos.y + 1.35, pos.z);
+    scene.add(node);
+    powerups.push({ node: node, body: body, glow: glow, kind: kind, x: pos.x, y: pos.y, z: pos.z,
+      balloon: pos.balloon || null, lane: pos.lane !== undefined ? pos.lane : null, t: 18, phase: Math.random() * 6 });
+    showToast('Power-up muncul: ' + POWER_LABEL[kind] + '!');
+    blip(880, 0.14, 'triangle', 0.05, 1320);
+  }
+  function removePowerup(p) {
+    scene.remove(p.node); disposeGroup(p.node);
+    var i = powerups.indexOf(p);
+    if (i >= 0) powerups.splice(i, 1);
+  }
+  function clearPowerups() { while (powerups.length) removePowerup(powerups[0]); }
+  function grabPowerup(p) {
+    burst(p.x, p.node.position.y, p.z, ['#f3c861', '#fff3d6', '#ffd76a']);
+    sfx('power');
+    if (p.kind === 'waktu') {
+      if (practice) { score += 2; showToast('Power-up: +2 poin (mode latihan)'); }
+      else { timeLeft += 12; showToast('Power-up: Waktu +12 detik!'); }
+    } else if (p.kind === 'poin') {
+      score += 3;
+      showToast('Power-up: +3 poin!');
+    } else {
+            ghostFreeze = 15; showToast('Power-up: Perisai Lumi — Hantu Nakal beku 15 detik!');
+    }
+    removePowerup(p);
+    post({ type: 'state', phase: phase, score: score });
+  }
+  function updatePowerups(dt, t) {
+    if (phase !== 'playing') { clearPowerups(); return; }
+    powerTimer -= dt;
+    if (powerups.length < 2 && powerTimer <= 0) { spawnPowerup(); powerTimer = 11 + Math.random() * 5; }
+    for (var i = powerups.length - 1; i >= 0; i--) {
+      var p = powerups[i];
+      p.t -= dt;
+
+
+      p.node.rotation.y = t * 1.9 + p.phase;
+      p.node.position.set(p.x, p.y + 1.35 + Math.sin(t * 2.4 + p.phase) * 0.3, p.z);
+      p.glow.material.opacity = 0.62 + Math.sin(t * 3.6 + p.phase) * 0.2;
+      if (p.t <= 0) { removePowerup(p); continue; }
+
+      if (Math.hypot(p.x - hero.x, p.z - hero.z) < 1.8) grabPowerup(p);
+    }
+  }
+  function comboUp() {
+    comboStreak++;
+    if (comboStreak > comboBest) comboBest = comboStreak;
+    if (comboStreak >= 2 && comboEl) {
+      comboEl.textContent = 'COMBO x' + comboStreak;
+      comboEl.style.display = 'inline-flex';
+      comboEl.style.transform = 'translateX(-50%) scale(1.3)';
+      clearTimeout(comboUp._t);
+      comboUp._t = setTimeout(function () { if (comboEl) comboEl.style.transform = 'translateX(-50%) scale(1)'; }, 140);
+    }
+    if (comboStreak >= 3 && comboStreak % 3 === 0) {
+      score += 1;
+      showToast('COMBO x' + comboStreak + '! +1 poin bonus');
+      sfx('combo');
+    }
+  }
+  function comboReset() {
+    comboStreak = 0;
+    if (comboEl) comboEl.style.display = 'none';
+  }
+  function consumeShield() {
+    if (practice) return 0;
+    if (shieldCount <= 0) return 1;
+    shieldCount = 0;
+    refreshShieldEl();
+    burst(hero.x, (hero.y || 2) + 2.2, (hero.z || 0), ['#f3c861', '#fffdf7', '#ffd76a']);
+    sfx('shield');
+    showToast('Perisai Lumi melindungi! Hati selamat');
+    return 0;
+  }
+  window.__v13 = {
+    state: function () {
+      return { combo: comboStreak, comboBest: comboBest, shield: shieldCount, boss: boss ? bossHp : 0,
+        bossSpawned: !!bossSpawned, powerups: powerups.length, freeze: ghostFreeze };
+    },
+
+  };
+  /* ===== v13: BOSS LEVEL 3 — jawab benar untuk memukul boss (HP 3) ===== */
+  var BOSS_NAME = 'Raja Hantu Nakal';
+    function BOSS_BOXES() {
+    return [
+      [0, 2.2, 0, 2.7, 3.1, 2.2, '#e8e2f4'],
+      [0, 3.95, 0, 0.85, 0.95, 0.85, '#e8e2f4'],
+      [-0.75, 0.45, 0, 0.7, 1.15, 1.45, '#e8e2f4'], [0, 0.45, 0, 0.7, 1.3, 1.45, '#e8e2f4'], [0.75, 0.45, 0, 0.7, 1.05, 1.45, '#e8e2f4'],
+      [-0.5, 2.7, 1.15, 0.42, 0.75, 0.2, '#17333c'], [0.5, 2.7, 1.15, 0.42, 0.75, 0.2, '#17333c'],
+      [0, 1.75, 1.15, 0.68, 0.42, 0.2, '#17333c'],
+      [0, 4.05, 0.2, 1.9, 0.34, 0.9, '#f3c861', true],
+      [-0.62, 4.38, 0.2, 0.34, 0.44, 0.34, '#f3c861', true], [0, 4.48, 0.2, 0.34, 0.54, 0.34, '#f3c861', true], [0.62, 4.38, 0.2, 0.34, 0.44, 0.34, '#f3c861', true]
+    ];
+  }
+  var boss = null, bossSpawned = false, bossHp = 0, bossInvuln = 0;
+  function bossAtScore() { return Math.max(2, (level && level.goal ? level.goal : 8) - 3); }
+  function spawnBoss() {
+    if (practice || levelNum !== 3 || phase !== 'playing' || boss || bossSpawned) return;
+    bossSpawned = true;
+    var node = new THREE.Group();
+    var body = voxelModel(BOSS_BOXES());
+    body.castShadow = true;
+    node.add(body);
+    var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: '#c14d38', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.75 }));
+    glow.scale.set(9.5, 9.5, 1);
+    glow.position.y = 2.6;
+    node.add(glow);
+    var shadow = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), new THREE.MeshBasicMaterial({ map: BLOB, transparent: true, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.08;
+    node.add(shadow);
+    var bx = hero.x + 10, bz = hero.z, placed = false;
+    for (var tries = 0; tries < 300 && !placed; tries++) {
+      var ang = Math.random() * Math.PI * 2;
+      bx = hero.x + Math.cos(ang) * 11; bz = hero.z + Math.sin(ang) * 11;
+      if (Math.abs(bx) > N * 0.42 || Math.abs(bz) > N * 0.42) continue;
+      if (!false && !walkable(bx, bz)) continue;
+      placed = true;
+    }
+    boss = { node: node, body: body, glow: glow, x: bx, z: bz, phase: Math.random() * 6 };
+    bossHp = 3; bossInvuln = 0;
+    node.position.set(bx, groundAt(bx, bz) + (false ? 2.4 : 0), bz);
+    scene.add(node);
+    showToast('BOSS! ' + BOSS_NAME + ' datang — jawab benar 3x untuk mengalahkannya!');
+    sfx('boss');
+  }
+  function clearBoss() {
+    if (!boss) return;
+    scene.remove(boss.node); disposeGroup(boss.node);
+    boss = null;
+  }
+  function updateBoss(dt, t) {
+    if (phase !== 'playing') { clearBoss(); return; }
+    if (!boss && !bossSpawned && !practice && levelNum === 3 && score >= bossAtScore()) spawnBoss();
+    if (!boss) return;
+    bossInvuln = Math.max(0, bossInvuln - dt);
+    var dx = hero.x - boss.x, dz = hero.z - boss.z, d = Math.hypot(dx, dz);
+    if (d > 1.5) moveOnIsland(boss, dx / d * 1.9 * dt, dz / d * 1.9 * dt, 0.6);
+    var bob = Math.sin(t * 2.2 + boss.phase) * (false ? 0.5 : 0.12);
+    boss.node.position.set(boss.x, groundAt(boss.x, boss.z) + (false ? 2.4 : 0) + bob, boss.z);
+    boss.body.rotation.y = Math.atan2(dx, dz);
+    boss.glow.material.opacity = 0.5 + Math.sin(t * 5 + boss.phase) * 0.22;
+    if (bossInvuln <= 0 && Math.hypot(boss.x - hero.x, boss.z - hero.z) < 2.1) bossTouch();
+  }
+  function bossTouch() {
+    bossInvuln = 2.5;
+    var ups13 = [], u13;
+    for (u13 = 0; u13 < tablets.length; u13++) if (tablets[u13].state === 'up' && !tablets[u13].locked) ups13.push(tablets[u13]);
+    burst(hero.x, (hero.y || 0) + 1.8, hero.z, ['#c9b3ea', '#70408f', '#e8e2f4']);
+    sfx('boss');
+    if (ups13.length) {
+      var tb13 = ups13[0], bd13 = 1e9;
+      for (u13 = 0; u13 < ups13.length; u13++) { var dd13 = Math.hypot(ups13[u13].x - boss.x, ups13[u13].z - boss.z); if (dd13 < bd13) { bd13 = dd13; tb13 = ups13[u13]; } }
+      setTabletDown(tb13);
+      showToast('Raja Hantu menutup tablet! Buka lagi ya');
+    } else {
+      showToast('Raja Hantu berputar di dekatmu!');
+    }
+    var kx = boss.x - hero.x, kz = boss.z - hero.z, kd = Math.hypot(kx, kz) || 1;
+    moveOnIsland(boss, kx / kd * 3.0, kz / kd * 3.0, 0.6);
+  }
+  function bossHit() {
+    if (!boss || phase !== 'playing') return;
+    bossHp--;
+    burst(boss.x, boss.node.position.y + 2.4, boss.z, ['#c14d38', '#f3c861', '#fffdf7']);
+    sfx('bosshit');
+    var kx = boss.x - hero.x, kz = boss.z - hero.z, kd = Math.hypot(kx, kz) || 1;
+    moveOnIsland(boss, kx / kd * 2.8, kz / kd * 2.8, 0.6);
+    if (bossHp <= 0) {
+      score += 5;
+      burst(boss.x, boss.node.position.y + 2.4, boss.z, ['#f3c861', '#fffdf7', '#ffd76a']);
+      burst(hero.x, (hero.y || 0) + 2.4, (hero.z || 0), ['#f3c861', '#fffdf7', '#ffd76a']);
+      sfx('bosswin');
+      showToast('BOSS KALAH! ' + BOSS_NAME + ' kabur — +5 poin!');
+      clearBoss();
+      post({ type: 'state', phase: phase, score: score });
+    } else {
+      showToast(BOSS_NAME + ' terpukul! Sisa nyawa boss: ' + bossHp);
+    }
+  }
   function setPhase(next) {
     phase = next;
     endedAt = performance.now();
+    if (next !== 'playing') { comboStreak = 0; if (comboEl) comboEl.style.display = 'none'; }
+    if (next !== 'playing' && typeof drag !== 'undefined' && drag) { drag = null; if (typeof joyBase !== 'undefined') joyBase.style.display = 'none'; }
+    if (practice && (next === 'won' || next === 'lost')) {
+      var recap = wrongSummary();
+      showCard(next === 'won' ? 'Latihan selesai!' : 'Latihan berakhir',
+        'Skor: ' + score + ' \u00b7 tanpa waktu & tanpa musuh' + (recap ? ' \u00b7 Perlu dilatih: ' + recap : ''),
+        'Tekan tombol apa saja / ketuk untuk latihan lagi');
+      practiceBtn.style.display = 'inline-flex';
+      againBtn.style.display = 'inline-flex';
+      hintBtn.style.display = 'none';
+      stepsEl.style.display = 'none';
+      refreshLevelBar();
+      post({ type: 'state', phase: phase, score: score });
+      return;
+    }
+    practiceBtn.style.display = (phase === 'title' || phase === 'won' || phase === 'lost') ? 'inline-flex' : 'none';
+    againBtn.style.display = (phase === 'won' || phase === 'lost') ? 'inline-flex' : 'none';
+    hintBtn.style.display = phase === 'playing' ? 'inline-flex' : 'none';
     if (next !== 'playing' && drag) { drag = null; joyBase.style.display = 'none'; }
     if (next === 'title') { applyLevelKnobs(); timeLeft = R.duration; showCard(TITLE, ISLAND.card.tagline, ISLAND.card.start); targetEl.style.display = 'none'; }
     else if (next === 'ready') { card.style.display = 'none'; updateTargetHud(); }
     else if (next === 'playing') { card.style.display = 'none'; updateTargetHud(); }
     else if (next === 'won') showCard(ISLAND.card.wonTitle + ' \u00b7 LEVEL ' + levelNum + ' LULUS!', 'Bintang ' + starText(lastStars) + ' \u00b7 ' + level.goal + ' pasangan dalam ' + Math.round(R.duration - timeLeft) + ' detik. Rekor: ' + best + ' pasangan.', levelNum < LEVELS.length ? 'Tekan tombol apa saja / ketuk untuk LANJUT ke Level ' + (levelNum + 1) : 'Semua jenjang pulau ini selesai! ' + ISLAND.card.again);
     else if (next === 'lost') showCard(ISLAND.card.lostTitle + ' \u00b7 LEVEL ' + levelNum, 'Pasangan: ' + score + '/' + level.goal + ' \u00b7 Rekor: ' + best, 'Tekan tombol apa saja / ketuk untuk ULANGI Level ' + levelNum);
+    if ((next === 'won' || next === 'lost') && !practice) {
+      var recap2 = wrongSummary();
+      if (recap2) cardBody.textContent += '  \u00b7  Perlu dilatih: ' + recap2;
+    }
     stepsEl.style.display = phase === 'title' ? 'flex' : 'none';
     refreshLevelBar();
     post({ type: 'state', phase: phase, score: score });
@@ -5266,9 +5587,17 @@ void main() {
     if (!levelPick) levelPick = levelNum;
     levelNum = Math.max(1, Math.min(LEVELS.length, levelPick | 0));
     level = LEVELS[levelNum - 1];
+    roundPractice = practice;
+    wrongLog = {}; wrongOrder = [];
+    clearTimeout(flashHint._t);
     applyLevelKnobs();
+    if (practice) { R.enemyMax = 0; R.enemyEvery = 0; R.meteorEvery = 0; R.maxMeteors = 0; }
     clearTablets();
-    score = 0; timeLeft = R.duration; elapsed = 0;
+    score = 0; timeLeft = practice ? 9999 : R.duration; elapsed = 0;
+    hints = 3; if (hintBtn) hintBtn.textContent = 'BANTU (3)';
+    comboStreak = 0; comboBest = 0; if (comboEl) comboEl.style.display = 'none';
+    shieldCount = 0; refreshShieldEl(); clearPowerups(); clearBoss();
+    bossSpawned = false; powerTimer = 8; ghostFreeze = 0;
     clearGhost(); ghostTimer = 6; ghostMischief = 0; ghostDash = null;
     paused = false; firstPick = null; closers.length = 0; closeTimer = 0;
     hero.x = 0; hero.z = 10; hero.vx = hero.vz = 0; hero.pulse = 0; hero.facing = Math.PI;
@@ -5290,9 +5619,14 @@ void main() {
     blip(520, 0.12, 'triangle', 0.07, 780);
     setPhase('ready');
     startCountdown(function () { setPhase('playing'); });
-    showToast('LEVEL ' + levelNum + ' \u00b7 ' + level.name);
+    showToast((practice ? 'LATIHAN \u00b7 ' : 'LEVEL ' + levelNum + ' \u00b7 ') + level.name);
   }
   function finish(won) {
+    if (practice) {
+      blip(won ? 660 : 220, 0.5, won ? 'triangle' : 'sawtooth', 0.06, won ? 990 : 110);
+      setPhase(won ? 'won' : 'lost');
+      return;
+    }
     if (won) {
       lastStars = starsFor();
       prog.unlocked = Math.max(prog.unlocked, Math.min(LEVELS.length, levelNum + 1));
@@ -5314,6 +5648,8 @@ void main() {
       updateTargetHud();
     } else if (firstPick.char === tb.char) {
       score += 1;
+      comboUp();
+      bossHit();
       burst((firstPick.x + tb.x) / 2, firstPick.y + 2.4, (firstPick.z + tb.z) / 2, ['#7dd6a0', '#f3c861', '#fffdf7']);
       var note = PENTA[score % PENTA.length];
       blip(note, 0.1, 'triangle', 0.06, note * 1.5);
@@ -5328,6 +5664,7 @@ void main() {
     } else {
       blip(180, 0.25, 'square', 0.05, 90);
       showToast('Bukan pasangan ' + tb.char + 'ّ!');
+      noteWrong(firstPick ? firstPick.char + 'ّ' : tb.char + 'ّ');
       closers.push(firstPick, tb);
       closeTimer = 0.9;
       firstPick = null;
@@ -5339,6 +5676,7 @@ void main() {
   var keys = {};
   var KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
   window.addEventListener('keydown', function (event) {
+    if (event.target.closest && event.target.closest('button, summary, details')) return;
     if (event.code === 'KeyM') { muted = !muted; return; }
     if (phase === 'playing' && event.code === 'KeyP') { paused = !paused; showPause(); return; }
     if (KEYMAP[event.code]) { keys[KEYMAP[event.code]] = true; event.preventDefault(); }
@@ -5352,6 +5690,7 @@ void main() {
   }
   var drag = null;
   canvas.addEventListener('pointerdown', function (event) {
+    if (paused) return;
     canvas.focus();
     if (phase !== 'playing') { if (canRestart()) startAfterCard(); return; }
     if (!drag) {
@@ -5559,6 +5898,15 @@ void main() {
     ghostTimer -= dt;
     var maxG = R.enemyMax || 0;
     if (maxG > 0 && !ghost && ghostTimer <= 0) { spawnGhost(); ghostTimer = R.enemyEvery || 12; }
+    if (ghostFreeze > 0) {
+      ghostFreeze -= dt;
+      if (ghost) {
+        ghost.glow.material.opacity = 0.2 + Math.sin(t * 2.4) * 0.08;
+        ghost.node.position.y = groundAt(ghost.x, ghost.z) + 1.5 + Math.sin(t * 1.8 + ghost.phase) * 0.15;
+      }
+      return;
+    }
+
     if (!ghost) return;
     if (ghostMischief > 0) {
       ghostMischief -= dt;
@@ -5596,8 +5944,10 @@ void main() {
   function update(dt, now) {
     if (phase === 'playing' && !paused) {
       elapsed += dt;
-      timeLeft = Math.max(0, timeLeft - dt);
+      if (!practice) timeLeft = Math.max(0, timeLeft - dt);
       updateGhost(dt, now / 1000);
+      updatePowerups(dt, now / 1000);
+      updateBoss(dt, now / 1000);
 
       var dir = inputDirection();
       hero.vx = lerp(hero.vx, dir.x * R.heroSpeed, Math.min(1, dt * (R.heroGrip || 12)));
@@ -5622,7 +5972,7 @@ void main() {
         if (tb.state !== 'down') continue;
         if (Math.hypot(tb.x - hero.x, tb.z - hero.z) < 2.0) touchTablet(tb);
       }
-      if (timeLeft <= 0) { finish(false); return; }
+      if (!practice && timeLeft <= 0) { finish(false); return; }
     }
 
     var t = now / 1000;
@@ -5745,13 +6095,16 @@ void main() {
       update(dt, now);
       placeCamera(dt, now);
       billboardCards();
-      pairsEl.textContent = '\u2726 ' + score + '/' + level.goal;
+      pairsEl.textContent = '\u2726 ' + score + '/' + level.goal + ' pasangan';
       scoreEl.textContent = '';
       levelEl.textContent = 'LV' + levelNum;
       goalFill.style.width = Math.min(100, Math.round(score / Math.max(1, level.goal) * 100)) + '%';
       goalTag.textContent = 'MISI ' + Math.min(score, level.goal) + '/' + level.goal;
-      var seconds = Math.ceil(timeLeft);
-      timerEl.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      if (practice) { timerEl.textContent = 'LATIHAN'; }
+      else {
+        var seconds = Math.ceil(timeLeft);
+        timerEl.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      }
       renderer.render(scene, camera);
       renderFrames++;
     } catch (error) {
@@ -5880,6 +6233,7 @@ void main() {
   compactAction.addEventListener('pointerdown', function (event) { event.stopPropagation(); });
   compactAction.addEventListener('click', function (event) {
     event.stopPropagation();
+    compactAction.blur();
     if (paused) { paused = false; showPause(); }
     else if (phase !== 'playing' && canRestart()) startAfterCard();
   });
@@ -5889,7 +6243,7 @@ void main() {
     compactHelp.style.display = titleVisible ? 'block' : 'none';
     if (!titleVisible) compactHelp.open = false;
     if (compactExample) compactExample.style.display = titleVisible ? 'flex' : 'none';
-    compactAction.textContent = paused ? 'Lanjutkan' : phase === 'won' && levelNum < LEVELS.length ? 'Tingkat berikutnya' : phase === 'title' ? 'Mulai petualangan' : 'Main lagi';
+    compactAction.textContent = paused ? 'Lanjutkan' : phase === 'won' && !roundPractice && levelNum < LEVELS.length ? 'Tingkat berikutnya' : phase === 'title' ? 'Mulai petualangan' : 'Main lagi';
     if (paused) cardBody.textContent = 'Ketuk Lanjutkan untuk kembali bermain.';
   }
   showCard = function (title, body, hint) {
@@ -5926,11 +6280,54 @@ void main() {
   goalTag.style.display = 'none';
   targetEl.style.top = '56px';
 
+  practiceBtn.dataset.gamePractice = 'true';
+  practiceBtn.setAttribute('aria-pressed', 'false');
+  practiceBtn.style.minHeight = '44px';
+  againBtn.dataset.gameRetry = 'true';
+  againBtn.style.minHeight = '44px';
+  hintBtn.dataset.gameHint = 'true';
+  hintBtn.style.minHeight = '44px';
+  hintBtn.style.touchAction = 'manipulation';
+  timerEl.dataset.gameTimer = 'true';
+  previewEl.style.pointerEvents = 'none';
+  practiceBtn.addEventListener('click', function () {
+    practiceBtn.setAttribute('aria-pressed', String(practice));
+    syncCompactPanel();
+  });
+  // Measure the actual banner, including wrapped Arabic words, rather than font-relative offsets.
+  hudStyle.textContent = '.hud-timer{top:var(--game-tools-top,120px)!important;right:auto!important;left:16px!important;font-size:14px!important;max-width:calc(50vw - 24px);box-sizing:border-box}.hud-hint{top:var(--game-tools-top,120px)!important;right:16px!important;font-size:12px!important;max-width:calc(50vw - 24px);box-sizing:border-box}';
+  function positionCompactHud() {
+    var rect = targetEl.getBoundingClientRect();
+    hud.style.setProperty('--game-tools-top', Math.max(56, rect.bottom + 8) + 'px');
+  }
+  new ResizeObserver(positionCompactHud).observe(targetEl);
+  window.addEventListener('resize', positionCompactHud);
+  positionCompactHud();
+
+  if (typeof comboEl !== 'undefined') {
+    var compactStatus = document.createElement('div');
+    compactStatus.dataset.gameStatus = 'true';
+    compactStatus.style.cssText = 'position:absolute;left:16px;right:16px;top:calc(var(--game-tools-top,120px) + 52px);display:flex;justify-content:center;align-items:center;gap:8px;pointer-events:none';
+    hud.appendChild(compactStatus);
+    [comboEl, shieldEl].forEach(function (pill) {
+      compactStatus.appendChild(pill);
+      pill.style.position = 'static';
+      pill.style.setProperty('transform', 'none', 'important');
+      pill.style.fontSize = '11px';
+      pill.style.padding = '6px 10px';
+      pill.style.maxWidth = 'calc(50% - 4px)';
+      pill.style.boxSizing = 'border-box';
+      pill.style.letterSpacing = '.02em';
+    });
+    comboEl.dataset.gameCombo = 'true';
+    shieldEl.dataset.gameShield = 'true';
+  }
+
   /* 14. STATE — read by the studio's checks and preview. */
   window.__gameState = function () {
     return {
-      phase: phase, paused: paused, score: score, best: best,
-      time: Math.round(timeLeft * 100) / 100, hearts: level.goal - score,
+      phase: phase, practice: practice, roundPractice: roundPractice, hints: hints, wrong: wrongOrder.slice(0, 8), paused: paused, score: score, best: best,
+      time: Math.round(timeLeft * 100) / 100, hearts: practice ? null : level.goal - score,
       island: ISLAND.id, harakat: ISLAND.harakat, mode: 'memory', level: levelNum, goal: level.goal, levelName: level.name, unlocked: prog.unlocked, stars: prog.stars,
       targetChar: firstPick ? firstPick.char : '',
       hero: { x: Math.round(hero.x * 100) / 100, y: Math.round(hero.z * 100) / 100 },

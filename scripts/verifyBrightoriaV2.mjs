@@ -16,7 +16,7 @@ for(const file of readdirSync(dir).filter(f=>f.endsWith('.html'))){
   assert.ok(Buffer.byteLength(html)<75000,'No duplicated runtime/game payloads');
   const data=JSON.parse(scripts.find(m=>m[1].includes('application/json'))[2]);
   assert.equal(data.games.length,7);assert.deepEqual(data.runtimes,{});
-  for(const g of data.games){assert.ok(g.pid);assert.ok(g.url.startsWith('/games/brightoria/'));assert.equal(g.html,undefined);}
+  for(const g of data.games){assert.ok(g.pid);assert.ok(g.url.startsWith('/games/brightoria/'));assert.ok(g.url.endsWith('?v=20261129-13'));assert.equal(g.html,undefined);}
   assert.ok(!source.includes('srcdoc'));
   assert.match(source,/CAHAYA_OPEN_GAME/);assert.match(source,/syncIslandProgress\(\)/);
   assert.ok(!source.includes('(p.unlocked | 0) > 3'));
@@ -33,6 +33,29 @@ for(const file of readdirSync(dir).filter(f=>f.endsWith('.html'))){
   assert.ok(source.includes("card.style.touchAction = 'pan-y'"));
   if(file==='lintasan-mad-3d.html'){assert.ok(source.includes('MAD_LETTERS[mi].tail + MAD_LETTERS[mi].tail'));assert.ok(source.includes('spellMad(combo)'));}
   if(file==='pulau-syaddah-3d.html'){assert.ok(!source.includes("+ ISLAND.pairsPerRound + ' pasangan'"));assert.ok(source.includes('if (closeTimer > 0 && closers.length) return;'));}
+  assert.ok(source.includes("billboardCards();"),file+' cards face the camera');
+  assert.ok(source.includes("if (practice) { timerEl.textContent = 'LATIHAN'; }"));
+  assert.ok(source.includes("if (!practice) timeLeft = Math.max(0, timeLeft - dt)"));
+  assert.ok(source.includes("phase === 'won' && !roundPractice"));
+  assert.ok(source.includes('wrongLog = {}; wrongOrder = [];'));
+  assert.ok(!source.match(/hearts = practice \? 99/), 'Practice has no finite life pool');
+  assert.ok(source.includes('hearts: practice ? null :'));
+  for(const loss of source.matchAll(/hearts -= [^;]+;/g))assert.ok(source.slice(loss.index-15,loss.index).endsWith('if (!practice) '),file+' all life loss guarded');
+  assert.ok(source.includes("if (paused || phase !== 'playing') { showToast('Bantuan"));
+  assert.ok(source.includes('if (hints <= 0)'));
+  assert.ok(source.includes("previewEl.style.pointerEvents = 'none'"));
+  assert.ok(source.includes("practiceBtn.setAttribute('aria-pressed', String(practice))"));
+  assert.ok(source.includes('new ResizeObserver(positionCompactHud)'));
+  const finish=source.match(/function finish\(won\) \{([\s\S]*?)\n  }/)[1];
+  assert.ok(finish.indexOf('if (practice)')<finish.indexOf('saveProg()'));
+  assert.ok(finish.indexOf('return;')<finish.indexOf('if (won)'));
+  assert.ok(source.includes("if (practice || levelNum !== 3 || phase !== 'playing' || boss || bossSpawned) return;"));
+  assert.ok(!source.includes('up: function () { comboUp();'),'No public score mutation API');
+  assert.ok(source.includes('updatePowerups(dt, now / 1000)'));
+  assert.ok(source.includes('updateBoss(dt, now / 1000)'));
+  assert.ok(source.includes('cardTexCache[key].dispose()'));
+  if(file==='kota-al-3d.html')assert.ok(!source.match(/function refreshLetters\(\)[\s\S]*?Math.round\(crate.x\)/));
+  if(file==='pulau-kasrah-3d.html')assert.ok(source.includes("makeLetterCard(l.char + ISLAND.markChar, 4.7)"));
   // Only explicit editor rendering may create a secondary WebGL context.
   for(const m of source.matchAll(/try \{ post\(\{ type: 'renders', renders: renderSlots\(256\)/g))assert.ok(source.slice(m.index-90,m.index).includes('GAME.studioPreview !== true'),file+' editor guard');
  }

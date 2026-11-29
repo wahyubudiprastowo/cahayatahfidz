@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 const archive = '.cache/cahaya-asset-history';
 mkdirSync(archive, { recursive: true });
 const files = directory => readdirSync(directory, { withFileTypes: true }).flatMap(item => item.isDirectory() ? files(join(directory, item.name)) : [join(directory, item.name)]);
+function archiveCurrentGeneration() {
 if (existsSync('dist/index.html') && existsSync('dist/assets')) {
   const id = createHash('sha256').update(readFileSync('dist/index.html')).digest('hex').slice(0, 16);
   const destination = join(archive, id);
@@ -19,9 +20,13 @@ if (existsSync('dist/index.html') && existsSync('dist/assets')) {
   }
   writeFileSync(join(destination, 'generation.json'), JSON.stringify({ at: Date.now() }));
 }
+}
+archiveCurrentGeneration();
 const generations = readdirSync(archive).filter(name => /^[a-f0-9]{16}$/.test(name)).sort((a, b) => JSON.parse(readFileSync(join(archive,b,'generation.json'))).at - JSON.parse(readFileSync(join(archive,a,'generation.json'))).at);
 for (const name of generations.slice(3)) rmSync(join(archive, name), { recursive: true });
 execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], { stdio: 'inherit' });
 writeFileSync('dist/.cahaya-current-assets.json', JSON.stringify(files('dist/assets').map(file => relative('dist', file))));
+// Fresh CI starts without dist: save this build so its assets survive the next checkout.
+archiveCurrentGeneration();
 for (const name of generations.slice(0,3)) if (existsSync(join(archive,name,'assets'))) cpSync(join(archive,name,'assets'), 'dist/assets', { recursive:true, force:false });
 execFileSync(process.execPath, ['scripts/stampServiceWorker.mjs'], { stdio:'inherit' });
