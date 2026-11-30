@@ -1598,7 +1598,7 @@ function build(c) {
   for (var cb = 0; cb < 3; cb++) {
     var cabin = new THREE.Group();
     var card = K3.makeCard3D('\u0628' + TANWIN[cb].mark, 'arab', 2.04);
-    card.node.position.y = -0.75;
+    card.node.position.set(0,-0.75,1.2);
     card.node.userData.cardRef = card;
     cabin.add(card.node);
     cabin.add(K3.voxelModel([[0, 0.45, 0, 0.14, 0.9, 0.14, '#7a5230']]));

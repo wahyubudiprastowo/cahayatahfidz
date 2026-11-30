@@ -73,9 +73,10 @@ for family,path in [('cards-3d',Path(sys.argv[1])),('cards-v5',Path(sys.argv[2])
      code=code.replace('new THREE.Vector3(0, 6.8, 12.8), camLook = new THREE.Vector3(0, 2.8, -0.5)', 'new THREE.Vector3(0, 9, 14), camLook = new THREE.Vector3(0, 4.6, -0.5)')
      code=code.replace('drawHp(hpObj, monHp, M.hp, M.name);', "drawHp(hpObj, monHp, M.hp, M.name);if(!c.ambient){hpSprite.visible=false;c.hud.setTarget('<span class=t-arab>HP</span><span class=t-name>'+M.name+' '+Math.max(0,monHp)+'/'+M.hp+'</span>');}")
     if family=='cards-3d' and p.name=='pabrik-kartu-bri.html':
-     code=code.replace('new THREE.PlaneGeometry(1.15, 1.45)', 'new THREE.PlaneGeometry(1.15, 1.6)')
+     code=code.replace('new THREE.PlaneGeometry(1.15, 1.45)', 'new THREE.PlaneGeometry(1.15, 1.6)').replace('sign.position.set(0, 0.8, 1.05);', 'sign.position.set(0, 2.3, 2.2);')
     if family=='cards-3d' and p.name=='lembah-tanwin-3d.html':
      code=code.replace("'arab', 1.62)", "'arab', 2.04)")
+     code=code.replace('card.node.position.y = -0.75;', 'card.node.position.set(0,-0.75,1.2);')
      code=code.replace('camera.position.set(camBase.x + sway,', 'camBase.z=innerWidth>innerHeight?17:14.8;camLook.y=innerWidth>innerHeight?6.8:5.5;camera.position.set(camBase.x + sway,')
     if family=='cards-3d' and p.name=='kota-kalimat-3d.html':
      code=code.replace('3 kata pendek', '4 kata pendek')
