@@ -1,8 +1,9 @@
 # Editable card-game sources
 
-These are upstream editable sources retained from the authorized v18/v7 archives, not additional browser builds or production APKs. Original Brightoria/Bri identifiers remain in upstream source files for provenance. Published pages are adapted to Cahaya Tahfidz/Lumi by `scripts/importBrightoriaCards.py`.
+These are upstream editable sources retained from the authorized v18/v19/v7 archives, not additional browser builds or production APKs. Original Brightoria/Bri identifiers remain in upstream source files for provenance. Published pages are adapted to Cahaya Tahfidz/Lumi by `scripts/importBrightoriaCards.py`.
 
 - `threejs-v18/`: the seven Three.js game sources and upstream assembler.
+- `threejs-v19/`: the nine latest Three.js game sources and upstream assembler.
 - `web-v7/`: shared web UI, three Phaser games and the Three.js runner.
 - `godot-lembah-kartu/`, `pyxel/`, `gdevelop-pabrik-kartu/`: engine projects from v7.
 

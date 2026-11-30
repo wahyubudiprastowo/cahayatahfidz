@@ -79,6 +79,7 @@ jobs:
           node scripts/auditPuzzleDrag.mjs
           node scripts/auditCardBoardLayout.mjs
           node scripts/auditCardAnswerLayout.mjs
+          node scripts/auditCardV19Mobile.mjs
           node scripts/auditCardLifecycle.mjs
       - run: npm run build
       - name: Verify built chart dependencies remain deferred

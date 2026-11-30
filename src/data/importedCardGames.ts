@@ -9,6 +9,8 @@ export const IMPORTED_CARD_GAMES = [
   {id:'cards3d_fantasi',family:'cards-3d',slug:'kartu-fantasi-bri',title:'Kartu Fantasi Lumi',description:'Jelajahi pulau kartu di angkasa.',icon:'🌌'},
   {id:'cards3d_lembah',family:'cards-3d',slug:'lembah-kartu-hijaiyah',title:'Lembah Kartu Hijaiyah',description:'Jelajahi lembah dan selesaikan tantangan altar.',icon:'🌿'},
   {id:'cards3d_pabrik',family:'cards-3d',slug:'pabrik-kartu-bri',title:'Pabrik Kartu Lumi',description:'Kelompokkan kartu fathah, kasrah, dan dhammah.',icon:'🏭'},
+  {id:'cards3d_tanwin',family:'cards-3d',slug:'lembah-tanwin-3d',title:'Lembah Tanwin 3D',description:'Putar roda kartu dan kenali bunyi an, in, dan un.',icon:'🎡'},
+  {id:'cards3d_kalimat',family:'cards-3d',slug:'kota-kalimat-3d',title:'Kota Kalimat 3D',description:'Rangkai huruf dari kanan ke kiri menjadi kata Arab.',icon:'🏙️'},
   {id:'cardsv5_kembar',family:'cards-v5',slug:'kartu-kembar-hijaiyah',title:'Kartu Kembar · 2D',description:'Latih ingatan dengan pasangan kartu harakat.',icon:'🧩'},
   {id:'cardsv5_hujan',family:'cards-v5',slug:'hujan-kartu',title:'Hujan Kartu · 2D',description:'Ketuk lajur huruf dan hindari kartu bom.',icon:'💧'},
   {id:'cardsv5_duel',family:'cards-v5',slug:'duel-kartu-harakat',title:'Duel Harakat · 2D',description:'Latihan melawan monster kartu, langsung di perangkat.',icon:'🛡️'},

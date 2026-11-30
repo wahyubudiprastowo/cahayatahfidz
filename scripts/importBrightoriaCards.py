@@ -68,10 +68,26 @@ for family,path in [('cards-3d',Path(sys.argv[1])),('cards-v5',Path(sys.argv[2])
      code=code.replace("'arab', 1.6);", "'arab', 1.8);")
      code=code.replace("qCard = K3.makeCard3D(qBase.ch, 'arab', 2.0);", "qCard = K3.makeCard3D(K3.letterWith(qBase.ch,qCorrect), 'arab', 2.0);")
      code=code.replace('Lihat huruf di altar tengah, misalnya ب.', 'Lihat huruf dan harakat pada kartu soal di altar tengah.')
-     code=code.replace('card.orbit = { ang: ang, r: 3.4, ph: i * 2.1 };','card.orbit = { ang: ang, r: 3.4, slot: slots[i], ph: i * 2.1 };')
-     code=code.replace('card.node.position.set(Math.cos(a) * card.orbit.r, 3.15 + Math.sin(t * 1.6 + card.orbit.ph) * 0.16, Math.sin(a) * card.orbit.r * 0.5);','card.node.position.set((card.orbit.slot-1)*2.4, 6.2 + Math.sin(t * 1.6 + card.orbit.ph) * 0.08, 1.6);')
-     code=code.replace('new THREE.Vector3(0, 6.8, 12.4), camLook = new THREE.Vector3(0, 2.8, -0.5)', 'new THREE.Vector3(0, 9, 14), camLook = new THREE.Vector3(0, 4.6, -0.5)')
+     code=code.replace('card.orbit = { ang: ang, r: 3.2, ph: i * 2.1 };','card.orbit = { ang: ang, r: 3.4, slot: slots[i], ph: i * 2.1 };')
+     code=code.replace('card.node.position.set(Math.cos(a) * card.orbit.r, 3.85 + Math.sin(t * 1.6 + card.orbit.ph) * 0.16, Math.sin(a) * card.orbit.r * 0.3);','card.node.position.set((card.orbit.slot-1)*2.4, 6.2 + Math.sin(t * 1.6 + card.orbit.ph) * 0.08, 1.6);')
+     code=code.replace('new THREE.Vector3(0, 6.8, 12.8), camLook = new THREE.Vector3(0, 2.8, -0.5)', 'new THREE.Vector3(0, 9, 14), camLook = new THREE.Vector3(0, 4.6, -0.5)')
      code=code.replace('drawHp(hpObj, monHp, M.hp, M.name);', "drawHp(hpObj, monHp, M.hp, M.name);if(!c.ambient){hpSprite.visible=false;c.hud.setTarget('<span class=t-arab>HP</span><span class=t-name>'+M.name+' '+Math.max(0,monHp)+'/'+M.hp+'</span>');}")
+    if family=='cards-3d' and p.name=='pabrik-kartu-bri.html':
+     code=code.replace('new THREE.PlaneGeometry(1.15, 1.45)', 'new THREE.PlaneGeometry(1.15, 1.6)')
+    if family=='cards-3d' and p.name=='lembah-tanwin-3d.html':
+     code=code.replace("'arab', 1.62)", "'arab', 2.04)")
+     code=code.replace('camera.position.set(camBase.x + sway,', 'camBase.z=innerWidth>innerHeight?17:14.8;camLook.y=innerWidth>innerHeight?6.8:5.5;camera.position.set(camBase.x + sway,')
+    if family=='cards-3d' and p.name=='kota-kalimat-3d.html':
+     code=code.replace('3 kata pendek', '4 kata pendek')
+     code=code.replace('var cards = [];', 'var cards = [], cardRows=1;').replace('var n = pool.length;', 'var n = pool.length;cardRows=Math.ceil(n/3);')
+     code=code.replace("'arab', 1.34)", "'arab', 1.9)")
+     code=code.replace('var x = (k - (n - 1) / 2) * 1.5;', 'var cols=Math.min(3,n), row=Math.floor(k/cols), rowCount=Math.min(cols,n-row*cols); var x=(k%cols-(rowCount-1)/2)*2.2;')
+     code=code.replace('card.node.position.set(Math.max(-4.2, Math.min(4.2, x)), 3.35, -3.1);', 'card.node.position.set(x,3.35+row*2.5,1.0);card._rowY=3.5+row*2.5;')
+     code=code.replace('{ y: 3.5 }, 0.5', '{ y: card._rowY }, 0.5')
+     code=code.replace('cn.position.y = 3.5 + Math.sin', 'cn.position.y = cards[k2]._rowY + Math.sin')
+     code=code.replace('new THREE.Vector3(0, 2.5, -0.8)', 'new THREE.Vector3(0, 3.8, -0.8)')
+     code=code.replace('camera.position.set(camBase.x + sway,', 'camLook.y=cardRows>1?5.6:3.8;camera.position.set(camBase.x + sway,')
+     code=code.replace('while (slotRow.children.length) slotRow.remove(slotRow.children[0]);', "slotRow.traverse(function(o){if(o.material&&o.material.map)o.material.map.dispose();});K3.disposeGroup(slotRow);while(slotRow.children.length)slotRow.remove(slotRow.children[0]);")
     if family=='cards-3d' and p.name=='kartu-kembar-hijaiyah.html' and 'function layout(n)' in code:
      # Keep cards above the table and give every row a separate screen band.
      begin=code.index('  function layout(n) {');end=code.index('  function spawnCards',begin)
@@ -170,7 +186,7 @@ for family,path in [('cards-3d',Path(sys.argv[1])),('cards-v5',Path(sys.argv[2])
 native=root/'tools/brightoria-card-sources';native.mkdir(exist_ok=True)
 for category in ['godot-lembah-kartu','pyxel','gdevelop-pabrik-kartu']:
  shutil.copytree(Path(sys.argv[2])/'src'/category,native/category,dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
-shutil.copytree(Path(sys.argv[1])/'src3d',native/'threejs-v18',dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+shutil.copytree(Path(sys.argv[1])/'src3d',native/'threejs-v19',dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
 for category in ['shared','phaser','opengame']:
  shutil.copytree(Path(sys.argv[2])/'src'/category,native/'web-v7'/category,dirs_exist_ok=True)
 (root/'scripts/fixtures/brightoriaCardHooks.json').write_text(json.dumps(hooks,ensure_ascii=False,indent=2)+'\n')

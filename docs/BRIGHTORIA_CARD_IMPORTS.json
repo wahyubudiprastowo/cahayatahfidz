@@ -2,44 +2,56 @@
   {
     "family": "cards-3d",
     "file": "bri-kartu-terbang.html",
-    "bytes": 82338,
-    "sourceSha256": "e1f476f7f1216fed36be0f3ea1a25396ec1f7d705351cefd9c22b2157c2d7314"
+    "bytes": 82320,
+    "sourceSha256": "9c7d7e17e00e1e520a1706f2909b22876f7ca920679177f75bfca3b60ee5e416"
   },
   {
     "family": "cards-3d",
     "file": "duel-harakat.html",
-    "bytes": 81491,
-    "sourceSha256": "a361b4069a4b793ff1942b5b9c1559ced31df95d476fe0b33e873dac78f4d25e"
+    "bytes": 81487,
+    "sourceSha256": "838720fa73372c57f857c5ad454e5514efa37b61778def4367a88f0f93d02754"
   },
   {
     "family": "cards-3d",
     "file": "hujan-kartu.html",
     "bytes": 79855,
-    "sourceSha256": "8c104dd480bc16a07cacd96b06092d3a5ee2f4620f1c86e33c7dd62c15a69e17"
+    "sourceSha256": "fb226ed3f8abc39eb8ab10ff59e1a8c2226590d88db95114d85d287093c522b8"
   },
   {
     "family": "cards-3d",
     "file": "kartu-fantasi-bri.html",
-    "bytes": 79059,
-    "sourceSha256": "3ed4d634d422f64661c4f6a0d489f4f2d28e2b586e61ede774c1e1d2ee07e4ad"
+    "bytes": 79041,
+    "sourceSha256": "ff10d3f45c7d5d2a4e99eb976c071f4a9914cb16f49fe31596a707346322d0f7"
   },
   {
     "family": "cards-3d",
     "file": "kartu-kembar-hijaiyah.html",
     "bytes": 79634,
-    "sourceSha256": "21e394009914cfac83dafc2b67c7f757f909993d86d1cef936f70a00d2001288"
+    "sourceSha256": "bffbaf45754caca2168f8edafdbf9641c5fff9c8d3e932d0fbb55d5e5a0775ab"
+  },
+  {
+    "family": "cards-3d",
+    "file": "kota-kalimat-3d.html",
+    "bytes": 85553,
+    "sourceSha256": "039e70dcab53f20cdb637a20c45a8465522560591f52ba191753656b10b32fd2"
   },
   {
     "family": "cards-3d",
     "file": "lembah-kartu-hijaiyah.html",
-    "bytes": 82992,
-    "sourceSha256": "e8f2afd1e892bf9b7cc9a966829711515322cdac0d9ac6ea96ea3fc9b4c75204"
+    "bytes": 82971,
+    "sourceSha256": "5ab334de781bcc5b383e3fe84a9abf8efbeb0815b7becca099873b7e4a8a3cc8"
+  },
+  {
+    "family": "cards-3d",
+    "file": "lembah-tanwin-3d.html",
+    "bytes": 81673,
+    "sourceSha256": "6e446c62d93ff9db397ab42fb37060ce8709beb47a7b2c22b5b81144c0d5f0b8"
   },
   {
     "family": "cards-3d",
     "file": "pabrik-kartu-bri.html",
-    "bytes": 81685,
-    "sourceSha256": "c84cec1aa88c269f410696095ac79628762efff5d4fa4a3a2227543ab14c6642"
+    "bytes": 81769,
+    "sourceSha256": "0520ce8b2660827f2aa09b3ee0604b7dbe0fa715e298bbff93a4e40c337fb53c"
   },
   {
     "family": "cards-v5",

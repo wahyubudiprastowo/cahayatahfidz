@@ -1,11 +1,11 @@
 {
-  "revision": "20261130-cards-v18-v7-r4",
-  "threeJsVersion": "v18",
+  "revision": "20261130-cards-v19-v7-r1",
+  "threeJsVersion": "v19",
   "fullSourceVersion": "v7",
   "archives": [
     {
-      "file": "Brightoria-Kartu-3D (1).zip",
-      "sha256": "3613e11f4c473781c208e8cd2981365a9771f96cd5f34245dd4257da8fdc0a32"
+      "file": "Brightoria-Kartu-3D (2).zip",
+      "sha256": "71b6c98270f1a68ed7bccb9942bef978f8da26fa7d512953f67990b8f5f6e78b"
     },
     {
       "file": "Brightoria-Card-Games-Full-Source-v7.zip",

@@ -7,7 +7,7 @@ try {
  const page = await browser.newPage({viewport:{width:392,height:726},isMobile:true,hasTouch:true});
  const errors:string[]=[]; page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:5175/tools/ui-audit/index.html?view=gamehub&account=free');
- await page.getByText('Dunia Kartu Hijaiyah 3D · 7 permainan',{exact:false}).waitFor();
+ await page.getByText('Dunia Kartu Hijaiyah 3D · 9 permainan',{exact:false}).waitFor();
  const groups=page.locator('details').filter({has:page.locator('summary').filter({hasText:/Dunia Kartu Hijaiyah|Tantangan Kartu Hijaiyah/})});
  await groups.nth(1).waitFor({state:'attached'});
  assert.equal(await groups.count(),2);

@@ -136,10 +136,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--cream);font-fami
  /* v17 HUD mobile: SATU baris status rapi + safe-area notch, target sentuh besar */
  .hud{top:calc(6px + env(safe-area-inset-top,0px));left:6px;right:6px;gap:.35em}
  .hud-left,.hud-mid,.hud-right{gap:.35em}
- .hud-sub{top:calc(50px + env(safe-area-inset-top,0px));width:calc(100vw - 16px);max-width:none}
+ .hud-sub{top:calc(54px + env(safe-area-inset-top,0px));width:calc(100vw - 16px);max-width:none}
  .hud-mid{position:static;transform:none}
  .pill{padding:.26em .6em;font-size:.82em}
- .pill-lvl{max-width:7.4em}
+.pill-lvl{max-width:10.5em}
  .pill-score{min-width:2.6em}
  .hearts{padding:.22em .5em;font-size:.86em}
  .heart{font-size:1em}
@@ -1522,9 +1522,9 @@ var CFG = {
     'Kartu yang jatuh dari ujung konveyor = kehilangan 1 hati (nyawa 5)!'
   ],
   levels: [
-    { name: 'Tingkat 1 \u2014 Shift Pagi', desc: '10 kartu, konveyor lambat', goal: 'sortir 10 kartu ke bin tepat' },
-    { name: 'Tingkat 2 \u2014 Shift Siang', desc: '13 kartu, lebih cepat', goal: 'sortir 13 kartu ke bin tepat' },
-    { name: 'Tingkat 3 \u2014 Shift Malam', desc: '13 kartu, dua kartu sekaligus', goal: 'sortir 13 kartu mode dobel' }
+    { name: 'Tingkat 1 \u2014 Pagi', desc: 'Shift pagi: 10 kartu, konveyor lambat', goal: 'sortir 10 kartu ke bin tepat' },
+    { name: 'Tingkat 2 \u2014 Siang', desc: 'Shift siang: 13 kartu, lebih cepat', goal: 'sortir 13 kartu ke bin tepat' },
+    { name: 'Tingkat 3 \u2014 Malam', desc: 'Shift malam: 13 kartu, dua kartu sekaligus', goal: 'sortir 13 kartu mode dobel' }
   ],
   bg: {
     sky: ['#8fa3ad', '#e8eef0'], fog: ['#aebdc4', 24, 70],
@@ -1536,9 +1536,9 @@ var CFG = {
 window.K3App.define(CFG);
 
 var BINS = [
-  { hk: 'fathah', x: -3.8, color: '#198576' },
-  { hk: 'kasrah', x: 0, color: '#f3c861' },
-  { hk: 'dhammah', x: 3.8, color: '#c14d38' }
+  { hk: 'fathah', x: -2.6, z: 4.6, color: '#198576' },
+  { hk: 'kasrah', x: 0, z: 4.6, color: '#f3c861' },
+  { hk: 'dhammah', x: 2.6, z: 4.6, color: '#c14d38' }
 ];
 
 function build(c) {
@@ -1622,11 +1622,11 @@ function build(c) {
       [-1.15, 0.7, 0, 0.22, 1.4, 2.0, '#17333c'],
       [1.15, 0.7, 0, 0.22, 1.4, 2.0, '#17333c']
     ]));
-    var sign = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.45),
+    var sign = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.6),
       new THREE.MeshBasicMaterial({ map: K3.canvasTex(K3.glyphCanvas(K3.letterWith('\u0628', B.hk), { fs: 210 })), transparent: true }));
     sign.position.set(0, 0.8, 1.05);
     bin.add(sign);
-    bin.position.set(B.x, 0, 5.6);
+    bin.position.set(B.x, 0, B.z);
     bin.userData.hk = B.hk;
     bin.userData.cardRef = null;
     bin.traverse(function (o) { o.userData.binRef = bin; });
@@ -1634,13 +1634,13 @@ function build(c) {
     binMeshes.push(bin);
   });
 
-  /* Lumi operator di samping bin */
+  /* Lumi operator di samping kiri — tetap terlihat di layar portrait */
   var bri = K3.makeBri(0.32);
-  bri.node.position.set(6.6, 0, 5.4);
-  bri.face(-1.1);
+  bri.node.position.set(-4.3, 0, 2.4);
+  bri.face(-0.9);
   world.add(bri.node);
   var briShadow = K3.makeBlobShadow(2);
-  briShadow.position.set(6.6, 0.05, 5.4);
+  briShadow.position.set(-4.3, 0.05, 2.4);
   world.add(briShadow);
 
   var cards = [], selected = null, spawned = 0, sorted = 0, hearts = 5, combo = 0, over = false;
@@ -1665,7 +1665,7 @@ function build(c) {
   }
   function binHit(bin, card) {
     var hk = bin.hk;
-    var px = bin.x, pz = (bin.z !== undefined ? bin.z : 5.6);
+    var px = bin.x, pz = (bin.z !== undefined ? bin.z : 4.6);
     if (card._hk === hk) {
       sorted++;
       combo++;
@@ -1742,7 +1742,7 @@ function build(c) {
     }
     state_deco = deco;
   }
-  var camLook = new THREE.Vector3(0, 1.1, 0.4);
+  var camLook = new THREE.Vector3(0, 1.0, -0.2);
 
   var ctrl = {
     update: function (dt, t) {
@@ -1775,7 +1775,7 @@ function build(c) {
           n.position.y += Math.sin(t * 1.6 + j) * 0.004;
         }
       }
-      camera.position.set(0, 7.6 + Math.sin(t * 0.5) * 0.12, 14.8);
+      camera.position.set(0, 8.6 + Math.sin(t * 0.5) * 0.12, 16.4);
       camera.lookAt(camLook);
     },
     onPoint: function (ray) {
@@ -1816,7 +1816,7 @@ function build(c) {
       var idx0 = cards.indexOf(card);
       if (idx0 >= 0) cards.splice(idx0, 1);
       /* animasi lempar singkat lalu penilaian */
-      K3.TW.to(card.node.position, { x: good.x, y: 2.5, z: 5.2 }, 0.18, K3.easeOutCubic, function () {
+      K3.TW.to(card.node.position, { x: good.x, y: 2.5, z: 4.2 }, 0.18, K3.easeOutCubic, function () {
         binHit(good, card);
       });
       return true;

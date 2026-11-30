@@ -642,7 +642,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
           </div>
 
           {(['cards-3d','cards-v5'] as const).map(family => <details key={family} className="rounded-3xl border border-slate-700 bg-[#101a29] p-3 sm:p-4 text-slate-100">
-            <summary className="min-h-12 cursor-pointer py-2 text-sm sm:text-base font-bold">{family === 'cards-3d' ? '🃏 Dunia Kartu Hijaiyah 3D · 7 permainan' : '🎴 Tantangan Kartu Hijaiyah · 4 permainan'}</summary>
+            <summary className="min-h-12 cursor-pointer py-2 text-sm sm:text-base font-bold">{family === 'cards-3d' ? '🃏 Dunia Kartu Hijaiyah 3D · 9 permainan' : '🎴 Tantangan Kartu Hijaiyah · 4 permainan'}</summary>
             <p className="mb-3 text-xs text-slate-300">Tiga tingkat belajar. Progres tersimpan untuk masing-masing santri di perangkat ini.{family === 'cards-v5' ? ' Gunakan layar mendatar untuk kartu 2D agar huruf dan tombol lebih jelas.' : ''}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
               {IMPORTED_CARD_GAMES.filter(game => game.family === family).map(game => <button key={game.id} type="button" aria-label={`Buka ${game.title}`} onClick={() => onLaunchMiniGame(game.id)} className="min-h-28 rounded-2xl border border-slate-600 bg-slate-800 p-4 text-left hover:border-cyan-300 focus-visible:ring-2 focus-visible:ring-cyan-300">
