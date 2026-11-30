@@ -1,3 +1,4 @@
+import { CardCurriculum } from '../game/CardCurriculum';
 import { IMPORTED_CARD_GAMES, cardGameCover } from '../../data/importedCardGames';
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -644,6 +645,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
           {(['cards-3d','cards-v5'] as const).map(family => <details key={family} className="rounded-3xl border border-slate-700 bg-[#101a29] p-3 sm:p-4 text-slate-100">
             <summary className="min-h-12 cursor-pointer py-2 text-sm sm:text-base font-bold">{family === 'cards-3d' ? '🃏 Dunia Kartu Hijaiyah 3D · 9 permainan' : '🎴 Tantangan Kartu Hijaiyah · 4 permainan'}</summary>
             <p className="mb-3 text-xs text-slate-300">Tiga tingkat belajar. Progres tersimpan untuk masing-masing santri di perangkat ini.{family === 'cards-v5' ? ' Gunakan layar mendatar untuk kartu 2D agar huruf dan tombol lebih jelas.' : ''}</p>
+            {family === 'cards-3d' && <CardCurriculum childId={child.id} onLaunch={onLaunchMiniGame} />}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
               {IMPORTED_CARD_GAMES.filter(game => game.family === family).map(game => <button key={game.id} type="button" aria-label={`Buka ${game.title}`} onClick={() => onLaunchMiniGame(game.id)} className="min-h-28 rounded-2xl border border-slate-600 bg-slate-800 p-4 text-left hover:border-cyan-300 focus-visible:ring-2 focus-visible:ring-cyan-300">
                 <img src={cardGameCover(game)} alt="" onError={event => {event.currentTarget.style.display='none';}} loading="lazy" decoding="async" className="mb-3 h-28 w-full rounded-xl bg-slate-900 object-cover" /><span aria-hidden="true" className="mr-2">{game.icon}</span><h4 className="text-sm font-bold">{game.title}</h4><p className="mt-1 text-xs text-slate-300">{game.description}</p><span className="mt-3 block text-xs font-bold text-emerald-300">Main sekarang →</span>

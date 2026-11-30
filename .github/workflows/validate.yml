@@ -63,6 +63,7 @@ jobs:
           # Includes v15 island and imported card runtime guards.
           node scripts/verifyBrightoriaV2.mjs
           node scripts/verifyBrightoriaCards.mjs
+          node --import tsx scripts/verifyCardCurriculum.ts
       - name: Asset history across fresh CI checkouts (fake bundler)
         run: node scripts/verifyAssetHistory.mjs
       - name: Install browser for puzzle interaction regression
@@ -78,6 +79,9 @@ jobs:
           done
           node scripts/auditPuzzleDrag.mjs
           node scripts/auditCardBoardLayout.mjs
+          BOARD_LANDSCAPE_FIRST=1 node scripts/auditCardBoardLayout.mjs
+          node scripts/auditCardV21Frames.mjs
+          DESKTOP=1 node scripts/auditCardV21Frames.mjs
           node scripts/auditCardAnswerLayout.mjs
           node scripts/auditCardV19Mobile.mjs
           node scripts/auditCardLifecycle.mjs

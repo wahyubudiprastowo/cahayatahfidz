@@ -171,16 +171,10 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden}button{min-height:44px
 <body>
 <canvas id="stage"></canvas>
 <div id="ui"></div>
+<script></script>
 <script src="/games/brightoria/shared/72c8a8302444fb39cb8e.js"></script>
-<script>window.K3_FONT_URLS={"amiri": "/games/brightoria/shared/c775d9f8c3a7cf0d0c2b.woff2", "n4": "/games/brightoria/shared/a5906e15ceb68f73d3b2.woff2", "n7": "/games/brightoria/shared/fa89300b9bbb3bd0f60d.woff2"};</script>
-<script>/* ============================================================
-   CAHAYA TAHFIDZ KARTU 3D — core3d.js
-   Resep visual disalin dari pulau DSH (brightoria-islands-3d):
-   renderer shadow+ACESFilmic, fog, Hemisphere+Sun, voxelModel
-   vertex-color, kartu kanvas krem-maroon-emas, sprite glow.
-   Satu-file offline, 0 request jaringan.
-   ============================================================ */
-window.K3 = (function () {
+<script>window.K3_FONT_URLS={amiri:'/games/brightoria/shared/c775d9f8c3a7cf0d0c2b.woff2',n4:'/games/brightoria/shared/a5906e15ceb68f73d3b2.woff2',n7:'/games/brightoria/shared/fa89300b9bbb3bd0f60d.woff2'};</script>
+<script>window.K3 = (function () {
 'use strict';
 
 /* ---------- palet & data hijaiyah ---------- */
@@ -382,6 +376,16 @@ function buildLights(scene, opts) {
   sun.shadow.bias = -0.0006;
   scene.add(sun);
   return sun;
+}
+
+/* v21: lebar-terlihat dunia (half width) pada bidang z tertentu.
+   Dipakai game untuk menaruh Lumi / prop DI DALAM bingkai layar —
+   perbaikan "kepotong" di tepi kiri/kanan layar ponsel portrait. */
+function halfWidthAt(camera, zPlane, camZ) {
+  var dist = Math.abs((camZ !== undefined ? camZ : (camera.position ? camera.position.z : 10)) - zPlane);
+  dist = Math.max(0.1, dist);
+  var halfH = Math.tan((camera.fov || 38) * Math.PI / 360) * dist;
+  return halfH * (camera.aspect || 1);
 }
 
 /* ---------- voxel (merged geometry, vertex color) — resep DSH ---------- */
@@ -1132,16 +1136,11 @@ return {
   makeTree: makeTree, makeBush: makeBush, makeRock: makeRock, makeCloud: makeCloud,
   makeBloomStem: makeBloomStem, makeTorch: makeTorch, makeFlag: makeFlag,
   voxelTerrain: voxelTerrain, terrainTop: terrainTop, makeGarden: makeGarden, flatFloor: flatFloor,
-  FX: FX, TW: TW, roundRectPath: roundRectPath, wakeAudio: ac
+  FX: FX, TW: TW, roundRectPath: roundRectPath, wakeAudio: ac, halfWidthAt: halfWidthAt
 };
 })();
 </script>
-<script>/* ============================================================
-   CAHAYA TAHFIDZ KARTU 3D — app3d.js
-   Kerangka aplikasi: layar menu/jenjang/cara main/menang/kalah,
-   HUD berpalet DSH, input pointer+keyboard, loop RAF, progres.
-   ============================================================ */
-window.K3App = (function () {
+<script>window.K3App = (function () {
 'use strict';
 var K3 = window.K3, PAL = K3.PAL;
 
@@ -1208,7 +1207,7 @@ function makeHud(levelName) {
   var right = el('div', 'hud-right', '', bar);
   var menuBtn = btn('\u2302 Menu', { variant: 'ghost-sm', parent: left, onClick: function () { showMenu(); } });
   var lvlPill = el('div', 'pill pill-lvl', '', left, shortLevel(levelName || ''));
-  var scorePill = el('div', 'pill pill-score', '', mid, '0');
+  lvlPill.dataset.levelName=levelName||'';var scorePill = el('div', 'pill pill-score', '', mid, '0');
   var heartsEl = el('div', 'hearts', '', right);
   var muteBtn = btn('\u266A', {
     variant: 'ghost-sm', parent: right,
@@ -1334,6 +1333,12 @@ function screenWin(data) {
   el('div', 'win-stars', '', card, starsRow(data.stars, 2.2));
   el('div', 'win-score', '', card, 'Skor: <b>' + (data.score || 0) + '</b>');
   if (data.note) el('div', 'panel-sub', '', card, data.note);
+  /* v21: dorongan menuju bintang 3 — agar anak paham cara mengejar bintang penuh */
+  if ((data.stars || 0) < 3 && CFG.starTip) {
+    el('div', 'panel-sub', '', card, 'Tips bintang 3: ' + CFG.starTip);
+  } else if ((data.stars || 0) >= 3) {
+    el('div', 'panel-sub', '', card, 'Bintang 3! Kamu menguasai materi ini \u2014 lanjut jenjang berikutnya!');
+  }
   var row = el('div', 'row center', '', card);
   if (levelIdx < CFG.levels.length - 1 && K3.Store.starsOf(CFG.id)[levelIdx] > 0) {
     btn('Tingkat Berikutnya \u2192', { variant: 'teal', parent: row, onClick: function () { startLevel(levelIdx + 1, false); } });
@@ -1375,6 +1380,10 @@ function startLevel(i, ambient) {
   setPhase(ambient ? 'menu' : 'playing');
   window.__level = i;
   ctrl = CFG.build(buildCtx);
+  /* v21: target jenjelas — pesan misi singkat muncul di awal tingkat */
+  if (!ambient && CFG.levels[i] && CFG.levels[i].goal) {
+    K3.TW.delay(0.45, function () { toast('Misi: ' + CFG.levels[i].goal, 'gold'); });
+  }
 
 }
 function finishWin(data) {
@@ -1402,7 +1411,7 @@ function define(cfg) {
     K3.buildLights(ctx.scene, cfg.bg.lights || {});
     K3.FX.init(ctx.scene);
     K3.FX.motes(ctx.scene, cfg.bg.motesArea || 14, cfg.bg.motes || 22);
-    setupInput();
+    setupInput();window.addEventListener('resize',function(){var p=document.querySelector('.pill-lvl');if(p)p.textContent=shortLevel(p.dataset.levelName);});
     showMenu();
     var t0 = performance.now(), frameId = 0, contextLost = false;
     function loop() {
@@ -1544,6 +1553,7 @@ var CFG = {
     'Ketuk kartu huruf SESUAI URUTAN dari kanan ke kiri (urutan Arab) \u2014 slot bernomor 1 ada di kanan.',
     'Salah ketuk = hati -1 (nyawa 5). Semua slot terisi = kata utuh, Lumi merayakan!'
   ],
+  starTip: 'rangkai setiap kata tanpa salah ketuk sama sekali',
   levels: [
     { name: 'Tingkat 1 \u2014 Fajar', desc: '4 kata pendek, tanpa kartu umpan', goal: 'rangkai 4 kata pendek' },
     { name: 'Tingkat 2 \u2014 Siang', desc: '4 kata, 1 kartu umpan', goal: 'rangkai 4 kata' },
@@ -1641,15 +1651,15 @@ function build(c) {
     g.fill();
     g.lineWidth = 9; g.strokeStyle = 'rgba(148,23,55,0.5)'; g.stroke();
     g.fillStyle = '#17333c';
-    var fs = 74;
+    var fs = 64;
     g.font = '800 ' + fs + 'px "Nunito", sans-serif';
     var tw = g.measureText('mulai dari kanan').width;
-    if (tw > 400) { fs = Math.floor(fs * 400 / tw); g.font = '800 ' + fs + 'px "Nunito", sans-serif'; }
+    if (tw > 340) { fs = Math.floor(fs * 340 / tw); g.font = '800 ' + fs + 'px "Nunito", sans-serif'; }
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('mulai dari kanan', 256, 92);
+    g.fillText('mulai dari kanan', 236, 92); /* v21c: teks digeser kiri, ruang panah */
     g.fillStyle = '#941737';
-    g.font = '800 84px "Nunito", sans-serif';
-    g.fillText('\u2190', 468, 92);
+    g.font = '800 56px "Nunito", sans-serif';
+    g.fillText('\u2190', 442, 94); /* v21c: panah di dalam pil */
     var tex = new THREE.CanvasTexture(cv);
     tex.minFilter = THREE.LinearFilter;
     sign.material.map = tex;
@@ -1849,7 +1859,12 @@ function build(c) {
       lampR.userData.flame.material.opacity = 0.7 + Math.sin(t * 5 + 1.4) * 0.15;
       sign.position.y = 4.7 + Math.sin(t * 1.1) * 0.07;
       var sway = Math.sin(t * 0.3) * 0.35;
-      camLook.y=cardRows>1?5.6:3.8;camera.position.set(camBase.x + sway, camBase.y + Math.sin(t * 0.45) * 0.12, camBase.z);
+      camBase.z=innerWidth>innerHeight?20:12.6;camLook.y=cardRows>1?(innerWidth>innerHeight?4.8:5.6):3.8;camera.position.set(camBase.x + sway, camBase.y + Math.sin(t * 0.45) * 0.12, camBase.z);
+      /* v21 fix kepotong: Lumi & lampu masuk bingkai saat portrait */
+      var kPortrait = innerWidth <= innerHeight;
+      var kbx = kPortrait ? -1.55 : -3.6, klx = kPortrait ? 2.2 : 4.6;bri.node.position.z=2.3;briShadow.position.z=2.4;
+      if (bri.node.position.x !== kbx) { bri.node.position.x = kbx; briShadow.position.x = kbx; }
+      lampL.position.x = -klx; lampR.position.x = klx;
       camera.lookAt(camLook);
     },
     onPoint: function (ray) {
@@ -1882,7 +1897,6 @@ function build(c) {
   };
   return ctrl;
 }
-})();
-</script>
+})();</script>
 </body>
 </html>

@@ -171,16 +171,10 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden}button{min-height:44px
 <body>
 <canvas id="stage"></canvas>
 <div id="ui"></div>
+<script></script>
 <script src="/games/brightoria/shared/72c8a8302444fb39cb8e.js"></script>
-<script>window.K3_FONT_URLS={"amiri": "/games/brightoria/shared/c775d9f8c3a7cf0d0c2b.woff2", "n4": "/games/brightoria/shared/a5906e15ceb68f73d3b2.woff2", "n7": "/games/brightoria/shared/fa89300b9bbb3bd0f60d.woff2"};</script>
-<script>/* ============================================================
-   CAHAYA TAHFIDZ KARTU 3D — core3d.js
-   Resep visual disalin dari pulau DSH (brightoria-islands-3d):
-   renderer shadow+ACESFilmic, fog, Hemisphere+Sun, voxelModel
-   vertex-color, kartu kanvas krem-maroon-emas, sprite glow.
-   Satu-file offline, 0 request jaringan.
-   ============================================================ */
-window.K3 = (function () {
+<script>window.K3_FONT_URLS={amiri:'/games/brightoria/shared/c775d9f8c3a7cf0d0c2b.woff2',n4:'/games/brightoria/shared/a5906e15ceb68f73d3b2.woff2',n7:'/games/brightoria/shared/fa89300b9bbb3bd0f60d.woff2'};</script>
+<script>window.K3 = (function () {
 'use strict';
 
 /* ---------- palet & data hijaiyah ---------- */
@@ -382,6 +376,16 @@ function buildLights(scene, opts) {
   sun.shadow.bias = -0.0006;
   scene.add(sun);
   return sun;
+}
+
+/* v21: lebar-terlihat dunia (half width) pada bidang z tertentu.
+   Dipakai game untuk menaruh Lumi / prop DI DALAM bingkai layar —
+   perbaikan "kepotong" di tepi kiri/kanan layar ponsel portrait. */
+function halfWidthAt(camera, zPlane, camZ) {
+  var dist = Math.abs((camZ !== undefined ? camZ : (camera.position ? camera.position.z : 10)) - zPlane);
+  dist = Math.max(0.1, dist);
+  var halfH = Math.tan((camera.fov || 38) * Math.PI / 360) * dist;
+  return halfH * (camera.aspect || 1);
 }
 
 /* ---------- voxel (merged geometry, vertex color) — resep DSH ---------- */
@@ -1132,16 +1136,11 @@ return {
   makeTree: makeTree, makeBush: makeBush, makeRock: makeRock, makeCloud: makeCloud,
   makeBloomStem: makeBloomStem, makeTorch: makeTorch, makeFlag: makeFlag,
   voxelTerrain: voxelTerrain, terrainTop: terrainTop, makeGarden: makeGarden, flatFloor: flatFloor,
-  FX: FX, TW: TW, roundRectPath: roundRectPath, wakeAudio: ac
+  FX: FX, TW: TW, roundRectPath: roundRectPath, wakeAudio: ac, halfWidthAt: halfWidthAt
 };
 })();
 </script>
-<script>/* ============================================================
-   CAHAYA TAHFIDZ KARTU 3D — app3d.js
-   Kerangka aplikasi: layar menu/jenjang/cara main/menang/kalah,
-   HUD berpalet DSH, input pointer+keyboard, loop RAF, progres.
-   ============================================================ */
-window.K3App = (function () {
+<script>window.K3App = (function () {
 'use strict';
 var K3 = window.K3, PAL = K3.PAL;
 
@@ -1208,7 +1207,7 @@ function makeHud(levelName) {
   var right = el('div', 'hud-right', '', bar);
   var menuBtn = btn('\u2302 Menu', { variant: 'ghost-sm', parent: left, onClick: function () { showMenu(); } });
   var lvlPill = el('div', 'pill pill-lvl', '', left, shortLevel(levelName || ''));
-  var scorePill = el('div', 'pill pill-score', '', mid, '0');
+  lvlPill.dataset.levelName=levelName||'';var scorePill = el('div', 'pill pill-score', '', mid, '0');
   var heartsEl = el('div', 'hearts', '', right);
   var muteBtn = btn('\u266A', {
     variant: 'ghost-sm', parent: right,
@@ -1334,6 +1333,12 @@ function screenWin(data) {
   el('div', 'win-stars', '', card, starsRow(data.stars, 2.2));
   el('div', 'win-score', '', card, 'Skor: <b>' + (data.score || 0) + '</b>');
   if (data.note) el('div', 'panel-sub', '', card, data.note);
+  /* v21: dorongan menuju bintang 3 — agar anak paham cara mengejar bintang penuh */
+  if ((data.stars || 0) < 3 && CFG.starTip) {
+    el('div', 'panel-sub', '', card, 'Tips bintang 3: ' + CFG.starTip);
+  } else if ((data.stars || 0) >= 3) {
+    el('div', 'panel-sub', '', card, 'Bintang 3! Kamu menguasai materi ini \u2014 lanjut jenjang berikutnya!');
+  }
   var row = el('div', 'row center', '', card);
   if (levelIdx < CFG.levels.length - 1 && K3.Store.starsOf(CFG.id)[levelIdx] > 0) {
     btn('Tingkat Berikutnya \u2192', { variant: 'teal', parent: row, onClick: function () { startLevel(levelIdx + 1, false); } });
@@ -1375,6 +1380,10 @@ function startLevel(i, ambient) {
   setPhase(ambient ? 'menu' : 'playing');
   window.__level = i;
   ctrl = CFG.build(buildCtx);
+  /* v21: target jenjelas — pesan misi singkat muncul di awal tingkat */
+  if (!ambient && CFG.levels[i] && CFG.levels[i].goal) {
+    K3.TW.delay(0.45, function () { toast('Misi: ' + CFG.levels[i].goal, 'gold'); });
+  }
 
 }
 function finishWin(data) {
@@ -1402,7 +1411,7 @@ function define(cfg) {
     K3.buildLights(ctx.scene, cfg.bg.lights || {});
     K3.FX.init(ctx.scene);
     K3.FX.motes(ctx.scene, cfg.bg.motesArea || 14, cfg.bg.motes || 22);
-    setupInput();
+    setupInput();window.addEventListener('resize',function(){var p=document.querySelector('.pill-lvl');if(p)p.textContent=shortLevel(p.dataset.levelName);});
     showMenu();
     var t0 = performance.now(), frameId = 0, contextLost = false;
     function loop() {
@@ -1521,6 +1530,7 @@ var CFG = {
     'Ketuk kartu jatuh yang hurufnya SAMA sebelum menyentuh tanah.',
     'Kartu umpan jangan disentuh — kartu lolos ke tanah = kehilangan 1 hati (nyawa 5)!'
   ],
+  starTip: 'tangkap semua kartu target tanpa melewatkan satu pun',
   levels: [
     { name: 'Tingkat 1 \u2014 Gerimis', desc: '1 huruf target, lambat', goal: 'tangkap 8 kartu target' },
     { name: 'Tingkat 2 \u2014 Hujan', desc: 'Lebih cepat + kartu umpan', goal: 'tangkap 10 kartu target' },
@@ -1559,15 +1569,28 @@ function build(c) {
     hill.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
     world.add(hill);
   }
-  /* garis emas tiap jalur */
+  /* garis emas tiap jalur (v21: dalam group — bisa discala saat portrait) */
   var ringGeo = new THREE.TorusGeometry(1.45, 0.09, 8, 28);
   var ringMat = new THREE.MeshBasicMaterial({ color: PAL.gold });
+  var ringGroup = new THREE.Group();
   LANES.forEach(function (x) {
     var ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(x, 0.06, 4.5);
-    world.add(ring);
+    ringGroup.add(ring);
   });
+  world.add(ringGroup);
+  /* v21: kolom sentuh lebar per jalur — anak cukup ketuk area jalur,
+     tidak harus tepat pada kartu yang bergerak (ramah jempol kecil) */
+  var laneCols = [];
+  var colMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  for (var lcv = 0; lcv < 3; lcv++) {
+    var colMesh = new THREE.Mesh(new THREE.BoxGeometry(2.4, 11, 2.6), colMat);
+    colMesh.position.set(LANES[lcv], 5.5, 4.5);
+    colMesh.userData.laneCol = lcv;
+    world.add(colMesh);
+    laneCols.push(colMesh);
+  }
   /* awan badai gelap */
   var clouds = [];
   for (var cl = 0; cl < 7; cl++) {
@@ -1628,7 +1651,7 @@ function build(c) {
     }
     var card = K3.makeCard3D(text, 'arab', 1.5);
     var lane = K3.pick(LANES);
-    card.node.position.set(lane + (Math.random() - 0.5) * 0.8, 12.5, 4.5);
+    card.node.position.set(lane + (Math.random() - 0.5) * 0.7, spawnY, 4.5); /* v21: muncul di area terlihat */
     card.node.rotation.y = (Math.random() - 0.5) * 0.5;
     card.node.userData.cardRef = card;
     card._decoy = isDecoy;
@@ -1710,6 +1733,27 @@ function build(c) {
     state_deco = deco;
   }
   var camBase = new THREE.Vector3(0, 7.6, 12.8), camLook = new THREE.Vector3(0, 2.6, 2);
+  /* v21: kamera & jalur adaptif — portrait kamera mundur + jalur menyempit agar
+     ring samping dan kartu jatuh TIDAK terpotong tepi layar */
+  var spawnY = 12.5, vpCache = '';
+  function frameCamera() {
+    var portrait = innerHeight > innerWidth;
+    camera.updateProjectionMatrix();
+    var half = K3.halfWidthAt(camera, 4.5, portrait ? 16.4 : 12.8);
+    var spread = portrait ? Math.max(1.6, Math.min(2.8, half * 0.6)) : 4;
+    LANES[0] = -spread; LANES[1] = 0; LANES[2] = spread;
+    for (var ri = 0; ri < ringGroup.children.length; ri++) {
+      ringGroup.children[ri].position.x = LANES[ri];
+      ringGroup.children[ri].scale.setScalar(portrait ? Math.min(1, spread / 3.1) : 1);
+    }
+    for (var ci = 0; ci < laneCols.length; ci++) {
+      laneCols[ci].position.x = LANES[ci];
+      laneCols[ci].scale.x = portrait ? Math.max(0.62, spread * 0.92 / 2.4) : 1;
+    }
+    if (portrait) { camBase.set(0, 8.3, 16.4); camLook.set(0, 3.0, 2); spawnY = 10.2; }
+    else { camBase.set(0, 7.6, 16.4); camLook.set(0, 2.6, 2); spawnY = 12.5; }
+  }
+  frameCamera();
 
   var ctrl = {
     update: function (dt, t) {
@@ -1727,6 +1771,7 @@ function build(c) {
         clouds[cl2].position.x += 0.35 * dt;
         if (clouds[cl2].position.x > 16) clouds[cl2].position.x = -16;
       }
+      if (vpCache !== innerWidth + 'x' + innerHeight) { vpCache = innerWidth + 'x' + innerHeight; frameCamera(); }
       if (!c.ambient && !over) {
         spawnT -= dt;
         if (spawnT <= 0) { spawnCard(); spawnT = conf.spawn; }
@@ -1752,7 +1797,22 @@ function build(c) {
       if (over) return;
       var hits = ray.intersectObjects(world.children, true);
       for (var i = 0; i < hits.length; i++) {
-        var o = hits[i].object, ref = null;
+        var o = hits[i].object, ref = null, laneHit = -1, p = o;
+        while (p) { if (p.userData.laneCol !== undefined) { laneHit = p.userData.laneCol; break; } p = p.parent; }
+        if (laneHit >= 0) {
+          /* v21: kartu terdekat dari arah sentuhan di jalur ini */
+          var best = null, bestPerp = 1e9;
+          for (var k = 0; k < cards.length; k++) {
+            if (Math.abs(cards[k].node.position.x - LANES[laneHit]) > 1.7) continue;
+            if (cards[k].node.position.y < 0.9 || cards[k].node.position.y > 11.2) continue;
+            var v = cards[k].node.position.clone().sub(ray.ray.origin);
+            var proj = v.dot(ray.ray.direction);
+            var perp = Math.sqrt(Math.max(0, v.lengthSq() - proj * proj));
+            if (perp < bestPerp) { bestPerp = perp; best = cards[k]; }
+          }
+          if (best) { if (best._decoy) wrongTap(best); else catchCard(best, false); }
+          return;
+        }
         while (o) { if (o.userData.cardRef) { ref = o.userData.cardRef; break; } o = o.parent; }
         if (ref) {
           if (ref._decoy) wrongTap(ref); else catchCard(ref, false);
@@ -1775,7 +1835,6 @@ function build(c) {
   };
   return ctrl;
 }
-})();
-</script>
+})();</script>
 </body>
 </html>

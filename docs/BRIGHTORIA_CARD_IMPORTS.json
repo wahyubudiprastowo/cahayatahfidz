@@ -1,59 +1,5 @@
 [
   {
-    "family": "cards-3d",
-    "file": "bri-kartu-terbang.html",
-    "bytes": 82320,
-    "sourceSha256": "9c7d7e17e00e1e520a1706f2909b22876f7ca920679177f75bfca3b60ee5e416"
-  },
-  {
-    "family": "cards-3d",
-    "file": "duel-harakat.html",
-    "bytes": 81487,
-    "sourceSha256": "838720fa73372c57f857c5ad454e5514efa37b61778def4367a88f0f93d02754"
-  },
-  {
-    "family": "cards-3d",
-    "file": "hujan-kartu.html",
-    "bytes": 79855,
-    "sourceSha256": "fb226ed3f8abc39eb8ab10ff59e1a8c2226590d88db95114d85d287093c522b8"
-  },
-  {
-    "family": "cards-3d",
-    "file": "kartu-fantasi-bri.html",
-    "bytes": 79041,
-    "sourceSha256": "ff10d3f45c7d5d2a4e99eb976c071f4a9914cb16f49fe31596a707346322d0f7"
-  },
-  {
-    "family": "cards-3d",
-    "file": "kartu-kembar-hijaiyah.html",
-    "bytes": 79634,
-    "sourceSha256": "bffbaf45754caca2168f8edafdbf9641c5fff9c8d3e932d0fbb55d5e5a0775ab"
-  },
-  {
-    "family": "cards-3d",
-    "file": "kota-kalimat-3d.html",
-    "bytes": 85553,
-    "sourceSha256": "039e70dcab53f20cdb637a20c45a8465522560591f52ba191753656b10b32fd2"
-  },
-  {
-    "family": "cards-3d",
-    "file": "lembah-kartu-hijaiyah.html",
-    "bytes": 82971,
-    "sourceSha256": "5ab334de781bcc5b383e3fe84a9abf8efbeb0815b7becca099873b7e4a8a3cc8"
-  },
-  {
-    "family": "cards-3d",
-    "file": "lembah-tanwin-3d.html",
-    "bytes": 81680,
-    "sourceSha256": "6e446c62d93ff9db397ab42fb37060ce8709beb47a7b2c22b5b81144c0d5f0b8"
-  },
-  {
-    "family": "cards-3d",
-    "file": "pabrik-kartu-bri.html",
-    "bytes": 81768,
-    "sourceSha256": "0520ce8b2660827f2aa09b3ee0604b7dbe0fa715e298bbff93a4e40c337fb53c"
-  },
-  {
     "family": "cards-v5",
     "file": "bri-kartu-3d-playable-ad.html",
     "bytes": 43721,
@@ -76,5 +22,59 @@
     "file": "kartu-kembar-hijaiyah.html",
     "bytes": 63169,
     "sourceSha256": "cb8d1ca482cc109364bdca62e9447a2b5da2a400c7b632c4643e354f88caa4a3"
+  },
+  {
+    "family": "cards-3d",
+    "file": "bri-kartu-terbang.html",
+    "bytes": 83223,
+    "sourceSha256": "717f52a7f438f68d35593e30f5f7d10074d83442cea922ded849a5fffa52bc87"
+  },
+  {
+    "family": "cards-3d",
+    "file": "duel-harakat.html",
+    "bytes": 82218,
+    "sourceSha256": "7cfe4b5ae7001a1794867e46909f3648cc814fa6588ed511b4f3125ae56a9715"
+  },
+  {
+    "family": "cards-3d",
+    "file": "hujan-kartu.html",
+    "bytes": 83259,
+    "sourceSha256": "1c8c7c22d785dc85ed3ed0521654a0c0523b7827767af8fbd85bb90c190ee42d"
+  },
+  {
+    "family": "cards-3d",
+    "file": "kartu-fantasi-bri.html",
+    "bytes": 79972,
+    "sourceSha256": "6de4689e670be75b82855a2d62d39f10a6429d3b7fbcf738500474d58fc22dd4"
+  },
+  {
+    "family": "cards-3d",
+    "file": "kartu-kembar-hijaiyah.html",
+    "bytes": 81922,
+    "sourceSha256": "4f5cf2bdeb6497a48c9688ba67d273f55944ca9edacc3ebfbd6c0e724130bb97"
+  },
+  {
+    "family": "cards-3d",
+    "file": "kota-kalimat-3d.html",
+    "bytes": 86740,
+    "sourceSha256": "3323e490d70b18bc642af3a0bdf92c5343d48f13231238579101cc5be8fe067a"
+  },
+  {
+    "family": "cards-3d",
+    "file": "lembah-kartu-hijaiyah.html",
+    "bytes": 83626,
+    "sourceSha256": "a8403042aad32dd3c85ded60217b160926206ec4d234838433229ddafd5ab879"
+  },
+  {
+    "family": "cards-3d",
+    "file": "lembah-tanwin-3d.html",
+    "bytes": 82810,
+    "sourceSha256": "fffd0010c082abff62709f6822afabce951ca9f40bf3d9d2cf4c8f24a8dcbe95"
+  },
+  {
+    "family": "cards-3d",
+    "file": "pabrik-kartu-bri.html",
+    "bytes": 82650,
+    "sourceSha256": "7d25769fb9af3f1f449c1b61a9dc358621aa9457479ffbfd7e645f6f691e3b4e"
   }
 ]

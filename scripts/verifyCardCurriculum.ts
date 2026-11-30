@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readCardCurriculum} from '../src/services/cardCurriculumService';
+const values=new Map<string,string>();const store={getItem:(k:string)=>values.get(k)||null,setItem:(k:string,v:string)=>{values.set(k,v)}};
+const now=new Date(2026,11,1,9);
+const key=(game:string,child='a')=>`cahaya:cards:cards-3d:bk3d:${game}:profile:${child}`;
+assert.equal(readCardCurriculum('a',store,now).total,0);
+values.set(key('terbang'),JSON.stringify({stars:[3,3,3]}));
+let p=readCardCurriculum('a',store,now);assert.equal(p.total,9);assert.equal(p.next.id,'cards3d_fantasi');assert(p.dailyDone);
+assert(readCardCurriculum('a',store,now).dailyDone,'Completion must survive repeated visits, unlike an overwritten baseline');
+assert.equal(readCardCurriculum('b',store,now).total,0);assert.equal(readCardCurriculum('b',store,now).dailyDone,false);
+assert.equal(readCardCurriculum('a',store,new Date(2026,11,2,9)).dailyDone,false);
+values.set(key('kembar'),'{broken');assert.equal(readCardCurriculum('a',store,now).total,9);
+assert.equal(readCardCurriculum('a',{getItem:()=>null,setItem:()=>{throw new Error('denied')}},now).total,0);
+console.log('PASS curriculum uses game IDs, child scopes, persistent daily completion, day rollover and damaged/read-only storage');
