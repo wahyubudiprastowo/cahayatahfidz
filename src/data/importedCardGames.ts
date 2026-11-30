@@ -1,3 +1,5 @@
+import release from './importedCardRelease.json';
+export const IMPORTED_CARD_GAME_REVISION = release.revision;
 /** ZIP exports are loaded only inside the selected same-origin iframe. */
 export const IMPORTED_CARD_GAMES = [
   {id:'cards3d_kembar',family:'cards-3d',slug:'kartu-kembar-hijaiyah',title:'Kartu Kembar Hijaiyah',description:'Balik kartu dan temukan pasangan huruf.',icon:'🃏'},

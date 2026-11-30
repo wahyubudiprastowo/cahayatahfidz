@@ -1,5 +1,5 @@
 """Adapt the authorized card ZIP exports; engines/fonts are deduplicated by content.
-Usage: python3 scripts/importBrightoriaCards.py <Kartu-3D-root> <Full-Source-v5-root>
+Usage: python3 scripts/importBrightoriaCards.py <Kartu-3D-root> <Full-Source-root>
 Native-engine sources are retained separately; only runnable HTML is published.
 """
 from pathlib import Path
@@ -21,8 +21,18 @@ bootstrap='''<script>
 css='''<style>
 html,body{width:100%;height:100%;margin:0;overflow:hidden}button{min-height:44px;touch-action:manipulation}button:focus-visible{outline:3px solid #0aa;outline-offset:2px}
 .panel{box-sizing:border-box!important;max-width:min(92vw,440px)!important;max-height:calc(100dvh - 20px)!important;overflow-y:auto!important;touch-action:pan-y;padding:16px!important}
-.menu-title,.panel-title{font-size:clamp(20px,5vw,30px)!important}.hud{box-sizing:border-box;gap:6px!important;padding:8px!important;flex-wrap:wrap}.hud-left,.hud-mid,.hud-right{gap:5px!important;min-width:0}.hud .pill{font-size:12px!important;padding:5px 8px!important}.pill-target{max-width:100%;flex-wrap:wrap}.btn{font-size:13px!important}.lvl-card{min-height:64px!important}.level-desc,.menu-tagline,.panel-sub{font-size:13px!important}
-@media(max-height:430px){.panel{padding:10px!important}.menu-title,.panel-title{margin:4px 0!important}.menu-foot{display:none}.hud{padding:4px!important}}
+.menu-title,.panel-title{font-size:clamp(20px,5vw,30px)!important}.hud{box-sizing:border-box} .btn{font-size:13px!important}.lvl-card{min-height:64px!important}.level-desc,.menu-tagline,.panel-sub{font-size:13px!important}
+.hud{top:calc(6px + env(safe-area-inset-top));left:6px;right:6px;padding:0!important;gap:4px!important;flex-wrap:nowrap!important}
+.hud-left{flex:1 1 0;min-width:0}.hud-left,.hud-mid,.hud-right{gap:4px!important;min-width:0}
+.hud-mid{position:static;transform:none;flex:none}.hud-right{flex:none;margin-left:0}
+.hud .btn{min-width:44px;min-height:44px;font-size:12px!important;padding:4px 6px!important}
+.hud .pill{font-size:11px!important;padding:4px 5px!important}.hud .pill-lvl{flex:1;min-width:0;max-width:none}.hud .pill-score{min-width:26px;box-sizing:border-box}
+.hud .hearts{font-size:12px;padding:3px 4px;gap:1px}.hud .heart{font-size:12px}
+.hud-sub{top:calc(54px + env(safe-area-inset-top));left:6px;right:6px;width:auto;max-width:none;transform:none;gap:5px;flex-wrap:wrap}
+.hud-sub .pill-target{max-width:100%;flex-wrap:wrap;font-size:12px;padding:4px 8px}.hud-sub .bars{min-width:48px;max-width:120px;flex:1}.hud-sub .bar{width:100%}
+.panel{min-width:0!important}.levels{min-width:0;width:100%}.lvl-card{width:100%;gap:8px;padding:10px}.lvl-info{min-width:0}.lvl-name,.lvl-desc,.lvl-meta{overflow-wrap:anywhere}.lvl-stars{max-width:70px;font-size:11px}
+
+@media(max-height:430px){.panel{padding:10px!important}.menu-title,.panel-title{margin:4px 0!important}.menu-foot{display:none}.hud{padding:0!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
 </style>'''
 csp="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self' blob:;\">"
@@ -50,6 +60,7 @@ for family,path in [('cards-3d',Path(sys.argv[1])),('cards-v5',Path(sys.argv[2])
      code=code.replace("var c = makeCanvas(W, H), g = c.getContext('2d');", "var texScale=window.__cahayaCards.mobile ? 0.5 : 1; var c = makeCanvas(W*texScale, H*texScale), g = c.getContext('2d');g.scale(texScale,texScale);")
      code=code.replace("var b64 = (window.K3_FONTS || {})[keys[i]];", "var b64 = (window.K3_FONT_URLS || {})[keys[i]];").replace("'url(data:' + defs[i][1] + ';base64,' + b64 + ')'", "'url(' + b64 + ')'")
      code=code.replace('antialias: true, alpha: true','antialias: !window.__cahayaCards.mobile, alpha: true').replace('Math.min(2, window.devicePixelRatio || 1)','window.__cahayaCards.mobile ? 1 : Math.min(2, window.devicePixelRatio || 1)').replace('renderer.shadowMap.enabled = true','renderer.shadowMap.enabled = !window.__cahayaCards.mobile')
+    code=code.replace('if (a >= 1) camera.fov = BASE_FOV;', 'if (camera.userData.fixedBoardFov || a >= 1) camera.fov = BASE_FOV;')
     code=code.replace('var tx = threat.position.x + (threat.position.x >= 0 ? -3.1 : 3.1);', 'var threatPos=threat.position || threat.node.position; var tx = threatPos.x + (threatPos.x >= 0 ? -3.1 : 3.1);')
     if family=='cards-3d' and p.name=='kartu-kembar-hijaiyah.html' and 'function layout(n)' in code:
      # Keep cards above the table and give every row a separate screen band.
@@ -58,17 +69,19 @@ for family,path in [('cards-3d',Path(sys.argv[1])),('cards-v5',Path(sys.argv[2])
     var portrait=innerHeight>innerWidth;
     var cols=portrait?2:n<=4?2:n<=6?3:4;
     var rows=Math.ceil(n/cols), out=[];
-    var distance=portrait?Math.max(20,rows*6.3):16;
+    camera.userData.fixedBoardFov=true;camera.fov=38;camera.updateProjectionMatrix();
+    var distance=portrait?Math.max(20,rows*4.8):14;
     var hudEl=document.querySelector('.hud'), hudBottom=hudEl?hudEl.getBoundingClientRect().bottom:0;
+    var missionEl=document.querySelector('.hud-sub');if(missionEl)hudBottom=Math.max(hudBottom,missionEl.getBoundingClientRect().bottom);
     var uiOffset=Math.tan(19*Math.PI/180)*distance*(hudBottom+12)/innerHeight;
-    camLook.set(0,3.65+(rows-1)*1.5+uiOffset,0);
+    camLook.set(0,3.65+(rows-1)*1.1+uiOffset,0);
     camBase.set(0,camLook.y+2,distance);
-    for(var i=0;i<n;i++)out.push({x:(i%cols-(cols-1)/2)*2.45,y:3.65+(rows-1-Math.floor(i/cols))*3,z:0});
+    for(var i=0;i<n;i++)out.push({x:(i%cols-(cols-1)/2)*2.45,y:3.65+(rows-1-Math.floor(i/cols))*2.2,z:0});
     state.viewport=innerWidth+'x'+innerHeight;
     return out;
   }
 """+code[end:]
-     code=code.replace('card.node.position.set(spots[i].x, 3.4, spots[i].z);', 'card.node.position.set(spots[i].x, spots[i].y+1, spots[i].z);').replace('new THREE.Vector3(spots[i].x, 2.75, spots[i].z)', 'new THREE.Vector3(spots[i].x, spots[i].y, spots[i].z)').replace('card.setBaseY(2.75);','card.setBaseY(spots[i].y);')
+     code=code.replace('card.node.position.set(spots[i].x, 4.3, spots[i].z);', 'card.node.position.set(spots[i].x, spots[i].y+1, spots[i].z);').replace('new THREE.Vector3(spots[i].x, 3.22, spots[i].z)', 'new THREE.Vector3(spots[i].x, spots[i].y, spots[i].z)').replace('card.setBaseY(3.22);','card.setBaseY(spots[i].y);')
      code=code.replace('    update: function (dt, t) {\n      bri.update(dt, t);', """    update: function (dt, t) {
       if(!c.ambient && state.viewport!==innerWidth+'x'+innerHeight){
         var newSlots=layout(cards.length);
@@ -76,21 +89,43 @@ for family,path in [('cards-3d',Path(sys.argv[1])),('cards-v5',Path(sys.argv[2])
       }
       bri.update(dt, t);""")
     if 'function define(cfg)' in code:
-     code=code.replace('      var dt = Math.min(0.05,', '''      var frameMs=t*1000;
-      if(document.hidden){loop._last=frameMs;loop._next=0;return}
+     loop_start=code.index('    var t0 = performance.now();')
+     loop_end=code.index('    window.__api = {',loop_start)
+     code=code[:loop_start]+"""    var t0 = performance.now(), frameId = 0, contextLost = false;
+    function loop() {
+      frameId=0;
+      if(document.hidden || contextLost){loop._next=0;return;}
+      frameId=requestAnimationFrame(loop);
+      var frameMs=performance.now(), t=frameMs/1000;
       if(window.__cahayaCards.mobile){
         if(frameMs<(loop._next||0)-0.5)return;
         var interval=1000/30;
         loop._next=frameMs+interval-((frameMs-(loop._next||frameMs))%interval);
       }
-      var dt = Math.min(0.05,''')
-     code=code.replace('      ctx.renderer.render(ctx.scene, ctx.camera);','      ctx.renderer.render(ctx.scene, ctx.camera); window.__cahayaCards.frames++;')
+      var dt=Math.min(.05,(frameMs-(loop._last||t0))/1000);loop._last=frameMs;
+      try{if(ctrl)ctrl.update(dt,t);}catch(e){console.error(e);}
+      K3.TW.update(dt);K3.FX.update(dt,ctx.camera,t);
+      ctx.renderer.render(ctx.scene,ctx.camera);window.__cahayaCards.frames++;
+    }
+    function stopRendering(){if(frameId)cancelAnimationFrame(frameId);frameId=0;loop._next=0;}
+    function resumeRendering(){
+      if(document.hidden || contextLost)return;
+      loop._last=performance.now();loop._next=0;
+      try{K3.wakeAudio();}catch(e){}
+      if(!frameId)frameId=requestAnimationFrame(loop);
+    }
+    document.addEventListener('visibilitychange',function(){if(document.hidden)stopRendering();else resumeRendering();});
+    ctx.canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();contextLost=true;stopRendering();});
+    ctx.canvas.addEventListener('webglcontextrestored',function(){contextLost=false;resumeRendering();});
+    window.addEventListener('pageshow',resumeRendering);
+    resumeRendering();
+"""+code[loop_end:]
      code=code.replace('  if (!ambient) { window.__ctrl = ctrl; }', '')
      code=code.replace("      solve: function () { return ctrl && ctrl.solve ? ctrl.solve() : false; },",'')
      code=code.replace("start: function (i) { startLevel(typeof i === 'number' ? i : 0, false); },", "start: function(i){i=typeof i==='number'?i:0;if(i<0||i>2||i%1||i>0&&!K3.Store.starsOf(CFG.id)[i-1])return false;startLevel(i,false);},")
      code=code.replace('    window.__gameReady = true;', '''    window.__cahayaCardPerformance=function(){return {frames:window.__cahayaCards.frames,pixelRatio:ctx.renderer.getPixelRatio(),calls:ctx.renderer.info.render.calls,triangles:ctx.renderer.info.render.triangles,contextLost:ctx.renderer.getContext().isContextLost(),geometries:ctx.renderer.info.memory.geometries,textures:ctx.renderer.info.memory.textures}};
     window.__gameReady = true;''')
-     code=code.replace('      if (!locked) {','      lc.disabled = locked;\n      if (!locked) {')
+     code=code.replace("      lc.addEventListener('click', function () {", "      lc.setAttribute('aria-disabled', String(locked));\n      lc.addEventListener('click', function () {")
      code=code.replace("  if (levelIdx < CFG.levels.length - 1) {", "  if (levelIdx < CFG.levels.length - 1 && K3.Store.starsOf(CFG.id)[levelIdx] > 0) {")
     # Phaser renders at the existing mobile budget and shares its compiled engine.
     code=code.replace('var c = ac(); if (!c) return;', 'if(window.__cahayaCards.muted)return; var c = ac(); if (!c) return;')
@@ -113,7 +148,8 @@ for family,path in [('cards-3d',Path(sys.argv[1])),('cards-v5',Path(sys.argv[2])
    patches.append((m.start(2),m.end(2),code))
   for a,b,value in sorted(patches,reverse=True):html=html[:a]+value+html[b:]
   html=re.sub(r'url\([\'"]?data:font/woff2;base64,([A-Za-z0-9+/=]+)[\'"]?\)',lambda m:'url('+asset(base64.b64decode(m[1]),'.woff2')+')',html)
-  html=html.replace('<html lang="id">','<html lang="id" data-card-family="'+family+'">').replace('<head>','<head>'+csp+bootstrap)
+  html=re.sub(r'<meta\s+charset=[^>]+>','',html,flags=re.I)
+  html=html.replace('<html lang="id">','<html lang="id" data-card-family="'+family+'">').replace('<head>','<head><meta charset="utf-8">'+csp+bootstrap)
   html=html.replace('</head>',css+'</head>').replace('Brightoria','Cahaya Tahfidz').replace('BRIGHTORIA','CAHAYA TAHFIDZ')
   html=html.replace(r'\u1F512', '🔒')
   html=re.sub(r'\b(?:Bri|BRI)\b',lambda m:'LUMI' if m[0]=='BRI' else 'Lumi',html).replace('Salah sebanyak mungkin untuk bintang 3!', 'Selesaikan dengan sedikit kesalahan untuk meraih 3 bintang!')
@@ -123,6 +159,9 @@ for family,path in [('cards-3d',Path(sys.argv[1])),('cards-v5',Path(sys.argv[2])
 # Preserve editable engine projects without advertising them as playable web exports.
 native=root/'tools/brightoria-card-sources';native.mkdir(exist_ok=True)
 for category in ['godot-lembah-kartu','pyxel','gdevelop-pabrik-kartu']:
- shutil.copytree(Path(sys.argv[2])/'src'/category,native/category,dirs_exist_ok=True)
+ shutil.copytree(Path(sys.argv[2])/'src'/category,native/category,dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+shutil.copytree(Path(sys.argv[1])/'src3d',native/'threejs-v18',dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+for category in ['shared','phaser','opengame']:
+ shutil.copytree(Path(sys.argv[2])/'src'/category,native/'web-v7'/category,dirs_exist_ok=True)
 (root/'scripts/fixtures/brightoriaCardHooks.json').write_text(json.dumps(hooks,ensure_ascii=False,indent=2)+'\n')
 (root/'docs/BRIGHTORIA_CARD_IMPORTS.json').write_text(json.dumps(manifest,indent=2)+'\n')

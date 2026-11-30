@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id" data-card-family="cards-v5">
-<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self' blob:;"><script>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self' blob:;"><script>
 (function(){
  var profile=encodeURIComponent(new URLSearchParams(location.search).get('profile')||'guest');
  var family=document.documentElement.dataset.cardFamily;
@@ -13,8 +13,8 @@
  window.__cahayaCards={mobile:matchMedia('(pointer:coarse)').matches||innerWidth<1024,frames:0};
  document.addEventListener('visibilitychange',function(){if(document.hidden){document.activeElement&&document.activeElement.blur();window.dispatchEvent(new Event('blur'))}});
 })();</script>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Hujan Kartu — Cahaya Tahfidz</title>
 <style>
 @font-face{font-family:'Nunito';font-weight:700;font-style:normal;src:url(/games/brightoria/shared/fa89300b9bbb3bd0f60d.woff2) format('woff2');}
@@ -24,16 +24,66 @@
 html,body{margin:0;padding:0;height:100%;background:#17333c;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 canvas{display:block}
 
+#rot-hint{position:fixed;inset:0;z-index:999;display:none;align-items:center;justify-content:center;
+ background:rgba(23,51,60,.80);font-family:'Nunito',Arial,sans-serif;padding:20px}
+#rot-hint.armed{display:flex}
+.rh-card{background:#fffdf7;border:4px solid #f3c861;border-radius:24px;padding:22px 20px;max-width:320px;
+ text-align:center;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+.rh-phone{width:58px;height:92px;border:4px solid #198576;border-radius:14px;margin:0 auto 14px;position:relative;
+ animation:rhrot 1.8s ease-in-out infinite}
+.rh-phone::after{content:'';position:absolute;top:5px;left:50%;transform:translateX(-50%);width:18px;height:4px;
+ border-radius:3px;background:#198576}
+@keyframes rhrot{0%,18%{transform:rotate(0)}58%,100%{transform:rotate(-90deg)}}
+.rh-card b{display:block;color:#941737;font-size:19px;margin-bottom:6px}
+.rh-card span{display:block;color:#0e5a50;font-size:13px;font-weight:700;line-height:1.5;margin-bottom:14px}
+#rh-skip{font-family:'Nunito',Arial,sans-serif;font-weight:800;font-size:14px;color:#fffdf7;background:#198576;
+ border:none;border-radius:14px;padding:11px 22px;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.28)}
+#rh-skip:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.28)}
+
 </style>
 <style>
 html,body{width:100%;height:100%;margin:0;overflow:hidden}button{min-height:44px;touch-action:manipulation}button:focus-visible{outline:3px solid #0aa;outline-offset:2px}
 .panel{box-sizing:border-box!important;max-width:min(92vw,440px)!important;max-height:calc(100dvh - 20px)!important;overflow-y:auto!important;touch-action:pan-y;padding:16px!important}
-.menu-title,.panel-title{font-size:clamp(20px,5vw,30px)!important}.hud{box-sizing:border-box;gap:6px!important;padding:8px!important;flex-wrap:wrap}.hud-left,.hud-mid,.hud-right{gap:5px!important;min-width:0}.hud .pill{font-size:12px!important;padding:5px 8px!important}.pill-target{max-width:100%;flex-wrap:wrap}.btn{font-size:13px!important}.lvl-card{min-height:64px!important}.level-desc,.menu-tagline,.panel-sub{font-size:13px!important}
-@media(max-height:430px){.panel{padding:10px!important}.menu-title,.panel-title{margin:4px 0!important}.menu-foot{display:none}.hud{padding:4px!important}}
+.menu-title,.panel-title{font-size:clamp(20px,5vw,30px)!important}.hud{box-sizing:border-box} .btn{font-size:13px!important}.lvl-card{min-height:64px!important}.level-desc,.menu-tagline,.panel-sub{font-size:13px!important}
+.hud{top:calc(6px + env(safe-area-inset-top));left:6px;right:6px;padding:0!important;gap:4px!important;flex-wrap:nowrap!important}
+.hud-left{flex:1 1 0;min-width:0}.hud-left,.hud-mid,.hud-right{gap:4px!important;min-width:0}
+.hud-mid{position:static;transform:none;flex:none}.hud-right{flex:none;margin-left:0}
+.hud .btn{min-width:44px;min-height:44px;font-size:12px!important;padding:4px 6px!important}
+.hud .pill{font-size:11px!important;padding:4px 5px!important}.hud .pill-lvl{flex:1;min-width:0;max-width:none}.hud .pill-score{min-width:26px;box-sizing:border-box}
+.hud .hearts{font-size:12px;padding:3px 4px;gap:1px}.hud .heart{font-size:12px}
+.hud-sub{top:calc(54px + env(safe-area-inset-top));left:6px;right:6px;width:auto;max-width:none;transform:none;gap:5px;flex-wrap:wrap}
+.hud-sub .pill-target{max-width:100%;flex-wrap:wrap;font-size:12px;padding:4px 8px}.hud-sub .bars{min-width:48px;max-width:120px;flex:1}.hud-sub .bar{width:100%}
+.panel{min-width:0!important}.levels{min-width:0;width:100%}.lvl-card{width:100%;gap:8px;padding:10px}.lvl-info{min-width:0}.lvl-name,.lvl-desc,.lvl-meta{overflow-wrap:anywhere}.lvl-stars{max-width:70px;font-size:11px}
+
+@media(max-height:430px){.panel{padding:10px!important}.menu-title,.panel-title{margin:4px 0!important}.menu-foot{display:none}.hud{padding:0!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
 </style></head>
 <body>
-
+<div id="rot-hint" role="dialog" aria-label="Saran orientasi">
+  <div class="rh-card">
+    <div class="rh-phone"></div>
+    <b>Putar ponsel ke mode lanskap</b>
+    <span>Game ini dirancang layar lebar. Putar ponsel agar layar terisi penuh dan huruf lebih besar.</span>
+    <button id="rh-skip" type="button">Tetap main di sini</button>
+  </div>
+</div>
+<script>
+(function(){
+  var h=document.getElementById('rot-hint');if(!h)return;
+  var skip=false;try{skip=sessionStorage.getItem('bh-rot-skip')==='1';}catch(e){}
+  function arm(){
+    if(skip)return h.classList.remove('armed');
+    var portrait=window.innerHeight>window.innerWidth&&window.innerWidth<720;
+    h.classList.toggle('armed',portrait);
+  }
+  arm();
+  window.addEventListener('resize',arm);
+  window.addEventListener('orientationchange',arm);
+  var b=document.getElementById('rh-skip');
+  if(b)b.addEventListener('click',function(){skip=true;h.classList.remove('armed');
+    try{sessionStorage.setItem('bh-rot-skip','1');}catch(e){}});
+})();
+</script>
 <script src="/games/brightoria/shared/66348b1b5141e49b7d5e.js"></script>
 <script>/* ============================================================
    CAHAYA TAHFIDZ JUICE v4 — design system bersama (Phaser, offline)
@@ -853,15 +903,15 @@ var LANE_HEX = [0x198576, 0xd9a53a, 0x70408f];
 
 var LEVELS = [
   { nama: 'GERIMIS', desc: 'lambat & santai\n60 detik · tangkap 10', dur: 60, quota: 10,
-    spawn: 1.55, speed: 105, bombP: 0, hearts: 3 },
+    spawn: 1.55, speed: 105, bombP: 0, hearts: 5 },
   { nama: 'HUJAN DERAS', desc: 'lebih cepat\n75 detik · tangkap 14', dur: 75, quota: 14,
-    spawn: 1.1, speed: 150, bombP: 0.10, hearts: 3 },
+    spawn: 1.1, speed: 150, bombP: 0.10, hearts: 5 },
   { nama: 'BADAI KARTU', desc: 'secepat kilat + kartu bom\n90 detik · tangkap 18', dur: 90, quota: 18,
-    spawn: 0.85, speed: 195, bombP: 0.20, hearts: 3 }
+    spawn: 0.85, speed: 195, bombP: 0.20, hearts: 5 }
 ];
 
 var pending = 'menu', levelIdx = 1;
-var S = { phase: 'menu', finished: false, win: false, score: 0, combo: 0, hearts: 3,
+var S = { phase: 'menu', finished: false, win: false, score: 0, combo: 0, hearts: 5,
   caught: 0, quota: 10, time: 0, wrongTaps: 0 };
 var scene, cards = [], target = null, gtime = 0, nextSpawn = 0.6;
 var progOf = function (l) { return B.progress('hujan'); };

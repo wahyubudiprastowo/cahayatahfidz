@@ -1,4 +1,4 @@
-import { IMPORTED_CARD_GAMES, cardGamePath, type ImportedCardGameId } from '../../data/importedCardGames';
+import { IMPORTED_CARD_GAMES, IMPORTED_CARD_GAME_REVISION, cardGamePath, type ImportedCardGameId } from '../../data/importedCardGames';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -868,7 +868,7 @@ export const GameHub: React.FC<GameHubProps> = ({
 
   if (externalGame) {
     const game = EXTERNAL_GAME_PATHS[externalGame];
-    const gamePath = `${externalGame.startsWith('brightoria_') ? game.path.replace(/\.html$/, '') : game.path}?v=20261130-19&profile=${encodeURIComponent(childId || 'guest')}${externalGame === 'brightoria_arcade' ? '&host=cahaya' : ''}`;
+    const gamePath = `${externalGame.startsWith('brightoria_') ? game.path.replace(/\.html$/, '') : game.path}?v=${externalGame.startsWith('brightoria_') ? '20261130-19' : IMPORTED_CARD_GAME_REVISION}&profile=${encodeURIComponent(childId || 'guest')}${externalGame === 'brightoria_arcade' ? '&host=cahaya' : ''}`;
     return createPortal(
       <div ref={externalPlayerRef} className="fixed inset-0 z-[80] bg-[#08111b] flex flex-col pb-[env(safe-area-inset-bottom)]">
         <div className="shrink-0 min-h-14 px-2 pt-[env(safe-area-inset-top)] bg-white border-b border-[#C9E1ED] flex items-center justify-between gap-2">

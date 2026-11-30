@@ -2,6 +2,7 @@
 import {chromium} from 'playwright-core';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+const revision=JSON.parse(readFileSync('src/data/importedCardRelease.json')).revision;
 const base=process.env.AUDIT_BASE_URL||'http://127.0.0.1:8793';
 const entries=JSON.parse(readFileSync('docs/BRIGHTORIA_CARD_IMPORTS.json'));
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_EXECUTABLE||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
@@ -11,7 +12,7 @@ try {
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{window.__cspErrors=[];document.addEventListener('securitypolicyviolation',e=>window.__cspErrors.push(e.violatedDirective+':'+e.blockedURI));});
-  const response=await page.goto(`${base}/games/brightoria/${game.family}/${game.file}?v=20261130-19&profile=smoke-browser`,{waitUntil:'domcontentloaded'});
+  const response=await page.goto(`${base}/games/brightoria/${game.family}/${game.file}?v=${revision}&profile=smoke-browser`,{waitUntil:'domcontentloaded'});
   assert.equal(response.status(),200);
   assert.match(response.headers()['cache-control'],/max-age=300/);
   await page.waitForFunction(()=>window.__gameReady===true,{},{timeout:30000});

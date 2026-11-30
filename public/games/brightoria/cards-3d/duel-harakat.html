@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="id" data-card-family="cards-3d">
-<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self' blob:;"><script>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self' blob:;"><script>
 (function(){
  var profile=encodeURIComponent(new URLSearchParams(location.search).get('profile')||'guest');
  var family=document.documentElement.dataset.cardFamily;
@@ -13,8 +13,8 @@
  window.__cahayaCards={mobile:matchMedia('(pointer:coarse)').matches||innerWidth<1024,frames:0};
  document.addEventListener('visibilitychange',function(){if(document.hidden){document.activeElement&&document.activeElement.blur();window.dispatchEvent(new Event('blur'))}});
 })();</script>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Duel Kartu Harakat — Cahaya Tahfidz Kartu 3D</title>
 <style>
 :root{--maroon:#941737;--teal:#198576;--gold:#f3c861;--cream:#fffdf7;--ink:#17333c;--coral:#c14d38;--purple:#70408f}
@@ -54,13 +54,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--cream);font-fami
 .panel-sub{font-size:.9em;color:#4a6068;margin:.2em 0 .8em}
 .row{display:flex;gap:.7em;justify-content:center;flex-wrap:wrap;margin-top:.7em}
 .row.center{align-items:center}
-.hud{position:absolute;top:10px;left:10px;right:10px;display:flex;align-items:flex-start;gap:.5em;
- flex-wrap:wrap;pointer-events:none}
-.hud-left,.hud-mid,.hud-right{display:flex;gap:.5em;align-items:center;pointer-events:none}
+.hud{position:absolute;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:.5em;
+ flex-wrap:nowrap;pointer-events:none;z-index:5}
+.hud-left,.hud-mid,.hud-right{display:flex;gap:.5em;align-items:center;pointer-events:none;flex:none}
 .hud-right{margin-left:auto}
 .hud-mid{position:absolute;left:50%;transform:translateX(-50%);gap:.6em}
+/* v17 baris 2: strip misi — chip target + bar waktu/progres, rapi & terpusat */
+.hud-sub{position:absolute;top:56px;left:50%;transform:translateX(-50%);display:flex;gap:.55em;
+ align-items:center;justify-content:center;pointer-events:none;z-index:5;max-width:94vw}
 .pill{background:rgba(255,253,247,.95);border:2px solid rgba(148,23,55,.35);border-radius:999px;
- padding:.3em .85em;font-weight:800;box-shadow:0 3px 9px rgba(23,51,60,.14)}
+ padding:.3em .85em;font-weight:800;box-shadow:0 3px 9px rgba(23,51,60,.14);white-space:nowrap}
+.pill-lvl{max-width:16em;overflow:hidden;text-overflow:ellipsis}
 .pill-score{min-width:3.4em;text-align:center;color:var(--maroon);transition:transform .12s}
 .pill-score.bump{animation:bump .25s}
 @keyframes bump{50%{transform:scale(1.22)}}
@@ -107,6 +111,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--cream);font-fami
 .lvl-info{flex:1}
 .lvl-name{font-weight:900;color:var(--maroon)}
 .lvl-desc{font-size:.8em;color:#5a6f77}
+.lvl-meta{font-size:.72em;font-weight:800;color:var(--teal);background:rgba(25,133,118,.1);
+ border-radius:999px;display:inline-block;padding:.12em .65em;margin-top:.3em}
 .lvl-stars{flex:none}
 .lock{color:#8fa0a6;font-size:.85em;font-weight:800}
 .howto-list{margin:.6em 0 1em;padding-left:1.3em;text-align:left;font-size:.95em;color:#33505a;line-height:1.75}
@@ -126,17 +132,39 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--cream);font-fami
 .q-label{font-size:.72em;color:#5a6f77}
 @media (max-width:640px){
  .menu-title{font-size:1.55em}
- .panel{padding:1.1em 1em}
+ .panel{padding:1.1em 1em;max-width:94vw}
+ /* v17 HUD mobile: SATU baris status rapi + safe-area notch, target sentuh besar */
+ .hud{top:calc(6px + env(safe-area-inset-top,0px));left:6px;right:6px;gap:.35em}
+ .hud-left,.hud-mid,.hud-right{gap:.35em}
+ .hud-sub{top:calc(50px + env(safe-area-inset-top,0px));width:calc(100vw - 16px);max-width:none}
  .hud-mid{position:static;transform:none}
+ .pill{padding:.26em .6em;font-size:.82em}
+ .pill-lvl{max-width:7.4em}
+ .pill-score{min-width:2.6em}
+ .hearts{padding:.22em .5em;font-size:.86em}
+ .heart{font-size:1em}
+ .btn-ghost-sm{font-size:.95em;padding:.44em .8em;min-height:38px}
+ .bar{width:30vw;max-width:150px;height:7px}
  .pill-target .t-arab{font-size:1.4em}
- .bar{width:84px}
+ .btn{padding:.6em 1.05em}
+ .row{gap:.55em}
 }
 </style>
 <style>
 html,body{width:100%;height:100%;margin:0;overflow:hidden}button{min-height:44px;touch-action:manipulation}button:focus-visible{outline:3px solid #0aa;outline-offset:2px}
 .panel{box-sizing:border-box!important;max-width:min(92vw,440px)!important;max-height:calc(100dvh - 20px)!important;overflow-y:auto!important;touch-action:pan-y;padding:16px!important}
-.menu-title,.panel-title{font-size:clamp(20px,5vw,30px)!important}.hud{box-sizing:border-box;gap:6px!important;padding:8px!important;flex-wrap:wrap}.hud-left,.hud-mid,.hud-right{gap:5px!important;min-width:0}.hud .pill{font-size:12px!important;padding:5px 8px!important}.pill-target{max-width:100%;flex-wrap:wrap}.btn{font-size:13px!important}.lvl-card{min-height:64px!important}.level-desc,.menu-tagline,.panel-sub{font-size:13px!important}
-@media(max-height:430px){.panel{padding:10px!important}.menu-title,.panel-title{margin:4px 0!important}.menu-foot{display:none}.hud{padding:4px!important}}
+.menu-title,.panel-title{font-size:clamp(20px,5vw,30px)!important}.hud{box-sizing:border-box} .btn{font-size:13px!important}.lvl-card{min-height:64px!important}.level-desc,.menu-tagline,.panel-sub{font-size:13px!important}
+.hud{top:calc(6px + env(safe-area-inset-top));left:6px;right:6px;padding:0!important;gap:4px!important;flex-wrap:nowrap!important}
+.hud-left{flex:1 1 0;min-width:0}.hud-left,.hud-mid,.hud-right{gap:4px!important;min-width:0}
+.hud-mid{position:static;transform:none;flex:none}.hud-right{flex:none;margin-left:0}
+.hud .btn{min-width:44px;min-height:44px;font-size:12px!important;padding:4px 6px!important}
+.hud .pill{font-size:11px!important;padding:4px 5px!important}.hud .pill-lvl{flex:1;min-width:0;max-width:none}.hud .pill-score{min-width:26px;box-sizing:border-box}
+.hud .hearts{font-size:12px;padding:3px 4px;gap:1px}.hud .heart{font-size:12px}
+.hud-sub{top:calc(54px + env(safe-area-inset-top));left:6px;right:6px;width:auto;max-width:none;transform:none;gap:5px;flex-wrap:wrap}
+.hud-sub .pill-target{max-width:100%;flex-wrap:wrap;font-size:12px;padding:4px 8px}.hud-sub .bars{min-width:48px;max-width:120px;flex:1}.hud-sub .bar{width:100%}
+.panel{min-width:0!important}.levels{min-width:0;width:100%}.lvl-card{width:100%;gap:8px;padding:10px}.lvl-info{min-width:0}.lvl-name,.lvl-desc,.lvl-meta{overflow-wrap:anywhere}.lvl-stars{max-width:70px;font-size:11px}
+
+@media(max-height:430px){.panel{padding:10px!important}.menu-title,.panel-title{margin:4px 0!important}.menu-foot{display:none}.hud{padding:0!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
 </style></head>
 <body>
@@ -310,14 +338,28 @@ function boot(canvas) {
   renderer.toneMappingExposure = 1.06;
   renderer.setClearColor(0x000000, 0);
   var scene = new THREE.Scene();
-  var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 500);
+  var BASE_FOV = 38;
+  var camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 500);
+  /* v17 kompensasi portrait: saat layar lebih tinggi dari lebar, FOV dilebarkan
+     sehingga CAKUPAN HORIZONTAL selalu sama — konten (kartu, altar, bin) tidak
+     pernah terpotong di tepi kiri/kanan layar ponsel. */
   function resize() {
     var w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    var a = camera.aspect;
+    if (camera.userData.fixedBoardFov || a >= 1) camera.fov = BASE_FOV;
+    else {
+      var t = Math.tan(BASE_FOV * Math.PI / 360) / Math.max(0.42, a);
+      camera.fov = Math.min(72, 2 * Math.atan(t) * 180 / Math.PI);
+    }
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', resize);
+  /* v18: WebView Android bisa menghancurkan konteks WebGL saat app di latar belakang —
+     preventDefault agar konteks BISA dipulihkan otomatis oleh three.js saat kembali */
+  canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); }, false);
   resize();
   return { renderer: renderer, scene: scene, camera: camera, canvas: canvas };
 }
@@ -1089,7 +1131,7 @@ return {
   makeTree: makeTree, makeBush: makeBush, makeRock: makeRock, makeCloud: makeCloud,
   makeBloomStem: makeBloomStem, makeTorch: makeTorch, makeFlag: makeFlag,
   voxelTerrain: voxelTerrain, terrainTop: terrainTop, makeGarden: makeGarden, flatFloor: flatFloor,
-  FX: FX, TW: TW, roundRectPath: roundRectPath
+  FX: FX, TW: TW, roundRectPath: roundRectPath, wakeAudio: ac
 };
 })();
 </script>
@@ -1141,11 +1183,22 @@ function btn(label, opts) {
     e.stopPropagation();
     K3.SFX.tap();
     if (opts.onClick) opts.onClick(e);
+    try { b.blur(); } catch (err) {} /* v17: cegah fokus menempel di mobile */
   });
   return b;
 }
 
-/* ---------- HUD ---------- */
+/* v17: di ponsel, "Tingkat 1 — Hangat" terlalu panjang utk satu baris HUD —
+   singkat jadi "T1 · Hangat" agar tidak terpangkas elipsis */
+function shortLevel(name) {
+  if (window.innerWidth >= 640 || !name) return name;
+  return String(name).replace(/^Tingkat\s*(\d+)\s*[\u2014\u2013-]\s*/, 'T$1 \u00B7 ');
+}
+
+/* ---------- HUD ----------
+   v17: dua zona rapi (bukan flex-wrap acak):
+   baris 1 = status  [⌂ Menu] [Tingkat] [Skor] ......... [♥♥♥♥♥] [♪]
+   baris 2 = misi    [chip target] [bar timer] [bar progres]                        */
 function makeHud(levelName) {
   var r = uiRoot();
   var bar = el('div', 'hud', '', r);
@@ -1153,14 +1206,9 @@ function makeHud(levelName) {
   var mid = el('div', 'hud-mid', '', bar);
   var right = el('div', 'hud-right', '', bar);
   var menuBtn = btn('\u2302 Menu', { variant: 'ghost-sm', parent: left, onClick: function () { showMenu(); } });
-  var lvlPill = el('div', 'pill pill-lvl', '', left, levelName || '');
+  var lvlPill = el('div', 'pill pill-lvl', '', left, shortLevel(levelName || ''));
   var scorePill = el('div', 'pill pill-score', '', mid, '0');
-  var targetPill = el('div', 'pill pill-target', '', mid);
-  targetPill.style.display = 'none';
   var heartsEl = el('div', 'hearts', '', right);
-  var bars = el('div', 'bars', '', right);
-  var timerBar = el('div', 'bar timerbar', '', bars, '<i></i>');
-  var progBar = el('div', 'bar progbar', '', bars, '<i></i>');
   var muteBtn = btn('\u266A', {
     variant: 'ghost-sm', parent: right,
     onClick: function () {
@@ -1168,6 +1216,13 @@ function makeHud(levelName) {
       muteBtn.innerHTML = muted ? '\u266A\u0336' : '\u266A';
     }
   });
+  /* baris 2: strip misi — chip target + bar waktu/progres */
+  var sub = el('div', 'hud-sub', '', r);
+  var targetPill = el('div', 'pill pill-target', '', sub);
+  targetPill.style.display = 'none';
+  var bars = el('div', 'bars', '', sub);
+  var timerBar = el('div', 'bar timerbar', '', bars, '<i></i>');
+  var progBar = el('div', 'bar progbar', '', bars, '<i></i>');
   var api = {
     el: bar,
     setScore: function (v) { score = v; scorePill.textContent = String(v); scorePill.classList.remove('bump'); void scorePill.offsetWidth; scorePill.classList.add('bump'); },
@@ -1179,12 +1234,12 @@ function makeHud(levelName) {
         el('span', i < cur ? 'heart on' : 'heart off', '', heartsEl, '\u2665');
       }
     },
-    setTarget: function (html) { targetPill.innerHTML = html; targetPill.style.display = html ? 'flex' : 'none'; },
-    setLevel: function (n) { lvlPill.textContent = n; },
+    setTarget: function (html) { targetPill.innerHTML = html; targetPill.style.display = html ? 'flex' : 'none'; sub.classList.toggle('has-target', !!html); },
+    setLevel: function (n) { lvlPill.textContent = shortLevel(n); },
     setTimer: function (frac) { timerBar.style.display = frac === null ? 'none' : 'block'; if (frac !== null) timerBar.querySelector('i').style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; },
     setProgress: function (frac) { progBar.style.display = frac === null ? 'none' : 'block'; if (frac !== null) progBar.querySelector('i').style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; }
   };
-  api.setTimer(null); api.setProgress(null); api.setHearts(3, 3);
+  api.setTimer(null); api.setProgress(null); api.setHearts(5, 5);
   return api;
 }
 
@@ -1233,7 +1288,7 @@ function showJenjang() {
   var stars = K3.Store.starsOf(CFG.id);
   var card = el('div', 'panel', '', uiRoot());
   el('h2', 'panel-title', '', card, 'Pilih Tingkat');
-  el('div', 'panel-sub', '', card, 'Selesaikan tingkat untuk membuka yang berikutnya');
+  el('div', 'panel-sub', '', card, 'Tantangan makin berat tiap tingkat \u2014 selesaikan satu untuk membuka berikutnya');
   var list = el('div', 'levels', '', card);
   for (var i = 0; i < CFG.levels.length; i++) {
     (function (i) {
@@ -1243,14 +1298,21 @@ function showJenjang() {
       lc.type = 'button';
       el('div', 'lvl-num', '', lc, String(i + 1));
       el('div', 'lvl-info', '', lc,
-        '<div class="lvl-name">' + L.name + '</div><div class="lvl-desc">' + L.desc + '</div>');
+        '<div class="lvl-name">' + L.name + '</div><div class="lvl-desc">' + L.desc + '</div>'
+        + (L.goal ? '<div class="lvl-meta">Misi: ' + L.goal + '</div>' : ''));
       el('div', 'lvl-stars', '', lc, locked ? '<span class="lock">🔒 Terkunci</span>' : starsRow(stars[i], 1.15));
-      lc.disabled = locked;
-      if (!locked) {
-        lc.addEventListener('click', function () { K3.SFX.tap(); startLevel(i, false); });
-      }
+      lc.setAttribute('aria-disabled', String(locked));
+      lc.addEventListener('click', function () {
+        if (locked) {
+          K3.SFX.wrong();
+          toast('Terkunci \u2014 raih minimal 1 bintang di ' + CFG.levels[i - 1].name + ' dulu!', 'coral');
+          return;
+        }
+        K3.SFX.tap(); startLevel(i, false);
+      });
     })(i);
   }
+  el('div', 'panel-sub', '', card, '\u2665 nyawa 5 hati di semua tingkat \u2022 bintang 3 = hampir tanpa salah');
   btn('\u2190 Kembali', { variant: 'ghost', parent: card, onClick: function () { showMenu(); } });
 }
 function showHowto() {
@@ -1341,24 +1403,34 @@ function define(cfg) {
     K3.FX.motes(ctx.scene, cfg.bg.motesArea || 14, cfg.bg.motes || 22);
     setupInput();
     showMenu();
-    var t0 = performance.now();
-    (function loop() {
-      requestAnimationFrame(loop);
-      var t = performance.now() / 1000;
-      var frameMs=t*1000;
-      if(document.hidden){loop._last=frameMs;loop._next=0;return}
+    var t0 = performance.now(), frameId = 0, contextLost = false;
+    function loop() {
+      frameId=0;
+      if(document.hidden || contextLost){loop._next=0;return;}
+      frameId=requestAnimationFrame(loop);
+      var frameMs=performance.now(), t=frameMs/1000;
       if(window.__cahayaCards.mobile){
         if(frameMs<(loop._next||0)-0.5)return;
         var interval=1000/30;
         loop._next=frameMs+interval-((frameMs-(loop._next||frameMs))%interval);
       }
-      var dt = Math.min(0.05, (t * 1000 - (loop._last || t0)) / 1000);
-      loop._last = t * 1000;
-      try { if (ctrl) ctrl.update(dt, t); } catch (e) { console.error(e); }
-      K3.TW.update(dt);
-      K3.FX.update(dt, ctx.camera, t);
-      ctx.renderer.render(ctx.scene, ctx.camera); window.__cahayaCards.frames++;
-    })();
+      var dt=Math.min(.05,(frameMs-(loop._last||t0))/1000);loop._last=frameMs;
+      try{if(ctrl)ctrl.update(dt,t);}catch(e){console.error(e);}
+      K3.TW.update(dt);K3.FX.update(dt,ctx.camera,t);
+      ctx.renderer.render(ctx.scene,ctx.camera);window.__cahayaCards.frames++;
+    }
+    function stopRendering(){if(frameId)cancelAnimationFrame(frameId);frameId=0;loop._next=0;}
+    function resumeRendering(){
+      if(document.hidden || contextLost)return;
+      loop._last=performance.now();loop._next=0;
+      try{K3.wakeAudio();}catch(e){}
+      if(!frameId)frameId=requestAnimationFrame(loop);
+    }
+    document.addEventListener('visibilitychange',function(){if(document.hidden)stopRendering();else resumeRendering();});
+    ctx.canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();contextLost=true;stopRendering();});
+    ctx.canvas.addEventListener('webglcontextrestored',function(){contextLost=false;resumeRendering();});
+    window.addEventListener('pageshow',resumeRendering);
+    resumeRendering();
     window.__api = {
       phase: function () { return phase; },
       start: function(i){i=typeof i==='number'?i:0;if(i<0||i>2||i%1||i>0&&!K3.Store.starsOf(CFG.id)[i-1])return false;startLevel(i,false);},
@@ -1393,13 +1465,25 @@ function setupInput() {
       y: -((e.clientY - r.top) / r.height) * 2 + 1
     };
   }
+  var downId = null;
   canvas.addEventListener('pointerdown', function (e) {
     if (actxResume()) return;
-    if (phase !== 'playing' || !ctrl || !ctrl.onPoint) return;
+    if (phase !== 'playing' || !ctrl) return;
+    downId = e.pointerId;
     mouseNDC = toNDC(e);
     ray.setFromCamera(mouseNDC, ctx.camera);
-    ctrl.onPoint(ray, e);
+    if (ctrl.onPoint) ctrl.onPoint(ray, e);
   });
+  /* v16: drag/slide jari (mobile) \u2014 ctrl.onDrag dipanggil terus selama jari menekan */
+  window.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== downId) return;
+    if (phase !== 'playing' || !ctrl || !ctrl.onDrag) return;
+    mouseNDC = toNDC(e);
+    ray.setFromCamera(mouseNDC, ctx.camera);
+    ctrl.onDrag(ray, e);
+  }, { passive: true });
+  window.addEventListener('pointerup', function () { downId = null; });
+  window.addEventListener('pointercancel', function () { downId = null; });
   window.addEventListener('keydown', function (e) {
     if (phase === 'playing' && ctrl && ctrl.onKey) ctrl.onKey(e);
   });
@@ -1433,13 +1517,13 @@ var CFG = {
   tagline: 'Kalahkan monster pasir dengan kartu harakat yang tepat',
   howto: [
     'Lihat huruf di altar tengah, misalnya ب.',
-    'Ketuk kartu harakat yang benar (fathah / kasrah / dhammah).',
-    'Salah = monster menyerang balik. Nyawa hanya 3!'
+    'Ketuk kartu harakat yang benar (fathah a / kasrah i / dhammah u).',
+    'Salah = monster menyerang balik dan mengurangi hati (nyawa 5)!'
   ],
   levels: [
-    { name: 'Tingkat 1 \u2014 Bayun Kecil', desc: 'Monster kecil, HP 60' },
-    { name: 'Tingkat 2 \u2014 Dukun Pasir', desc: 'HP 80 + serangan sakit' },
-    { name: 'Tingkat 3 \u2014 Raja Bayangan', desc: 'HP 100, cepat menyerang' }
+    { name: 'Tingkat 1 \u2014 Bayun Kecil', desc: 'Monster kecil, HP 60', goal: 'kalahkan Bayun Kecil (HP 60)' },
+    { name: 'Tingkat 2 \u2014 Dukun Pasir', desc: 'HP 80 + serangan sakit', goal: 'kalahkan Dukun Pasir (HP 80)' },
+    { name: 'Tingkat 3 \u2014 Raja Bayangan', desc: 'HP 100, cepat menyerang', goal: 'kalahkan Raja Bayangan (HP 100)' }
   ],
   bg: {
     sky: ['#3a2a55', '#6a4a8a'], fog: ['#4a3a68', 22, 62],
@@ -1533,7 +1617,7 @@ function build(c) {
   var mon = monsterModel(M);
   mon.scale.setScalar(M.size);
   var monRoot = new THREE.Group();
-  monRoot.position.set(0, 1, -5.2);
+  monRoot.position.set(0, 1, -6.2);
   monRoot.rotation.y = Math.PI;
   monRoot.add(mon);
   world.add(monRoot);
@@ -1556,7 +1640,7 @@ function build(c) {
   world.add(qCard.node);
 
   var answers = [], qBase = null, qCorrect = null, turnBusy = false;
-  var hearts = 3, over = false, score = 0;
+  var hearts = 5, over = false, score = 0;
 
   function newRound() {
     qBase = K3.HIJAIYAH[Math.floor(Math.random() * 12)];
@@ -1572,12 +1656,12 @@ function build(c) {
     var pool = [qCorrect, others[0], others[1]];
     for (var i = 0; i < 3; i++) {
       var hk = pool[i];
-      var card = K3.makeCard3D(K3.letterWith(qBase.ch, hk), 'arab', 1.45);
+      var card = K3.makeCard3D(K3.letterWith(qBase.ch, hk), 'arab', 1.6);
       var ang = [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6][slots[i]];
-      card.orbit = { ang: ang, r: 2.7, ph: i * 2.1 };
+      /* v18: orbit lebih lebar & tinggi — kartu jawaban tidak tertutup monster/altar */
+      card.orbit = { ang: ang, r: 3.4, ph: i * 2.1 };
       card._hk = hk;
       card.node.userData.cardRef = card;
-      card.setGlow(hk === qCorrect ? null : null, 2.4); /* tanpa bocor warna */
       world.add(card.node);
       answers.push(card);
     }
@@ -1598,7 +1682,7 @@ function build(c) {
     K3.FX.shake(0.22);
     /* kartu melesat ke monster */
     var p0 = card.node.position.clone();
-    var tgt = new THREE.Vector3(0, 3.2, -4.6);
+    var tgt = new THREE.Vector3(0, 3.2, -5.6);
     var tt = 0;
     K3.TW.custom(0.42, function (dt) {
       tt += dt;
@@ -1611,13 +1695,13 @@ function build(c) {
     drawHp(hpObj, monHp, M.hp, M.name);
     c.hud.setProgress((M.hp - Math.max(0, monHp)) / M.hp);
     K3.TW.delay(0.4, function () {
-      K3.FX.burst(new THREE.Vector3(0, 3, -5), '#f3c861', 20, 5, 3);
+      K3.FX.burst(new THREE.Vector3(0, 3, -6), '#f3c861', 20, 5, 3);
       world.remove(card.node); card.dispose();
       var i = answers.indexOf(card);
       if (i >= 0) answers.splice(i, 1);
       /* knockback monster */
-      K3.TW.to(monRoot.position, { z: -6.1 }, 0.12, K3.easeOutCubic);
-      K3.TW.to(monRoot.position, { z: -5.2 }, 0.3, K3.easeInOutSine, null, 0.14);
+      K3.TW.to(monRoot.position, { z: -7.2 }, 0.12, K3.easeOutCubic);
+      K3.TW.to(monRoot.position, { z: -6.2 }, 0.3, K3.easeInOutSine, null, 0.14);
       K3.TW.to(monRoot.rotation, { z: 0.12 }, 0.1);
       K3.TW.to(monRoot.rotation, { z: 0 }, 0.25, K3.easeInOutSine, null, 0.12);
       if (monHp <= 0 && !over) {
@@ -1645,11 +1729,11 @@ function build(c) {
     K3.FX.shake(0.4);
     c.flash('#c14d38', 0.25);
     hearts--;
-    c.hud.setHearts(hearts, 3);
+    c.hud.setHearts(Math.max(0, hearts), 5);
     bri.sad();
     c.pop(M.name + ' menyerang!', 'coral');
-    K3.TW.to(monRoot.position, { z: -3.6 }, 0.22, K3.easeOutCubic);
-    K3.TW.to(monRoot.position, { z: -5.2 }, 0.4, K3.easeInOutSine, null, 0.24);
+    K3.TW.to(monRoot.position, { z: -4.7 }, 0.22, K3.easeOutCubic);
+    K3.TW.to(monRoot.position, { z: -6.2 }, 0.4, K3.easeInOutSine, null, 0.24);
     if (hearts <= 0 && !over) {
       over = true;
       K3.TW.delay(0.6, function () { c.lose({ reason: 'Nyawa habis. Ingat: fathah a, kasrah i, dhammah u.' }); });
@@ -1671,7 +1755,7 @@ function build(c) {
   if (!c.ambient) {
     newRound();
     c.hud.setScore(0);
-    c.hud.setHearts(3, 3);
+    c.hud.setHearts(5, 5);
     c.hud.setProgress(0);
   } else {
     /* menu: monster melambai di arena gelap + kartu berputar */
@@ -1693,7 +1777,7 @@ function build(c) {
       for (var i = 0; i < answers.length; i++) {
         var card = answers[i];
         var a = card.orbit.ang + Math.sin(t * 0.5 + card.orbit.ph) * 0.1;
-        card.node.position.set(Math.cos(a) * card.orbit.r, 2.9 + Math.sin(t * 1.6 + card.orbit.ph) * 0.16, Math.sin(a) * card.orbit.r * 0.62);
+        card.node.position.set(Math.cos(a) * card.orbit.r, 3.15 + Math.sin(t * 1.6 + card.orbit.ph) * 0.16, Math.sin(a) * card.orbit.r * 0.5);
         card.node.rotation.y = Math.sin(t * 0.8 + card.orbit.ph) * 0.12;
       }
       for (var ti = 0; ti < torches.length; ti++) {

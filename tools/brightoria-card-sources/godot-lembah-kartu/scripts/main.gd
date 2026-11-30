@@ -34,11 +34,11 @@ const LANGIT_DEK = [
 ]
 
 const JENJANG = [
-        {"n": 1, "nama": "PENJELAJAH", "jumlah": 10, "radius": 6.5, "nyawa": 5,
+        {"n": 1, "nama": "PENJELAJAH", "jumlah": 10, "radius": 6.5, "nyawa": 6,
                 "kabur": 0.0, "kecepatan": 5.5, "warna": Color(0.098, 0.522, 0.463), "desc": "10 kartu · santai"},
-        {"n": 2, "nama": "PAHLAWAN", "jumlah": 12, "radius": 7.5, "nyawa": 4,
+        {"n": 2, "nama": "PAHLAWAN", "jumlah": 12, "radius": 7.5, "nyawa": 5,
                 "kabur": 7.0, "kecepatan": 6.5, "warna": Color(0.757, 0.302, 0.22), "desc": "12 kartu · kartu kabur!"},
-        {"n": 3, "nama": "JUARA", "jumlah": 14, "radius": 8.5, "nyawa": 4,
+        {"n": 3, "nama": "JUARA", "jumlah": 14, "radius": 8.5, "nyawa": 5,
                 "kabur": 4.5, "kecepatan": 7.5, "warna": Color(0.439, 0.251, 0.561), "desc": "14 kartu · kabur makin cepat"},
 ]
 
@@ -49,7 +49,7 @@ const SAVE_PATH := "user://lembah_kartu_v3.cfg"
 var jenjang_idx := 0
 var J: Dictionary = JENJANG[0]
 var skor := 0
-var nyawa := 5
+var nyawa := 6
 var combo := 0
 var stage := 0
 var benar_diek := 0

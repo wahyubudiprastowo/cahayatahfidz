@@ -16,9 +16,9 @@ try{
  for(let level=0;level<3;level++){
   await page.waitForTimeout(1800);
   for(const [width,height] of [[320,568],[360,764],[740,360]]){
-   await page.setViewportSize({width,height});await page.waitForTimeout(600);
-   const {rects,hud}=await page.evaluate(()=>({rects:__auditBoard(),hud:document.querySelector('.hud').getBoundingClientRect().bottom}));
-   assert.equal(rects.length,4+level*2);
+   await page.setViewportSize({width,height});await page.waitForTimeout(600);await page.evaluate(()=>{dispatchEvent(new Event('resize'));dispatchEvent(new Event('orientationchange'))});await page.waitForTimeout(100);
+   const {rects,hud}=await page.evaluate(()=>({rects:__auditBoard(),hud:Math.max(...[...document.querySelectorAll('.hud,.hud-sub')].map(e=>e.getBoundingClientRect().bottom))}));
+   assert.equal(rects.length,6+level*2);
    for(const r of rects)assert(r.left>=0&&r.right<=width&&r.top>hud&&r.bottom<height,JSON.stringify({level,width,r,hud}));
    for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){const a=rects[i],b=rects[j];assert(Math.min(a.right,b.right)<=Math.max(a.left,b.left)||Math.min(a.bottom,b.bottom)<=Math.max(a.top,b.top),'overlapping card targets');}
    console.log('PASS board',level+1,width,height);

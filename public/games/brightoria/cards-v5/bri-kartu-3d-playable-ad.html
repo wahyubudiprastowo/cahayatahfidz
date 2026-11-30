@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id" data-card-family="cards-v5">
-<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self' blob:;"><script>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; worker-src 'self' blob:;"><script>
 (function(){
  var profile=encodeURIComponent(new URLSearchParams(location.search).get('profile')||'guest');
  var family=document.documentElement.dataset.cardFamily;
@@ -13,8 +13,8 @@
  window.__cahayaCards={mobile:matchMedia('(pointer:coarse)').matches||innerWidth<1024,frames:0};
  document.addEventListener('visibilitychange',function(){if(document.hidden){document.activeElement&&document.activeElement.blur();window.dispatchEvent(new Event('blur'))}});
 })();</script>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Lumi Kartu 3D — Cahaya Tahfidz Playable Ad</title>
 <style>
 @font-face{font-family:'Nunito';font-weight:700;font-style:normal;src:url(/games/brightoria/shared/fa89300b9bbb3bd0f60d.woff2) format('woff2');}
@@ -88,8 +88,18 @@ canvas{display:block}
 <style>
 html,body{width:100%;height:100%;margin:0;overflow:hidden}button{min-height:44px;touch-action:manipulation}button:focus-visible{outline:3px solid #0aa;outline-offset:2px}
 .panel{box-sizing:border-box!important;max-width:min(92vw,440px)!important;max-height:calc(100dvh - 20px)!important;overflow-y:auto!important;touch-action:pan-y;padding:16px!important}
-.menu-title,.panel-title{font-size:clamp(20px,5vw,30px)!important}.hud{box-sizing:border-box;gap:6px!important;padding:8px!important;flex-wrap:wrap}.hud-left,.hud-mid,.hud-right{gap:5px!important;min-width:0}.hud .pill{font-size:12px!important;padding:5px 8px!important}.pill-target{max-width:100%;flex-wrap:wrap}.btn{font-size:13px!important}.lvl-card{min-height:64px!important}.level-desc,.menu-tagline,.panel-sub{font-size:13px!important}
-@media(max-height:430px){.panel{padding:10px!important}.menu-title,.panel-title{margin:4px 0!important}.menu-foot{display:none}.hud{padding:4px!important}}
+.menu-title,.panel-title{font-size:clamp(20px,5vw,30px)!important}.hud{box-sizing:border-box} .btn{font-size:13px!important}.lvl-card{min-height:64px!important}.level-desc,.menu-tagline,.panel-sub{font-size:13px!important}
+.hud{top:calc(6px + env(safe-area-inset-top));left:6px;right:6px;padding:0!important;gap:4px!important;flex-wrap:nowrap!important}
+.hud-left{flex:1 1 0;min-width:0}.hud-left,.hud-mid,.hud-right{gap:4px!important;min-width:0}
+.hud-mid{position:static;transform:none;flex:none}.hud-right{flex:none;margin-left:0}
+.hud .btn{min-width:44px;min-height:44px;font-size:12px!important;padding:4px 6px!important}
+.hud .pill{font-size:11px!important;padding:4px 5px!important}.hud .pill-lvl{flex:1;min-width:0;max-width:none}.hud .pill-score{min-width:26px;box-sizing:border-box}
+.hud .hearts{font-size:12px;padding:3px 4px;gap:1px}.hud .heart{font-size:12px}
+.hud-sub{top:calc(54px + env(safe-area-inset-top));left:6px;right:6px;width:auto;max-width:none;transform:none;gap:5px;flex-wrap:wrap}
+.hud-sub .pill-target{max-width:100%;flex-wrap:wrap;font-size:12px;padding:4px 8px}.hud-sub .bars{min-width:48px;max-width:120px;flex:1}.hud-sub .bar{width:100%}
+.panel{min-width:0!important}.levels{min-width:0;width:100%}.lvl-card{width:100%;gap:8px;padding:10px}.lvl-info{min-width:0}.lvl-name,.lvl-desc,.lvl-meta{overflow-wrap:anywhere}.lvl-stars{max-width:70px;font-size:11px}
+
+@media(max-height:430px){.panel{padding:10px!important}.menu-title,.panel-title{margin:4px 0!important}.menu-foot{display:none}.hud{padding:0!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
 </style></head>
 <body>
@@ -111,9 +121,9 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden}button{min-height:44px
 var B3 = {};
 var W = 450, H = 800;
 var LEVELS = [
-  { nama: 'MERINTIS', desc: 'santai · 60 dtk · tangkap 10', dur: 60, quota: 10, speed: 9, spawn: 1.55, bombP: 0, hearts: 3 },
-  { nama: 'MENYUSURI', desc: 'ngebut · 75 dtk · tangkap 14', dur: 75, quota: 14, speed: 12.5, spawn: 1.15, bombP: 0.12, hearts: 3 },
-  { nama: 'SANG PEMANDU', desc: 'badai kartu + bom · 90 dtk · 18', dur: 90, quota: 18, speed: 16, spawn: 0.9, bombP: 0.2, hearts: 3 }
+  { nama: 'MERINTIS', desc: 'santai · 60 dtk · tangkap 10', dur: 60, quota: 10, speed: 9, spawn: 1.55, bombP: 0, hearts: 5 },
+  { nama: 'MENYUSURI', desc: 'ngebut · 75 dtk · tangkap 14', dur: 75, quota: 14, speed: 12.5, spawn: 1.15, bombP: 0.12, hearts: 5 },
+  { nama: 'SANG PEMANDU', desc: 'badai kartu + bom · 90 dtk · 18', dur: 90, quota: 18, speed: 16, spawn: 0.9, bombP: 0.2, hearts: 5 }
 ];
 var SETS = [
   ['بَ','ba'],['تَ','ta'],['ثَ','tsa'],['جَ','ja'],['دَ','da'],['رَ','ra'],['سَ','sa'],['فَ','fa'],
@@ -121,7 +131,7 @@ var SETS = [
 ];
 var LANES = [-2.1, 0, 2.1];
 var phase = 'menu', levelIdx = 1;
-var S = { phase: 'menu', finished: false, win: false, score: 0, hearts: 3, caught: 0, quota: 10, time: 0 };
+var S = { phase: 'menu', finished: false, win: false, score: 0, hearts: 5, caught: 0, quota: 10, time: 0 };
 var lv = LEVELS[0];
 var progOf = function (l) { return B3.progress('bk3d'); };
 
@@ -590,7 +600,7 @@ function buildHUD() {
     '<div class="hud-top">' +
       '<div class="chip chip-score"><span class="ic">✦</span><b id="hScore">0</b></div>' +
       '<div class="chip chip-quota"><span class="ic">⚡</span><b id="hQuota">0/10</b></div>' +
-      '<div class="hearts" id="hHearts">❤❤❤</div>' +
+      '<div class="hearts" id="hHearts">❤❤❤❤❤</div>' +
       '<div class="chip chip-time"><b id="hTime">60</b><span class="bar"><i id="hBar"></i></span></div>' +
     '</div>' +
     '<div class="target-card" id="targetCard"><div class="tc-lbl">CARI BACAAN</div>' +

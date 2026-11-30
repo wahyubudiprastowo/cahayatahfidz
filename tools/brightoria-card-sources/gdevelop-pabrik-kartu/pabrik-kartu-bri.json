@@ -83,7 +83,7 @@
      "variables": [],
      "behaviors": [],
      "content": {
-      "text": "Nyawa: ***",
+      "text": "Nyawa: *****",
       "characterSize": 22,
       "bold": true,
       "italic": false,
@@ -348,7 +348,7 @@
     {
      "name": "Hearts",
      "type": "number",
-     "value": 3
+     "value": 5
     },
     {
      "name": "CorrectCount",
@@ -807,7 +807,7 @@
        "parameters": [
         "Hearts",
         "=",
-        "5"
+        "6"
        ],
        "disabled": false,
        "comment": ""
@@ -906,7 +906,7 @@
        "parameters": [
         "Hearts",
         "=",
-        "4"
+        "5"
        ],
        "disabled": false,
        "comment": ""
@@ -1005,7 +1005,7 @@
        "parameters": [
         "Hearts",
         "=",
-        "4"
+        "5"
        ],
        "disabled": false,
        "comment": ""
@@ -3425,7 +3425,7 @@
        "parameters": [
         "Hearts",
         "=",
-        "5"
+        "6"
        ],
        "disabled": false,
        "comment": ""
@@ -3524,7 +3524,7 @@
        "parameters": [
         "Hearts",
         "=",
-        "4"
+        "5"
        ],
        "disabled": false,
        "comment": ""
@@ -3623,7 +3623,7 @@
        "parameters": [
         "Hearts",
         "=",
-        "4"
+        "5"
        ],
        "disabled": false,
        "comment": ""

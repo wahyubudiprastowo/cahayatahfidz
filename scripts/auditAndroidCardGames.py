@@ -35,13 +35,14 @@ def tap(selector):
 def screenshot(name):
  # Android WebView CDP screenshots can omit or distort GPU surfaces. Capture SurfaceFlinger.
  (out/(name+'.png')).write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p']))
+revision=json.loads(Path('src/data/importedCardRelease.json').read_text())['revision']
 rows=[]
 try:
  call('Page.enable')
  call('Page.addScriptToEvaluateOnNewDocument',{'source':"window.__androidAudit={errors:[],csp:[]};addEventListener('error',e=>__androidAudit.errors.push(e.message));addEventListener('unhandledrejection',e=>__androidAudit.errors.push(String(e.reason)));document.addEventListener('securitypolicyviolation',e=>__androidAudit.csp.push(e.violatedDirective+':'+e.blockedURI));"})
  for game in json.loads(Path('docs/BRIGHTORIA_CARD_IMPORTS.json').read_text()):
   if a.only and a.only not in game['family']+'/'+game['file']:continue
-  start=time.monotonic();call('Page.navigate',dict(url=f"https://cahayatahfidz.brightacademy.sch.id/games/brightoria/{game['family']}/{game['file']}?v=20261130-19&profile=physical-android-audit"))
+  start=time.monotonic();call('Page.navigate',dict(url=f"https://cahayatahfidz.brightacademy.sch.id/games/brightoria/{game['family']}/{game['file']}?v={revision}&profile=physical-android-audit"))
   wait("window.__gameReady===true");ready=round(time.monotonic()-start,2);time.sleep(.8)
   row=dict(game=game['family']+'/'+game['file'],readySeconds=ready,layout=ev("({viewport:[innerWidth,innerHeight],scale:visualViewport.scale,overflow:document.documentElement.scrollWidth>innerWidth+1,canvas:[document.querySelector('canvas').width,document.querySelector('canvas').height]})"))
   screenshot(game['family']+'-'+game['file']+'-menu')
@@ -50,7 +51,17 @@ try:
    tap('.menu-panel .btn');wait("__api.phase()==='jenjang'");screenshot(game['file']+'-levels');tap('.lvl-card:not(:disabled)');wait("__api.phase()==='playing'");time.sleep(.6)
    before=ev('__cahayaCardPerformance()');t=time.monotonic();time.sleep(5);after=ev('__cahayaCardPerformance()');row.update(graphics=after,actualFps=round((after['frames']-before['frames'])/(time.monotonic()-t),1),state=ev('__api.state()'))
    screenshot(game['file']+'-play')
-  else:row['state']=ev("({memory:window.__memState?.(),rain:window.__rainState?.(),duel:window.__duelState?.(),runner:window.__bk3dState?.()})")
+   tap('.hud-right button');assert ev('__api.state().muted') is True
+   subprocess.run(['adb','shell','input','keyevent','KEYCODE_HOME'],check=True);time.sleep(1)
+   hidden=ev('({hidden:document.hidden,frames:__cahayaCardPerformance().frames})');time.sleep(1)
+   row['backgroundRenderDelta']=ev('__cahayaCardPerformance().frames')-hidden['frames'];assert hidden['hidden'] and row['backgroundRenderDelta']==0
+   subprocess.run(['adb','shell','am','start','-n','com.cahayatahfidz.audit.gpu/.MainActivity'],check=True,capture_output=True)
+   wait('!document.hidden && __cahayaCardPerformance().frames>'+str(hidden['frames']));assert ev('__api.state().muted') is True
+   row['resumePassed']=True;row['mutePreserved']=True
+  else:
+   if ev("document.querySelector('#rot-hint')?.classList.contains('armed')===true"):
+    tap('#rh-skip');wait("!document.querySelector('#rot-hint').classList.contains('armed')");row['orientationHintDismissed']=True
+   row['state']=ev("({memory:window.__memState?.(),rain:window.__rainState?.(),duel:window.__duelState?.(),runner:window.__bk3dState?.()})")
   row['errors']=ev('__androidAudit');rows.append(row);(out/'results.json').write_text(json.dumps(rows,indent=2));print(json.dumps(row),flush=True)
   assert not row['layout']['overflow'],row
   assert not row['errors']['errors'],row

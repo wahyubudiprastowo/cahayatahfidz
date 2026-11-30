@@ -187,7 +187,7 @@ class Game:
         self.score = 0
         self.combo = 0
         self.max_combo = 0
-        self.lives = 3
+        self.lives = 5  # v6: nyawa diperbanyak
         self.speed = self.J["speed"]
         self.spawn_in = 30
         self.frames_left = self.J["dur"] * FPS
