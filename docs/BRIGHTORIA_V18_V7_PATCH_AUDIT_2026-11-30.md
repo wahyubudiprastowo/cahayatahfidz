@@ -24,7 +24,7 @@ The product still uses Cahaya Tahfidz / Lumi. Existing game IDs, iframe paths an
 - Status HUD has explicit compact groups; interactive DOM controls retain a minimum 44 px height. Locked levels retain v18 explanatory feedback and cannot bypass progression through the public start method.
 - Public solve/controller mutators remain absent. Browser tests inject private answer/inspection hooks only into intercepted local fixtures.
 - UTF-8 metadata precedes injected scripts, preserving Arabic/emoji decoding. Broken upstream lock escapes and remaining BRI card-back text stay corrected.
-- New cache revision is `20261130-cards-v18-v7`, centralized in `src/data/importedCardRelease.json`. Only card game launches use it; existing islands retain their previous cache revision. No engine/font asset changed its content hash in this import.
+- New cache revision is `20261130-cards-v18-v7-r4`, centralized in `src/data/importedCardRelease.json`. Only card game launches use it; existing islands retain their previous cache revision. No engine/font asset changed its content hash in this import.
 
 ## Completed validation
 
@@ -37,6 +37,16 @@ The product still uses Cahaya Tahfidz / Lumi. Existing game IDs, iframe paths an
 - Phaser guide dismissal survived a reload, stayed isolated to the child profile, and hid in landscape. A separate real-touch path selected its deck/level and turned two memory cards, advancing the move counter without answer hooks. New board/lifecycle regressions are included in CI.
 - Live production HTTP/CSP/assets/boot checks passed for all eleven games; seven Three.js pages also entered gameplay with advancing render counts and DPR 1. Optional Cloudflare-injected analytics remains blocked, separately reported from game asset failures.
 
-Temporary local evidence: `/tmp/cahaya-cards-v18-v7/` (gameplay, board, lifecycle, gallery, production, build and deployment logs). ADB still detects the Vivo, but the phone is currently locked (`deviceLocked=1`, WebView `visible=false`), so fresh physical-device FPS/touch/background tests are pending the user unlocking it. The prior approximately 30 FPS measurements are a baseline, not a measurement of this new release. No GPS/notification delivery claim is made here.
+## Android follow-up and additional visual fixes
 
-Production Worker version: `11056b3f-d8b6-4d6e-8dfb-029fad980386`.
+After unlocking the Vivo, the initial v18/v7 import loaded all eleven pages on-device. Seven Three.js games sampled 29.9–30.1 render FPS with DPR 1, zero renders during each hidden interval, successful resume and mute preservation. The Phaser landscape guide was dismissed through touch. These five-second samples are not a sustained thermal/battery benchmark.
+
+Native screenshots then revealed that Duel's center answer could still be obscured. The final patch separates three answers above the question/mascot, adjusts its camera and moves enemy HP into the mission strip. The question now includes the requested harakat: upstream chose a random correct harakat but showed only a bare letter, which did not identify the intended answer. A real-touch browser path now selects the corresponding rendered card, increments the score and updates enemy HP from 60 to 40. Projected answer targets clear foreground objects, one another and the HUD at all three audited sizes.
+
+WebView occasionally failed to paint the unpromoted status HUD above its WebGL surface. Compositing only the bounded HUD/mission strips fixes that without another WebGL renderer or increased scene resolution. The phone experiment confirmed the HUD repaint. Final automated browser checks cover both visual geometry and the visible HP counter.
+
+The physical audit now requires the isolated app to be in the foreground before touches, captures and render samples, and discards a capture if foreground changes during capture. A final repeat was interrupted by a system Google activity covering the app; it was stopped rather than recording invalid FPS. Final complete on-device revalidation of the additional visual patch is pending that overlay being cleared.
+
+Temporary evidence is under `/tmp/cahaya-cards-v18-v7/`. Structured initial on-device measurements are in `docs/evidence/brightoria-v18-v7-android-2026-11-30.json`. No GPS/notification delivery claim is made here.
+
+Production Worker version: `8c887cf9-87b4-4800-82dc-c05e0358d6c7`.

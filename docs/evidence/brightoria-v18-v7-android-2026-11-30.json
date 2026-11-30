@@ -1,0 +1,277 @@
+{
+  "initialRevision": "20261130-cards-v18-v7",
+  "finalRevision": "20261130-cards-v18-v7-r4",
+  "device": {
+    "model": "vivo 1919",
+    "android": "12",
+    "viewport": [
+      360,
+      764
+    ]
+  },
+  "sampleSeconds": 5,
+  "games": [
+    {
+      "game": "cards-3d/bri-kartu-terbang.html",
+      "layout": {
+        "viewport": [
+          360,
+          764
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          360,
+          764
+        ]
+      },
+      "graphics": {
+        "frames": 254,
+        "pixelRatio": 1,
+        "calls": 117,
+        "triangles": 6684,
+        "contextLost": false,
+        "geometries": 90,
+        "textures": 8
+      },
+      "actualFps": 29.9,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true
+    },
+    {
+      "game": "cards-3d/duel-harakat.html",
+      "layout": {
+        "viewport": [
+          360,
+          764
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          360,
+          764
+        ]
+      },
+      "graphics": {
+        "frames": 244,
+        "pixelRatio": 1,
+        "calls": 61,
+        "triangles": 8922,
+        "contextLost": false,
+        "geometries": 34,
+        "textures": 12
+      },
+      "actualFps": 30.1,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true
+    },
+    {
+      "game": "cards-3d/hujan-kartu.html",
+      "layout": {
+        "viewport": [
+          360,
+          764
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          360,
+          764
+        ]
+      },
+      "graphics": {
+        "frames": 248,
+        "pixelRatio": 1,
+        "calls": 53,
+        "triangles": 13454,
+        "contextLost": false,
+        "geometries": 38,
+        "textures": 7
+      },
+      "actualFps": 30.1,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true
+    },
+    {
+      "game": "cards-3d/kartu-fantasi-bri.html",
+      "layout": {
+        "viewport": [
+          360,
+          764
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          360,
+          764
+        ]
+      },
+      "graphics": {
+        "frames": 248,
+        "pixelRatio": 1,
+        "calls": 67,
+        "triangles": 9176,
+        "contextLost": false,
+        "geometries": 42,
+        "textures": 8
+      },
+      "actualFps": 30.1,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true
+    },
+    {
+      "game": "cards-3d/kartu-kembar-hijaiyah.html",
+      "layout": {
+        "viewport": [
+          360,
+          764
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          360,
+          764
+        ]
+      },
+      "graphics": {
+        "frames": 247,
+        "pixelRatio": 1,
+        "calls": 58,
+        "triangles": 12358,
+        "contextLost": false,
+        "geometries": 29,
+        "textures": 11
+      },
+      "actualFps": 29.9,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true
+    },
+    {
+      "game": "cards-3d/lembah-kartu-hijaiyah.html",
+      "layout": {
+        "viewport": [
+          360,
+          764
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          360,
+          764
+        ]
+      },
+      "graphics": {
+        "frames": 244,
+        "pixelRatio": 1,
+        "calls": 143,
+        "triangles": 15316,
+        "contextLost": false,
+        "geometries": 95,
+        "textures": 15
+      },
+      "actualFps": 29.9,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true
+    },
+    {
+      "game": "cards-3d/pabrik-kartu-bri.html",
+      "layout": {
+        "viewport": [
+          360,
+          764
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          360,
+          764
+        ]
+      },
+      "graphics": {
+        "frames": 242,
+        "pixelRatio": 1,
+        "calls": 51,
+        "triangles": 9234,
+        "contextLost": false,
+        "geometries": 43,
+        "textures": 12
+      },
+      "actualFps": 30.1,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true
+    },
+    {
+      "game": "cards-v5/bri-kartu-3d-playable-ad.html",
+      "layout": {
+        "viewport": [
+          360,
+          764
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          450,
+          800
+        ]
+      }
+    },
+    {
+      "game": "cards-v5/duel-kartu-harakat.html",
+      "layout": {
+        "viewport": [
+          360,
+          764
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          960,
+          540
+        ]
+      },
+      "orientationHintDismissed": true
+    },
+    {
+      "game": "cards-v5/hujan-kartu.html",
+      "layout": {
+        "viewport": [
+          360,
+          764
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          960,
+          540
+        ]
+      }
+    },
+    {
+      "game": "cards-v5/kartu-kembar-hijaiyah.html",
+      "layout": {
+        "viewport": [
+          360,
+          764
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          960,
+          540
+        ]
+      }
+    }
+  ],
+  "finalPhysicalRepeat": "interrupted by non-audit system activity; requires foreground",
+  "limits": [
+    "Short foreground samples, not a thermal/battery benchmark.",
+    "Initial package measurements preceded the additional Duel/HUD visual patch."
+  ]
+}

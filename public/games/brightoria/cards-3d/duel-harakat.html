@@ -154,13 +154,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--cream);font-fami
 html,body{width:100%;height:100%;margin:0;overflow:hidden}button{min-height:44px;touch-action:manipulation}button:focus-visible{outline:3px solid #0aa;outline-offset:2px}
 .panel{box-sizing:border-box!important;max-width:min(92vw,440px)!important;max-height:calc(100dvh - 20px)!important;overflow-y:auto!important;touch-action:pan-y;padding:16px!important}
 .menu-title,.panel-title{font-size:clamp(20px,5vw,30px)!important}.hud{box-sizing:border-box} .btn{font-size:13px!important}.lvl-card{min-height:64px!important}.level-desc,.menu-tagline,.panel-sub{font-size:13px!important}
-.hud{top:calc(6px + env(safe-area-inset-top));left:6px;right:6px;padding:0!important;gap:4px!important;flex-wrap:nowrap!important}
+.hud{transform:translateZ(0);will-change:transform;top:calc(6px + env(safe-area-inset-top));left:6px;right:6px;padding:0!important;gap:4px!important;flex-wrap:nowrap!important}
 .hud-left{flex:1 1 0;min-width:0}.hud-left,.hud-mid,.hud-right{gap:4px!important;min-width:0}
 .hud-mid{position:static;transform:none;flex:none}.hud-right{flex:none;margin-left:0}
 .hud .btn{min-width:44px;min-height:44px;font-size:12px!important;padding:4px 6px!important}
 .hud .pill{font-size:11px!important;padding:4px 5px!important}.hud .pill-lvl{flex:1;min-width:0;max-width:none}.hud .pill-score{min-width:26px;box-sizing:border-box}
 .hud .hearts{font-size:12px;padding:3px 4px;gap:1px}.hud .heart{font-size:12px}
-.hud-sub{top:calc(54px + env(safe-area-inset-top));left:6px;right:6px;width:auto;max-width:none;transform:none;gap:5px;flex-wrap:wrap}
+.hud-sub{top:calc(54px + env(safe-area-inset-top));left:6px;right:6px;width:auto;max-width:none;transform:translateZ(0);will-change:transform;gap:5px;flex-wrap:wrap}
+.hud-sub .t-name{font-size:12px;line-height:1.25}
 .hud-sub .pill-target{max-width:100%;flex-wrap:wrap;font-size:12px;padding:4px 8px}.hud-sub .bars{min-width:48px;max-width:120px;flex:1}.hud-sub .bar{width:100%}
 .panel{min-width:0!important}.levels{min-width:0;width:100%}.lvl-card{width:100%;gap:8px;padding:10px}.lvl-info{min-width:0}.lvl-name,.lvl-desc,.lvl-meta{overflow-wrap:anywhere}.lvl-stars{max-width:70px;font-size:11px}
 
@@ -1516,7 +1517,7 @@ var CFG = {
   title: 'Duel Kartu Harakat',
   tagline: 'Kalahkan monster pasir dengan kartu harakat yang tepat',
   howto: [
-    'Lihat huruf di altar tengah, misalnya ب.',
+    'Lihat huruf dan harakat pada kartu soal di altar tengah.',
     'Ketuk kartu harakat yang benar (fathah a / kasrah i / dhammah u).',
     'Salah = monster menyerang balik dan mengurangi hati (nyawa 5)!'
   ],
@@ -1627,7 +1628,7 @@ function build(c) {
   hpSprite.position.set(0, 5.6, 0);
   monRoot.add(hpSprite);
   var monHp = M.hp;
-  drawHp(hpObj, monHp, M.hp, M.name);
+  drawHp(hpObj, monHp, M.hp, M.name);if(!c.ambient){hpSprite.visible=false;c.hud.setTarget('<span class=t-arab>HP</span><span class=t-name>'+M.name+' '+Math.max(0,monHp)+'/'+M.hp+'</span>');}
 
   /* altar tengah + kartu soal + 3 kartu jawaban mengorbit */
   world.add(K3.voxelModel([
@@ -1647,7 +1648,7 @@ function build(c) {
     qCorrect = K3.pick(K3.harakatList());
     world.remove(qCard.node);
     qCard.dispose();
-    qCard = K3.makeCard3D(qBase.ch, 'arab', 2.0);
+    qCard = K3.makeCard3D(K3.letterWith(qBase.ch,qCorrect), 'arab', 2.0);
     qCard.node.position.set(0, 3.3, 0);
     qCard.setGlow('#f3c861', 3.6);
     world.add(qCard.node);
@@ -1656,10 +1657,10 @@ function build(c) {
     var pool = [qCorrect, others[0], others[1]];
     for (var i = 0; i < 3; i++) {
       var hk = pool[i];
-      var card = K3.makeCard3D(K3.letterWith(qBase.ch, hk), 'arab', 1.6);
+      var card = K3.makeCard3D(K3.letterWith(qBase.ch, hk), 'arab', 1.8);
       var ang = [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6][slots[i]];
       /* v18: orbit lebih lebar & tinggi — kartu jawaban tidak tertutup monster/altar */
-      card.orbit = { ang: ang, r: 3.4, ph: i * 2.1 };
+      card.orbit = { ang: ang, r: 3.4, slot: slots[i], ph: i * 2.1 };
       card._hk = hk;
       card.node.userData.cardRef = card;
       world.add(card.node);
@@ -1692,7 +1693,7 @@ function build(c) {
       return false;
     });
     monHp -= 20;
-    drawHp(hpObj, monHp, M.hp, M.name);
+    drawHp(hpObj, monHp, M.hp, M.name);if(!c.ambient){hpSprite.visible=false;c.hud.setTarget('<span class=t-arab>HP</span><span class=t-name>'+M.name+' '+Math.max(0,monHp)+'/'+M.hp+'</span>');}
     c.hud.setProgress((M.hp - Math.max(0, monHp)) / M.hp);
     K3.TW.delay(0.4, function () {
       K3.FX.burst(new THREE.Vector3(0, 3, -6), '#f3c861', 20, 5, 3);
@@ -1768,7 +1769,7 @@ function build(c) {
     }
     state_deco = deco;
   }
-  var camBase = new THREE.Vector3(0, 6.8, 12.4), camLook = new THREE.Vector3(0, 2.8, -0.5);
+  var camBase = new THREE.Vector3(0, 9, 14), camLook = new THREE.Vector3(0, 4.6, -0.5);
 
   var ctrl = {
     update: function (dt, t) {
@@ -1777,7 +1778,7 @@ function build(c) {
       for (var i = 0; i < answers.length; i++) {
         var card = answers[i];
         var a = card.orbit.ang + Math.sin(t * 0.5 + card.orbit.ph) * 0.1;
-        card.node.position.set(Math.cos(a) * card.orbit.r, 3.15 + Math.sin(t * 1.6 + card.orbit.ph) * 0.16, Math.sin(a) * card.orbit.r * 0.5);
+        card.node.position.set((card.orbit.slot-1)*2.4, 6.2 + Math.sin(t * 1.6 + card.orbit.ph) * 0.08, 1.6);
         card.node.rotation.y = Math.sin(t * 0.8 + card.orbit.ph) * 0.12;
       }
       for (var ti = 0; ti < torches.length; ti++) {

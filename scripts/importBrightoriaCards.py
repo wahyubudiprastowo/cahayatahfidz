@@ -22,13 +22,14 @@ css='''<style>
 html,body{width:100%;height:100%;margin:0;overflow:hidden}button{min-height:44px;touch-action:manipulation}button:focus-visible{outline:3px solid #0aa;outline-offset:2px}
 .panel{box-sizing:border-box!important;max-width:min(92vw,440px)!important;max-height:calc(100dvh - 20px)!important;overflow-y:auto!important;touch-action:pan-y;padding:16px!important}
 .menu-title,.panel-title{font-size:clamp(20px,5vw,30px)!important}.hud{box-sizing:border-box} .btn{font-size:13px!important}.lvl-card{min-height:64px!important}.level-desc,.menu-tagline,.panel-sub{font-size:13px!important}
-.hud{top:calc(6px + env(safe-area-inset-top));left:6px;right:6px;padding:0!important;gap:4px!important;flex-wrap:nowrap!important}
+.hud{transform:translateZ(0);will-change:transform;top:calc(6px + env(safe-area-inset-top));left:6px;right:6px;padding:0!important;gap:4px!important;flex-wrap:nowrap!important}
 .hud-left{flex:1 1 0;min-width:0}.hud-left,.hud-mid,.hud-right{gap:4px!important;min-width:0}
 .hud-mid{position:static;transform:none;flex:none}.hud-right{flex:none;margin-left:0}
 .hud .btn{min-width:44px;min-height:44px;font-size:12px!important;padding:4px 6px!important}
 .hud .pill{font-size:11px!important;padding:4px 5px!important}.hud .pill-lvl{flex:1;min-width:0;max-width:none}.hud .pill-score{min-width:26px;box-sizing:border-box}
 .hud .hearts{font-size:12px;padding:3px 4px;gap:1px}.hud .heart{font-size:12px}
-.hud-sub{top:calc(54px + env(safe-area-inset-top));left:6px;right:6px;width:auto;max-width:none;transform:none;gap:5px;flex-wrap:wrap}
+.hud-sub{top:calc(54px + env(safe-area-inset-top));left:6px;right:6px;width:auto;max-width:none;transform:translateZ(0);will-change:transform;gap:5px;flex-wrap:wrap}
+.hud-sub .t-name{font-size:12px;line-height:1.25}
 .hud-sub .pill-target{max-width:100%;flex-wrap:wrap;font-size:12px;padding:4px 8px}.hud-sub .bars{min-width:48px;max-width:120px;flex:1}.hud-sub .bar{width:100%}
 .panel{min-width:0!important}.levels{min-width:0;width:100%}.lvl-card{width:100%;gap:8px;padding:10px}.lvl-info{min-width:0}.lvl-name,.lvl-desc,.lvl-meta{overflow-wrap:anywhere}.lvl-stars{max-width:70px;font-size:11px}
 
@@ -62,6 +63,15 @@ for family,path in [('cards-3d',Path(sys.argv[1])),('cards-v5',Path(sys.argv[2])
      code=code.replace('antialias: true, alpha: true','antialias: !window.__cahayaCards.mobile, alpha: true').replace('Math.min(2, window.devicePixelRatio || 1)','window.__cahayaCards.mobile ? 1 : Math.min(2, window.devicePixelRatio || 1)').replace('renderer.shadowMap.enabled = true','renderer.shadowMap.enabled = !window.__cahayaCards.mobile')
     code=code.replace('if (a >= 1) camera.fov = BASE_FOV;', 'if (camera.userData.fixedBoardFov || a >= 1) camera.fov = BASE_FOV;')
     code=code.replace('var tx = threat.position.x + (threat.position.x >= 0 ? -3.1 : 3.1);', 'var threatPos=threat.position || threat.node.position; var tx = threatPos.x + (threatPos.x >= 0 ? -3.1 : 3.1);')
+    if family=='cards-3d' and p.name=='duel-harakat.html':
+     # The source orbit still puts the center answer behind the question/mascot.
+     code=code.replace("'arab', 1.6);", "'arab', 1.8);")
+     code=code.replace("qCard = K3.makeCard3D(qBase.ch, 'arab', 2.0);", "qCard = K3.makeCard3D(K3.letterWith(qBase.ch,qCorrect), 'arab', 2.0);")
+     code=code.replace('Lihat huruf di altar tengah, misalnya ب.', 'Lihat huruf dan harakat pada kartu soal di altar tengah.')
+     code=code.replace('card.orbit = { ang: ang, r: 3.4, ph: i * 2.1 };','card.orbit = { ang: ang, r: 3.4, slot: slots[i], ph: i * 2.1 };')
+     code=code.replace('card.node.position.set(Math.cos(a) * card.orbit.r, 3.15 + Math.sin(t * 1.6 + card.orbit.ph) * 0.16, Math.sin(a) * card.orbit.r * 0.5);','card.node.position.set((card.orbit.slot-1)*2.4, 6.2 + Math.sin(t * 1.6 + card.orbit.ph) * 0.08, 1.6);')
+     code=code.replace('new THREE.Vector3(0, 6.8, 12.4), camLook = new THREE.Vector3(0, 2.8, -0.5)', 'new THREE.Vector3(0, 9, 14), camLook = new THREE.Vector3(0, 4.6, -0.5)')
+     code=code.replace('drawHp(hpObj, monHp, M.hp, M.name);', "drawHp(hpObj, monHp, M.hp, M.name);if(!c.ambient){hpSprite.visible=false;c.hud.setTarget('<span class=t-arab>HP</span><span class=t-name>'+M.name+' '+Math.max(0,monHp)+'/'+M.hp+'</span>');}")
     if family=='cards-3d' and p.name=='kartu-kembar-hijaiyah.html' and 'function layout(n)' in code:
      # Keep cards above the table and give every row a separate screen band.
      begin=code.index('  function layout(n) {');end=code.index('  function spawnCards',begin)

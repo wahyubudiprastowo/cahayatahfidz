@@ -28,13 +28,21 @@ def wait(js,seconds=35):
   if ev(js):return
   time.sleep(.2)
  raise AssertionError('Timed out: '+js)
+def require_foreground():
+ focus=subprocess.check_output(['adb','shell','dumpsys','window'],text=True)
+ focused=next((line for line in focus.splitlines() if 'mCurrentFocus=' in line),'')
+ assert 'com.cahayatahfidz.audit.gpu/' in focused, 'Keep the isolated audit app in the foreground during measurement'
+ assert ev('document.visibilityState')=='visible', 'Audit page is hidden'
 def tap(selector):
+ require_foreground()
  point=ev("(()=>{const b=document.querySelector("+json.dumps(selector)+");if(!b)return null;const r=b.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()")
  assert point,selector
  call('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=[point]));call('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]));time.sleep(.25)
 def screenshot(name):
+ require_foreground()
  # Android WebView CDP screenshots can omit or distort GPU surfaces. Capture SurfaceFlinger.
- (out/(name+'.png')).write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p']))
+ capture=subprocess.check_output(['adb','exec-out','screencap','-p']);require_foreground()
+ (out/(name+'.png')).write_bytes(capture)
 revision=json.loads(Path('src/data/importedCardRelease.json').read_text())['revision']
 rows=[]
 try:
@@ -49,7 +57,7 @@ try:
   if game['family']=='cards-3d':
    row['menuButtons']=ev("[...document.querySelectorAll('.panel button')].map(b=>{const r=b.getBoundingClientRect();return{text:b.textContent,width:r.width,height:r.height,left:r.left,right:r.right,top:r.top,bottom:r.bottom}})")
    tap('.menu-panel .btn');wait("__api.phase()==='jenjang'");screenshot(game['file']+'-levels');tap('.lvl-card:not(:disabled)');wait("__api.phase()==='playing'");time.sleep(.6)
-   before=ev('__cahayaCardPerformance()');t=time.monotonic();time.sleep(5);after=ev('__cahayaCardPerformance()');row.update(graphics=after,actualFps=round((after['frames']-before['frames'])/(time.monotonic()-t),1),state=ev('__api.state()'))
+   require_foreground();before=ev('__cahayaCardPerformance()');t=time.monotonic();time.sleep(5);require_foreground();after=ev('__cahayaCardPerformance()');row.update(graphics=after,actualFps=round((after['frames']-before['frames'])/(time.monotonic()-t),1),state=ev('__api.state()'))
    screenshot(game['file']+'-play')
    tap('.hud-right button');assert ev('__api.state().muted') is True
    subprocess.run(['adb','shell','input','keyevent','KEYCODE_HOME'],check=True);time.sleep(1)
