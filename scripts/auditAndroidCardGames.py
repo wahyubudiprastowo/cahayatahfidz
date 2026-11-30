@@ -30,8 +30,8 @@ def wait(js,seconds=35):
  raise AssertionError('Timed out: '+js)
 def require_foreground():
  focus=subprocess.check_output(['adb','shell','dumpsys','window'],text=True)
- focused=next((line for line in focus.splitlines() if 'mCurrentFocus=' in line),'')
- assert 'com.cahayatahfidz.audit.gpu/' in focused, 'Keep the isolated audit app in the foreground during measurement'
+ focused=[line for line in focus.splitlines() if 'mCurrentFocus=' in line and '=null' not in line]
+ assert len(focused)==1 and 'com.cahayatahfidz.audit.gpu/' in focused[0], 'Keep the isolated audit app in the foreground during measurement'
  assert ev('document.visibilityState')=='visible', 'Audit page is hidden'
 def tap(selector):
  require_foreground()
@@ -47,7 +47,7 @@ revision=json.loads(Path('src/data/importedCardRelease.json').read_text())['revi
 rows=[]
 try:
  call('Page.enable')
- call('Page.addScriptToEvaluateOnNewDocument',{'source':"window.__androidAudit={errors:[],csp:[]};addEventListener('error',e=>__androidAudit.errors.push(e.message));addEventListener('unhandledrejection',e=>__androidAudit.errors.push(String(e.reason)));document.addEventListener('securitypolicyviolation',e=>__androidAudit.csp.push(e.violatedDirective+':'+e.blockedURI));"})
+ call('Page.addScriptToEvaluateOnNewDocument',{'source':"window.__androidAudit={errors:[],csp:[]};const auditConsoleError=console.error;console.error=function(...args){__androidAudit.errors.push(args.map(String).join(' '));auditConsoleError.apply(console,args)};addEventListener('error',e=>__androidAudit.errors.push(e.message));addEventListener('unhandledrejection',e=>__androidAudit.errors.push(String(e.reason)));document.addEventListener('securitypolicyviolation',e=>__androidAudit.csp.push(e.violatedDirective+':'+e.blockedURI));"})
  for game in json.loads(Path('docs/BRIGHTORIA_CARD_IMPORTS.json').read_text()):
   if a.only and a.only not in game['family']+'/'+game['file']:continue
   start=time.monotonic();call('Page.navigate',dict(url=f"https://cahayatahfidz.brightacademy.sch.id/games/brightoria/{game['family']}/{game['file']}?v={revision}&profile=physical-android-audit"))

@@ -1213,7 +1213,7 @@ function makeHud(levelName) {
     variant: 'ghost-sm', parent: right,
     onClick: function () {
       muted = !muted; window.__cahayaCards.muted = muted;
-      muteBtn.innerHTML = muted ? '\u266A\u0336' : '\u266A';
+      muteBtn.textContent=muted?'Diam':'\u266A';muteBtn.setAttribute('aria-pressed',String(muted));muteBtn.setAttribute('aria-label',muted?'Nyalakan suara':'Matikan suara');
     }
   });
   /* baris 2: strip misi — chip target + bar waktu/progres */
@@ -1619,7 +1619,7 @@ function build(c) {
     briShadow.scale.setScalar(portraitBri?0.8:1);
     /* v21: meja batu naik mengikuti papan — kartu berdiri DI ATAS meja lagi */
     var boardBottomY=out[n-1].y-(state.cardSize/2+0.28);
-    table.position.set(0,boardBottomY-2.18,-1.1);
+    table.position.set(0,boardBottomY-2.18,-1.1);if(portraitBri){bri.node.position.set(2.3,boardBottomY,-2.8);briShadow.position.set(2.3,boardBottomY+.05,-2.8);}
     /* titik lelehan pasangan tetap di dalam bingkai */
     state.focusX=Math.min(2.6,Math.max(1.1,K3.halfWidthAt(camera,3.0,camBase.z)-0.9));
     state.viewport=innerWidth+'x'+innerHeight;

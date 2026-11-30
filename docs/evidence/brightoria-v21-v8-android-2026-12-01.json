@@ -1,0 +1,516 @@
+{
+  "device": {
+    "model": "Mi A1",
+    "android": "14",
+    "standaloneViewport": [
+      392,
+      670
+    ]
+  },
+  "sampleSeconds": 5,
+  "initialRevision": "20261201-cards-v21-v8-r1",
+  "initialResults": [
+    {
+      "game": "cards-v5/bri-kartu-3d-playable-ad.html",
+      "readySeconds": 1.07,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          450,
+          800
+        ]
+      },
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-v5/duel-kartu-harakat.html",
+      "readySeconds": 1.83,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          960,
+          540
+        ]
+      },
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-v5/hujan-kartu.html",
+      "readySeconds": 0.65,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          960,
+          540
+        ]
+      },
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-v5/kartu-kembar-hijaiyah.html",
+      "readySeconds": 0.92,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          960,
+          540
+        ]
+      },
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-3d/bri-kartu-terbang.html",
+      "readySeconds": 0.83,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          392,
+          670
+        ]
+      },
+      "graphics": {
+        "frames": 299,
+        "pixelRatio": 1,
+        "calls": 123,
+        "triangles": 6706,
+        "contextLost": false,
+        "geometries": 91,
+        "textures": 10
+      },
+      "actualFps": 30.1,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true,
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-3d/duel-harakat.html",
+      "readySeconds": 0.88,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          392,
+          670
+        ]
+      },
+      "graphics": {
+        "frames": 302,
+        "pixelRatio": 1,
+        "calls": 64,
+        "triangles": 8928,
+        "contextLost": false,
+        "geometries": 34,
+        "textures": 10
+      },
+      "actualFps": 30.0,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true,
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-3d/hujan-kartu.html",
+      "readySeconds": 0.89,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          392,
+          670
+        ]
+      },
+      "graphics": {
+        "frames": 301,
+        "pixelRatio": 1,
+        "calls": 55,
+        "triangles": 13462,
+        "contextLost": false,
+        "geometries": 37,
+        "textures": 7
+      },
+      "actualFps": 29.6,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true,
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-3d/kartu-fantasi-bri.html",
+      "readySeconds": 0.74,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          392,
+          670
+        ]
+      },
+      "graphics": {
+        "frames": 301,
+        "pixelRatio": 1,
+        "calls": 57,
+        "triangles": 9076,
+        "contextLost": false,
+        "geometries": 34,
+        "textures": 9
+      },
+      "actualFps": 30.0,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true,
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-3d/kartu-kembar-hijaiyah.html",
+      "readySeconds": 0.81,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          392,
+          670
+        ]
+      },
+      "graphics": {
+        "frames": 297,
+        "pixelRatio": 1,
+        "calls": 70,
+        "triangles": 12462,
+        "contextLost": false,
+        "geometries": 34,
+        "textures": 11
+      },
+      "actualFps": 29.8,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true,
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-3d/kota-kalimat-3d.html",
+      "readySeconds": 0.95,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          392,
+          670
+        ]
+      },
+      "graphics": {
+        "frames": 302,
+        "pixelRatio": 1,
+        "calls": 56,
+        "triangles": 8396,
+        "contextLost": false,
+        "geometries": 37,
+        "textures": 16
+      },
+      "actualFps": 30.0,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true,
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-3d/lembah-kartu-hijaiyah.html",
+      "readySeconds": 0.79,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          392,
+          670
+        ]
+      },
+      "graphics": {
+        "frames": 296,
+        "pixelRatio": 1,
+        "calls": 132,
+        "triangles": 15252,
+        "contextLost": false,
+        "geometries": 89,
+        "textures": 15
+      },
+      "actualFps": 30.0,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true,
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-3d/lembah-tanwin-3d.html",
+      "readySeconds": 0.97,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          392,
+          670
+        ]
+      },
+      "graphics": {
+        "frames": 310,
+        "pixelRatio": 1,
+        "calls": 97,
+        "triangles": 13602,
+        "contextLost": false,
+        "geometries": 70,
+        "textures": 11
+      },
+      "actualFps": 29.8,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true,
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-3d/pabrik-kartu-bri.html",
+      "readySeconds": 0.84,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          392,
+          670
+        ]
+      },
+      "graphics": {
+        "frames": 301,
+        "pixelRatio": 1,
+        "calls": 65,
+        "triangles": 9546,
+        "contextLost": false,
+        "geometries": 52,
+        "textures": 12
+      },
+      "actualFps": 29.9,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true,
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    }
+  ],
+  "gameplayCorrectionRevision": "20261201-cards-v21-v8-r2",
+  "correctedGameRetests": [
+    {
+      "game": "cards-3d/hujan-kartu.html",
+      "readySeconds": 1.32,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          392,
+          670
+        ]
+      },
+      "graphics": {
+        "frames": 305,
+        "pixelRatio": 1,
+        "calls": 63,
+        "triangles": 13528,
+        "contextLost": false,
+        "geometries": 39,
+        "textures": 6
+      },
+      "actualFps": 30.1,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true,
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    },
+    {
+      "game": "cards-3d/kartu-kembar-hijaiyah.html",
+      "readySeconds": 0.94,
+      "layout": {
+        "viewport": [
+          392,
+          670
+        ],
+        "scale": 1,
+        "overflow": false,
+        "canvas": [
+          392,
+          670
+        ]
+      },
+      "graphics": {
+        "frames": 307,
+        "pixelRatio": 1,
+        "calls": 71,
+        "triangles": 12464,
+        "contextLost": false,
+        "geometries": 34,
+        "textures": 11
+      },
+      "actualFps": 30.0,
+      "backgroundRenderDelta": 0,
+      "resumePassed": true,
+      "mutePreserved": true,
+      "errors": {
+        "errors": [],
+        "csp": [
+          "script-src-elem:https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+        ]
+      }
+    }
+  ],
+  "finalRevision": "20261201-cards-v21-v8-r3",
+  "embeddedJourney": {
+    "embeddedFps": 30.1,
+    "portraitViewport": [
+      392,
+      614
+    ],
+    "launcherPreservesEmbeddedGame": true,
+    "backgroundRenderDelta": 0,
+    "landscapeViewport": [
+      698,
+      308
+    ],
+    "rotationPreservesGame": true,
+    "explicitRouteNavigates": true,
+    "bareLauncherKeepsRoute": true
+  },
+  "apk": {
+    "versionName": "0.21.8-audit.2",
+    "versionCode": 2026120102,
+    "sha256": "91ec48719db5f1f2c2cd7055fe52eec039d8339ee78ded608a66a44971f98a82",
+    "package": "com.cahayatahfidz.audit.gpu",
+    "kind": "diagnostic WebView wrapper; not a distribution/offline APK"
+  },
+  "workerVersion": "24dcf9e0-747c-4066-bf82-086c305b84be",
+  "limits": "Native real menu/level touches, rendering, visibility/resume, rotation and explicit notification-route handling. Browser fixtures separately cover answers/completion. Five-second samples are not thermal/battery endurance tests; notification delivery and GPS were not tested in this card patch."
+}

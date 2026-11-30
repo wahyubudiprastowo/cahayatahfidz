@@ -84,6 +84,7 @@ jobs:
           DESKTOP=1 node scripts/auditCardV21Frames.mjs
           node scripts/auditCardAnswerLayout.mjs
           node scripts/auditCardV19Mobile.mjs
+          node scripts/auditCardRainTouch.mjs
           node scripts/auditCardLifecycle.mjs
       - run: npm run build
       - name: Verify built chart dependencies remain deferred

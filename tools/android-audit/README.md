@@ -52,3 +52,5 @@ events and read-only canvas telemetry. It checks camera-relative joystick input,
 release, jump/landing, mute continuity, camera orbit, dialog pause/resume and GPU
 resource cleanup when leaving the world. Keep the physical device awake and
 foregrounded throughout measurement; a hidden WebView pauses animation frames.
+
+Launcher reopening preserves the active WebView/game. Only an explicit nonempty notification `route` extra requests navigation through the route allowlist. Build 0.21.8-audit.2 includes this resume fix.

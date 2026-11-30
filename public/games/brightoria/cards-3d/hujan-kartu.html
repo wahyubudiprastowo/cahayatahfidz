@@ -1213,7 +1213,7 @@ function makeHud(levelName) {
     variant: 'ghost-sm', parent: right,
     onClick: function () {
       muted = !muted; window.__cahayaCards.muted = muted;
-      muteBtn.innerHTML = muted ? '\u266A\u0336' : '\u266A';
+      muteBtn.textContent=muted?'Diam':'\u266A';muteBtn.setAttribute('aria-pressed',String(muted));muteBtn.setAttribute('aria-label',muted?'Nyalakan suara':'Matikan suara');
     }
   });
   /* baris 2: strip misi — chip target + bar waktu/progres */
@@ -1638,6 +1638,17 @@ function build(c) {
     target = { ch: L2.ch, hk: hk, arab: K3.letterWith(L2.ch, hk), name: L2.name };
     c.hud.setTarget('<span class="t-arab">' + target.arab + '</span><span class="t-name">' + target.name + ' ' + K3.HARAKAT[hk].label + '</span>');
   }
+  function fitFallingCard(card) {
+    camera.updateMatrixWorld(true);
+    var strip=document.querySelector('.hud-sub'), limit=(strip?strip.getBoundingClientRect().bottom:80)+12;
+    var half=Math.max(.6,K3.halfWidthAt(camera,4.5,camBase.z)-.9), v=new THREE.Vector3();
+    card.node.position.x=K3.clamp(card.node.position.x,-half,half);
+    for(var step=0;step<40;step++){
+      v.set(card.node.position.x,card.node.position.y+.95,4.5).project(camera);
+      if((1-v.y)*innerHeight/2>=limit)break;
+      card.node.position.y-=.25;
+    }
+  }
   function spawnCard() {
     var isTarget = Math.random() > conf.decoy;
     var text, isDecoy = false;
@@ -1659,7 +1670,7 @@ function build(c) {
     card._ph = Math.random() * 6;
     if (!isDecoy) card.setGlow('#7fe3cf', 2.6);
     world.add(card.node);
-    cards.push(card);
+    fitFallingCard(card);cards.push(card);
   }
   function removeCard(card) {
     var i = cards.indexOf(card);
@@ -1735,8 +1746,8 @@ function build(c) {
   var camBase = new THREE.Vector3(0, 7.6, 12.8), camLook = new THREE.Vector3(0, 2.6, 2);
   /* v21: kamera & jalur adaptif — portrait kamera mundur + jalur menyempit agar
      ring samping dan kartu jatuh TIDAK terpotong tepi layar */
-  var spawnY = 12.5, vpCache = '';
-  function frameCamera() {
+  var spawnY = 12.5, vpCache = '', refitCards=true;
+  function frameCamera() {refitCards=true;
     var portrait = innerHeight > innerWidth;
     camera.updateProjectionMatrix();
     var half = K3.halfWidthAt(camera, 4.5, portrait ? 16.4 : 12.8);
@@ -1779,7 +1790,7 @@ function build(c) {
           var card = cards[k];
           card.node.position.y -= card._vy * dt;
           if (conf.wind) card.node.position.x += Math.sin(t * 2 + card._ph) * conf.wind * dt;
-          card.node.rotation.y += dt * 0.6;
+          card.node.rotation.y = Math.sin(t*0.8+card._ph)*0.14;
           if (card.node.position.y < 0.95) groundMiss(card);
         }
       }
@@ -1791,7 +1802,7 @@ function build(c) {
         }
       }
       camera.position.set(camBase.x, camBase.y + Math.sin(t * 0.6) * 0.14, camBase.z);
-      camera.lookAt(camLook);
+      camera.lookAt(camLook);if(refitCards){for(var fi=0;fi<cards.length;fi++)fitFallingCard(cards[fi]);refitCards=false;}
     },
     onPoint: function (ray) {
       if (over) return;

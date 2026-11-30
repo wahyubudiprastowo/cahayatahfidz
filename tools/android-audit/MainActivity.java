@@ -63,7 +63,15 @@ public final class MainActivity extends Activity {
         if(request==41){event("cahaya:native-notification-permission",ReminderReceiver.permitted(this)?"granted":"denied");ReminderReceiver.schedule(this);}
         if(request==42&&locationCallback!=null){boolean granted=checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;locationCallback.invoke(locationOrigin,granted,false);locationCallback=null;}
     }
-    @Override protected void onNewIntent(Intent intent) {super.onNewIntent(intent);setIntent(intent);if(web!=null)web.loadUrl(ReminderReceiver.ORIGIN+ReminderReceiver.target(intent.getStringExtra("route")));}
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        // A launcher resume must preserve the current game/WebView. Only an explicit
+        // notification destination requests navigation through the existing allowlist.
+        String route = intent.getStringExtra("route");
+        if (web != null && route != null && !route.trim().isEmpty())
+            web.loadUrl(ReminderReceiver.ORIGIN + ReminderReceiver.target(route));
+    }
     private FrameLayout root;
     private View fullscreen;
     private WebChromeClient.CustomViewCallback fullscreenCallback;

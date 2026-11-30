@@ -70,15 +70,35 @@ for family,path in [('cards-3d',Path(sys.argv[1])),('cards-v5',Path(sys.argv[2])
     code=code.replace('if (a >= 1) camera.fov = BASE_FOV;', 'if (camera.userData.fixedBoardFov || a >= 1) camera.fov = BASE_FOV;')
     code=code.replace('var tx = threat.position.x + (threat.position.x >= 0 ? -3.1 : 3.1);', 'var threatPos=threat.position || threat.node.position; var tx = threatPos.x + (threatPos.x >= 0 ? -3.1 : 3.1);')
     if source21 and 'function makeHud(levelName)' in code:
+     code=code.replace("muteBtn.innerHTML = muted ? '\\u266A\\u0336' : '\\u266A';", "muteBtn.textContent=muted?'Diam':'\\u266A';muteBtn.setAttribute('aria-pressed',String(muted));muteBtn.setAttribute('aria-label',muted?'Nyalakan suara':'Matikan suara');")
      code=code.replace("var scorePill = el('div', 'pill pill-score'", "lvlPill.dataset.levelName=levelName||'';var scorePill = el('div', 'pill pill-score'")
      code=code.replace('    setupInput();', "    setupInput();window.addEventListener('resize',function(){var p=document.querySelector('.pill-lvl');if(p)p.textContent=shortLevel(p.dataset.levelName);});")
     if source21 and p.name=='duel-harakat.html':
      code=code.replace('camera.position.set(camBase.x, camBase.y + Math.sin(t * 0.5) * 0.12, camBase.z);', 'camBase.z=innerWidth>innerHeight?20:14;camLook.y=innerWidth>innerHeight?3.5:4.6;camera.position.set(camBase.x, camBase.y + Math.sin(t * 0.5) * 0.12, camBase.z);')
     if source21 and p.name=='hujan-kartu.html':
      code=code.replace('camBase.set(0, 7.6, 12.8);', 'camBase.set(0, 7.6, 16.4);')
+     code=code.replace('card.node.rotation.y += dt * 0.6;', 'card.node.rotation.y = Math.sin(t*0.8+card._ph)*0.14;')
+     code=code.replace("var spawnY = 12.5, vpCache = '';", "var spawnY = 12.5, vpCache = '', refitCards=true;")
+     code=code.replace('  function spawnCard() {', """  function fitFallingCard(card) {
+    camera.updateMatrixWorld(true);
+    var strip=document.querySelector('.hud-sub'), limit=(strip?strip.getBoundingClientRect().bottom:80)+12;
+    var half=Math.max(.6,K3.halfWidthAt(camera,4.5,camBase.z)-.9), v=new THREE.Vector3();
+    card.node.position.x=K3.clamp(card.node.position.x,-half,half);
+    for(var step=0;step<40;step++){
+      v.set(card.node.position.x,card.node.position.y+.95,4.5).project(camera);
+      if((1-v.y)*innerHeight/2>=limit)break;
+      card.node.position.y-=.25;
+    }
+  }
+  function spawnCard() {""")
+     code=code.replace('    cards.push(card);', '    fitFallingCard(card);cards.push(card);')
+     code=code.replace('  function frameCamera() {', '  function frameCamera() {refitCards=true;')
+     code=code.replace('      camera.lookAt(camLook);', '      camera.lookAt(camLook);if(refitCards){for(var fi=0;fi<cards.length;fi++)fitFallingCard(cards[fi]);refitCards=false;}')
+
     if source21 and p.name=='kartu-kembar-hijaiyah.html':
-     code=code.replace('Math.max(17.5,rows*4.35):14', 'Math.max(17.5,rows*4.35):14').replace('Math.min(2.35,', 'Math.min(2.0,')
+     code=code.replace('Math.min(2.35,', 'Math.min(2.0,')
      code=code.replace('Math.min(2.9,Math.max(1.8,halfBri-1.1))','6.6').replace('portraitBri?-1.5:4.6','portraitBri?-1.5:-6').replace('portraitBri?-1.4:4.6','portraitBri?-1.4:-5.9')
+     code=code.replace('table.position.set(0,boardBottomY-2.18,-1.1);', 'table.position.set(0,boardBottomY-2.18,-1.1);if(portraitBri){bri.node.position.set(2.3,boardBottomY,-2.8);briShadow.position.set(2.3,boardBottomY+.05,-2.8);}')
      code=code.replace('var card = K3.makeCard3D(deck[i].t, deck[i].k, state.cardSize || CARD_SIZE);', 'var card = K3.makeCard3D(deck[i].t, deck[i].k, state.cardSize || CARD_SIZE);card._layoutSize=state.cardSize||CARD_SIZE;')
      code=code.replace('cards[ri].slot.set(newSlots[ri].x,newSlots[ri].y,newSlots[ri].z);', 'var ratio=state.cardSize/cards[ri]._layoutSize;cards[ri].mesh.geometry.scale(ratio,ratio,1);cards[ri]._layoutSize=state.cardSize;cards[ri].slot.set(newSlots[ri].x,newSlots[ri].y,newSlots[ri].z);')
     if source21 and p.name=='kartu-fantasi-bri.html':
