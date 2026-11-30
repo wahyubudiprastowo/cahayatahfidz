@@ -22,3 +22,11 @@ Device: Vivo 1919, Android 12, Qualcomm SM6150, WebView 157.0.8103.50, 1080×240
 The structured measured evidence is in `docs/evidence/brightoria-vivo-2026-11-30.json`. Temporary detailed logs and native screenshots are under `/tmp/cahaya-vivo-*`; they are intentionally not published as app assets. Render counts are short foreground samples, not a sustained battery or thermal benchmark. Device-specific notifications, GPS/adzan, authenticated tiers and server XP were not retested in this follow-up.
 
 Production cache revision: `20261130-19`. Worker version: `1cb2d12a-a2f1-4453-a786-76b1192b6085`.
+
+## Mobile game navigation follow-up
+
+The mobile bottom bar previously omitted Game; the header Menu only exposed account/calendar actions, while desktop navigation was hidden on mobile. Added Game between Ibadah and Akun, retaining all existing destinations, and a compact `Jelajah Pulau & Game` shortcut near the top of Beranda. Both use the existing navigation controllers.
+
+Verified live production on the Vivo through ADB: from Akun, the bottom Game button opens the island map; the Beranda shortcut opens that map as well; the inner Game tab opens the arena. Six bottom buttons measured 57×48 CSS px at 360×764, without horizontal overflow. Independent browser checks at 320, 360, 392 and 768 px confirmed all six targets remain at least 48×48 and within the viewport. TypeScript and production build passed. Native screenshots/log are in `/tmp/cahaya-mobile-game-navigation/` and `/tmp/cahaya-mobile-game-navigation.log`.
+
+Navigation deployment Worker version: `e82b2613-81dc-4e53-b4c2-2e2b196d1afb`.

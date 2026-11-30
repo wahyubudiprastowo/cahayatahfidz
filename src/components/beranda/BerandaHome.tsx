@@ -22,6 +22,7 @@ import {
   Target,
   Calendar as CalendarIcon,
   Check,
+  Compass,
 } from 'lucide-react';
 import { ChildProfile, ChildBlockProgress, ChildAyahProgress, UserAccount } from '../../types';
 import { CompanionData } from '../../types/companion';
@@ -144,6 +145,11 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
           <button onClick={() => onNavigateToTahfizStep('dengar')} className="flex min-h-20 min-w-0 items-center gap-2.5 rounded-2xl border border-cyan-200 bg-white p-3 text-left shadow-xs hover:bg-cyan-50"><Headphones size={22} className="shrink-0 text-cyan-600" /><span className="min-w-0"><span className="block text-sm font-bold text-[#164C68]">Dengarkan ayat</span><span className="mt-1 block text-xs leading-4 text-slate-500">Mulai dengan menyimak</span></span></button>
           <button onClick={() => onOpenIbadahModal?.('jadwal')} className="flex min-h-20 min-w-0 items-center gap-2.5 rounded-2xl border border-amber-200 bg-white p-3 text-left shadow-xs hover:bg-amber-50"><Clock size={22} className="shrink-0 text-amber-600" /><span className="min-w-0"><span className="block text-sm font-bold text-[#164C68]">Waktu sholat</span><span className="mt-1 block text-xs leading-4 text-slate-500">Jadwal & pengingat</span></span></button>
         </div>
+        <button type="button" onClick={onOpenWorldMap} className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-2xl border border-teal-200 bg-teal-50 px-3 py-2 text-left text-[#164C68] shadow-xs hover:bg-teal-100">
+          <Compass size={22} className="shrink-0 text-teal-700" aria-hidden="true" />
+          <span className="min-w-0 flex-1"><span className="block text-sm font-bold">Jelajah Pulau & Game</span><span className="block text-xs leading-5 text-slate-600">Peta petualangan, dunia 3D, dan arena kartu</span></span>
+          <ChevronRight size={18} className="shrink-0" aria-hidden="true" />
+        </button>
         <PuzzleEntryCard childId={child.id} onOpen={() => setShowPuzzle(true)} />
       </section>
       {showPuzzle && <React.Suspense fallback={<div role="status" className="fixed inset-0 z-[90] flex items-center justify-center bg-sky-50 text-sm">Menyiapkan Susun Ayat…</div>}><AyahPuzzle key={child.id} childId={child.id} onClose={() => { setShowPuzzle(false); onRefreshCompanion(); }} /></React.Suspense>}

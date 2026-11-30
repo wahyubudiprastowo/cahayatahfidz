@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, Sparkles, BookOpen, Moon, User } from 'lucide-react';
+import { Home, Sparkles, BookOpen, Moon, User, Gamepad2 } from 'lucide-react';
 import { NavigationTab } from '../../types';
 
 interface BottomNavigationProps {
@@ -18,6 +18,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
     { id: 'tahfiz' as NavigationTab, label: 'Tahfiz', icon: Sparkles, badge: murojaahDueCount > 0 ? murojaahDueCount : undefined },
     { id: 'alquran' as NavigationTab, label: "Al-Qur'an", icon: BookOpen },
     { id: 'ibadah' as NavigationTab, label: 'Ibadah', icon: Moon },
+    { id: 'game' as NavigationTab, label: 'Game', icon: Gamepad2 },
     { id: 'akun' as NavigationTab, label: 'Akun', icon: User },
   ];
 
@@ -26,7 +27,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
       aria-label="Navigasi Utama"
       className="xl:hidden sticky bottom-0 z-40 w-full shrink-0 min-h-[4.75rem] bg-white/95 backdrop-blur-md border-t border-[#C9E1ED] shadow-[0_-4px_16px_rgba(22,76,104,0.06)] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="max-w-md md:max-w-3xl lg:max-w-5xl mx-auto grid grid-cols-5 min-h-[4.75rem] items-center px-2">
+      <div className="max-w-md md:max-w-3xl lg:max-w-5xl mx-auto grid grid-cols-6 min-h-[4.75rem] items-center px-2">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
