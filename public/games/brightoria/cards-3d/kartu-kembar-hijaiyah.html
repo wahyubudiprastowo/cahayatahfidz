@@ -1244,7 +1244,7 @@ function showJenjang() {
       el('div', 'lvl-num', '', lc, String(i + 1));
       el('div', 'lvl-info', '', lc,
         '<div class="lvl-name">' + L.name + '</div><div class="lvl-desc">' + L.desc + '</div>');
-      el('div', 'lvl-stars', '', lc, locked ? '<span class="lock">\u1F512 Terkunci</span>' : starsRow(stars[i], 1.15));
+      el('div', 'lvl-stars', '', lc, locked ? '<span class="lock">🔒 Terkunci</span>' : starsRow(stars[i], 1.15));
       lc.disabled = locked;
       if (!locked) {
         lc.addEventListener('click', function () { K3.SFX.tap(); startLevel(i, false); });
@@ -1312,7 +1312,7 @@ function startLevel(i, ambient) {
   setPhase(ambient ? 'menu' : 'playing');
   window.__level = i;
   ctrl = CFG.build(buildCtx);
-  if (!ambient) { window.__ctrl = ctrl; }
+
 }
 function finishWin(data) {
   data = data || {};
@@ -1345,8 +1345,13 @@ function define(cfg) {
     (function loop() {
       requestAnimationFrame(loop);
       var t = performance.now() / 1000;
-      if(document.hidden || (window.__cahayaCards.mobile && performance.now()-(loop._rendered||0)<1000/30-1)){if(document.hidden)loop._last=t*1000;return}
-      loop._rendered=performance.now();
+      var frameMs=t*1000;
+      if(document.hidden){loop._last=frameMs;loop._next=0;return}
+      if(window.__cahayaCards.mobile){
+        if(frameMs<(loop._next||0)-0.5)return;
+        var interval=1000/30;
+        loop._next=frameMs+interval-((frameMs-(loop._next||frameMs))%interval);
+      }
       var dt = Math.min(0.05, (t * 1000 - (loop._last || t0)) / 1000);
       loop._last = t * 1000;
       try { if (ctrl) ctrl.update(dt, t); } catch (e) { console.error(e); }
@@ -1487,13 +1492,16 @@ function build(c) {
     return K3.shuffle(items);
   }
   function layout(n) {
-    var cols = n <= 6 ? 3 : n <= 8 ? 4 : 5;
-    var rows = Math.ceil(n / cols);
-    var out = [];
-    for (var i = 0; i < n; i++) {
-      var col = i % cols, row = Math.floor(i / cols);
-      out.push({ x: (col - (cols - 1) / 2) * 2.05, z: row === 0 ? 1.15 : -0.75 });
-    }
+    var portrait=innerHeight>innerWidth;
+    var cols=portrait?2:n<=4?2:n<=6?3:4;
+    var rows=Math.ceil(n/cols), out=[];
+    var distance=portrait?Math.max(20,rows*6.3):16;
+    var hudEl=document.querySelector('.hud'), hudBottom=hudEl?hudEl.getBoundingClientRect().bottom:0;
+    var uiOffset=Math.tan(19*Math.PI/180)*distance*(hudBottom+12)/innerHeight;
+    camLook.set(0,3.65+(rows-1)*1.5+uiOffset,0);
+    camBase.set(0,camLook.y+2,distance);
+    for(var i=0;i<n;i++)out.push({x:(i%cols-(cols-1)/2)*2.45,y:3.65+(rows-1-Math.floor(i/cols))*3,z:0});
+    state.viewport=innerWidth+'x'+innerHeight;
     return out;
   }
   function spawnCards(level) {
@@ -1502,14 +1510,14 @@ function build(c) {
     pairs = deck.length / 2;
     for (var i = 0; i < deck.length; i++) {
       var card = K3.makeCard3D(deck[i].t, deck[i].k, CARD_SIZE);
-      card.node.position.set(spots[i].x, 3.4, spots[i].z);
+      card.node.position.set(spots[i].x, spots[i].y+1, spots[i].z);
       card.node.rotation.y = Math.PI; /* mulai tertutup (pola maroon) */
       card.node.rotation.x = 0.04;
       card._flipped = true;
       card.pairId = deck[i].pair;
-      card.slot = new THREE.Vector3(spots[i].x, 2.75, spots[i].z);
+      card.slot = new THREE.Vector3(spots[i].x, spots[i].y, spots[i].z);
       card.node.userData.cardRef = card;
-      card.setBaseY(2.75);
+      card.setBaseY(spots[i].y);
       world.add(card.node);
       cards.push(card);
       /* animasi masuk: jatuh dari langit bergiliran */
@@ -1597,6 +1605,10 @@ function build(c) {
 
   var ctrl = {
     update: function (dt, t) {
+      if(!c.ambient && state.viewport!==innerWidth+'x'+innerHeight){
+        var newSlots=layout(cards.length);
+        for(var ri=0;ri<cards.length;ri++)if(!cards[ri].matched){cards[ri].slot.set(newSlots[ri].x,newSlots[ri].y,newSlots[ri].z);cards[ri].node.position.copy(cards[ri].slot);cards[ri].setBaseY(newSlots[ri].y);}
+      }
       bri.update(dt, t);
       for (var i = 0; i < garden.clouds.length; i++) {
         var cl = garden.clouds[i];

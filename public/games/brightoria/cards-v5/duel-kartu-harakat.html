@@ -248,7 +248,7 @@ function cardBackKey(scene, base, deco) {
     });
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     ctx.font = '700 17px Nunito, Arial, sans-serif';
-    ctx.fillText('BRI', cx, h - 68);
+    ctx.fillText('LUMI', cx, h - 68);
   });
 }
 
@@ -1013,7 +1013,7 @@ function runGame() {
   monster = makeMonster(W - 190, H - 170, mon);
 
   /* label nama */
-  var briName = s.add.text(168, H - 42, 'BRI', { fontFamily: 'Nunito', fontSize: '15px',
+  var briName = s.add.text(168, H - 42, 'LUMI', { fontFamily: 'Nunito', fontSize: '15px',
     fontStyle: '700', color: '#cfe9e2', stroke: '#0a2a33', strokeThickness: 3 }).setOrigin(0.5).setDepth(49);
   var monName = s.add.text(W - 190, H - 40, mon.nama, { fontFamily: 'Nunito', fontSize: '14px',
     fontStyle: '700', color: '#f0d9c9', stroke: '#1b0f28', strokeThickness: 3 }).setOrigin(0.5).setDepth(49);

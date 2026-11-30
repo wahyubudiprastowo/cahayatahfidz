@@ -16,7 +16,7 @@ for(const file of readdirSync(dir).filter(f=>f.endsWith('.html'))){
   assert.ok(Buffer.byteLength(html)<75000,'No duplicated runtime/game payloads');
   const data=JSON.parse(scripts.find(m=>m[1].includes('application/json'))[2]);
   assert.equal(data.games.length,7);assert.deepEqual(data.runtimes,{});
-  for(const g of data.games){assert.ok(g.pid);assert.ok(g.url.startsWith('/games/brightoria/'));assert.ok(g.url.endsWith('?v=20261130-15'));assert.equal(g.html,undefined);}
+  for(const g of data.games){assert.ok(g.pid);assert.ok(g.url.startsWith('/games/brightoria/'));assert.ok(g.url.endsWith('?v=20261130-19'));assert.equal(g.html,undefined);}
   assert.ok(!source.includes('srcdoc'));
   assert.match(source,/CAHAYA_OPEN_GAME/);assert.match(source,/syncIslandProgress\(\)/);
   assert.ok(!source.includes('(p.unlocked | 0) > 3'));

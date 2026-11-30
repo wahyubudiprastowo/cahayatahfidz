@@ -51,11 +51,41 @@ for family,path in [('cards-3d',Path(sys.argv[1])),('cards-v5',Path(sys.argv[2])
      code=code.replace("var b64 = (window.K3_FONTS || {})[keys[i]];", "var b64 = (window.K3_FONT_URLS || {})[keys[i]];").replace("'url(data:' + defs[i][1] + ';base64,' + b64 + ')'", "'url(' + b64 + ')'")
      code=code.replace('antialias: true, alpha: true','antialias: !window.__cahayaCards.mobile, alpha: true').replace('Math.min(2, window.devicePixelRatio || 1)','window.__cahayaCards.mobile ? 1 : Math.min(2, window.devicePixelRatio || 1)').replace('renderer.shadowMap.enabled = true','renderer.shadowMap.enabled = !window.__cahayaCards.mobile')
     code=code.replace('var tx = threat.position.x + (threat.position.x >= 0 ? -3.1 : 3.1);', 'var threatPos=threat.position || threat.node.position; var tx = threatPos.x + (threatPos.x >= 0 ? -3.1 : 3.1);')
+    if family=='cards-3d' and p.name=='kartu-kembar-hijaiyah.html' and 'function layout(n)' in code:
+     # Keep cards above the table and give every row a separate screen band.
+     begin=code.index('  function layout(n) {');end=code.index('  function spawnCards',begin)
+     code=code[:begin]+"""  function layout(n) {
+    var portrait=innerHeight>innerWidth;
+    var cols=portrait?2:n<=4?2:n<=6?3:4;
+    var rows=Math.ceil(n/cols), out=[];
+    var distance=portrait?Math.max(20,rows*6.3):16;
+    var hudEl=document.querySelector('.hud'), hudBottom=hudEl?hudEl.getBoundingClientRect().bottom:0;
+    var uiOffset=Math.tan(19*Math.PI/180)*distance*(hudBottom+12)/innerHeight;
+    camLook.set(0,3.65+(rows-1)*1.5+uiOffset,0);
+    camBase.set(0,camLook.y+2,distance);
+    for(var i=0;i<n;i++)out.push({x:(i%cols-(cols-1)/2)*2.45,y:3.65+(rows-1-Math.floor(i/cols))*3,z:0});
+    state.viewport=innerWidth+'x'+innerHeight;
+    return out;
+  }
+"""+code[end:]
+     code=code.replace('card.node.position.set(spots[i].x, 3.4, spots[i].z);', 'card.node.position.set(spots[i].x, spots[i].y+1, spots[i].z);').replace('new THREE.Vector3(spots[i].x, 2.75, spots[i].z)', 'new THREE.Vector3(spots[i].x, spots[i].y, spots[i].z)').replace('card.setBaseY(2.75);','card.setBaseY(spots[i].y);')
+     code=code.replace('    update: function (dt, t) {\n      bri.update(dt, t);', """    update: function (dt, t) {
+      if(!c.ambient && state.viewport!==innerWidth+'x'+innerHeight){
+        var newSlots=layout(cards.length);
+        for(var ri=0;ri<cards.length;ri++)if(!cards[ri].matched){cards[ri].slot.set(newSlots[ri].x,newSlots[ri].y,newSlots[ri].z);cards[ri].node.position.copy(cards[ri].slot);cards[ri].setBaseY(newSlots[ri].y);}
+      }
+      bri.update(dt, t);""")
     if 'function define(cfg)' in code:
-     code=code.replace('      var dt = Math.min(0.05,', '''      if(document.hidden || (window.__cahayaCards.mobile && performance.now()-(loop._rendered||0)<1000/30-1)){if(document.hidden)loop._last=t*1000;return}
-      loop._rendered=performance.now();
+     code=code.replace('      var dt = Math.min(0.05,', '''      var frameMs=t*1000;
+      if(document.hidden){loop._last=frameMs;loop._next=0;return}
+      if(window.__cahayaCards.mobile){
+        if(frameMs<(loop._next||0)-0.5)return;
+        var interval=1000/30;
+        loop._next=frameMs+interval-((frameMs-(loop._next||frameMs))%interval);
+      }
       var dt = Math.min(0.05,''')
      code=code.replace('      ctx.renderer.render(ctx.scene, ctx.camera);','      ctx.renderer.render(ctx.scene, ctx.camera); window.__cahayaCards.frames++;')
+     code=code.replace('  if (!ambient) { window.__ctrl = ctrl; }', '')
      code=code.replace("      solve: function () { return ctrl && ctrl.solve ? ctrl.solve() : false; },",'')
      code=code.replace("start: function (i) { startLevel(typeof i === 'number' ? i : 0, false); },", "start: function(i){i=typeof i==='number'?i:0;if(i<0||i>2||i%1||i>0&&!K3.Store.starsOf(CFG.id)[i-1])return false;startLevel(i,false);},")
      code=code.replace('    window.__gameReady = true;', '''    window.__cahayaCardPerformance=function(){return {frames:window.__cahayaCards.frames,pixelRatio:ctx.renderer.getPixelRatio(),calls:ctx.renderer.info.render.calls,triangles:ctx.renderer.info.render.triangles,contextLost:ctx.renderer.getContext().isContextLost(),geometries:ctx.renderer.info.memory.geometries,textures:ctx.renderer.info.memory.textures}};
@@ -85,7 +115,8 @@ for family,path in [('cards-3d',Path(sys.argv[1])),('cards-v5',Path(sys.argv[2])
   html=re.sub(r'url\([\'"]?data:font/woff2;base64,([A-Za-z0-9+/=]+)[\'"]?\)',lambda m:'url('+asset(base64.b64decode(m[1]),'.woff2')+')',html)
   html=html.replace('<html lang="id">','<html lang="id" data-card-family="'+family+'">').replace('<head>','<head>'+csp+bootstrap)
   html=html.replace('</head>',css+'</head>').replace('Brightoria','Cahaya Tahfidz').replace('BRIGHTORIA','CAHAYA TAHFIDZ')
-  html=re.sub(r'\bBri\b','Lumi',html).replace('Salah sebanyak mungkin untuk bintang 3!', 'Selesaikan dengan sedikit kesalahan untuk meraih 3 bintang!')
+  html=html.replace(r'\u1F512', '🔒')
+  html=re.sub(r'\b(?:Bri|BRI)\b',lambda m:'LUMI' if m[0]=='BRI' else 'Lumi',html).replace('Salah sebanyak mungkin untuk bintang 3!', 'Selesaikan dengan sedikit kesalahan untuk meraih 3 bintang!')
   html=re.sub(r'[ \t]+(?=\n)','',html)
   (dest/p.name).write_text(html);manifest.append({'family':family,'file':p.name,'bytes':len(html.encode()),'sourceSha256':hashlib.sha256(p.read_bytes()).hexdigest()})
   print(family,p.name,len(html.encode()))

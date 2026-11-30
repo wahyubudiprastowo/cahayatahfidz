@@ -13,7 +13,7 @@ for g in d['games']:
  name=paths[titles.index(g['title'])]
  pid=re.search(r'''var ISLAND\s*=\s*\{\s*["']?id["']?:\s*["']([^"']+)["']''',g['html'])
  assert pid,g['title']
- g['pid']=pid[1];g['url']='/games/brightoria/'+name+'-3d?v=20261130-15'
+ g['pid']=pid[1];g['url']='/games/brightoria/'+name+'-3d?v=20261130-19'
  cover=g.get('cover','')
  if cover.startswith('data:image/jpeg;base64,'):
   cp=p.parent/'covers'/(name+'.jpg');cp.write_bytes(base64.b64decode(cover.split(',',1)[1]));g['cover']='/games/brightoria/covers/'+cp.name

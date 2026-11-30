@@ -77,6 +77,7 @@ jobs:
             sleep 1
           done
           node scripts/auditPuzzleDrag.mjs
+          node scripts/auditCardBoardLayout.mjs
       - run: npm run build
       - name: Verify built chart dependencies remain deferred
         run: node scripts/verifyDeferredProgressBuild.mjs

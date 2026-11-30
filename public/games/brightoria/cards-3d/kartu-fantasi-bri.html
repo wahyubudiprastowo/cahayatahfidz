@@ -1244,7 +1244,7 @@ function showJenjang() {
       el('div', 'lvl-num', '', lc, String(i + 1));
       el('div', 'lvl-info', '', lc,
         '<div class="lvl-name">' + L.name + '</div><div class="lvl-desc">' + L.desc + '</div>');
-      el('div', 'lvl-stars', '', lc, locked ? '<span class="lock">\u1F512 Terkunci</span>' : starsRow(stars[i], 1.15));
+      el('div', 'lvl-stars', '', lc, locked ? '<span class="lock">🔒 Terkunci</span>' : starsRow(stars[i], 1.15));
       lc.disabled = locked;
       if (!locked) {
         lc.addEventListener('click', function () { K3.SFX.tap(); startLevel(i, false); });
@@ -1312,7 +1312,7 @@ function startLevel(i, ambient) {
   setPhase(ambient ? 'menu' : 'playing');
   window.__level = i;
   ctrl = CFG.build(buildCtx);
-  if (!ambient) { window.__ctrl = ctrl; }
+
 }
 function finishWin(data) {
   data = data || {};
@@ -1345,8 +1345,13 @@ function define(cfg) {
     (function loop() {
       requestAnimationFrame(loop);
       var t = performance.now() / 1000;
-      if(document.hidden || (window.__cahayaCards.mobile && performance.now()-(loop._rendered||0)<1000/30-1)){if(document.hidden)loop._last=t*1000;return}
-      loop._rendered=performance.now();
+      var frameMs=t*1000;
+      if(document.hidden){loop._last=frameMs;loop._next=0;return}
+      if(window.__cahayaCards.mobile){
+        if(frameMs<(loop._next||0)-0.5)return;
+        var interval=1000/30;
+        loop._next=frameMs+interval-((frameMs-(loop._next||frameMs))%interval);
+      }
       var dt = Math.min(0.05, (t * 1000 - (loop._last || t0)) / 1000);
       loop._last = t * 1000;
       try { if (ctrl) ctrl.update(dt, t); } catch (e) { console.error(e); }
@@ -1416,7 +1421,7 @@ return {
 };
 })();
 </script>
-<script>/* G5 — KARTU FANTASI BRI (pulau langit sinematik)
+<script>/* G5 — KARTU FANTASI LUMI (pulau langit sinematik)
    Kamera mengorbit pulau melayang; ketuk kartu yang diminta Lumi. */
 (function () {
 'use strict';
