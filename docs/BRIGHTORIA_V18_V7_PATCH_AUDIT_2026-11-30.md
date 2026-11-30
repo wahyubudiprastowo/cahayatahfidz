@@ -31,6 +31,7 @@ The product still uses Cahaya Tahfidz / Lumi. Existing game IDs, iframe paths an
 - TypeScript, production build, protected-island static guards, imported-card static checks, Worker API/cache boundaries, service-worker ownership and deferred dependency checks passed.
 - Eleven browser game boots/gameplay paths passed. All seven card games completed their first level through native answer handlers in private fixtures; Phaser memory/duel won, and rain/runner registered catches. These are not claims of physical-device playthroughs.
 - All eleven gallery buttons launched the right profile/version iframe and returned without leaving a game iframe behind.
+- The final gallery repeat passed all eleven launches after waiting for both asynchronously mounted categories before counting them. GitHub Validate passed for application commit `3f9765b` (run `46396982914`).
 - Memory layout passed all three levels at 320×568, 360×764 and 740×360, including repeated resize/orientation events, without card-card/HUD/viewport overlap.
 - `auditCardLifecycle.mjs` passed forced WebGL loss/restoration for all seven games, stopped renders while lost, resumed renders, checked 30 Hz pacing after repeated resume events, five hearts, non-overlapping HUD groups, mute preservation and actual touch-drag movement in Terbang/Lembah.
 - A legacy-format stars/best-score fixture survived the update and another child's clear operation. Fresh children retained zero progress and locked-level guards. Five wrong native memory answers caused loss without granting stars.
@@ -45,7 +46,7 @@ Native screenshots then revealed that Duel's center answer could still be obscur
 
 WebView occasionally failed to paint the unpromoted status HUD above its WebGL surface. Compositing only the bounded HUD/mission strips fixes that without another WebGL renderer or increased scene resolution. The phone experiment confirmed the HUD repaint. Final automated browser checks cover both visual geometry and the visible HP counter.
 
-The physical audit now requires the isolated app to be in the foreground before touches, captures and render samples, and discards a capture if foreground changes during capture. A final repeat was interrupted by a system Google activity covering the app; it was stopped rather than recording invalid FPS. Final complete on-device revalidation of the additional visual patch is pending that overlay being cleared.
+The physical audit now requires the isolated app to be in the foreground before touches, captures and render samples, and discards a capture if foreground changes during capture. A final repeat was interrupted by a system Google activity covering the app; it was stopped rather than recording invalid FPS. A subsequent device check reported keyguard showing again. Final complete on-device revalidation of the additional visual patch is pending the device staying unlocked with the audit app in the foreground.
 
 Temporary evidence is under `/tmp/cahaya-cards-v18-v7/`. Structured initial on-device measurements are in `docs/evidence/brightoria-v18-v7-android-2026-11-30.json`. No GPS/notification delivery claim is made here.
 
