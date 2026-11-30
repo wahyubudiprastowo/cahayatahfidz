@@ -19,7 +19,7 @@ try {
   const iframe=page.locator('iframe'); await iframe.waitFor();
   const source=new URL((await iframe.getAttribute('src'))!,'http://127.0.0.1:5175');
   assert.equal(source.pathname,cardGamePath(game));assert.equal(source.searchParams.get('v'),'20261130-15');assert(source.searchParams.get('profile'));
-  const frame=await iframe.elementHandle();await (await frame!.contentFrame())!.waitForFunction(()=>window['__gameReady']===true,{},{timeout:25000});
+  const frame=await iframe.elementHandle();await (await frame!.contentFrame())!.waitForFunction(()=>(window as Window & {__gameReady?:boolean}).__gameReady===true,{},{timeout:25000});
   for(const width of [320,392]){await page.setViewportSize({width,height:726});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);const bounds=await iframe.boundingBox();assert(bounds && bounds.x>=0 && bounds.width<=width+1);}
   await page.getByRole('button',{name:'Kembali ke arena',exact:true}).click();
   assert.equal(await page.locator('iframe').count(),0);
