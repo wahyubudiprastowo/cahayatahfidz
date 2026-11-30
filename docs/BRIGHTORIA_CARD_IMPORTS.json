@@ -1,0 +1,68 @@
+[
+  {
+    "family": "cards-3d",
+    "file": "bri-kartu-terbang.html",
+    "bytes": 76160,
+    "sourceSha256": "eb7868b3b95eecc32c1dc59057e3ddc7578a1d3e2e6b104bda8e6a75d8ea4c67"
+  },
+  {
+    "family": "cards-3d",
+    "file": "duel-harakat.html",
+    "bytes": 75334,
+    "sourceSha256": "753cb359fb7aa3b02b3eb1bcec8a669209a3f4c3154d67b90123f815b8355966"
+  },
+  {
+    "family": "cards-3d",
+    "file": "hujan-kartu.html",
+    "bytes": 74037,
+    "sourceSha256": "724c17c129a4215c3eb530595683c55d1db77bc57eb50a3d175ae535a770805e"
+  },
+  {
+    "family": "cards-3d",
+    "file": "kartu-fantasi-bri.html",
+    "bytes": 72334,
+    "sourceSha256": "a4820c5a6d43c1d86f4e0b633aaaa99c48738b362c298711c16f343b4e522f40"
+  },
+  {
+    "family": "cards-3d",
+    "file": "kartu-kembar-hijaiyah.html",
+    "bytes": 72272,
+    "sourceSha256": "3299c5045505c2ed72ccb162e06271e19ee040af1405354b7b8e26c7910ae9fd"
+  },
+  {
+    "family": "cards-3d",
+    "file": "lembah-kartu-hijaiyah.html",
+    "bytes": 75813,
+    "sourceSha256": "566a834ed797a6a716c806bac6f929060eeeaa55bfef119d832b8fe1d2b5b547"
+  },
+  {
+    "family": "cards-3d",
+    "file": "pabrik-kartu-bri.html",
+    "bytes": 75790,
+    "sourceSha256": "e9a755213ef6ae37d6a979dc5dc535204bdee931f46617012ec449a5d5fec325"
+  },
+  {
+    "family": "cards-v5",
+    "file": "bri-kartu-3d-playable-ad.html",
+    "bytes": 42621,
+    "sourceSha256": "55756be1500f39fdcbd1eab792031320ed0e4d011647df80f119bc9f99af46c4"
+  },
+  {
+    "family": "cards-v5",
+    "file": "duel-kartu-harakat.html",
+    "bytes": 64496,
+    "sourceSha256": "316550ccf03bad7ccf0d8046c76e3a1f102837ee99cde93667446ffbde6878a9"
+  },
+  {
+    "family": "cards-v5",
+    "file": "hujan-kartu.html",
+    "bytes": 63789,
+    "sourceSha256": "f521d69e1eeda55dc3982baf5ac7c2574c150b02acd73a135d1f3c7c154fe986"
+  },
+  {
+    "family": "cards-v5",
+    "file": "kartu-kembar-hijaiyah.html",
+    "bytes": 59284,
+    "sourceSha256": "faa6e22d01b2f64f91c26358b55f66f57751c8a1806bb2f515c6b31ff668b3d2"
+  }
+]

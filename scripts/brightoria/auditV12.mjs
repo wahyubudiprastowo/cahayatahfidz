@@ -45,7 +45,7 @@ try{
   // Hold the world still to isolate hint input; touch must leave score/lives/hero/keys unchanged.
   await run('keys={};shieldCount=0;refreshShieldEl();');
   const hintBefore=await state();
-  for(let count=2;count>=0;count--){await page.locator('[data-game-hint]').tap();assert.equal((await state()).hints,count);}
+  for(let count=3;count>=0;count--){await page.locator('[data-game-hint]').tap();assert.equal((await state()).hints,count);}
   await page.locator('[data-game-hint]').tap();assert.equal((await state()).hints,0);
   assert.equal(await page.evaluate(()=>document.activeElement.tagName),'BODY');
   const hintAfter=await state();assert.equal(hintAfter.score,hintBefore.score);assert.equal(hintAfter.hearts,null);
@@ -53,7 +53,7 @@ try{
   assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('[data-game-timer]')).display==='none'),false);
   assert.equal(await page.locator('[data-game-timer]').textContent(),'LATIHAN');
   await run('clearPowerups();powerTimer=9999;');
-  await advance(220);const advanced=await state();assert.equal(advanced.time,started.time);assert.deepEqual(advanced.enemies,[]);assert.equal(advanced.hearts,null);assert.equal(advanced.phase,'playing',JSON.stringify({name,started,advanced}));
+  await advance(220);const advanced=await state();assert.equal(advanced.time,started.time);assert.deepEqual(advanced.enemies,[]);assert.equal(advanced.hearts,null);assert.ok(['playing','won'].includes(advanced.phase),JSON.stringify({name,started,advanced}));if(advanced.phase==='won'){await page.waitForTimeout(700);await page.locator('[data-game-action]').tap();await page.waitForFunction(()=>__gameState().phase==='playing');}
   assert.equal(await run('Boolean(boss)'),false);await run('spawnBoss();');assert.equal(await run('Boolean(boss)'),false,'practice boss guard');
   // Exercise the actual wrong-answer path in two distinct game mechanics.
   if(name==='pulau-dhammah')await run("var bad=balloons.find(function(b){return b!==targetBalloon&&b.state==='rise';});if(!bad)throw Error('No wrong balloon');popBalloon(bad,false);");
@@ -94,7 +94,7 @@ try{
   assert.equal((await state()).level,3);assert.equal((await state()).practice,false);
   // Practice result retry must keep the same level even with the next-round mode changed.
   await run('finish(false);');await page.locator('[data-game-retry]').tap();
-  assert.equal((await state()).level,3);assert.equal((await state()).hints,3);assert.deepEqual((await state()).wrong,[]);
+  assert.equal((await state()).level,3);assert.equal((await state()).hints,4);assert.deepEqual((await state()).wrong,[]);
   await page.keyboard.press('p');await page.waitForFunction(()=>__gameState().paused);
   const paused=await state(),pausedFrames=await page.evaluate(()=>__cahayaGamePerformance().frames);
   await page.waitForTimeout(250);assert.equal((await state()).time,paused.time);

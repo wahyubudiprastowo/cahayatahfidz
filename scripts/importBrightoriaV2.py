@@ -1,7 +1,9 @@
 """Merge audited ZIP gameplay into existing offline shells, preserving mobile budgets.
-Usage: python3 scripts/importBrightoriaV2.py <extracted-game-folder> <pre-v11-snapshots>
-The second directory must contain the pre-update canonical HTML snapshots.
-Rejects missing HTML and already-updated snapshots; the lobby is reviewed separately.
+Usage: python3 scripts/importBrightoriaV2.py <extracted-game-folder> <audited-baseline>
+The second directory contains the seven canonical HTML files from the audited
+mobile runtime (e69e9f1 for the v15 port). Extract these with git show before
+running; never use unoptimized upstream files as the baseline. The lobby is
+imported and reviewed separately.
 """
 import json
 from pathlib import Path
@@ -22,7 +24,7 @@ for file in sorted(source.glob('*.html')):
     shell = (baseline / file.name).read_text()
     scripts = list(re.finditer(r'<script\b[^>]*>(.*?)</script>', shell, re.S))
     old = scripts[-1][1]
-    assert 'var LEVELS =' not in old, 'Use an immutable pre-v11 snapshot'
+    assert 'window.__cahayaGamePerformance' in old, 'Baseline must contain the audited mobile runtime'
     incoming = list(re.finditer(r'<script\b[^>]*>(.*?)</script>', file.read_text(), re.S))[-1][1]
     node = r"""
 import {parseSync} from 'rolldown/utils';
@@ -59,6 +61,13 @@ const d=JSON.parse(input);process.stdout.write(JSON.stringify({current:functions
     for a, b, replacement in sorted(patches, reverse=True):
         incoming = incoming[:a] + replacement + incoming[b:]
     incoming = incoming.replace("var canvas = document.getElementById('game');", "var canvas = document.getElementById('game');\n  var mobileQuality = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;\n  " + profile)
+    portrait = source / 'preview' / (name + '-karakter.png')
+    if not portrait.exists(): portrait = source / 'preview' / 'pulau-fathah-3d-karakter.png'
+    if portrait.exists():
+        (target / 'covers' / ('hero-' + name + '.png')).write_bytes(portrait.read_bytes())
+        incoming = incoming.replace('var renders = window.__renderSlots ? window.__renderSlots(190) : null;', "var renders = {hero:'/games/brightoria/covers/hero-" + name + ".png'};")
+    else:
+        incoming = incoming.replace('var renders = window.__renderSlots ? window.__renderSlots(190) : null;', 'var renders = null;')
     incoming = incoming.replace('antialias: true, alpha: true, powerPreference:', 'antialias: !mobileQuality, alpha: true, powerPreference:')
     incoming = incoming.replace('renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));', 'renderer.setPixelRatio(mobileQuality ? 1 : Math.min(2, window.devicePixelRatio || 1));')
     incoming = incoming.replace('renderer.shadowMap.enabled = true;', 'renderer.shadowMap.enabled = !mobileQuality;')
@@ -68,7 +77,8 @@ const d=JSON.parse(input);process.stdout.write(JSON.stringify({current:functions
     loop_prefix = old[old.index('  var last = performance.now();'):old.index('  function frame(now)')]
     incoming = incoming.replace('  var last = performance.now();\n', loop_prefix)
     telemetry = old[old.index('  window.__cahayaGamePerformance ='):old.index('  setTimeout(function () {', old.index('  window.__cahayaGamePerformance ='))]
-    telemetry = telemetry.replace('frames: renderFrames,', 'frames: renderFrames, cardMeshes: CARD_MESHES.length, cardTextures: Object.keys(cardTexCache).length,')
+    if 'cardMeshes: CARD_MESHES.length' not in telemetry:
+        telemetry = telemetry.replace('frames: renderFrames,', 'frames: renderFrames, cardMeshes: CARD_MESHES.length, cardTextures: Object.keys(cardTexCache).length,')
     incoming = incoming.replace('  window.__renderSlots = renderSlots;', '  window.__renderSlots = renderSlots;\n' + telemetry)
     # Keep design coordinates, halve only mobile backing texture resolution.
     marker = "    c.width = W; c.height = H;\n    var g = c.getContext('2d');"
@@ -88,7 +98,9 @@ const d=JSON.parse(input);process.stdout.write(JSON.stringify({current:functions
     incoming = incoming.replace("phase === 'won' && !practice", "phase === 'won' && !roundPractice")
     incoming = incoming.replace('    applyLevelKnobs();\n    if (practice)', '    roundPractice = practice;\n    wrongLog = {}; wrongOrder = [];\n    clearTimeout(flashHint._t);\n    applyLevelKnobs();\n    if (practice)')
     incoming = re.sub(r'hearts -= ([^;]+);', r'if (!practice) hearts -= \1;', incoming)
+    incoming = incoming.replace('hearts = Math.max(0, hearts - 1);', 'if (!practice) hearts = Math.max(0, hearts - 1);')
     incoming = incoming.replace('hearts = practice ? 99 : R.hearts', 'hearts = R.hearts')
+    incoming = re.sub(r'hearts = practice \? 99 : ([^;\n]+);', r'hearts = \1;', incoming)
     incoming = incoming.replace("if (phase !== 'playing') { showToast('Bantuan", "if (paused || phase !== 'playing') { showToast('Bantuan")
     # A hint is an overlay only: allow world touch through it and never retain keyboard focus.
     if name == 'pulau-syaddah-3d':
@@ -138,6 +150,9 @@ const d=JSON.parse(input);process.stdout.write(JSON.stringify({current:functions
     incoming = incoming.replace('var mesh = new THREE.Mesh(new THREE.PlaneGeometry(size * (wide ? 16 / 9 : 1), size), mat);', 'var visualSize = size * (mobileQuality ? (fixed ? 0.8 : 0.68) : 0.86);\n    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(visualSize * (wide ? 16 / 9 : 1), visualSize), mat);')
     incoming = incoming.replace(" + ' \\u2014 ' + level.desc", '')
     incoming = incoming.replace("targetEl.style.top = width < 480 ? '52px' : '1.7vmin';", "targetEl.style.top = '56px';")
+    incoming = incoming.replace('card.insertBefore(stepsToggle, stepsEl);', "card.insertBefore(stepsToggle, stepsEl); stepsToggle.style.display = 'none';")
+    incoming = incoming.replace("phase === 'title' && briStepsOpen", "phase === 'title' && compactHelp.open")
+    incoming = re.sub(r'stepsToggle\.style\.display = [^;]+;', "stepsToggle.style.display = 'none';", incoming)
     layout = (root / 'scripts/brightoria/compactGameLayout.js').read_text()
     incoming = incoming.replace('  /* 14. STATE', layout + '\n  /* 14. STATE')
     # Text-only brand adaptation; retain attribution comments above the IIFE.
@@ -147,5 +162,6 @@ const d=JSON.parse(input);process.stdout.write(JSON.stringify({current:functions
     incoming = re.sub(r'[ \t]+(?=\n)', '', incoming)
     last = scripts[-1]
     output = shell[:last.start(1)] + incoming + shell[last.end(1):]
+    output = output.replace('img-src data: blob:', "img-src 'self' data: blob:")
     (target / (name + '.html')).write_text(output)
     print(name, len(output.encode()))

@@ -60,8 +60,9 @@ jobs:
       - name: Offline cache and game runtime regressions
         run: |
           node scripts/verifyServiceWorkerCache.mjs
-          # Includes the imported v13 static/runtime guards.
+          # Includes v15 island and imported card runtime guards.
           node scripts/verifyBrightoriaV2.mjs
+          node scripts/verifyBrightoriaCards.mjs
       - name: Asset history across fresh CI checkouts (fake bundler)
         run: node scripts/verifyAssetHistory.mjs
       - name: Install browser for puzzle interaction regression

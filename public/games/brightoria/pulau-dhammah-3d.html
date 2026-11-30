@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; media-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'">
 <title>Pulau Dhammah 3D</title>
 <style>html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none;outline:none;-webkit-tap-highlight-color:transparent}</style></head><body><canvas id="game" tabindex="0"></canvas>
 <script>/* three.js 0.187.0 | MIT License | Copyright 2010-2025 three.js authors | https://threejs.org/ */
@@ -4312,7 +4312,7 @@ void main() {
   /* 1. RULES — sky-specific values, all tunable from game.json. */
   var DEFAULTS = {
     duration: 95,
-    hearts: 3,               // announced balloons the sky may steal
+    hearts: 5,               // announced balloons the sky may steal
     heroSize: 1.9,           // Bri's height in units
     maxBalloons: 5,          // balloons in the air at once
     spawnEvery: 2.4,
@@ -4988,7 +4988,7 @@ void main() {
   var cardBody = el('div', 'margin-top:.55em;opacity:.95;line-height:1.5;color:#17333c', card);
   var cardHint = el('div', 'margin-top:1em;font-weight:800;color:#198576', card);
   var hintBtn = el('button', 'position:absolute;right:2.2vmin;top:calc(2.2vmin + 3.1em);pointer-events:auto;cursor:pointer;border-radius:999px;padding:.35em .85em;font-family:inherit;font-weight:800;font-size:.78em;border:2px solid rgba(25,133,118,.55);background:rgba(232,247,244,.95);color:#198576;box-shadow:0 4px 12px rgba(23,51,60,.14);display:none', hud);
-  hintBtn.textContent = 'BANTU (3)';
+  hintBtn.textContent = 'BANTU (4)';
   hintBtn.className = 'hud-hint';
   hintBtn.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
   hintBtn.addEventListener('click', function (ev) { ev.stopPropagation(); hintBtn.blur(); flashHint(); });
@@ -5055,21 +5055,26 @@ void main() {
       var bName = el('div', 'font-size:1.04em;font-weight:800;color:#941737;line-height:1.25', b);
       var bStars = el('div', 'font-size:1.08em;letter-spacing:.1em;color:#c98a1c;line-height:1.3', b);
       var bDesc = el('div', 'font-size:.66em;opacity:.75;max-width:11.5em;margin:.18em auto 0;line-height:1.4', b);
+      var bMeta = el('div', 'font-size:.6em;font-weight:800;letter-spacing:.05em;color:#198576;background:rgba(25,133,118,.1);border-radius:999px;padding:.14em .6em;margin:.28em auto 0;line-height:1.3', b);
       b.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
         if (prog.unlocked >= li + 1) { start(li + 1); b.blur(); }
+        else showToast('Terkunci \u2014 selesaikan Level ' + prog.unlocked + ' (' + LEVELS[prog.unlocked - 1].name + ') dulu!');
       });
       b.setLevel = function (i, open, active) {
         bNum.textContent = 'LEVEL ' + (i + 1);
         bName.textContent = LEVELS[i].name;
         bStars.textContent = starText(prog.stars[i]);
         bDesc.textContent = LEVELS[i].desc;
+        var dur = LEVELS[i].knobs && LEVELS[i].knobs.duration ? LEVELS[i].knobs.duration : R.duration;
+        bMeta.textContent = 'Misi ' + LEVELS[i].goal + ' benar \u00b7 '
+          + Math.floor(dur / 60) + ':' + String(dur % 60).padStart(2, '0');
         b.disabled = !open;
         b.style.opacity = open ? '1' : '.5';
         b.style.borderColor = active ? 'rgba(25,133,118,.95)' : (open ? 'rgba(148,23,55,.45)' : 'rgba(23,51,60,.22)');
         b.style.background = open && active ? 'rgba(232,247,244,.97)' : 'rgba(255,253,247,.96)';
-        b.style.pointerEvents = open ? 'auto' : 'none';
+        b.style.pointerEvents = 'auto';
         b.title = open ? 'Main Level ' + (i + 1) : 'Selesaikan level sebelumnya dulu';
       };
       levelBtns.push(b);
@@ -5118,11 +5123,17 @@ void main() {
   card.style.maxHeight = 'calc(100dvh - 24px)';
   card.style.overflowY = 'auto';
   card.style.pointerEvents = 'auto';
+  card.style.boxSizing = 'border-box';
+  card.style.width = 'min(calc(100vw - 24px), 380px)';
+  card.style.maxHeight = 'calc(100dvh - 24px)';
+  card.style.overflowY = 'auto';
+  card.style.pointerEvents = 'auto';
   var toast = el('div', 'position:absolute;left:50%;bottom:9vmin;transform:translateX(-50%);padding:.5em 1.15em;border-radius:999px;'
     + 'background:rgba(255,253,247,.96);color:#17333c;border:2px solid rgba(148,23,55,.35);font-weight:800;display:none;'
     + 'box-shadow:0 6px 18px rgba(49,33,94,.22);transition:opacity .25s;white-space:nowrap;'
     + 'font-family:"' + FONT_FAMILY + '",Nunito,system-ui,"Segoe UI",sans-serif;font-size:1.25em', hud);
   toast.style.boxSizing = 'border-box';
+  toast.style.width = 'max-content';
   toast.style.width = 'max-content';
   toast.style.maxWidth = 'calc(100vw - 32px)';
   toast.style.whiteSpace = 'normal';
@@ -5143,7 +5154,7 @@ void main() {
   /* 9. GAME STATE */
   var phase = 'title', paused = false, score = 0, best = 0, hearts = R.hearts, timeLeft = R.duration;
   var practice = false, roundPractice = false;
-  var hints = 3;
+  var hints = 4;
   var wrongLog = {}, wrongOrder = [];
   function noteWrong(label) {
     comboReset();
@@ -5463,7 +5474,7 @@ void main() {
     practiceBtn.style.display = (phase === 'title' || phase === 'won' || phase === 'lost') ? 'inline-flex' : 'none';
     againBtn.style.display = (phase === 'won' || phase === 'lost') ? 'inline-flex' : 'none';
     hintBtn.style.display = phase === 'playing' ? 'inline-flex' : 'none';
-    if (next === 'title') { applyLevelKnobs(); timeLeft = R.duration; showCard(TITLE, ISLAND.card.tagline, ISLAND.card.start); targetEl.style.display = 'none'; }
+    if (next === 'title') { applyLevelKnobs(); timeLeft = R.duration; showCard(TITLE, (window.__briTag ? window.__briTag(ISLAND.card.tagline) : ISLAND.card.tagline), ISLAND.card.start); targetEl.style.display = 'none'; }
     else if (next === 'ready') { card.style.display = 'none'; updateTargetHud(); }
     else if (next === 'playing') { card.style.display = 'none'; updateTargetHud(); }
     else if (next === 'won') showCard(ISLAND.card.wonTitle + ' \u00b7 LEVEL ' + levelNum + ' LULUS!', 'Bintang ' + starText(lastStars) + ' \u00b7 balon meledak: ' + score + ' \u00b7 Rekor: ' + best, levelNum < LEVELS.length ? 'Tekan tombol apa saja / ketuk untuk LANJUT ke Level ' + (levelNum + 1) : 'Semua jenjang pulau ini selesai! ' + ISLAND.card.again);
@@ -5488,7 +5499,7 @@ void main() {
     if (practice) { R.enemyMax = 0; R.enemyEvery = 0; R.meteorEvery = 0; R.maxMeteors = 0; }
     while (balloons.length) removeBalloon(balloons[0]);
     score = 0; hearts = R.hearts; timeLeft = practice ? 9999 : R.duration; elapsed = 0;
-    hints = 3; if (hintBtn) hintBtn.textContent = 'BANTU (3)';
+    hints = 4; if (hintBtn) hintBtn.textContent = 'BANTU (4)';
     comboStreak = 0; comboBest = 0; if (comboEl) comboEl.style.display = 'none';
     shieldCount = 0; refreshShieldEl(); clearPowerups(); clearBoss();
     bossSpawned = false; powerTimer = 8; ghostFreeze = 0; spawnTimer = 0;
@@ -5762,6 +5773,246 @@ void main() {
   window.addEventListener('resize', resize);
   resize();
 
+    /* ===== 14a. v14 PLAYFUL UI & JUICE — layer anti-kaku (Lumi FX) ===== */
+  (function () {
+    var css = ''
+      + '@keyframes briFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}'
+      + '@keyframes briPopNum{0%{transform:translateY(0) scale(.5);opacity:0}18%{opacity:1;transform:translateY(-9px) scale(1.18)}100%{transform:translateY(-52px) scale(.92);opacity:0}}'
+      + '@keyframes briShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}55%{transform:translateX(6px)}80%{transform:translateX(-3px)}}'
+      + '@keyframes briPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.055)}}'
+      + '@keyframes briConf{0%{transform:translateY(-4vh) rotate(0)}100%{transform:translateY(112vh) rotate(660deg)}}'
+      + '@keyframes briCardIn{from{opacity:0;transform:translate(-50%,-50%) scale(.9)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}'
+      + '.bri-vig{position:fixed;inset:0;pointer-events:none;z-index:55;opacity:0;transition:opacity .45s;background:radial-gradient(ellipse at center,rgba(193,77,56,0) 50%,rgba(193,77,56,.55) 100%)}'
+      + '.bri-shake{animation:briShake .34s ease!important}'
+      + '.bri-low{background:rgba(193,77,56,.95)!important;color:#fffdf7!important;border-color:#c14d38!important;animation:briPulse .7s infinite!important}'
+      + '.bri-mascot{display:flex;align-items:center;justify-content:center;gap:.5em;margin:.05em auto .15em}'
+      + '.bri-mascot .ring{width:4.5em;height:4.5em;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff7e2,#f3c861);border:.14em solid #fffdf7;box-shadow:0 10px 26px rgba(23,51,60,.28),0 0 0 .3em rgba(243,200,97,.4);display:flex;align-items:center;justify-content:center;overflow:hidden;animation:briFloat 2.6s ease-in-out infinite}'
+      + '.bri-mascot .ring img{width:106%;height:106%;object-fit:cover}'
+      + '.bri-mascot .glyphfly{font-family:"' + FONT_FAMILY + '",serif;font-size:1.9em;color:#c98a1c;line-height:1;text-shadow:0 2px 6px rgba(23,51,60,.15)}'
+      + '.bri-start{display:inline-block;margin-top:.9em;padding:.5em 1.35em;border-radius:999px;background:linear-gradient(135deg,#198576,#2fb3a0);color:#fffdf7!important;letter-spacing:.05em;box-shadow:0 8px 20px rgba(25,133,118,.38);animation:briPulse 1.6s ease-in-out infinite;border:0;font-size:1.02em;font-weight:900!important;text-shadow:0 1px 3px rgba(23,51,60,.35)!important}'
+      + '.bri-lv{transition:transform .16s,box-shadow .16s!important}'
+      + '.bri-lv:hover{transform:translateY(-3px) scale(1.03)!important;box-shadow:0 12px 24px rgba(23,51,60,.22)!important}'
+      + '.bri-lv:active{transform:scale(.96)!important}'
+      + '.bri-cara{display:flex;align-items:center;gap:.45em;pointer-events:auto;cursor:pointer;font-family:inherit;font-weight:800;font-size:.8em;color:#198576;background:rgba(25,133,118,.1);border:1.5px solid rgba(25,133,118,.42);border-radius:999px;padding:.34em .95em;margin:.85em auto 0;transition:transform .15s}'
+      + '.bri-cara:hover{transform:scale(1.05)}'
+      + '@media (max-height:600px){.bri-mascot{display:none}}/*bri14v2*/';
+    var style14 = document.createElement('style');
+    style14.textContent = css;
+    document.head.appendChild(style14);
+
+    /* --- tagline pendek per pulau (anti dinding-teks) --- */
+    var BRI_TAG = {
+      fathah: 'Jalan ke bunga berhuruf fathah yang diminta — sebelum layu!',
+      kasrah: 'Cari tablet huruf kasrah yang tepat sebelum waktu habis!',
+      dhammah: 'Terbangkan Lumi ke balon dhammah yang hurufnya tepat!',
+      'sukun-tanwin': 'Masuki gerbang sukun yang bacaannya benar!',
+      syaddah: 'Buka tablet syaddah yang benar — awas Hantu Nakal!',
+      mad: 'Lari melewati gerbang mad yang bacaannya benar!',
+      alam: 'Temukan peti kata berawalan al yang benar!'
+    };
+    function briTag(fallback) { return BRI_TAG[ISLAND.id] || fallback; }
+    window.__briTag = briTag;
+
+    /* --- vignette kerusakan --- */
+    var vig = el('div', 'position:fixed;inset:0;pointer-events:none;z-index:55;opacity:0;transition:opacity .45s;background:radial-gradient(ellipse at center,rgba(193,77,56,0) 50%,rgba(193,77,56,.55) 100%)', hud);
+    vig.className = 'bri-vig';
+    function vigFlash() {
+      vig.style.opacity = '1';
+      setTimeout(function () { vig.style.opacity = '0'; }, 140);
+    }
+
+    /* --- konfeti kemenangan --- */
+    function briConfetti() {
+      var colors = ['#941737', '#198576', '#f3c861', '#c14d38', '#70408f', '#e8a0b0'];
+      var wrap = document.createElement('div');
+      wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:120;overflow:hidden';
+      for (var i = 0; i < 64; i++) {
+        var s = document.createElement('span');
+        var sz = 7 + Math.random() * 8;
+        s.style.cssText = 'position:absolute;top:-4vh;left:' + (Math.random() * 100) + 'vw;width:' + sz + 'px;height:' + (Math.random() < 0.4 ? sz : sz * 0.45) + 'px;background:' + colors[i % colors.length] + ';border-radius:' + (Math.random() < 0.4 ? '50%' : '2px') + ';opacity:.95;animation:briConf ' + (2 + Math.random() * 1.6).toFixed(2) + 's linear ' + (Math.random() * 0.6).toFixed(2) + 's forwards';
+        wrap.appendChild(s);
+      }
+      document.body.appendChild(wrap);
+      setTimeout(function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 4600);
+    }
+
+    /* --- popup +N melayang --- */
+    function briPopupAt(px, py, text, color) {
+      var p = el('div', 'position:absolute;left:' + Math.round(px) + 'px;top:' + Math.round(py) + 'px;pointer-events:none;font-weight:900;color:' + (color || '#198576') + ';font-size:1.05em;z-index:7;text-shadow:0 1px 3px rgba(255,253,247,.95);animation:briPopNum .9s ease-out forwards;white-space:nowrap', hud);
+      p.textContent = text;
+      setTimeout(function () { if (p.parentNode) p.parentNode.removeChild(p); }, 950);
+    }
+
+    /* --- mascot Lumi + huruf melayang di kartu title --- */
+    var mascot = document.createElement('div');
+    mascot.className = 'bri-mascot';
+    mascot.style.pointerEvents = 'none';
+    var ring = document.createElement('div');
+    ring.className = 'ring';
+    var fbLetter = el('span', 'font-family:"' + FONT_FAMILY + '",serif;font-size:2.5em;color:#941737;line-height:1', ring);
+    var briLetters = ISLAND.letters || ISLAND.crystals || ISLAND.combos || [];
+    var briGlyph0 = ISLAND.id === 'alam' ? 'ال' : (briLetters[0] ? (briLetters[0].ch || 'ا') : 'ا');
+    var briGlyph1 = briLetters[1] ? (briLetters[1].ch || briGlyph0) : briGlyph0;
+    var briGlyph2 = briLetters[2] ? (briLetters[2].ch || briGlyph0) : briGlyph0;
+    fbLetter.textContent = briGlyph0;
+    mascot.appendChild(ring);
+    var gl = el('span', 'opacity:.9', mascot);
+    gl.className = 'glyphfly';
+    gl.style.animation = 'briFloat 2.2s ease-in-out .25s infinite';
+    gl.textContent = briGlyph1;
+    var gr = el('span', 'opacity:.9', mascot);
+    gr.className = 'glyphfly';
+    gr.style.animation = 'briFloat 2.9s ease-in-out .7s infinite';
+    gr.textContent = briGlyph2;
+    card.insertBefore(mascot, cardTitle);
+    setTimeout(function () {
+      try {
+        var renders = {hero:'/games/brightoria/covers/hero-pulau-dhammah-3d.png'};
+        if (renders && renders.hero) {
+          var img = document.createElement('img');
+          img.src = renders.hero;
+          img.alt = 'Bri';
+          fbLetter.style.display = 'none';
+          ring.appendChild(img);
+        }
+      } catch (e) { /* keep letter fallback */ }
+    }, 1100);
+
+    /* --- toggle CARA MAIN (steps jadi collapsible) --- */
+    var briStepsOpen = false;
+    var stepsToggle = el('button', 'display:flex;align-items:center;gap:.45em;pointer-events:auto;cursor:pointer;font-family:inherit;font-weight:800;font-size:.8em;color:#198576;background:rgba(25,133,118,.1);border:1.5px solid rgba(25,133,118,.42);border-radius:999px;padding:.34em .95em;margin:.85em auto 0;transition:transform .15s', card);
+    stepsToggle.className = 'bri-cara';
+    stepsToggle.type = 'button';
+    stepsToggle.textContent = 'CARA MAIN ▸';
+    card.insertBefore(stepsToggle, stepsEl); stepsToggle.style.display = 'none';
+    stepsToggle.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+    stepsToggle.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      briStepsOpen = !briStepsOpen;
+      stepsToggle.textContent = briStepsOpen ? 'CARA MAIN ▾' : 'CARA MAIN ▸';
+      stepsEl.style.display = (phase === 'title' && compactHelp.open) ? 'flex' : 'none';
+      try { blip(620, 0.06, 'triangle', 0.04); } catch (e) { /* audio locked */ }
+      stepsToggle.blur();
+    });
+
+    /* --- tombol level: aksen per level + hover pop --- */
+    var briAcc = ['#198576', '#c98a1c', '#c14d38'];
+    for (var bi14 = 0; bi14 < levelBtns.length; bi14++) {
+      levelBtns[bi14].classList.add('bri-lv');
+      levelBtns[bi14].style.setProperty('--acc', briAcc[bi14 % 3]);
+    }
+    practiceBtn.classList.add('bri-lv');
+    againBtn.classList.add('bri-lv');
+
+    /* --- wrap showCard: pop-in kartu + hint jadi tombol MULAI --- */
+    var briShowCard = showCard;
+    showCard = function (title, body, hint) {
+      briShowCard(title, body, hint);
+      card.style.animation = 'none';
+      void card.offsetWidth;
+      card.style.animation = 'briCardIn .34s cubic-bezier(.34,1.56,.64,1)';
+      if (/mulai|LANJUT|ULANGI|main lagi/i.test(hint || '')) cardHint.classList.add('bri-start');
+      else cardHint.classList.remove('bri-start');
+    };
+
+    /* --- wrap setPhase: intro kamera, konfeti, vignette, sfx --- */
+    var briIntroT = -1;
+    var briSetPhase = setPhase;
+    setPhase = function (next) {
+      briSetPhase(next);
+      if (next === 'title') { stepsEl.style.display = briStepsOpen ? 'flex' : 'none'; stepsToggle.style.display = 'none'; }
+      else { stepsToggle.style.display = 'none'; stepsEl.style.display = 'none'; }
+      if (next === 'playing') {
+        briIntroT = 0;
+        try { blip(660, 0.09, 'triangle', 0.05, 990); } catch (e) { /* audio locked */ }
+      }
+      if (next === 'won') {
+        briConfetti();
+        try { sfx('bosswin'); } catch (e) { /* audio locked */ }
+      }
+      if (next === 'lost') {
+        vigFlash();
+        try { sfx('boss'); } catch (e) { /* audio locked */ }
+      }
+    };
+
+    /* --- per-frame juice: skor popup, hati shake, timer low, debu, kamera --- */
+    var briPrevScore = 0, briPrevHearts = (typeof hearts !== 'undefined') ? hearts : null;
+    var briPx = null, briPz = null, briDustT = 0, briLastNow = 0, briDt = 0.016;
+    function briFrameHook(now) {
+      try {
+      briDt = Math.min(0.05, Math.max(0.001, (now - briLastNow) / 1000 || 0.016));
+      briLastNow = now;
+      if (score !== briPrevScore) {
+        var up = score - briPrevScore;
+        briPrevScore = score;
+        if (up > 0 && phase === 'playing') {
+          var r = scoreEl.getBoundingClientRect();
+          briPopupAt(r.left + r.width * 0.55, r.top - 6, '+' + up, '#198576');
+          scoreEl.style.animation = 'none';
+          void scoreEl.offsetWidth;
+          scoreEl.style.animation = 'briPulse .3s ease';
+        }
+      }
+      if (briPrevHearts !== null && hearts !== briPrevHearts) {
+        var dh = hearts - briPrevHearts;
+        briPrevHearts = hearts;
+        if (dh < 0) {
+          leftPill.classList.remove('bri-shake');
+          void leftPill.offsetWidth;
+          leftPill.classList.add('bri-shake');
+          vigFlash();
+        }
+      }
+      if (!practice && phase === 'playing' && timeLeft <= 10) timerEl.classList.add('bri-low');
+      else timerEl.classList.remove('bri-low');
+      /* debu lari */
+      if (phase === 'playing' && briPx !== null) {
+        var spd = Math.hypot(hero.x - briPx, hero.z - briPz) / briDt;
+        briDustT -= briDt;
+        if (spd > 2.6 && briDustT <= 0) {
+          burst(hero.x, (hero.y || 0) + 0.3, hero.z, ['#fffdf7', '#efe4cf']);
+          briDustT = 0.16;
+        }
+      }
+      briPx = hero.x; briPz = hero.z;
+      /* kamera intro fly-in + breathing halus */
+      if (briIntroT >= 0) {
+        briIntroT += briDt;
+        var k = 1 + 1.0 * Math.pow(Math.max(0, 1 - briIntroT / 1.15), 2.2);
+        if (briIntroT > 1.15) { k = 1; briIntroT = -1; }
+        camera.position.x = hero.x + (camera.position.x - hero.x) * k;
+        camera.position.z = hero.z + (camera.position.z - hero.z) * k;
+        camera.position.y = (hero.y || 0) + (camera.position.y - (hero.y || 0)) * k;
+      } else if (phase === 'playing') {
+        camera.position.y += Math.sin(now / 1000 * 1.4) * 0.05;
+      }
+      } catch (e) { /* juice opsional — jangan pernah mematikan game */ }
+    }
+
+    /* --- wrap placeCamera (dhammah: placeCamera(now), lainnya (dt, now)) --- */
+    /* (ditempatkan di sini karena semua fungsi sudah terdefinisi sebelum 13. LOOP) */
+    var briPC = placeCamera;
+    placeCamera = function (a, b) {
+      if (b === undefined) briPC(a); else briPC(a, b);
+      briFrameHook(b === undefined ? a : b);
+    };
+
+    /* --- hook uji untuk smoke test --- */
+    window.__v14 = {
+      ready: true,
+      confetti: function () { briConfetti(); return true; },
+      pop: function () { briPopupAt(window.innerWidth * 0.22, 60, '+1', '#198576'); return true; },
+      steps: function (open) {
+        briStepsOpen = !!open;
+        stepsEl.style.display = (phase === 'title' && compactHelp.open) ? 'flex' : 'none';
+        return briStepsOpen;
+      },
+      mascot: true,
+      vig: function () { vigFlash(); return true; }
+    };
+  })();
+
   /* 13. LOOP */
   var last = performance.now();
   var lastRendered = last;
@@ -5786,6 +6037,7 @@ void main() {
     try {
       update(dt, now);
       placeCamera(now);
+      billboardCards();
       billboardCards();
       heartsEl.textContent = practice ? '\u221e' : '\u2665'.repeat(Math.max(0, hearts)) + '\u2661'.repeat(Math.max(0, R.hearts - hearts));
       scoreEl.textContent = '\u2726 ' + score + '/' + level.goal;
@@ -5860,6 +6112,7 @@ void main() {
       triangles: renderer.info.render.triangles, auxiliaryContext: !!renderer3,
       contextLost: renderer.getContext().isContextLost() };
   };
+
 
   setTimeout(function () {
     if (!parentWindow || GAME.studioPreview !== true) return;

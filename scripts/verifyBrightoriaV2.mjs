@@ -11,12 +11,12 @@ for(const file of readdirSync(dir).filter(f=>f.endsWith('.html'))){
  assert.match(html,/<html lang="id"/);
  const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
  for(const m of scripts){if(m[1].includes('application/json'))continue;assert.equal(parseSync(file,m[2]).errors.length,0,file+' parses');}
- const source=scripts.at(-1)[2];
+ const source=file==='arcade-3d.html'?scripts.filter(m=>!m[1].includes('application/json')).map(m=>m[2]).join('\n'):scripts.at(-1)[2];
  if(file==='arcade-3d.html'){
   assert.ok(Buffer.byteLength(html)<75000,'No duplicated runtime/game payloads');
   const data=JSON.parse(scripts.find(m=>m[1].includes('application/json'))[2]);
   assert.equal(data.games.length,7);assert.deepEqual(data.runtimes,{});
-  for(const g of data.games){assert.ok(g.pid);assert.ok(g.url.startsWith('/games/brightoria/'));assert.ok(g.url.endsWith('?v=20261129-13'));assert.equal(g.html,undefined);}
+  for(const g of data.games){assert.ok(g.pid);assert.ok(g.url.startsWith('/games/brightoria/'));assert.ok(g.url.endsWith('?v=20261130-15'));assert.equal(g.html,undefined);}
   assert.ok(!source.includes('srcdoc'));
   assert.match(source,/CAHAYA_OPEN_GAME/);assert.match(source,/syncIslandProgress\(\)/);
   assert.ok(!source.includes('(p.unlocked | 0) > 3'));
@@ -27,6 +27,8 @@ for(const file of readdirSync(dir).filter(f=>f.endsWith('.html'))){
   for(const guard of ['antialias: !mobileQuality',(file==='pulau-dhammah-3d.html'?'renderer.shadowMap.enabled = false':'renderer.shadowMap.enabled = !mobileQuality'),'mobileQuality ? 1 : Math.min(2','1000 / 30 - 1','document.hidden || paused','GAME.studioPreview !== true','renderFrames++','textureScale = mobileQuality ? 0.5 : 1','CARD_MESHES.splice(cardIndex, 1)','profileSuffix','card.style.boxSizing','b.disabled = !open'])assert.ok(source.includes(guard),`${file}: ${guard}`);
   assert.ok(!source.includes("var seq = ['3', '2', '1'"),'No new startup countdown latency');
   assert.match(source,/var LEVELS =/);
+  assert.ok(source.includes('var hints = 4;'));
+  assert.ok(!source.includes('window.__renderSlots(190)'), 'Title portraits must not create a second WebGL renderer');
   assert.ok(source.includes("compactAction.dataset.gameAction = 'true'"));
   assert.ok(source.includes("event.target.closest('button, details, summary, a')"));
   assert.ok(source.includes('fixed ? 0.8 : 0.68'));

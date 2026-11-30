@@ -1,4 +1,4 @@
-"""Import the v11 learning-map lobby without embedded runtimes or nested hosted players.
+"""Import the learning-map lobby (audited through v15) without embedded runtimes or nested hosted players.
 Usage: python3 scripts/importBrightoriaLobbyV2.py /path/to/arcade-3d.html
 """
 import re,json,base64,sys
@@ -13,7 +13,7 @@ for g in d['games']:
  name=paths[titles.index(g['title'])]
  pid=re.search(r'''var ISLAND\s*=\s*\{\s*["']?id["']?:\s*["']([^"']+)["']''',g['html'])
  assert pid,g['title']
- g['pid']=pid[1];g['url']='/games/brightoria/'+name+'-3d?v=20261129-13'
+ g['pid']=pid[1];g['url']='/games/brightoria/'+name+'-3d?v=20261130-15'
  cover=g.get('cover','')
  if cover.startswith('data:image/jpeg;base64,'):
   cp=p.parent/'covers'/(name+'.jpg');cp.write_bytes(base64.b64decode(cover.split(',',1)[1]));g['cover']='/games/brightoria/covers/'+cp.name
@@ -45,6 +45,7 @@ merge="""
 s=s.replace('  loadProg();\n  rWall();',merge+"\n  loadProg();\n  syncIslandProgress();\n  rWall();\n  window.addEventListener('focus', function () { syncIslandProgress(); rWall(); });\n  window.addEventListener('storage', function () { loadProg(); syncIslandProgress(); rWall(); });")
 s=s.replace("Hapus semua progres bintang di perangkat ini?", "Hapus progres bintang Pulau Hijaiyah untuk profil ini?")
 s=s.replace("localStorage.removeItem(HUB_KEY); localStorage.removeItem(OVR_KEY);", "localStorage.removeItem(HUB_KEY); localStorage.removeItem(OVR_KEY); games.forEach(function (g) { localStorage.removeItem('dsh-game-studio:voxel:' + g.pid + ':levels' + profileSuffix); });")
+s=s.replace('card.title = r.desc', "card.disabled=true; card.setAttribute('aria-label',r.name+' — segera hadir'); card.title = r.desc")
 s=s.replace('</style>',"""
 @media(max-width:640px){.top{margin:8px 10px 4px;padding:12px;gap:10px}.logo{width:40px;height:40px;font-size:24px}.brand{gap:8px}h1{font-size:17px;letter-spacing:0}h1 small{font-size:10px;letter-spacing:.07em}.hact{gap:6px}.freebtn,.stars-total{padding:8px 10px;font-size:12px;min-height:44px}.wrap{padding:8px 12px 24px}.path-head{margin:12px 0}.path-head h2{font-size:14px}.wall{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}.bbtn{min-height:44px}.shot{aspect-ratio:16/9}footer{padding:12px}.reset{min-height:44px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

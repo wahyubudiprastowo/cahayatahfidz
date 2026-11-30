@@ -1,3 +1,4 @@
+import { IMPORTED_CARD_GAMES, cardGamePath } from './src/data/importedCardGames';
 import { applyVerifiedMastery } from './src/services/masteryApplication';
 import { LearningRequestError, readLearningBody, validateMasteryInput, validateDuelInput } from './src/services/learningApiValidation';
 import { enforceApiRateLimit, handleWorldPresence, type PresenceNamespace } from './src/server/worldPresence';
@@ -4673,7 +4674,7 @@ export default {
 
     const pathname = url.pathname;
     const versionedGame = assetResponse.status === 200 && url.searchParams.has('v')
-      && /^\/games\/brightoria\/(?:arcade|pulau-fathah|pulau-kasrah|pulau-dhammah|pulau-sukun|pulau-syaddah|lintasan-mad|kota-al)-3d(?:\.html)?$/.test(pathname);
+      && (/^\/games\/brightoria\/(?:arcade|pulau-fathah|pulau-kasrah|pulau-dhammah|pulau-sukun|pulau-syaddah|lintasan-mad|kota-al)-3d(?:\.html)?$/.test(pathname) || IMPORTED_CARD_GAMES.some(game => [cardGamePath(game), cardGamePath(game).replace(/\.html$/, '')].includes(pathname)));
     if (versionedGame) {
       const headers = new Headers(finalResponse.headers);
       headers.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');

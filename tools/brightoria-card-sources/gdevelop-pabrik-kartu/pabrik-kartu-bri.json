@@ -1,0 +1,3912 @@
+{
+ "app": {
+  "name": "Pabrik Kartu Bri",
+  "description": "Deck-building lite hijaiyah v3: 3 jenjang, timer, combo, kartu teraduk. Brightoria - DSH Game Studio.",
+  "author": "Brightoria - DSH Game Studio",
+  "authorIds": [
+   "brightoria-dsh"
+  ],
+  "version": "1.3.0",
+  "packageName": "com.brightoria.pabrik_kartu_bri",
+  "orientation": "landscape",
+  "openExternalLinksInsideWindow": true
+ },
+ "properties": {
+  "name": "Pabrik Kartu Bri",
+  "description": "Deck-building lite hijaiyah v3: 3 jenjang, timer per soal, combo bonus, kartu teraduk.",
+  "version": "1.3.0",
+  "packageName": "com.brightoria.pabrik_kartu_bri",
+  "companyName": "Brightoria - DSH Game Studio",
+  "privacyPolicyUrl": "",
+  "orientation": "landscape",
+  "windowWidth": 800,
+  "windowHeight": 600,
+  "windowTitle": "Pabrik Kartu Bri v3",
+  "latestCompilationDirectory": "",
+  "currentPlatform": "GDevelop JS platform",
+  "projectUuid": "b7f1c2a9-4e3d-4c8a-9a21-brightoria003",
+  "startedWithGD5": true,
+  "authorIds": [
+   "brightoria-dsh"
+  ],
+  "adMobAppId": ""
+ },
+ "objects": [],
+ "objectsGroups": [],
+ "variables": [],
+ "eventsFunctions": [],
+ "eventsBasedObjects": [],
+ "externalEvents": [],
+ "externalLayouts": [],
+ "resources": {
+  "resources": [],
+  "resourceFolders": []
+ },
+ "layouts": [
+  {
+   "name": "Main",
+   "backgroundColor": "255;253;247",
+   "objects": [
+    {
+     "name": "Question",
+     "type": "TextObject::Text",
+     "variables": [],
+     "behaviors": [],
+     "content": {
+      "text": "Pilih jenjang!",
+      "characterSize": 40,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "ScoreText",
+     "type": "TextObject::Text",
+     "variables": [],
+     "behaviors": [],
+     "content": {
+      "text": "Skor: 0",
+      "characterSize": 26,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "HeartsText",
+     "type": "TextObject::Text",
+     "variables": [],
+     "behaviors": [],
+     "content": {
+      "text": "Nyawa: ***",
+      "characterSize": 22,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "LevelText",
+     "type": "TextObject::Text",
+     "variables": [],
+     "behaviors": [],
+     "content": {
+      "text": "PABRIK KARTU BRI",
+      "characterSize": 40,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "TimerText",
+     "type": "TextObject::Text",
+     "variables": [],
+     "behaviors": [],
+     "content": {
+      "text": "",
+      "characterSize": 20,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "ComboText",
+     "type": "TextObject::Text",
+     "variables": [],
+     "behaviors": [],
+     "content": {
+      "text": "",
+      "characterSize": 20,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "Feedback",
+     "type": "TextObject::Text",
+     "variables": [],
+     "behaviors": [],
+     "content": {
+      "text": "Pilih jenjang di bawah.",
+      "characterSize": 24,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "BtnLv1",
+     "type": "TextObject::Text",
+     "variables": [],
+     "behaviors": [],
+     "content": {
+      "text": "1. MAGANG\nSantai, tanpa waktu",
+      "characterSize": 24,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "BtnLv2",
+     "type": "TextObject::Text",
+     "variables": [],
+     "behaviors": [],
+     "content": {
+      "text": "2. PEGAWAI\n15 dtk/soal + kartu teraduk",
+      "characterSize": 24,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "BtnLv3",
+     "type": "TextObject::Text",
+     "variables": [],
+     "behaviors": [],
+     "content": {
+      "text": "3. MANAJER\n8 dtk/soal + aduk cepat",
+      "characterSize": 24,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "HintText",
+     "type": "TextObject::Text",
+     "variables": [],
+     "behaviors": [],
+     "content": {
+      "text": "Selesaikan jenjang untuk membuka tombol berikutnya (R = menu).",
+      "characterSize": 16,
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "KartuBa",
+     "type": "TextObject::Text",
+     "variables": [
+      {
+       "name": "Bacaan",
+       "type": "string",
+       "value": "ba"
+      }
+     ],
+     "behaviors": [],
+     "content": {
+      "text": "ب\nBA",
+      "characterSize": 60,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "KartuTa",
+     "type": "TextObject::Text",
+     "variables": [
+      {
+       "name": "Bacaan",
+       "type": "string",
+       "value": "ta"
+      }
+     ],
+     "behaviors": [],
+     "content": {
+      "text": "ت\nTA",
+      "characterSize": 60,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "KartuJa",
+     "type": "TextObject::Text",
+     "variables": [
+      {
+       "name": "Bacaan",
+       "type": "string",
+       "value": "ja"
+      }
+     ],
+     "behaviors": [],
+     "content": {
+      "text": "ج\nJA",
+      "characterSize": 60,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "KartuDa",
+     "type": "TextObject::Text",
+     "variables": [
+      {
+       "name": "Bacaan",
+       "type": "string",
+       "value": "da"
+      }
+     ],
+     "behaviors": [],
+     "content": {
+      "text": "د\nDA",
+      "characterSize": 60,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "KartuSa",
+     "type": "TextObject::Text",
+     "variables": [
+      {
+       "name": "Bacaan",
+       "type": "string",
+       "value": "sa"
+      }
+     ],
+     "behaviors": [],
+     "content": {
+      "text": "س\nSA",
+      "characterSize": 60,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    },
+    {
+     "name": "KartuMa",
+     "type": "TextObject::Text",
+     "variables": [
+      {
+       "name": "Bacaan",
+       "type": "string",
+       "value": "ma"
+      }
+     ],
+     "behaviors": [],
+     "content": {
+      "text": "م\nMA",
+      "characterSize": 60,
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "smooth": true,
+      "opacity": 255
+     }
+    }
+   ],
+   "variables": [
+    {
+     "name": "Score",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "Hearts",
+     "type": "number",
+     "value": 3
+    },
+    {
+     "name": "CorrectCount",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "TargetIdx",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "Target",
+     "type": "string",
+     "value": "ba"
+    },
+    {
+     "name": "Over",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "Level",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "Combo",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "TimerLimit",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "TimerLeft",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "AdukDelay",
+     "type": "number",
+     "value": 999
+    },
+    {
+     "name": "AdukT",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "StartLevel",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "Unlocked2",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "Unlocked3",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "TargetChanged",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "BestL1",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "BestL2",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "BestL3",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "Bintang1",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "Bintang2",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "Bintang3",
+     "type": "number",
+     "value": 0
+    }
+   ],
+   "events": [
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "AtBeginning",
+       "parameters": [
+        ""
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Score",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Level",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Combo",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "StartLevel",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "AdukT",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "LevelText",
+        "250",
+        "40"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "Feedback",
+        "170",
+        "150"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "BtnLv1",
+        "180",
+        "260"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "BtnLv2",
+        "430",
+        "260"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "BtnLv3",
+        "620",
+        "260"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "HintText",
+        "120",
+        "380"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "Question",
+        "250",
+        "90"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "ScoreText",
+        "30",
+        "30"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "HeartsText",
+        "30",
+        "62"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "TimerText",
+        "620",
+        "30"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "ComboText",
+        "620",
+        "62"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "Question"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "ScoreText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "HeartsText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "TimerText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "ComboText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "Feedback"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "KartuBa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "KartuTa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "KartuJa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "KartuDa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "KartuSa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "KartuMa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TargetIdx",
+        "=",
+        "RandomInRange(0,5)"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "PointerPressed",
+       "parameters": [
+        "",
+        "Left"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CursorOnObject",
+       "parameters": [
+        "",
+        "BtnLv1",
+        "true"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Level",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Hearts",
+        "=",
+        "5"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TimerLimit",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "StartLevel",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "PointerPressed",
+       "parameters": [
+        "",
+        "Left"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CursorOnObject",
+       "parameters": [
+        "",
+        "BtnLv2",
+        "true"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Unlocked2",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Level",
+        "=",
+        "2"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Hearts",
+        "=",
+        "4"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TimerLimit",
+        "=",
+        "15"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "StartLevel",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "PointerPressed",
+       "parameters": [
+        "",
+        "Left"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CursorOnObject",
+       "parameters": [
+        "",
+        "BtnLv3",
+        "true"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Unlocked3",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Level",
+        "=",
+        "3"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Hearts",
+        "=",
+        "4"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TimerLimit",
+        "=",
+        "8"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "StartLevel",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "StartLevel",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "StartLevel",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Combo",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "CorrectCount",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "AdukT",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "AdukDelay",
+        "=",
+        "999"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "LevelText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "BtnLv1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "BtnLv2"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "BtnLv3"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "HintText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "Question"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "ScoreText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "HeartsText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "TimerText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "ComboText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "Feedback"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "KartuBa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "KartuBa",
+        "60",
+        "430"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetAngle",
+       "parameters": [
+        "KartuBa",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "KartuTa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "KartuTa",
+        "185",
+        "430"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetAngle",
+       "parameters": [
+        "KartuTa",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "KartuJa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "KartuJa",
+        "310",
+        "430"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetAngle",
+       "parameters": [
+        "KartuJa",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "KartuDa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "KartuDa",
+        "435",
+        "430"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetAngle",
+       "parameters": [
+        "KartuDa",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "KartuSa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "KartuSa",
+        "560",
+        "430"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetAngle",
+       "parameters": [
+        "KartuSa",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "KartuMa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "KartuMa",
+        "685",
+        "430"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetAngle",
+       "parameters": [
+        "KartuMa",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TargetIdx",
+        "=",
+        "RandomInRange(0,5)"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TargetChanged",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TimerLeft",
+        "=",
+        "Variable(TimerLimit)"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "StartLevel",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        ">=",
+        "2"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "AdukDelay",
+        "=",
+        "9 - 2 * Variable(Level)"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "TargetIdx",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Target",
+        "=",
+        "\"ba\""
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "TargetIdx",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Target",
+        "=",
+        "\"ta\""
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "TargetIdx",
+        "=",
+        "2"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Target",
+        "=",
+        "\"ja\""
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "TargetIdx",
+        "=",
+        "3"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Target",
+        "=",
+        "\"da\""
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "TargetIdx",
+        "=",
+        "4"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Target",
+        "=",
+        "\"sa\""
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "TargetIdx",
+        "=",
+        "5"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Target",
+        "=",
+        "\"ma\""
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "TargetChanged",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "SetText",
+       "parameters": [
+        "Question",
+        "\"Klik kartu yang dibaca:  \" + VariableString(Target)"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TargetChanged",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TimerLeft",
+        "=",
+        "Variable(TimerLimit)"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        ">",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "PointerPressed",
+       "parameters": [
+        "",
+        "Left"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CursorOnObject",
+       "parameters": [
+        "",
+        "KartuBa",
+        "true"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [],
+     "events": [
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarObj",
+         "parameters": [
+          "KartuBa",
+          "Bacaan",
+          "=",
+          "VariableString(Target)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Score",
+          "+",
+          "10 + 5 * Variable(Level)"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "CorrectCount",
+          "+",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Combo",
+          "+",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "TargetIdx",
+          "=",
+          "RandomInRange(0,5)"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "TargetChanged",
+          "=",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"Benar! Kartu \" + VariableString(Target) + \" masuk album Bri!\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      },
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarObj",
+         "parameters": [
+          "KartuBa",
+          "Bacaan",
+          "!=",
+          "VariableString(Target)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Hearts",
+          "-",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Combo",
+          "=",
+          "0"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"Bukan itu! Cari kartu \" + VariableString(Target) + \" -1 nyawa\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      }
+     ]
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        ">",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "PointerPressed",
+       "parameters": [
+        "",
+        "Left"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CursorOnObject",
+       "parameters": [
+        "",
+        "KartuTa",
+        "true"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [],
+     "events": [
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarObj",
+         "parameters": [
+          "KartuTa",
+          "Bacaan",
+          "=",
+          "VariableString(Target)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Score",
+          "+",
+          "10 + 5 * Variable(Level)"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "CorrectCount",
+          "+",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Combo",
+          "+",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "TargetIdx",
+          "=",
+          "RandomInRange(0,5)"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "TargetChanged",
+          "=",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"Benar! Kartu \" + VariableString(Target) + \" masuk album Bri!\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      },
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarObj",
+         "parameters": [
+          "KartuTa",
+          "Bacaan",
+          "!=",
+          "VariableString(Target)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Hearts",
+          "-",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Combo",
+          "=",
+          "0"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"Bukan itu! Cari kartu \" + VariableString(Target) + \" -1 nyawa\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      }
+     ]
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        ">",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "PointerPressed",
+       "parameters": [
+        "",
+        "Left"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CursorOnObject",
+       "parameters": [
+        "",
+        "KartuJa",
+        "true"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [],
+     "events": [
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarObj",
+         "parameters": [
+          "KartuJa",
+          "Bacaan",
+          "=",
+          "VariableString(Target)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Score",
+          "+",
+          "10 + 5 * Variable(Level)"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "CorrectCount",
+          "+",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Combo",
+          "+",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "TargetIdx",
+          "=",
+          "RandomInRange(0,5)"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "TargetChanged",
+          "=",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"Benar! Kartu \" + VariableString(Target) + \" masuk album Bri!\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      },
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarObj",
+         "parameters": [
+          "KartuJa",
+          "Bacaan",
+          "!=",
+          "VariableString(Target)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Hearts",
+          "-",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Combo",
+          "=",
+          "0"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"Bukan itu! Cari kartu \" + VariableString(Target) + \" -1 nyawa\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      }
+     ]
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        ">",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "PointerPressed",
+       "parameters": [
+        "",
+        "Left"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CursorOnObject",
+       "parameters": [
+        "",
+        "KartuDa",
+        "true"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [],
+     "events": [
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarObj",
+         "parameters": [
+          "KartuDa",
+          "Bacaan",
+          "=",
+          "VariableString(Target)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Score",
+          "+",
+          "10 + 5 * Variable(Level)"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "CorrectCount",
+          "+",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Combo",
+          "+",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "TargetIdx",
+          "=",
+          "RandomInRange(0,5)"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "TargetChanged",
+          "=",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"Benar! Kartu \" + VariableString(Target) + \" masuk album Bri!\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      },
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarObj",
+         "parameters": [
+          "KartuDa",
+          "Bacaan",
+          "!=",
+          "VariableString(Target)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Hearts",
+          "-",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Combo",
+          "=",
+          "0"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"Bukan itu! Cari kartu \" + VariableString(Target) + \" -1 nyawa\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      }
+     ]
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        ">",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "PointerPressed",
+       "parameters": [
+        "",
+        "Left"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CursorOnObject",
+       "parameters": [
+        "",
+        "KartuSa",
+        "true"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [],
+     "events": [
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarObj",
+         "parameters": [
+          "KartuSa",
+          "Bacaan",
+          "=",
+          "VariableString(Target)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Score",
+          "+",
+          "10 + 5 * Variable(Level)"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "CorrectCount",
+          "+",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Combo",
+          "+",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "TargetIdx",
+          "=",
+          "RandomInRange(0,5)"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "TargetChanged",
+          "=",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"Benar! Kartu \" + VariableString(Target) + \" masuk album Bri!\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      },
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarObj",
+         "parameters": [
+          "KartuSa",
+          "Bacaan",
+          "!=",
+          "VariableString(Target)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Hearts",
+          "-",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Combo",
+          "=",
+          "0"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"Bukan itu! Cari kartu \" + VariableString(Target) + \" -1 nyawa\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      }
+     ]
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        ">",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "PointerPressed",
+       "parameters": [
+        "",
+        "Left"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CursorOnObject",
+       "parameters": [
+        "",
+        "KartuMa",
+        "true"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [],
+     "events": [
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarObj",
+         "parameters": [
+          "KartuMa",
+          "Bacaan",
+          "=",
+          "VariableString(Target)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Score",
+          "+",
+          "10 + 5 * Variable(Level)"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "CorrectCount",
+          "+",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Combo",
+          "+",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "TargetIdx",
+          "=",
+          "RandomInRange(0,5)"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "TargetChanged",
+          "=",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"Benar! Kartu \" + VariableString(Target) + \" masuk album Bri!\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      },
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarObj",
+         "parameters": [
+          "KartuMa",
+          "Bacaan",
+          "!=",
+          "VariableString(Target)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Hearts",
+          "-",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Combo",
+          "=",
+          "0"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"Bukan itu! Cari kartu \" + VariableString(Target) + \" -1 nyawa\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      }
+     ]
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Combo",
+        ">=",
+        "3"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Score",
+        "+",
+        "10"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Combo",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetText",
+       "parameters": [
+        "Feedback",
+        "\"COMBO BONUS +10! Pabrik makin ngebut!\""
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        ">=",
+        "2"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "TimerLeft",
+        "<=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Hearts",
+        "-",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Combo",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TargetIdx",
+        "=",
+        "RandomInRange(0,5)"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TargetChanged",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetText",
+       "parameters": [
+        "Feedback",
+        "\"Waktu habis! Cari kartu baru -1 nyawa\""
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        ">=",
+        "2"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TimerLeft",
+        "-",
+        "TimeDelta()"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        ">=",
+        "2"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "AdukT",
+        ">=",
+        "Variable(AdukDelay)"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "KartuBa",
+        "RandomInRange(60,700)",
+        "430"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "KartuTa",
+        "RandomInRange(60,700)",
+        "430"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "KartuJa",
+        "RandomInRange(60,700)",
+        "430"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "KartuDa",
+        "RandomInRange(60,700)",
+        "430"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "KartuSa",
+        "RandomInRange(60,700)",
+        "430"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetPosition",
+       "parameters": [
+        "KartuMa",
+        "RandomInRange(60,700)",
+        "430"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "AdukT",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetText",
+       "parameters": [
+        "Feedback",
+        "\"Kartu teraduk! posisi berubah!\""
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Level",
+        ">=",
+        "2"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "AdukT",
+        "+",
+        "TimeDelta()"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "CorrectCount",
+        ">=",
+        "6"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "BtnLv1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "BtnLv2"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "BtnLv3"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "HintText"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": [
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarScene",
+         "parameters": [
+          "Level",
+          "=",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Bintang1",
+          "=",
+          "3"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Unlocked2",
+          "=",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"JENJANG 1 SELESAI! Skor: \" + VariableString(Score) + \"  -  Tekan 2 untuk lanjut!\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      },
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarScene",
+         "parameters": [
+          "Level",
+          "=",
+          "2"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Bintang2",
+          "=",
+          "3"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Unlocked3",
+          "=",
+          "1"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"JENJANG 2 SELESAI! Skor: \" + VariableString(Score) + \"  -  Tekan 3 untuk BOSS!\""
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      },
+      {
+       "type": "BuiltinCommonInstructions::Standard",
+       "disabled": false,
+       "folded": false,
+       "conditions": [
+        {
+         "type": "CompareVarScene",
+         "parameters": [
+          "Level",
+          "=",
+          "3"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "actions": [
+        {
+         "type": "ModVarScene",
+         "parameters": [
+          "Bintang3",
+          "=",
+          "3"
+         ],
+         "disabled": false,
+         "comment": ""
+        },
+        {
+         "type": "SetText",
+         "parameters": [
+          "Feedback",
+          "\"SEMUA JENJANG SELESAI! Bri kini bos pabrik kartu! Skor: \" + VariableString(Score)"
+         ],
+         "disabled": false,
+         "comment": ""
+        }
+       ],
+       "events": []
+      }
+     ]
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Hearts",
+        "<=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "BtnLv1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "BtnLv2"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "BtnLv3"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "HintText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetText",
+       "parameters": [
+        "Feedback",
+        "\"Pabrik istirahat dulu - klik tombol jenjang untuk coba lagi!\""
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "PointerPressed",
+       "parameters": [
+        "",
+        "Left"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CursorOnObject",
+       "parameters": [
+        "",
+        "BtnLv1",
+        "true"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Level",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Hearts",
+        "=",
+        "5"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TimerLimit",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "StartLevel",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "PointerPressed",
+       "parameters": [
+        "",
+        "Left"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CursorOnObject",
+       "parameters": [
+        "",
+        "BtnLv2",
+        "true"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Unlocked2",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Level",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Hearts",
+        "=",
+        "4"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TimerLimit",
+        "=",
+        "15"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "StartLevel",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "PointerPressed",
+       "parameters": [
+        "",
+        "Left"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CursorOnObject",
+       "parameters": [
+        "",
+        "BtnLv3",
+        "true"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "CompareVarScene",
+       "parameters": [
+        "Unlocked3",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Level",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Hearts",
+        "=",
+        "4"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "TimerLimit",
+        "=",
+        "8"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "StartLevel",
+        "=",
+        "1"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [],
+     "actions": [
+      {
+       "type": "SetText",
+       "parameters": [
+        "ScoreText",
+        "\"Skor: \" + VariableString(Score) + \"   JENJANG \" + VariableString(Level)"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetText",
+       "parameters": [
+        "HeartsText",
+        "\"Nyawa: \" + VariableString(Hearts)"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetText",
+       "parameters": [
+        "ComboText",
+        "\"Combo: \" + VariableString(Combo) + \"  (bonus tiap 3)\""
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetText",
+       "parameters": [
+        "TimerText",
+        "\"Waktu: \" + round(Variable(TimerLeft)) + \" dtk\""
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "disabled": false,
+     "folded": false,
+     "conditions": [
+      {
+       "type": "KeyPressed",
+       "parameters": [
+        "",
+        "R"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "actions": [
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Level",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "ModVarScene",
+       "parameters": [
+        "Over",
+        "=",
+        "0"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "LevelText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "BtnLv1"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "BtnLv2"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "BtnLv3"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Show",
+       "parameters": [
+        "HintText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetText",
+       "parameters": [
+        "BtnLv2",
+        "\"2. PEGAWAI\\n15 dtk/soal + kartu teraduk\" + (\"  TERBUKA\" if Variable(Unlocked2) >= 1 else \"  TERKUNCI\")"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "SetText",
+       "parameters": [
+        "BtnLv3",
+        "\"3. MANAJER\\n8 dtk/soal + aduk cepat\" + (\"  TERBUKA\" if Variable(Unlocked3) >= 1 else \"  TERKUNCI\")"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "Question"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "ScoreText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "HeartsText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "TimerText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "ComboText"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "Feedback"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "KartuBa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "KartuTa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "KartuJa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "KartuDa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "KartuSa"
+       ],
+       "disabled": false,
+       "comment": ""
+      },
+      {
+       "type": "Hide",
+       "parameters": [
+        "KartuMa"
+       ],
+       "disabled": false,
+       "comment": ""
+      }
+     ],
+     "events": []
+    }
+   ],
+   "layers": [
+    {
+     "name": "",
+     "visibility": true,
+     "cameras": [],
+     "effects": [],
+     "ambientLightColor": 0,
+     "ambientLightBrightness": 0,
+     "followBaseLayerCamera": false,
+     "isLightingLayer": false,
+     "applyDefaultBackground": true
+    }
+   ],
+   "ui": {
+    "defaultExecutionUnit": "PrefabHelpers"
+   }
+  }
+ ],
+ "styles": []
+}

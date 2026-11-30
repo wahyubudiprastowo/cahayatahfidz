@@ -93,6 +93,67 @@ footer .reset{cursor:pointer;border:0;background:none;font:inherit;font-size:12p
  text-decoration:underline;padding:4px}
 @media(max-width:640px){h1{font-size:19px}.glyph{font-size:60px}}
 
+/* ===== v14 arcade polish — hidup, playful, interaktif ===== */
+@keyframes briLogoBob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-4px) rotate(2deg)}}
+@keyframes briGlyphFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes briIn{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes briShine{0%{background-position:-180% 0}100%{background-position:180% 0}}
+.isle{animation:briIn .5s both}
+.isle:nth-child(2){animation-delay:.05s}
+.isle:nth-child(3){animation-delay:.1s}
+.isle:nth-child(4){animation-delay:.15s}
+.isle:nth-child(5){animation-delay:.2s}
+.isle:nth-child(6){animation-delay:.25s}
+.isle:nth-child(7){animation-delay:.3s}
+.isle:nth-child(8){animation-delay:.35s}
+.isle:hover{transform:translateY(-6px) rotate(-.4deg);box-shadow:0 18px 40px rgba(23,51,60,.24);border-color:var(--gold)}
+.isle:hover .shot img{transform:scale(1.07);filter:brightness(1.12) saturate(1.16)}
+.shot{background:linear-gradient(140deg,#2fb3a0,#198576)}
+.shot img{filter:brightness(1.14) saturate(1.14) contrast(1.02)}
+.shade{background:linear-gradient(0deg,rgba(23,51,60,.3),rgba(23,51,60,.04) 55%,rgba(23,51,60,.1))}
+.num{box-shadow:0 4px 10px rgba(148,23,55,.35);animation:briLogoBob 3.4s ease-in-out infinite}
+.glyph{animation:briGlyphFloat 3.4s ease-in-out infinite;opacity:.92}
+.go{transition:transform .14s,box-shadow .14s}
+.go:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 12px 24px rgba(25,133,118,.42)}
+.go:active{transform:scale(.96)}
+.logo{animation:briLogoBob 3.6s ease-in-out infinite;position:relative;overflow:hidden}
+.logo::after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 32%,rgba(255,255,255,.4) 50%,transparent 68%);background-size:220% 100%;animation:briShine 2.8s linear infinite}
+h1{background:linear-gradient(120deg,var(--maroon),#b03050 62%,var(--coral));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+h2::after{content:'';display:block;width:64px;height:5px;border-radius:99px;background:linear-gradient(90deg,var(--gold),var(--coral));margin-top:6px}
+.freebtn{transition:.16s}
+.freebtn:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(25,133,118,.22)}
+.stars-total{transition:.16s}
+.stars-total:hover{transform:scale(1.06)}
+
+/* ===== v15 hub: semua pulau terbuka + peta diperluas ===== */
+#freebtn{display:none!important}
+.bri-journey{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 2px 0;padding:12px 16px;
+ border-radius:18px;background:linear-gradient(135deg,rgba(243,200,97,.16),rgba(25,133,118,.10));
+ border:2px dashed rgba(148,23,55,.32)}
+.bri-journey .jt{font-weight:900;letter-spacing:.14em;font-size:12px;color:var(--maroon)}
+.bri-journey .jpath{display:flex;align-items:center;flex-wrap:wrap}
+.jd{width:30px;height:30px;border-radius:50%;background:linear-gradient(140deg,#f3c861,#e0a93c);color:#5c4004;
+ font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;border:2px solid #fffdf7;
+ box-shadow:0 3px 8px rgba(23,51,60,.25);position:relative;margin-left:16px}
+.jd:first-child{margin-left:0}
+.jd::before{content:'';position:absolute;left:-16px;top:50%;width:16px;border-top:2px dashed rgba(148,23,55,.4)}
+.jd:first-child::before{display:none}
+.jd.soon{background:#e9dfc9;color:rgba(23,51,60,.5);border-color:#f4ecd9}
+.bri-roadsec{margin:34px 2px 0}
+.bri-roadhead h2{margin:0;font-size:17px;letter-spacing:.12em;color:var(--maroon)}
+.bri-roadhead p{margin:4px 0 0;font-size:12.5px;color:rgba(23,51,60,.66);font-weight:700}
+.bri-roadgrid{margin-top:14px}
+.bri-roadgrid .isle{cursor:default;border-style:dashed;border-color:rgba(148,23,55,.35);animation:none}
+.bri-roadgrid .isle:hover{transform:none;box-shadow:0 8px 20px rgba(23,51,60,.10);border-color:rgba(148,23,55,.4)}
+.bri-roadgrid .shot{background:linear-gradient(140deg,#c9b98d,#8f7f57)}
+.bri-roadgrid .shot img{display:none}
+.bri-roadgrid .num{background:#e9dfc9;color:rgba(23,51,60,.5)}
+.bri-roadgrid .glyph{color:rgba(255,253,247,.85)}
+.bri-roadgrid .name{color:rgba(23,51,60,.75)}
+.bri-roadgrid .go{background:rgba(23,51,60,.12);color:rgba(23,51,60,.55);box-shadow:none;cursor:default;animation:none}
+.bri-roadgrid .rdesc{font-size:12.5px;line-height:1.5;color:rgba(23,51,60,.7);font-weight:600}
+@media(max-width:640px){.jd{width:26px;height:26px;font-size:11px;margin-left:12px}.jd::before{left:-12px;width:12px}}
+
 @media(max-width:640px){.top{margin:8px 10px 4px;padding:12px;gap:10px}.logo{width:40px;height:40px;font-size:24px}.brand{gap:8px}h1{font-size:17px;letter-spacing:0}h1 small{font-size:10px;letter-spacing:.07em}.hact{gap:6px}.freebtn,.stars-total{padding:8px 10px;font-size:12px;min-height:44px}.wrap{padding:8px 12px 24px}.path-head{margin:12px 0}.path-head h2{font-size:14px}.wall{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}.bbtn{min-height:44px}.shot{aspect-ratio:16/9}footer{padding:12px}.reset{min-height:44px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style></head><body>
@@ -123,7 +184,7 @@ footer .reset{cursor:pointer;border:0;background:none;font:inherit;font-size:12p
     <div class="bright"><button id="reload-btn" class="bbtn" type="button">↻ Ulang</button><button id="fs-btn" class="bbtn" type="button">⛶ Layar Penuh</button></div>
   </div>
 </div>
-<script type="application/json" id="data">{"lang":"en","exportedAt":"2026-11-29T11:09:05.000Z","runtimes":{},"games":[{"title":"Taman Fathah 3D","dimension":"3d","orientation":"landscape","versions":41,"updatedAt":"2026-11-29T14:30:00.000Z","cover":"/games/brightoria/covers/pulau-fathah.jpg","pid":"fathah","url":"/games/brightoria/pulau-fathah-3d?v=20261129-13"},{"title":"Pulau Kasrah 3D","dimension":"3d","orientation":"landscape","versions":39,"updatedAt":"2026-11-29T14:30:00.000Z","cover":"/games/brightoria/covers/pulau-kasrah.jpg","pid":"kasrah","url":"/games/brightoria/pulau-kasrah-3d?v=20261129-13"},{"title":"Pulau Dhammah 3D","dimension":"3d","orientation":"landscape","versions":44,"updatedAt":"2026-11-29T14:30:00.000Z","cover":"/games/brightoria/covers/pulau-dhammah.jpg","pid":"dhammah","url":"/games/brightoria/pulau-dhammah-3d?v=20261129-13"},{"title":"Gua Sukun & Tanwin 3D","dimension":"3d","orientation":"landscape","versions":38,"updatedAt":"2026-11-29T14:30:00.000Z","cover":"/games/brightoria/covers/pulau-sukun.jpg","pid":"sukun-tanwin","url":"/games/brightoria/pulau-sukun-3d?v=20261129-13"},{"title":"Kebun Syaddah 3D","dimension":"3d","orientation":"landscape","versions":34,"updatedAt":"2026-11-29T14:30:00.000Z","cover":"/games/brightoria/covers/pulau-syaddah.jpg","pid":"syaddah","url":"/games/brightoria/pulau-syaddah-3d?v=20261129-13"},{"title":"Lintasan Mad 3D","dimension":"3d","orientation":"landscape","versions":34,"updatedAt":"2026-11-29T14:30:00.000Z","cover":"/games/brightoria/covers/lintasan-mad.jpg","pid":"mad","url":"/games/brightoria/lintasan-mad-3d?v=20261129-13"},{"title":"Kota Al 3D","dimension":"3d","orientation":"landscape","versions":34,"updatedAt":"2026-11-29T14:30:00.000Z","cover":"/games/brightoria/covers/kota-al.jpg","pid":"alam","url":"/games/brightoria/kota-al-3d?v=20261129-13"}]}</script>
+<script type="application/json" id="data">{"lang":"en","exportedAt":"2026-11-29T11:09:05.000Z","runtimes":{},"games":[{"title":"Taman Fathah 3D","dimension":"3d","orientation":"landscape","versions":43,"updatedAt":"2026-11-30T12:40:00.000Z","cover":"/games/brightoria/covers/pulau-fathah.jpg","pid":"fathah","url":"/games/brightoria/pulau-fathah-3d?v=20261130-15"},{"title":"Pulau Kasrah 3D","dimension":"3d","orientation":"landscape","versions":41,"updatedAt":"2026-11-30T12:40:00.000Z","cover":"/games/brightoria/covers/pulau-kasrah.jpg","pid":"kasrah","url":"/games/brightoria/pulau-kasrah-3d?v=20261130-15"},{"title":"Pulau Dhammah 3D","dimension":"3d","orientation":"landscape","versions":46,"updatedAt":"2026-11-30T12:40:00.000Z","cover":"/games/brightoria/covers/pulau-dhammah.jpg","pid":"dhammah","url":"/games/brightoria/pulau-dhammah-3d?v=20261130-15"},{"title":"Gua Sukun & Tanwin 3D","dimension":"3d","orientation":"landscape","versions":40,"updatedAt":"2026-11-30T12:40:00.000Z","cover":"/games/brightoria/covers/pulau-sukun.jpg","pid":"sukun-tanwin","url":"/games/brightoria/pulau-sukun-3d?v=20261130-15"},{"title":"Kebun Syaddah 3D","dimension":"3d","orientation":"landscape","versions":36,"updatedAt":"2026-11-30T12:40:00.000Z","cover":"/games/brightoria/covers/pulau-syaddah.jpg","pid":"syaddah","url":"/games/brightoria/pulau-syaddah-3d?v=20261130-15"},{"title":"Lintasan Mad 3D","dimension":"3d","orientation":"landscape","versions":36,"updatedAt":"2026-11-30T12:40:00.000Z","cover":"/games/brightoria/covers/lintasan-mad.jpg","pid":"mad","url":"/games/brightoria/lintasan-mad-3d?v=20261130-15"},{"title":"Kota Al 3D","dimension":"3d","orientation":"landscape","versions":36,"updatedAt":"2026-11-30T12:40:00.000Z","cover":"/games/brightoria/covers/kota-al.jpg","pid":"alam","url":"/games/brightoria/kota-al-3d?v=20261130-15"}]}</script>
 <script>
 (function () {
   'use strict';
@@ -171,12 +232,7 @@ footer .reset{cursor:pointer;border:0;background:none;font:inherit;font-size:12p
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   });
 
-  function isOpen(i) {
-    if (freeMode || i === 0) return true;
-    if (games[i].pid && OVR[games[i].pid]) return true;
-    var prev = games[i - 1], p = prev && prev.pid ? HPROG[prev.pid] : null;
-    return !!(p && (p.unlocked | 0) >= 2);
-  }
+  function isOpen(i) { return true; } /* v15: semua pulau terbuka sejak awal */
   function isDone(g) { var p = g.pid ? HPROG[g.pid] : null; return !!(p && p.stars && p.stars.length === 3 && p.stars.every(function (n) { return n >= 3; })); }
 
   /* ---------- render peta ---------- */
@@ -234,7 +290,7 @@ footer .reset{cursor:pointer;border:0;background:none;font:inherit;font-size:12p
     var doneCount = games.filter(isDone).length;
     document.getElementById('pathhint').textContent = freeMode
       ? 'Mode Bebas: semua pulau terbuka · ' + doneCount + '/' + games.length + ' pulau sempurna'
-      : 'Ikuti urutan pulau 1 → ' + games.length + ' · lulus Level 1 untuk membuka pulau berikutnya';
+      : 'Semua ' + games.length + ' pulau terbuka — pilih mana saja · lulus jenjang untuk bintang';
     var fb = document.getElementById('freebtn');
     fb.textContent = 'Mode Bebas: ' + (freeMode ? 'ON' : 'OFF');
     fb.classList.toggle('on', freeMode);
@@ -326,6 +382,60 @@ footer .reset{cursor:pointer;border:0;background:none;font:inherit;font-size:12p
   rWall();
   window.addEventListener('focus', function () { syncIslandProgress(); rWall(); });
   window.addEventListener('storage', function () { loadProg(); syncIslandProgress(); rWall(); });
+})();
+</script>
+<script>
+/* ===== v15 peta diperluas: journey strip + pulau roadmap SEGERA ===== */
+(function () {
+  'use strict';
+  function el(tag, cls) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    return n;
+  }
+  /* strip PETA PERJALANAN: 7 waypoint aktif + 3 segera */
+  var head = document.querySelector('.path-head');
+  if (head) {
+    var strip = el('div', 'bri-journey');
+    var dots = '';
+    for (var i = 1; i <= 10; i++) dots += '<span class="jd' + (i <= 7 ? '' : ' soon') + '"><b>' + i + '</b></span>';
+    strip.innerHTML = '<span class="jt">PETA PERJALANAN</span><span class="jpath">' + dots + '</span>';
+    head.parentNode.insertBefore(strip, head.nextSibling);
+  }
+  /* kartu pulau roadmap */
+  var wall = document.querySelector('.wall');
+  if (!wall) return;
+  var ROADS = [
+    { n: 8, glyph: '\u0627', name: 'Pulau Hamzah 3D', mati: 'HAMZAH \u00b7 SEGERA', desc: 'Tangkap hamzah yang melayang di antara awan gurun \u2014 huruf paling pendiam akhirnya punya pulau sendiri.' },
+    { n: 9, glyph: '\u0642', name: 'Waqf & Qalqalah 3D', mati: 'BERHENTI & MELONJAK \u00b7 SEGERA', desc: 'Berhenti cantik di tanda waqf, dan punggung huruf qalqalah yang melompat saat mati.' },
+    { n: 10, glyph: '\u0645', name: 'Kota Lafal 3D', mati: 'LAFAL KATA UTUH \u00b7 SEGERA', desc: 'Rangkai huruf demi huruf menjadi kata yang dibaca utuh \u2014 lafal pertama yang benar-benar milikmu.' }
+  ];
+  var sec = el('div', 'bri-roadsec');
+  var head2 = el('div', 'bri-roadhead');
+  head2.innerHTML = '<h2>PETA DIPERLUAS \u00b7 SEGERA HADIR</h2>'
+    + '<p>3 pulau baru sedang dibangun \u2014 peta bertambah otomatis begitu rilis</p>';
+  sec.appendChild(head2);
+  var grid = el('div', 'wall bri-roadgrid');
+  ROADS.forEach(function (r, idx) {
+    var card = el('button', 'isle');
+    card.type = 'button';
+    card.disabled=true; card.setAttribute('aria-label',r.name+' — segera hadir'); card.title = r.desc + ' (segera hadir)';
+    card.style.animationDelay = (idx * 0.08) + 's';
+    var shot = el('span', 'shot');
+    shot.innerHTML = '<span class="shade"></span><span class="num">' + r.n + '</span>'
+      + '<span class="glyph">' + r.glyph + '</span>';
+    var body = el('span', 'body');
+    body.innerHTML = '<span class="name">' + r.name + '</span>'
+      + '<span class="mati">' + r.mati + '</span>'
+      + '<span class="rdesc">' + r.desc + '</span>'
+      + '<span class="go">\u23f3 SEGERA</span>';
+    card.appendChild(shot); card.appendChild(body);
+    grid.appendChild(card);
+  });
+  sec.appendChild(grid);
+  wall.parentNode.insertBefore(sec, wall.nextSibling.nextSibling || null);
+  var footer = document.querySelector('footer');
+  if (footer) footer.setAttribute('data-v15', '1');
 })();
 </script>
 </body></html>

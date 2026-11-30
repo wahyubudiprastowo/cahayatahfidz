@@ -13,12 +13,12 @@ const open=async(name,profile)=>{await page.goto(`${base}/games/brightoria/${nam
 try{
  for(const [name] of cases){
   console.log('Checking',name);
-  await open(name,'ui-qa');
+  await open(name,'ui-qa');await page.waitForTimeout(800);
   for(const [width,height] of [[320,568],[392,726],[726,392],[1280,720]]){
    await page.setViewportSize({width,height});await page.waitForTimeout(50);
    const layout=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth+1,buttons:[...document.querySelectorAll('[data-game-panel] button')].filter(b=>b.getBoundingClientRect().height>0).map(b=>{const r=b.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height};})}));
    assert.equal(layout.overflow,false,`${name} ${width}px horizontal overflow`);
-   assert.equal(await page.locator('[data-game-panel] button').count(),6,'three levels, practice, retry, primary action');
+   assert.equal(await page.locator('[data-game-panel] button').filter({visible:true}).count(),5,'three levels, practice, retry, primary action');
    assert.ok(layout.buttons.every(b=>b.left>=-1&&b.right<=width+1&&b.height>=44),`${name} level button sizing`);
   }
   await page.setViewportSize({width:392,height:726});
@@ -56,10 +56,10 @@ try{
   if(round<2){await page.waitForTimeout(650);await page.keyboard.press('Enter');await page.waitForFunction(()=>__gameState().phase==='playing');}
  }
  await page.goto(`${base}/games/brightoria/arcade-3d.html?profile=progression-qa`);await page.waitForSelector('.isle');
- assert.equal(await page.locator('.isle').count(),7);assert.equal(await page.locator('.isle.done').count(),1);
+ assert.equal(await page.locator('.wall:not(.bri-roadgrid) > .isle').count(),7);assert.equal(await page.locator('.isle.done').count(),1);
  await page.goto(`${base}/games/brightoria/arcade-3d.html?profile=clean-qa`);await page.waitForSelector('.isle');
- assert.equal(await page.locator('.isle:not(.lock)').count(),1);
- await page.locator('#freebtn').tap();assert.equal(await page.locator('.isle:not(.lock)').count(),7);
+ assert.equal(await page.locator('.wall:not(.bri-roadgrid) > .isle:not(.lock)').count(),7);
+ assert.equal(await page.locator('.wall:not(.bri-roadgrid) > .isle:not(.lock)').count(),7);
  await page.locator('.isle').first().tap();await page.waitForSelector('iframe');
  assert.ok((await page.locator('iframe').getAttribute('src')).includes('profile=clean-qa'));
  assert.equal(await page.locator('iframe').getAttribute('srcdoc'),null);

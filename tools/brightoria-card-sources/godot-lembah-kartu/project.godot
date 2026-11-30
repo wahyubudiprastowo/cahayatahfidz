@@ -1,0 +1,16 @@
+; Engine configuration file.
+; Godot 4.3+ — Lembah Kartu Hijaiyah (Brightoria · DSH Game Studio)
+
+config_version=5
+
+[application]
+
+config/name="Lembah Kartu Hijaiyah — Brightoria 3D"
+config/description="Jelajahi lembah 3D, temukan kartu huruf hijaiyah dengan bacaan yang diminta. Materi kartu huruf + harakat (fathah/kasrah/dhammah) dari Arcade Hijaiyah."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.3", "Forward Plus")
+config/icon="res://icon.svg"
+
+[rendering]
+
+environment/defaults/default_clear_color=Color(0.937, 0.914, 0.867, 1)

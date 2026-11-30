@@ -8,6 +8,7 @@ import { CompanionService } from '../../src/services/companionService';
 import { AyahPuzzle } from '../../src/components/game/AyahPuzzle';
 import { SantriDuelArena } from '../../src/components/game/SantriDuelArena';
 import { World3DExplorer } from '../../src/components/game/World3DExplorer';
+import { GameHub } from '../../src/components/game/GameHub';
 import { BerandaHome } from '../../src/components/beranda/BerandaHome';
 
 const params = new URLSearchParams(location.search);
@@ -26,7 +27,7 @@ function Fixture() {
  const companion = CompanionService.getCompanionData(child.id);
  if (params.get('view') === 'world') return <World3DExplorer child={child} companion={companion} onNavigateToLand={()=>{}} onLaunchMiniGame={()=>{}} onRefreshCompanion={()=>{}} onBackTo2DMap={()=>{}}/>;
  return <AppAuthContext.Provider value={{isLoaded:true,isSignedIn:signedIn,userId:signedIn?userId:null,getToken:async()=>null}}>
-  {params.get('view') === 'duel' ? <main className="p-3"><SantriDuelArena childId={child.id} onBack={()=>{}} /></main> : open ? <AyahPuzzle childId={child.id} onClose={()=>{setOpen(false);refresh(v=>v+1)}}/> : <main className="mx-auto max-w-7xl p-3" data-fixture-dashboard={version}><BerandaHome child={StorageService.getActiveChild()} companion={companion} lastSession={{surahNumber:114,surahName:'An-Nas',blockNumber:1,startAyah:1,endAyah:6,mode:'dengar'}} blockProgressList={[]} ayahProgressList={[]} userAccount={account} onNavigateToTahfizStep={()=>{}} onResumeLastSession={()=>{}} onOpenMurojaahDue={()=>{}} onOpenRoom={()=>{}} onOpenWorldMap={()=>{}} onRefreshCompanion={()=>refresh(v=>v+1)} onNavigateToModule={()=>{}} onOpenIbadahModal={()=>{}} /></main>}
+  {params.get('view') === 'gamehub' ? <GameHub childId={child.id} initialTab="games" userAccount={account}/> : params.get('view') === 'duel' ? <main className="p-3"><SantriDuelArena childId={child.id} onBack={()=>{}} /></main> : open ? <AyahPuzzle childId={child.id} onClose={()=>{setOpen(false);refresh(v=>v+1)}}/> : <main className="mx-auto max-w-7xl p-3" data-fixture-dashboard={version}><BerandaHome child={StorageService.getActiveChild()} companion={companion} lastSession={{surahNumber:114,surahName:'An-Nas',blockNumber:1,startAyah:1,endAyah:6,mode:'dengar'}} blockProgressList={[]} ayahProgressList={[]} userAccount={account} onNavigateToTahfizStep={()=>{}} onResumeLastSession={()=>{}} onOpenMurojaahDue={()=>{}} onOpenRoom={()=>{}} onOpenWorldMap={()=>{}} onRefreshCompanion={()=>refresh(v=>v+1)} onNavigateToModule={()=>{}} onOpenIbadahModal={()=>{}} /></main>}
  </AppAuthContext.Provider>;
 }
 createRoot(document.getElementById('root')!).render(<Fixture/>);

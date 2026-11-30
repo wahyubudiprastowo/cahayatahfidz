@@ -27,7 +27,7 @@ assert {game['title'] for game in data['games']} == set(paths), 'Unexpected cata
 for game in data['games']:
     path = paths[game['title']] + '-3d.html'
     assert (catalog.parent / path).is_file(), path
-    game['url'] = '/games/brightoria/' + paths[game['title']] + '-3d?v=20261129-13'
+    game['url'] = '/games/brightoria/' + paths[game['title']] + '-3d?v=20261130-15'
     cover = game.get('cover', '')
     if cover.startswith('data:image/jpeg;base64,'):
         cover_path = catalog.parent / 'covers' / (paths[game['title']] + '.jpg')

@@ -1,3 +1,4 @@
+import { IMPORTED_CARD_GAMES, cardGamePath, type ImportedCardGameId } from '../../data/importedCardGames';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -60,7 +61,7 @@ export type GameType =
   | 'guess_surah'
   | null;
 
-type ExternalGameId =
+type ExternalGameId = ImportedCardGameId
   | 'brightoria_arcade'
   | 'brightoria_fathah'
   | 'brightoria_kasrah'
@@ -71,6 +72,7 @@ type ExternalGameId =
   | 'brightoria_kota_al';
 
 const EXTERNAL_GAME_PATHS: Record<ExternalGameId, { title: string; path: string }> = {
+  ...Object.fromEntries(IMPORTED_CARD_GAMES.map(game => [game.id, { title:game.title, path:cardGamePath(game) }])) as Record<ImportedCardGameId,{title:string;path:string}>,
   brightoria_arcade: { title: 'Lobi Pulau Hijaiyah 3D', path: '/games/brightoria/arcade-3d.html' },
   brightoria_fathah: { title: 'Taman Fathah 3D', path: '/games/brightoria/pulau-fathah-3d.html' },
   brightoria_kasrah: { title: 'Pulau Kasrah 3D', path: '/games/brightoria/pulau-kasrah-3d.html' },
@@ -866,7 +868,7 @@ export const GameHub: React.FC<GameHubProps> = ({
 
   if (externalGame) {
     const game = EXTERNAL_GAME_PATHS[externalGame];
-    const gamePath = `${game.path.replace(/\.html$/, '')}?v=20261129-13&profile=${encodeURIComponent(childId || 'guest')}${externalGame === 'brightoria_arcade' ? '&host=cahaya' : ''}`;
+    const gamePath = `${externalGame.startsWith('brightoria_') ? game.path.replace(/\.html$/, '') : game.path}?v=20261130-15&profile=${encodeURIComponent(childId || 'guest')}${externalGame === 'brightoria_arcade' ? '&host=cahaya' : ''}`;
     return createPortal(
       <div ref={externalPlayerRef} className="fixed inset-0 z-[80] bg-[#08111b] flex flex-col pb-[env(safe-area-inset-bottom)]">
         <div className="shrink-0 min-h-14 px-2 pt-[env(safe-area-inset-top)] bg-white border-b border-[#C9E1ED] flex items-center justify-between gap-2">

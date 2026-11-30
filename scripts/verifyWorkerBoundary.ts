@@ -11,6 +11,12 @@ for(const path of ['/','/index.html','/sw.js','/games/brightoria/pulau-fathah-3d
 }
 const game=await worker.fetch(new Request('https://test/games/brightoria/pulau-fathah-3d?v=fixture'),{ASSETS:assets});
 assert.equal(game.headers.get('cache-control'),'public, max-age=300, stale-while-revalidate=60');
+for (const path of ['/games/brightoria/cards-3d/kartu-kembar-hijaiyah.html', '/games/brightoria/cards-v5/hujan-kartu.html', '/games/brightoria/cards-3d/kartu-kembar-hijaiyah', '/games/brightoria/cards-v5/hujan-kartu']) {
+ const result = await worker.fetch(new Request('https://test'+path+'?v=fixture'), {ASSETS:assets});
+ assert.match(result.headers.get('cache-control') || '', /max-age=300/);
+}
+const unknown = await worker.fetch(new Request('https://test/games/brightoria/cards-3d/unknown.html?v=fixture'), {ASSETS:assets});
+assert.match(unknown.headers.get('cache-control') || '', /no-store/);
 const missing={fetch:async(req:Request)=>new URL(req.url).pathname==='/'?assets.fetch():new Response(null,{status:404})};
 const bad=await worker.fetch(new Request('https://test/games/brightoria/not-a-real-game?v=fixture'),{ASSETS:missing});assert.match(bad.headers.get('cache-control')||'',/no-store/);
 let authLookups=0;const blocked=await worker.fetch(new Request('https://test/api/mastery'),{ASSETS:assets,API_RATE_LIMITER:{idFromName:(n:string)=>n,get:()=>({fetch:async()=>{authLookups++;return new Response('{"error":"rate"}',{status:429,headers:{'Retry-After':'30'}})}})}});

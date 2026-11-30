@@ -1,0 +1,127 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="2_player"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.25, 0.47, 0.55, 1)
+sky_horizon_color = Color(0.94, 0.85, 0.72, 1)
+ground_bottom_color = Color(0.2, 0.36, 0.33, 1)
+ground_horizon_color = Color(0.94, 0.85, 0.72, 1)
+sun_angle_max = 30.0
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env_lembah"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 1.0
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.55
+glow_bloom = 0.08
+fog_enabled = true
+fog_light_color = Color(0.9, 0.86, 0.78, 1)
+fog_density = 0.004
+
+[sub_resource type="BoxMesh" id="mesh_tanah"]
+size = Vector3(30, 0.6, 30)
+
+[sub_resource type="BoxMesh" id="mesh_bri"]
+size = Vector3(0.9, 1.1, 0.9)
+
+[sub_resource type="BoxShape3D" id="shape_bri"]
+size = Vector3(0.9, 1.1, 0.9)
+
+[sub_resource type="BoxMesh" id="mesh_syal"]
+size = Vector3(0.95, 0.3, 0.95)
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env_lembah")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+position = Vector3(0, 14, 9)
+light_color = Color(1, 0.93, 0.8, 1)
+light_energy = 1.25
+shadow_enabled = true
+
+[node name="Camera" type="Camera3D" parent="."]
+position = Vector3(0, 9.5, 12)
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.3, 0)
+mesh = SubResource("mesh_tanah")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+position = Vector3(0, 0.6, 4)
+script = ExtResource("2_player")
+
+[node name="Mesh" type="MeshInstance3D" parent="Player"]
+mesh = SubResource("mesh_bri")
+
+[node name="Syal" type="MeshInstance3D" parent="Player"]
+position = Vector3(0, 0.62, 0)
+mesh = SubResource("mesh_syal")
+
+[node name="Shape" type="CollisionShape3D" parent="Player"]
+shape = SubResource("shape_bri")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Score" type="Label" parent="UI"]
+offset_left = 24.0
+offset_top = 14.0
+theme_override_font_sizes/font_size = 30
+text = "Skor: 0"
+
+[node name="Nyawa" type="Label" parent="UI"]
+offset_left = 24.0
+offset_top = 52.0
+theme_override_font_sizes/font_size = 22
+text = "Nyawa: 3"
+
+[node name="Stage" type="Label" parent="UI"]
+offset_left = 24.0
+offset_top = 84.0
+theme_override_font_sizes/font_size = 20
+text = "DEK: FATHAH"
+
+[node name="Target" type="Label" parent="UI"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -240.0
+offset_top = 16.0
+offset_right = 240.0
+offset_bottom = 64.0
+theme_override_font_sizes/font_size = 34
+text = "TEMUKAN: ba"
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="UI"]
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -42.0
+offset_bottom = -12.0
+theme_override_font_sizes/font_size = 18
+text = "Jalan: WASD / panah  ·  Sentuh kartu yang bacaannya sesuai target!"
+horizontal_alignment = 1
+
+[node name="GameOver" type="Label" parent="UI"]
+visible = false
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -70.0
+offset_right = 280.0
+offset_bottom = 70.0
+theme_override_font_sizes/font_size = 44
+text = "GAME OVER  ·  tekan R untuk ulang"
+horizontal_alignment = 1

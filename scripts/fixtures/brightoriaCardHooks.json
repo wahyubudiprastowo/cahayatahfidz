@@ -1,0 +1,106 @@
+{
+  "cards-v5/bri-kartu-3d-playable-ad.html": [
+    {
+      "start": 33133,
+      "end": 33163,
+      "marker": "/* CAHAYA_QA_SLOT_0 */",
+      "code": "window.__cahayaCards.frames++;"
+    },
+    {
+      "start": 33357,
+      "end": 33414,
+      "marker": "/* CAHAYA_QA_SLOT_1 */",
+      "code": "window.__bk3dPickLevel = function (l) { startLevel(l); };"
+    },
+    {
+      "start": 33602,
+      "end": 33666,
+      "marker": "/* CAHAYA_QA_SLOT_2 */",
+      "code": "window.__bk3dHitTarget = function () { return hitTargetAny(); };"
+    },
+    {
+      "start": 33667,
+      "end": 33754,
+      "marker": "/* CAHAYA_QA_SLOT_3 */",
+      "code": "window.__bk3dSeek = function (t) { clock.t = Math.max(clock.t, t); S.time = clock.t; };"
+    }
+  ],
+  "cards-v5/duel-kartu-harakat.html": [
+    {
+      "start": 60007,
+      "end": 60062,
+      "marker": "/* CAHAYA_QA_SLOT_0 */",
+      "code": "window.__duelPickLevel = function (l) { gotoGame(l); };"
+    },
+    {
+      "start": 60222,
+      "end": 60345,
+      "marker": "/* CAHAYA_QA_SLOT_1 */",
+      "code": "window.__duelPickCorrect = function () {\n  if (S.state === 'choose' && S._correctIdx != null) { pickAt(S._correctIdx); }\n};"
+    },
+    {
+      "start": 60346,
+      "end": 60498,
+      "marker": "/* CAHAYA_QA_SLOT_2 */",
+      "code": "window.__duelPickWrong = function () {\n  if (S.state === 'choose' && S._correctIdx != null) {\n    var w = (S._correctIdx + 1) % 3;\n    pickAt(w);\n  }\n};"
+    }
+  ],
+  "cards-v5/hujan-kartu.html": [
+    {
+      "start": 52529,
+      "end": 52556,
+      "marker": "/* CAHAYA_QA_SLOT_0 */",
+      "code": "window.__rainDoTap = doTap;"
+    },
+    {
+      "start": 59373,
+      "end": 59428,
+      "marker": "/* CAHAYA_QA_SLOT_1 */",
+      "code": "window.__rainPickLevel = function (l) { gotoGame(l); };"
+    },
+    {
+      "start": 59632,
+      "end": 59773,
+      "marker": "/* CAHAYA_QA_SLOT_2 */",
+      "code": "window.__rainCards = function () {\n  return cards.map(function (c) {\n    return { kind: c.kind, lane: c.lane, y: c.y, x: c.cont.x };\n  });\n};"
+    },
+    {
+      "start": 59774,
+      "end": 59900,
+      "marker": "/* CAHAYA_QA_SLOT_3 */",
+      "code": "window.__rainTap = function (lane, intent) {\n  if (window.__rainDoTap) { return window.__rainDoTap(lane); }\n  return false;\n};"
+    },
+    {
+      "start": 59901,
+      "end": 59982,
+      "marker": "/* CAHAYA_QA_SLOT_4 */",
+      "code": "window.__rainSeek = function (t) { gtime = Math.max(gtime, t); S.time = gtime; };"
+    }
+  ],
+  "cards-v5/kartu-kembar-hijaiyah.html": [
+    {
+      "start": 54797,
+      "end": 54853,
+      "marker": "/* CAHAYA_QA_SLOT_0 */",
+      "code": "window.__memPickDeck = function (i) { gotoJenjang(i); };"
+    },
+    {
+      "start": 54854,
+      "end": 54908,
+      "marker": "/* CAHAYA_QA_SLOT_1 */",
+      "code": "window.__memPickLevel = function (l) { gotoGame(l); };"
+    },
+    {
+      "start": 54909,
+      "end": 55081,
+      "marker": "/* CAHAYA_QA_SLOT_2 */",
+      "code": "window.__memClick = function (i) {\n  var rec = S.cards[i];\n  if (rec && rec.cont && rec.cont.input && rec.cont.input.enabled) {\n    rec.cont.emit('pointerdown', {});\n  }\n};"
+    },
+    {
+      "start": 55082,
+      "end": 55145,
+      "marker": "/* CAHAYA_QA_SLOT_3 */",
+      "code": "window.__memCard = function (i) { return S.cards[i] || null; };"
+    }
+  ]
+}
