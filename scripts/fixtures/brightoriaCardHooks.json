@@ -47,32 +47,32 @@
   ],
   "cards-v5/hujan-kartu.html": [
     {
-      "start": 52529,
-      "end": 52556,
+      "start": 53069,
+      "end": 53096,
       "marker": "/* CAHAYA_QA_SLOT_0 */",
       "code": "window.__rainDoTap = doTap;"
     },
     {
-      "start": 59373,
-      "end": 59428,
+      "start": 59913,
+      "end": 59968,
       "marker": "/* CAHAYA_QA_SLOT_1 */",
       "code": "window.__rainPickLevel = function (l) { gotoGame(l); };"
     },
     {
-      "start": 59632,
-      "end": 59773,
+      "start": 60172,
+      "end": 60313,
       "marker": "/* CAHAYA_QA_SLOT_2 */",
       "code": "window.__rainCards = function () {\n  return cards.map(function (c) {\n    return { kind: c.kind, lane: c.lane, y: c.y, x: c.cont.x };\n  });\n};"
     },
     {
-      "start": 59774,
-      "end": 59900,
+      "start": 60314,
+      "end": 60440,
       "marker": "/* CAHAYA_QA_SLOT_3 */",
       "code": "window.__rainTap = function (lane, intent) {\n  if (window.__rainDoTap) { return window.__rainDoTap(lane); }\n  return false;\n};"
     },
     {
-      "start": 59901,
-      "end": 59982,
+      "start": 60441,
+      "end": 60522,
       "marker": "/* CAHAYA_QA_SLOT_4 */",
       "code": "window.__rainSeek = function (t) { gtime = Math.max(gtime, t); S.time = gtime; };"
     }

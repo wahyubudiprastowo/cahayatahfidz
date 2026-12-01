@@ -231,44 +231,44 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
           />
 
           {/* 🎯 SMART GOAL: Target Hafalan Mingguan & Porsi Harian Kalender Interaktif */}
-          <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white rounded-3xl p-5 shadow-md shadow-orange-950/20 border-2 border-amber-300 relative overflow-hidden space-y-3.5">
-            <div className="flex flex-wrap items-start justify-between gap-3 relative z-10">
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <section aria-label="Target hafalan sepekan" data-smart-goal className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white rounded-2xl p-4 sm:p-5 shadow-md shadow-orange-950/20 border-2 border-amber-300 relative overflow-hidden space-y-3.5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between relative z-10">
+              <div className="flex items-start gap-2.5 min-w-0 flex-1">
                 <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-xs text-white flex items-center justify-center text-xl shadow-inner shrink-0">
                   🎯
                 </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-col items-start gap-1.5">
                     <h3 className="text-sm sm:text-base font-black font-heading tracking-tight leading-tight">
-                      Target Hafalan Sepekan (Smart Goal)
+                      Target Hafalan Sepekan
                     </h3>
                     <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-white text-orange-950 shadow-2xs">
                       Porsi Harian Otomatis
                     </span>
                   </div>
-                  <p className="text-xs text-amber-100 font-medium mt-0.5">
-                    Target mingguan dipecah ke jadwal kalender harian anak
+                  <p className="text-xs leading-5 text-amber-50 font-medium mt-1">
+                    Target pekanan dibagi menjadi jadwal harian.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
                 {onOpenCalendar && (
                   <button
                     onClick={onOpenCalendar}
-                    className="flex min-h-11 items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-bold transition-all cursor-pointer shadow-2xs backdrop-blur-xs whitespace-nowrap"
+                    className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition-all cursor-pointer shadow-2xs backdrop-blur-xs whitespace-nowrap"
                     title="Buka Kalender Hafalan"
                   >
-                    <CalendarIcon size={14} />
-                    <span className="hidden sm:inline">Kalender</span>
+                    <CalendarIcon size={14} className="shrink-0" />
+                    <span>Kalender</span>
                   </button>
                 )}
                 {onOpenSmartGoalWizard && (
                   <button
                     onClick={onOpenSmartGoalWizard}
-                    className="flex min-h-11 items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white text-orange-950 hover:bg-amber-50 text-sm font-black transition-all cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
+                    className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white text-orange-950 hover:bg-amber-50 text-xs font-black transition-all cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
                   >
-                    <span>{activeSmartGoal ? 'Ganti Target ⚙️' : 'Pasang Target 🎯'}</span>
+                    <span>{activeSmartGoal ? 'Ganti target' : 'Pasang target'}</span>
                   </button>
                 )}
               </div>
@@ -279,7 +279,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                 {/* Title and Progress Bar */}
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
-                    <span className="font-extrabold text-white font-heading truncate min-w-0 max-w-full sm:max-w-[70%]">
+                    <span className="font-extrabold text-white font-heading break-words min-w-0 max-w-full sm:max-w-[70%]">
                       {activeSmartGoal.title}
                     </span>
                     <span className="font-bold text-amber-200 shrink-0">
@@ -298,7 +298,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                 {todayPortion && (
                   <div className="bg-white text-slate-900 rounded-xl p-3.5 shadow-sm space-y-2 border border-amber-200/60">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-black uppercase tracking-wider text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md">
                           Porsi Hari Ini ({todayPortion.dayName})
                         </span>
@@ -317,9 +317,9 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-0.5">
+                    <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 pt-0.5">
                       <div className="min-w-0">
-                        <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                        <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 break-words">
                           {todayPortion.title}
                         </h4>
                         <p className="text-[11px] text-slate-500 font-medium truncate">
@@ -327,22 +327,22 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                      <div className="grid grid-cols-2 gap-2 xl:flex xl:shrink-0">
                         {todayPortion.type !== 'istirahat' && (
                           <button
                             onClick={() => onNavigateToModule('ziadah')}
-                            className="min-h-11 px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+                            className="min-h-11 min-w-0 px-2 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
                           >
-                            <BookOpen size={13} />
-                            <span>Hafal Porsi Ini ➔</span>
+                            <BookOpen size={13} className="shrink-0" />
+                            <span>Mulai hafalan</span>
                           </button>
                         )}
                         {onOpenCalendar && (
                           <button
                             onClick={onOpenCalendar}
-                            className="min-h-11 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-all whitespace-nowrap"
+                            className="min-h-11 min-w-0 px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-all"
                           >
-                            Jadwal Pekanan 📅
+                            Jadwal pekanan
                           </button>
                         )}
                       </div>
@@ -366,24 +366,24 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                 {onOpenSmartGoalWizard && (
                   <button
                     onClick={onOpenSmartGoalWizard}
-                    className="px-4 py-2 rounded-xl bg-white text-orange-950 font-black text-xs shadow-md hover:bg-amber-50 cursor-pointer active:scale-95 transition-all shrink-0"
+                    className="min-h-11 px-4 py-2 rounded-xl bg-white text-orange-950 font-black text-xs shadow-md hover:bg-amber-50 cursor-pointer active:scale-95 transition-all shrink-0"
                   >
                     Pasang Target Sekarang ➔
                   </button>
                 )}
               </div>
             )}
-          </div>
+          </section>
 
           {/* 2. Current Memorization Multi-Metric Grid & Weekly Report Preview */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-black text-[#8C9BA7] uppercase tracking-wider block">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <span className="min-w-[140px] flex-1 text-xs font-black text-[#8C9BA7] uppercase tracking-wider block">
                 PERKEMBANGAN HAFALAN ANAK
               </span>
               <button
                 onClick={() => setShowWeeklyModal(true)}
-                className="min-h-11 rounded-xl px-2 text-sm font-bold text-[#08779c] hover:underline flex items-center gap-1 cursor-pointer"
+                className="min-h-11 shrink-0 rounded-xl px-2 text-xs font-bold text-[#08779c] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <BarChart3 size={13} />
                 <span>Rapor Mingguan</span>
@@ -825,7 +825,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
               {onOpenIbadahModal && (
                 <button
                   onClick={() => onOpenIbadahModal('jadwal')}
-                  className="hidden sm:flex items-center gap-1 py-1.5 px-3 rounded-xl bg-white text-[#164C68] hover:bg-cyan-50 font-bold text-xs shadow-xs cursor-pointer transition-all active:scale-95 shrink-0"
+                  className="hidden sm:flex min-h-11 items-center gap-1 py-1.5 px-3 rounded-xl bg-white text-[#164C68] hover:bg-cyan-50 font-bold text-xs shadow-xs cursor-pointer transition-all active:scale-95 shrink-0"
                 >
                   <span>Buka Semua</span>
                   <ChevronRight size={14} />

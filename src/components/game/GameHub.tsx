@@ -53,6 +53,7 @@ export type GameType =
   | 'voice_stt'
   | 'continue_ayah'
   | 'arrange_ayah'
+  | 'iqra_letters'
   | 'missing_word'
   | 'arabic_matching'
   | 'hijaiyah_sound'
@@ -70,6 +71,8 @@ type ExternalGameId = ImportedCardGameId
   | 'brightoria_syaddah'
   | 'brightoria_mad'
   | 'brightoria_kota_al';
+
+const IqraLetterGame = React.lazy(() => import('../alQuran/IqraMilestoneGameModal').then(m => ({ default: m.IqraMilestoneGameModal })));
 
 const EXTERNAL_GAME_PATHS: Record<ExternalGameId, { title: string; path: string }> = {
   ...Object.fromEntries(IMPORTED_CARD_GAMES.map(game => [game.id, { title:game.title, path:cardGamePath(game) }])) as Record<ImportedCardGameId,{title:string;path:string}>,
@@ -248,6 +251,7 @@ export const GameHub: React.FC<GameHubProps> = ({
       santri_duel: 'Duel Kuis Santri ⚔️',
       continue_ayah: 'Sambung Ayat (PVP)',
       arrange_ayah: 'Susun Ayat',
+      iqra_letters: 'Susun Huruf Al-Qur’an',
       missing_word: 'Hujan Kata',
       hijaiyah_sound: 'Lebah Ejaan',
       arabic_matching: 'Cocokkan Kata & Arti',
@@ -861,6 +865,51 @@ export const GameHub: React.FC<GameHubProps> = ({
           setShowCelebration(true);
         }}
       />
+    );
+  }
+
+  if (activeGame === 'iqra_letters') {
+    const today = new Date().toISOString().split('T')[0];
+    return (
+      <React.Suspense fallback={<p role="status">Menyiapkan kartu huruf…</p>}>
+        <IqraLetterGame
+          isOpen
+          arenaMode
+          initialMode="puzzle"
+          activeJilid="1"
+          pageNumber={5}
+          childId={childId}
+          onClose={() => {
+            window.speechSynthesis?.cancel();
+            setActiveGame(null);
+            setCompanionStateVersion(v => v + 1);
+          }}
+          speakArabic={text => {
+            if ('speechSynthesis' in window) {
+              window.speechSynthesis.cancel();
+              const speech = new SpeechSynthesisUtterance(text);
+              speech.lang = 'ar-SA';
+              speech.rate = 0.75;
+              window.speechSynthesis.speak(speech);
+            }
+          }}
+          onEarnReward={(stars, xp, context) => {
+            const pack = context?.pack || 'quran';
+            const receipt = StorageService.recordPoints(
+              childId,
+              'GAME',
+              xp,
+              stars,
+              `Susun Huruf (${pack === 'quran' ? "Kata Al-Qur'an" : `Iqra ${pack}`})`,
+              'game_session',
+              `iqra-letters:${pack}:${today}`
+            );
+            CompanionService.recordActivity(childId, 'game', receipt.points, stars);
+            setCompanionStateVersion(v => v + 1);
+            return receipt.points;
+          }}
+        />
+      </React.Suspense>
     );
   }
 

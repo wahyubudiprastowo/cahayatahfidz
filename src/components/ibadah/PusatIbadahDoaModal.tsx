@@ -931,7 +931,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                   {reminders.map((r) => (
                     <div
                       key={r.id}
-                      className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition-all ${
+                      className={`p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 transition-all ${
                         r.enabled
                           ? 'bg-white border-slate-200 hover:border-cyan-300 shadow-2xs'
                           : 'bg-slate-50/70 border-slate-200 opacity-60'
@@ -942,7 +942,7 @@ export const PusatIbadahDoaModal: React.FC<PusatIbadahDoaModalProps> = ({
                           {r.time}
                         </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <h4 className="text-xs font-black text-[#164C68] break-words">
                               {r.name}
                             </h4>

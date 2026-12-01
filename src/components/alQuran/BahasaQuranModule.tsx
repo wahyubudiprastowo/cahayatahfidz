@@ -839,8 +839,8 @@ export const BahasaQuranModule: React.FC<BahasaQuranModuleProps> = ({
           {/* ======================================================== */}
           {currentAyahAudit && (
             <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-cyan-50 border-2 border-emerald-200/80 rounded-3xl p-3.5 sm:p-4 shadow-xs space-y-2">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start sm:items-center gap-3">
+              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-1 items-start sm:items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-xs shrink-0">
                     <ShieldCheck size={20} />
                   </div>

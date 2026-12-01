@@ -49,7 +49,12 @@ jobs:
           key: cahaya-assets-production-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             cahaya-assets-production-${{ runner.os }}-
-      - run: npm run build
+      - name: Build with production authentication
+        run: npm run build
+        env:
+          CAHAYA_DEPLOY_TARGET: production
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY || secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          VITE_ADMIN_ROUTE: ${{ vars.VITE_ADMIN_ROUTE || secrets.VITE_ADMIN_ROUTE }}
       - run: node scripts/verifyDeferredProgressBuild.mjs
       - name: Deploy production Worker
         uses: cloudflare/wrangler-action@v3

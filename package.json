@@ -22,7 +22,7 @@
     "test:coach:adaptive": "tsx scripts/verifyAdaptiveRecitationReview.ts",
     "test:background": "tsx scripts/verifyBackgroundLifecycle.ts",
     "deploy:dev": "npm run clean && npm run build && wrangler deploy --config wrangler.dev.jsonc",
-    "deploy:production": "npm run build && wrangler deploy --config wrangler.jsonc",
+    "deploy:production": "CAHAYA_DEPLOY_TARGET=production npm run build && wrangler deploy --config wrangler.jsonc",
     "test:production": "tsx scripts/productionSmoke.ts",
     "test:production:tilawah": "tsx scripts/productionTilawahSmoke.ts",
     "test:production:tilawah-review": "tsx scripts/productionTilawahReviewSmoke.ts",

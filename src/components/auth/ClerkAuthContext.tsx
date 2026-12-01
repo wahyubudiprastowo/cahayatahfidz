@@ -5,9 +5,11 @@ export interface AppAuthContextValue {
   isLoaded: boolean;
   isSignedIn: boolean;
   userId: string | null;
+  userEmail?: string | null;
   getToken: () => Promise<string | null>;
   openSignIn?: (props?: any) => void;
   openSignUp?: (props?: any) => void;
+  signOut?: () => Promise<void>;
   signInWithGoogle?: () => Promise<void>;
   signUpWithGoogle?: () => Promise<void>;
   signInWithEmail?: (email: string, password: string) => Promise<{ secondFactorRequired: boolean }>;
@@ -32,7 +34,8 @@ export const AppAuthContext = createContext<AppAuthContextValue>(defaultAuth);
 export function ClerkAuthContextBridge({ children }: { children: ReactNode }) {
   const { getToken: clerkGetToken, isLoaded, isSignedIn, userId } = useAuth();
   const clerk = useClerk();
-  const { openSignIn, openSignUp, setActive } = clerk;
+  const { openSignIn, openSignUp, setActive, signOut } = clerk;
+  const userEmail = (clerk as any)?.user?.primaryEmailAddress?.emailAddress || null;
   const getClient = () => {
     const client = (clerk as any).client;
     if (!client) throw new Error('Clerk belum siap. Muat ulang halaman lalu coba lagi.');
@@ -98,9 +101,12 @@ export function ClerkAuthContextBridge({ children }: { children: ReactNode }) {
     }
     await setActive({ session: result.createdSessionId });
   };
+  const handleSignOut = useCallback(async () => {
+    await signOut();
+  }, [signOut]);
   const value = useMemo(
-    () => ({ isLoaded, isSignedIn: Boolean(isSignedIn), userId: userId || null, getToken: getAuthToken, openSignIn, openSignUp, signInWithGoogle, signUpWithGoogle, signInWithEmail, verifyEmailSecondFactor, signUpWithEmail, verifyEmailSignup }),
-    [getAuthToken, isLoaded, isSignedIn, userId, openSignIn, openSignUp, clerk, setActive]
+    () => ({ isLoaded, isSignedIn: Boolean(isSignedIn), userId: userId || null, userEmail, getToken: getAuthToken, openSignIn, openSignUp, signOut: handleSignOut, signInWithGoogle, signUpWithGoogle, signInWithEmail, verifyEmailSecondFactor, signUpWithEmail, verifyEmailSignup }),
+    [getAuthToken, isLoaded, isSignedIn, userId, userEmail, openSignIn, openSignUp, handleSignOut, clerk, setActive]
   );
 
   return <AppAuthContext.Provider value={value}>{children}</AppAuthContext.Provider>;

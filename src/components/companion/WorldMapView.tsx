@@ -622,14 +622,14 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   }`}
                 >
                   {isPro
-                    ? '👑 Status: PRO AKTIF (Semua 8 Game Terbuka)'
-                    : `Status: Paket FREE (${PLAN_LIMITS.FREE_GAMES} Terbuka • ${PLAN_LIMITS.PRO_GAMES - PLAN_LIMITS.FREE_GAMES} Khusus PRO)`}
+                    ? '👑 PRO aktif · Semua arena terbuka'
+                    : 'Paket FREE · Pilih arena bertanda gratis'}
                 </span>
 
                 {!isPro && onOpenUpgradeModal && (
                   <button
                     onClick={onOpenUpgradeModal}
-                    className="text-[10px] font-black bg-white hover:bg-orange-50 text-orange-950 px-3 py-0.5 rounded-full shadow-xs cursor-pointer transition-colors"
+                    className="min-h-11 text-xs font-black bg-white hover:bg-orange-50 text-orange-950 px-3 py-0.5 rounded-full shadow-xs cursor-pointer transition-colors"
                   >
                     Buka Semua dengan PRO 👑
                   </button>
@@ -708,13 +708,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
           </section>
 
           {/* Quick Access to Global Duel Leaderboard */}
-          <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 rounded-3xl p-4 text-white shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 rounded-3xl p-4 text-white shadow-sm flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="w-11 h-11 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center text-2xl shrink-0">
                 🏆
               </span>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h4 className="font-heading font-black text-sm sm:text-base text-white">
                     Leaderboard Global: Liga Duel Kuis Santri
                   </h4>
@@ -730,7 +730,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 
             <button
               onClick={() => setActiveMainTab('leaderboard')}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-white hover:bg-amber-50 text-orange-950 font-heading font-black text-xs shadow-xs transition-transform active:scale-95 cursor-pointer shrink-0 flex items-center justify-center gap-1.5"
+              className="min-h-11 w-full xl:w-auto px-4 py-2.5 rounded-2xl bg-white hover:bg-amber-50 text-orange-950 font-heading font-black text-xs shadow-xs transition-transform active:scale-95 cursor-pointer shrink-0 flex items-center justify-center gap-1.5"
             >
               <span>Buka Leaderboard Global</span>
               <ChevronRight size={14} />
@@ -794,6 +794,16 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 badgeBg: 'bg-sky-600',
                 bannerGradient: 'from-cyan-600 via-sky-600 to-indigo-700',
                 illustration: '🚀 ✨',
+              },
+              {
+                id: 'iqra_letters',
+                title: 'Susun Huruf Al-Qur’an',
+                isProOnly: false,
+                defaultTag: 'MENU SUSUN',
+                desc: 'Rangkai huruf hijaiyah Iqra 1–6 & kata Al-Qur’an bersama Lumi. Seret atau ketuk!',
+                icon: '🧩', badgeBg: 'bg-indigo-600',
+                bannerGradient: 'from-indigo-600 via-violet-600 to-fuchsia-600',
+                illustration: '🕌 🧩 ✨',
               },
               {
                 id: 'missing_word',
@@ -867,6 +877,15 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               return (
                 <div
                   key={game.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Main ${game.title}`}
+                  onKeyDown={event => {
+                    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                      event.preventDefault();
+                      event.currentTarget.click();
+                    }
+                  }}
                   onClick={() => {
                     if (game.id === 'world_3d') {
                       setActiveMainTab('map');
@@ -1091,7 +1110,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 pt-1">
               {/* 1. Mini Mushaf Surah Tuntas */}
               <div className="p-3 bg-white/95 rounded-2xl border border-amber-200 shadow-xs space-y-2">
                 <div className="flex items-center justify-between">
@@ -1219,7 +1238,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 {onOpenStarShop && (
                   <button
                     onClick={onOpenStarShop}
-                    className="flex items-center gap-1 bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-500 hover:to-yellow-500 text-amber-950 px-2.5 py-1 rounded-full text-xs font-black shadow-xs cursor-pointer active:scale-95 transition-all"
+                    className="min-h-11 shrink-0 flex items-center gap-1 bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-500 hover:to-yellow-500 text-amber-950 px-2.5 py-1 rounded-full text-xs font-black shadow-xs cursor-pointer active:scale-95 transition-all"
                   >
                     <span>+ Beli Bintang</span>
                   </button>
@@ -1231,7 +1250,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5">
               {ROOM_DECORATIONS.map((dec) => {
                 const isOwned = companion.unlockedItems.includes(dec.id);
                 const isPlaced = companion.roomItems.includes(dec.id);
@@ -1239,7 +1258,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 return (
                   <div
                     key={dec.id}
-                    className={`p-3 rounded-2xl border flex items-center justify-between transition-all ${
+                    className={`p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-3 transition-all ${
                       isPlaced
                         ? 'bg-cyan-50/70 border-[#08B9EF]'
                         : isOwned
@@ -1247,7 +1266,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                         : 'bg-white border-[#C9E1ED]'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex min-w-[170px] flex-1 items-center gap-2.5">
                       <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0">
                         {renderDecorationVisual(dec.id, dec.icon, 34)}
                       </div>
@@ -1259,7 +1278,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 
                     <button
                       onClick={() => handleToggleRoomItem(dec.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      className={`min-h-11 shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                         isPlaced
                           ? 'bg-[#08B9EF] text-white shadow-xs'
                           : isOwned

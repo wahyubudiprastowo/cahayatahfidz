@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""build_v21.py — rakit 9 game kartu 3D SATU-FILE offline (v21) + hub jenjang.
+"""build_v22.py — rakit 9 game kartu 3D SATU-FILE offline (v22) + hub jenjang.
 - Sumber: /home/z/my-project/scripts/card3d-v20 (fork produksi + patch kepotong)
 - Mobile: DPR 1, tanpa AA/shadow (shim __cahayaCards) = cepat di ponsel
 - Hub: JENJANG materi (Huruf→Harakat→Tanwin→Kalimat), LANJUT BELAJAR,
   Misi Harian (bintang baru tiap hari), total bintang 81.
+- v22: PREVIEW asli (screenshot gameplay 16:9 ter-embed) di kartu hub,
+  HUD anti-kepotong di layar <=380px (duel mute fix), CSS template lokal.
 Output: /home/z/my-project/download/brightoria-kartu-3d/"""
 import base64, json, os, io
 
@@ -12,7 +14,8 @@ ROOT = '/home/z/my-project'
 SRC = ROOT + '/scripts/card3d-v20'
 VENDOR = ROOT + '/download/brightoria-card-games/vendor'
 OUT = ROOT + '/download/brightoria-kartu-3d'
-REF = '/tmp/repo-kembar.html'
+REF = '/tmp/repo-kembar.html'  # legasi — hanya fallback
+CSS_PATH = SRC + '/template.css'
 
 GAMES = [
     dict(slug='bri-kartu-terbang',    jenjang=1, title='Bri Kartu Terbang',    tag='Terbang dengan karpet, kenali huruf hijaiyah', letter='\u0648', grad=('#c14d38', '#93361f')),
@@ -42,9 +45,34 @@ def read(p):
 def esc_js(s):
     return s.replace('</script', '<\\/script')
 
-# CSS dari template deployed (sudah termasuk blok reduced-motion)
-_ref = read(REF)
-_css = _ref[_ref.find('<style>') + 7:_ref.find('</style>')]
+# CSS dari template lokal (template.css = sumber kebenaran; fallback: REF, lalu
+# ekstrak dari HTML hasil build sebelumnya) — sudah termasuk blok reduced-motion
+if os.path.exists(CSS_PATH):
+    _css = read(CSS_PATH)
+elif os.path.exists(REF):
+    _ref = read(REF)
+    _css = _ref[_ref.find('<style>') + 7:_ref.find('</style>')]
+else:
+    _prev = read(os.path.join(OUT, 'kartu-kembar-hijaiyah.html'))
+    _css = _prev[_prev.find('<style>') + 7:_prev.find('</style>')]
+
+# ---- PATCH v22: HUD anti-kepotong di layar sempit (<=380px, mis. 320/360px) ----
+CSS_HUD_FIX = """
+/* v22: layar sempit <=380px — pastikan SEMUA tombol HUD masuk bingkai
+   (sebelumnya tombol mute Duel terpotong 22px di layar 360px) */
+@media (max-width:380px){
+ .hud{top:calc(4px + env(safe-area-inset-top,0px));left:4px;right:4px;gap:.25em}
+ .hud-left,.hud-mid,.hud-right{gap:.25em}
+ .hud .btn-ghost-sm{padding:.34em .5em;min-width:40px}
+ .pill{padding:.22em .5em;font-size:.76em}
+ .pill-lvl{max-width:7.5em}
+ .pill-score{min-width:2.2em}
+ .hearts{padding:.18em .4em;gap:1px;font-size:.8em}
+ .heart{font-size:1.05em}
+ .hud-sub{top:calc(50px + env(safe-area-inset-top,0px))}
+}
+"""
+_css += CSS_HUD_FIX
 
 SHIM = ("window.__cahayaCards={mobile:(matchMedia('(pointer:coarse)').matches||innerWidth<1024),frames:0};"
         "document.addEventListener('visibilitychange',function(){if(document.hidden){"
@@ -98,19 +126,27 @@ HUB_CSS = _css + r"""
 .jensec h2{margin:0;font-size:1.02em;letter-spacing:.12em;color:var(--maroon);font-weight:900}
 .jensec .jsub{margin:2px 0 12px;font-size:.8em;color:#5a6f77;font-weight:700}
 .hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1.2em;margin-top:4px}
-.cover{position:relative;border-radius:22px;padding:1.4em 1.1em 1.15em;color:#fff;text-align:center;
+/* v22: kartu hub kini memakai PREVIEW asli — screenshot gameplay 16:9 ter-embed */
+.cover{position:relative;border-radius:22px;padding:0 0 1.15em;color:#fff;text-align:center;
  transform-style:preserve-3d;transition:transform .18s,box-shadow .18s;cursor:pointer;border:none;
  box-shadow:0 12px 28px rgba(23,51,60,.28);font-family:'Nunito';display:block;width:100%;
- animation:coverIn .5s cubic-bezier(.34,1.56,.64,1) backwards}
+ animation:coverIn .5s cubic-bezier(.34,1.56,.64,1) backwards;overflow:hidden}
 @keyframes coverIn{from{transform:translateY(26px) scale(.94);opacity:0}}
 .cover:hover{transform:translateY(-6px) rotateX(6deg) scale(1.03);box-shadow:0 22px 40px rgba(23,51,60,.36)}
 .cover:active{transform:scale(.97)}
-.cover .glyph{font-family:'Amiri',serif;font-size:3.2em;line-height:1.1;color:#fff;
- background:rgba(255,253,247,.16);border:2px solid rgba(243,200,97,.65);width:1.8em;height:1.8em;
- display:flex;align-items:center;justify-content:center;border-radius:24px;margin:0 auto .5em;
- box-shadow:inset 0 0 22px rgba(243,200,97,.3),0 4px 12px rgba(0,0,0,.22);text-shadow:0 0 16px rgba(243,200,97,.8)}
-.cover h3{margin:.1em 0 .25em;font-size:1.12em;font-weight:900;color:#fff}
-.cover p{margin:0;font-size:.8em;opacity:.92;line-height:1.45}
+.shot-wrap{position:relative;margin:0 0 .2em}
+.c-shot{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;
+ border-radius:20px 20px 0 0;border-bottom:3px solid rgba(243,200,97,.75);
+ background:linear-gradient(160deg,#cfeee5,#fff3d9)}
+.c-play-badge{position:absolute;left:.6em;bottom:.6em;background:rgba(23,51,60,.62);border-radius:999px;
+ padding:.16em .7em;font-size:.66em;font-weight:900;letter-spacing:.14em;color:#f3c861}
+.shot-wrap .glyph{position:absolute;right:.55em;bottom:-.72em;width:2.35em;height:2.35em;font-size:1.02em;
+ font-family:'Amiri',serif;font-weight:700;color:#fff;line-height:1.1;
+ background:rgba(23,51,60,.38);border:2px solid rgba(243,200,97,.75);margin:0;border-radius:16px;
+ display:flex;align-items:center;justify-content:center;text-shadow:0 0 14px rgba(243,200,97,.85);
+ box-shadow:0 6px 16px rgba(0,0,0,.4),inset 0 0 18px rgba(243,200,97,.3)}
+.cover h3{margin:.85em .9em .25em;font-size:1.12em;font-weight:900;color:#fff}
+.cover p{margin:0 1.1em;font-size:.8em;opacity:.92;line-height:1.45}
 .cover .c-stars{margin-top:.6em;font-size:.95em;letter-spacing:.12em}
 .cover .c-stars .st-on{color:#ffe9a8}.cover .c-stars .st-off{color:rgba(255,255,255,.35)}
 .cover .c-play{display:inline-block;margin-top:.7em;background:rgba(255,253,247,.94);color:var(--maroon);
@@ -213,7 +249,7 @@ HUB_JS = r"""
 })();
 """
 
-README = """# Brightoria — Arcade Kartu 3D (v21)
+README = """# Brightoria — Arcade Kartu 3D (v22)
 
 9 game kartu hijaiyah **3D sungguhan** (three.js) dalam file HTML tunggal offline:
 grafik voxel ala pulau DSH — kabut, bayangan, cahaya matahari, maskot Bri animatif,
@@ -221,23 +257,24 @@ kartu 3D berketebalan yang bisa dibalik, partikel, screen shake, sistem jenjang
 3 tingkat per game, dan **jenjang materi Huruf → Harakat → Tanwin → Kalimat**
 (progres tersimpan di localStorage).
 
-**Baru di v21 (audit "kepotong" mobile — semua 9 game dicek screenshot 390×844 & 360×640):**
-- **Semua tokoh & prop kini UTUH di layar ponsel** — tidak ada lagi Bri/obor/lingkaran
-  jalur yang terpenggal tepi layar (Kembar, Hujan, Pabrik, Terbang, Fantasi,
-  Tanwin, Kalimat memakai *frame-fit* kamera per orientasi).
-- **Hujan Kartu**: 3 lingkaran jalur selalu utuh di dalam layar, kartu muncul di
-  area terlihat (tidak lagi "jatuh dari balik HUD"), dan **ketuk area jalur**
-  (tidak harus tepat pada kartu) — ramah jempol kecil.
-- **Kartu Kembar**: papan portrait lebih ramping, Bri berdiri di sisi papan,
-  meja kembali terlihat; jarak kamera dirapatkan agar papan mengisi layar.
-- **Kota Kalimat**: Bri & lampu masuk bingkai; papan "mulai dari kanan" utuh.
-- **Misi tampil di awal tingkat** ("Misi: pasangkan 3 pasangan" dst.) + **tips
-  bintang 3** di layar menang — target dan cara mengejar bintang jelas.
-- **Hub jenjang materi**: 4 jenjang (Kenal Huruf → Harakat → Tanwin → Kalimat),
-  tombol **"Lanjut belajar"** menuju materi berikutnya, dan **Misi Harian**
-  (raih minimal 1 bintang baru tiap hari) agar anak makin betah.
-- **Ponsel makin cepat**: DPR 1, anti-alias & bayangan mati otomatis di layar
-  sentuh, render berhenti saat app di latar belakang (pola fork produksi).
+**Baru di v22 (audit "preview gak tampil" + mobile):**
+- **PREVIEW ASLI di setiap kartu hub** — screenshot gameplay 16:9 ter-embed
+  (base64, tetap 0 request jaringan) jadi anak bisa LIHAT dunia permainannya
+  sebelum membuka — bukan lagi kartu polos warna saja.
+- **HUD anti-kepotong di layar sempit (<=380px)** — tombol mute Duel yang
+  sebelumnya terpotong 22px di layar 360px kini selalu masuk bingkai
+  (padding/pill dirapatkan khusus layar kecil seperti 320/360px).
+- CSS template kini tersimpan lokal (`template.css`) — build bisa diulang
+  tanpa dependensi file sementara.
+
+**v21 (audit "kepotong" mobile — semua 9 game dicek screenshot 390×844 & 360×640):**
+- Semua tokoh & prop UTUH di layar ponsel (frame-fit kamera per orientasi).
+- Hujan Kartu: kartu muncul di area terlihat + ketuk area jalur (ramah jempol).
+- Kartu Kembar: papan portrait ramping, Bri di sisi papan.
+- Misi tampil di awal tingkat + tips bintang 3 di layar menang.
+- Hub jenjang materi: 4 jenjang + "Lanjut belajar" + Misi Harian.
+- Ponsel makin cepat: DPR 1, tanpa bayangan/AA, render berhenti saat app
+  di latar belakang.
 
 ## Daftar game (urutan jenjang)
 
@@ -248,7 +285,7 @@ kartu 3D berketebalan yang bisa dibalik, partikel, screen shake, sistem jenjang
 | 3 | Lembah Tanwin 3D | tanwin (an, in, un) |
 | 4 | Kota Kalimat 3D | merangkai kata |
 
-Mulai dari sini: **arcade-kartu-3d.html** (hub jenjang + total bintang + misi harian).
+Mulai dari sini: **arcade-kartu-3d.html** (hub jenjang + preview + total bintang + misi harian).
 
 ## Cara pakai
 1. Buka `arcade-kartu-3d.html` di browser (Chrome/Edge/Safari/Firefox, HP maupun PC).
@@ -258,7 +295,8 @@ Mulai dari sini: **arcade-kartu-3d.html** (hub jenjang + total bintang + misi ha
 ## Catatan teknis
 - 0 request jaringan: three.js r150, font Amiri & Nunito (woff2 base64), semua
   tekstur digambar ke kanvas — semuanya di dalam satu file HTML.
-- Sumber lengkap ada di `src3d/` (core3d.js, app3d.js, games/*.js, build_v21.py).
+- Sumber lengkap ada di `src3d/` (core3d.js, app3d.js, games/*.js, build_v21.py,
+  template.css, previews/*.jpg).
 - Kontrol: ketuk/sentuh + drag, tombol panah / WASD (lembah & terbang).
 - Ponsel: DPR 1, tanpa bayangan/AA — 30-60 fps stabil, render pause saat app
   tidak terlihat, konteks WebGL pulih otomatis.
@@ -293,18 +331,29 @@ def build():
         print('build:', path, os.path.getsize(path), 'bytes')
 
     # ---- hub ----
+    previews = {}
+    pv_dir = os.path.join(SRC, 'previews')
+    for g in GAMES:
+        pv = os.path.join(pv_dir, g['slug'] + '.jpg')
+        if os.path.exists(pv):
+            previews[g['slug']] = 'data:image/jpeg;base64,' + b64(pv)
     sections = ''
     for jn in (1, 2, 3, 4):
         label, jsub = JENJANG[jn]
         cards = ''
         for i, g in enumerate([x for x in GAMES if x['jenjang'] == jn]):
+            pv = previews.get(g['slug'])
+            shot = ('<img class="c-shot" src="%s" alt="Tampilan permainan %s" loading="lazy">' % (pv, g['title'])) if pv else ''
             cards += ('<button class="cover" style="background:linear-gradient(160deg,{c1} 0%,{c2} 100%);'
                       'animation-delay:{d}s" onclick="location.href=\'{slug}.html\'">'
-                      '<div class="glyph">{letter}</div><h3>{title}</h3><p>{tag}</p>'
+                      '<div class="shot-wrap">{shot}<div class="c-play-badge">{badge}</div>'
+                      '<div class="glyph">{letter}</div></div>'
+                      '<h3>{title}</h3><p>{tag}</p>'
                       '<div class="c-stars" id="stars-{slug}"></div>'
                       '<span class="c-play">\u25b6  Main</span></button>').format(
                 c1=g['grad'][0], c2=g['grad'][1], d=round(i * 0.08, 2),
-                slug=g['slug'], letter=g['letter'], title=g['title'], tag=g['tag'])
+                slug=g['slug'], shot=shot, badge=('GAMEPLAY ASLI' if pv else '3D'),
+                letter=g['letter'], title=g['title'], tag=g['tag'])
         sections += ('<div class="jensec"><h2>%s</h2><div class="jsub">%s</div>'
                      '<div class="hub-grid">%s</div></div>') % (label, jsub, cards)
     jway = ''
@@ -335,8 +384,14 @@ def build():
     shutil.copy(SRC + '/core3d.js', src_out)
     shutil.copy(SRC + '/app3d.js', src_out)
     shutil.copy(__file__, os.path.join(src_out, 'build_v21.py'))
+    shutil.copy(SRC + '/template.css', src_out)
+    pv_out = os.path.join(src_out, 'previews')
+    os.makedirs(pv_out, exist_ok=True)
     for g in GAMES:
         shutil.copy(SRC + '/games/' + g['slug'] + '.js', os.path.join(src_out, 'games', g['slug'] + '.js'))
+        pv = os.path.join(SRC, 'previews', g['slug'] + '.jpg')
+        if os.path.exists(pv):
+            shutil.copy(pv, os.path.join(pv_out, g['slug'] + '.jpg'))
     print('src3d tersalin')
 
 if __name__ == '__main__':

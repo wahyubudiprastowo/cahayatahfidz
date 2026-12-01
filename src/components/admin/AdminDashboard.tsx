@@ -101,7 +101,7 @@ import {
   ChildAyahProgress,
 } from '../../types';
 import { StorageService } from '../../services/storageService';
-import { getAdminHash, isAdminRoute } from '../../services/adminAccess';
+import { getAdminHash, isAdminRoute, markPendingAdminSignIn } from '../../services/adminAccess';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
 import { BroadcastManagerTab } from './BroadcastManagerTab';
 import { useAppAuth } from '../auth/ClerkAuthContext';
@@ -204,7 +204,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [planPriceSaving, setPlanPriceSaving] = useState<string | null>(null);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
-  const { getToken, isLoaded: clerkLoaded, isSignedIn, openSignIn } = useAppAuth();
+  const { getToken, isLoaded: clerkLoaded, isSignedIn, userEmail, openSignIn, signOut } = useAppAuth();
+  const activeAccountEmail = userEmail || currentUser?.email || '';
+  const openAdminSignIn = () => {
+    markPendingAdminSignIn();
+    const targetUrl = typeof window !== 'undefined' ? window.location.href : undefined;
+    openSignIn?.(targetUrl ? { fallbackRedirectUrl: targetUrl, signUpFallbackRedirectUrl: targetUrl } : {});
+  };
+  const switchAdminAccount = async () => {
+    await signOut?.();
+    openAdminSignIn();
+  };
 
   // The admin portal is authorized by Clerk + the Neon role.  The legacy
   // localStorage password/2FA gate must never decide whether this UI is open.
@@ -217,9 +227,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     let cancelled = false;
     setAdminAuthStatus('checking');
+    setAuthError(null);
+    if (!clerkLoaded) return;
     (async () => {
       try {
-        if (!clerkLoaded || !isSignedIn) throw new Error('Sesi Clerk belum aktif. Klik Masuk Admin untuk membuka sesi Clerk.');
+        if (!isSignedIn) throw new Error('Masuk dengan akun admin Anda terlebih dahulu. Hak akses akan diperiksa setelah login.');
         let token: string | null = null;
         for (const delay of [0, 300, 1000, 2000]) {
           if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
@@ -230,7 +242,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const response = await fetch('/api/admin/me', { headers: { Authorization: `Bearer ${token}` } });
         if (!response.ok) {
           const payload = await response.json().catch(() => ({}));
-          throw new Error(payload.error || 'Akun ini tidak memiliki role admin Neon.');
+          throw new Error(response.status === 401 ? 'Sesi login tidak diterima server. Muat ulang lalu masuk kembali dengan akun admin.' : payload.error || 'Akun ini tidak memiliki role admin Neon.');
         }
         const payload = await response.json().catch(() => ({}));
         if (!cancelled) {
@@ -1548,10 +1560,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="mx-auto mb-4 w-16 h-16 rounded-3xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-cyan-700">
             {adminAuthStatus === 'checking' ? <RefreshCw size={30} className="animate-spin" /> : <ShieldAlert size={30} />}
           </div>
-          <h2 className="text-xl font-black text-slate-900">{adminAuthStatus === 'checking' ? 'Memverifikasi akses admin…' : 'Akses admin ditolak'}</h2>
-          <p className="mt-2 text-sm text-slate-600">{adminAuthStatus === 'checking' ? 'Memeriksa sesi Clerk dan role admin di Neon.' : (authError || 'Masuk dengan akun Clerk yang memiliki role admin atau super_admin.')}</p>
+          <h2 className="text-xl font-black text-slate-900">{adminAuthStatus === 'checking' ? 'Memverifikasi akses admin…' : !isSignedIn ? 'Masuk ke portal admin' : 'Akses admin belum tersedia'}</h2>
+          <p className="mt-2 text-sm text-slate-600">{adminAuthStatus === 'checking' ? 'Memeriksa sesi login dan hak akses akun.' : (authError || 'Masuk dengan akun Clerk yang memiliki role admin atau super_admin.')}</p>
+          {adminAuthStatus !== 'checking' && isSignedIn && activeAccountEmail && (
+            <p className="mt-2 text-xs font-semibold text-slate-500">Akun aktif saat ini: <span className="font-mono text-slate-800">{activeAccountEmail}</span></p>
+          )}
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-            {!isSignedIn && <button onClick={() => openSignIn?.({})} className="min-h-11 px-5 py-2.5 rounded-2xl bg-[#08B9EF] text-white font-bold cursor-pointer">Masuk Admin</button>}
+            {!isSignedIn && <button onClick={openAdminSignIn} className="min-h-11 px-5 py-2.5 rounded-2xl bg-[#08B9EF] text-white font-bold cursor-pointer">Masuk Admin</button>}
+            {isSignedIn && signOut && openSignIn && <button onClick={() => void switchAdminAccount()} className="min-h-11 px-5 py-2.5 rounded-2xl bg-[#08B9EF] text-white font-bold cursor-pointer">Ganti Akun</button>}
             <button onClick={() => setAdminAuthAttempt((value) => value + 1)} className="min-h-11 px-5 py-2.5 rounded-2xl border border-[#C9E1ED] text-[#164C68] font-bold cursor-pointer">Coba Lagi</button>
             <button onClick={handleClose} className="min-h-11 px-5 py-2.5 rounded-2xl bg-[#164C68] text-white font-bold cursor-pointer">Tutup</button>
           </div>

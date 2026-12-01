@@ -190,16 +190,16 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
         </span>
 
         {/* Active Child Profile Card */}
-        <div className="bg-white border-2 border-[#C9E1ED] rounded-3xl p-5 shadow-xs flex items-center justify-between">
-          <div className="flex items-center gap-3.5">
+        <div className="bg-white border-2 border-[#C9E1ED] rounded-2xl p-4 sm:p-5 shadow-xs flex items-center justify-between">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="w-16 h-16 rounded-3xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-4xl shadow-xs shrink-0">
               {activeChild.avatar}
             </div>
-            <div>
-              <h2 className="text-xl font-black text-[#164C68] font-heading">
+            <div className="min-w-0 flex-1">
+              <h2 className="break-words text-base sm:text-xl font-black text-[#164C68] font-heading">
                 {activeChild.name}
               </h2>
-              <div className="flex items-center gap-2 text-xs font-bold text-[#8C9BA7] mt-0.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#8C9BA7] mt-0.5">
                 <span>{levelInfo.badge} Level {levelInfo.level}</span>
                 <span>•</span>
                 <span className="text-amber-600 flex items-center gap-0.5">
@@ -375,12 +375,12 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
           onClick={() => setShowPlanModal(true)}
           className="bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0F172A] text-white rounded-3xl p-5 shadow-lg shadow-slate-950/20 border border-slate-700/80 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all group"
         >
-          <div className="flex items-center gap-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-amber-400/20 border border-amber-400/30 flex items-center justify-center text-amber-400 text-2xl shrink-0">
               👑
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-black font-heading">
                   Klasifikasi Fitur PRO & FREE
                 </h3>
@@ -400,7 +400,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
             </div>
           </div>
 
-          <ChevronRight size={22} className="text-amber-400 group-hover:translate-x-1 transition-transform" />
+          <ChevronRight size={22} className="shrink-0 text-amber-400 group-hover:translate-x-1 transition-transform" />
         </div>
         )}
         {StorageService.isProAccount(userAccount) && (
@@ -416,12 +416,12 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
           onClick={() => setShowAiTokenModal(true)}
           className="bg-gradient-to-r from-sky-50 via-cyan-50 to-blue-50 border-2 border-[#08B9EF]/40 text-[#164C68] rounded-3xl p-5 shadow-xs flex items-center justify-between cursor-pointer hover:border-[#08B9EF] active:scale-[0.99] transition-all group"
         >
-          <div className="flex items-center gap-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-[#08B9EF] text-white flex items-center justify-center text-xl shrink-0 shadow-xs">
               <Coins size={24} />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-black font-heading">
                   Saldo & Token Koreksi AI Guru
                 </h3>
@@ -435,7 +435,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
             </div>
           </div>
 
-          <ChevronRight size={22} className="text-[#08B9EF] group-hover:translate-x-1 transition-transform" />
+          <ChevronRight size={22} className="shrink-0 text-[#08B9EF] group-hover:translate-x-1 transition-transform" />
         </div>
       </div>
 

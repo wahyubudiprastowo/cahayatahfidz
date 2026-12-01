@@ -483,7 +483,7 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
               whileHover={{ scale: 1.15 }}
               whileTap={{ scale: 0.9 }}
               onClick={() => handleOpenChest(1)}
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-300 border-2 border-white shadow-xl flex flex-col items-center justify-center cursor-pointer relative"
+              className="w-11 h-11 min-w-11 min-h-11 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-300 border-2 border-white shadow-xl flex flex-col items-center justify-center cursor-pointer relative"
               title="Peti Hadiah Bintang Al-Kautsar!"
             >
               <div className="flex items-center justify-center">
@@ -508,7 +508,7 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
               whileHover={{ scale: 1.15 }}
               whileTap={{ scale: 0.9 }}
               onClick={() => handleOpenChest(2)}
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-purple-500 to-pink-400 border-2 border-white shadow-xl flex flex-col items-center justify-center cursor-pointer relative"
+              className="w-11 h-11 min-w-11 min-h-11 rounded-2xl bg-gradient-to-tr from-purple-500 to-pink-400 border-2 border-white shadow-xl flex flex-col items-center justify-center cursor-pointer relative"
               title="Peti Hadiah Orb Cahaya Hikmah!"
             >
               <div className="flex items-center justify-center">

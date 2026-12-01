@@ -1147,7 +1147,7 @@ export class StorageService {
    * - Pro Login: All 8 games
    */
   static isGameUnlocked(gameId: string, tier?: 'guest' | 'free' | 'pro'): boolean {
-    if (gameId === 'world_3d' || gameId === 'santri_duel' || gameId === 'voice_stt') return true;
+    if (gameId === 'iqra_letters' || gameId === 'world_3d' || gameId === 'santri_duel' || gameId === 'voice_stt') return true;
     const t = tier || this.getAccountTier();
     if (t === 'pro') return true;
     // Guest gets trial games

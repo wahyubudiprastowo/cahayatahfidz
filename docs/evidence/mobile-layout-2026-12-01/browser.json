@@ -1,0 +1,1576 @@
+{
+  "routes": {
+    "screens": [
+      {
+        "route": "akun",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "akun",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "akun",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "alquran",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "alquran",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "alquran",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "alquran/asbab",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "alquran/asbab",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "alquran/asbab",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "alquran/bahasa",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "alquran/bahasa",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "alquran/bahasa",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "alquran/iqra",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "alquran/iqra",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "alquran/iqra",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "alquran/tafsir",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "alquran/tafsir",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "alquran/tafsir",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "alquran/tajwid",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "alquran/tajwid",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "alquran/tajwid",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "alquran/tilawah",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "alquran/tilawah",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "alquran/tilawah",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "beranda",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "beranda",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "beranda",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "game",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "game",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "game",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "ibadah",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "ibadah",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "ibadah",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "tahfiz",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "tahfiz",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "tahfiz",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "tahfiz/dengar",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "tahfiz/dengar",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "tahfiz/dengar",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "tahfiz/hafalan",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "tahfiz/hafalan",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "tahfiz/hafalan",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "tahfiz/latihan_menu",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "tahfiz/latihan_menu",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "tahfiz/latihan_menu",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "tahfiz/murojaah",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "tahfiz/murojaah",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "tahfiz/murojaah",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "tahfiz/ziadah_config",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "tahfiz/ziadah_config",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "tahfiz/ziadah_config",
+        "viewport": [
+          740,
+          360
+        ]
+      }
+    ],
+    "scrollSamples": 737,
+    "issues": [],
+    "pageErrors": []
+  },
+  "submenus": {
+    "screens": [
+      {
+        "route": "game-Arena-Game",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "game-Arena-Game",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "game-Arena-Game",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "game-Kamar",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "game-Kamar",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "game-Kamar",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "game-Koleksi",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "game-Koleksi",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "game-Koleksi",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "game-Peringkat",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "game-Peringkat",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "game-Peringkat",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "ibadah-Adab",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "ibadah-Adab",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "ibadah-Adab",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "ibadah-Doa",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "ibadah-Doa",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "ibadah-Doa",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "ibadah-Pengingat",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "ibadah-Pengingat",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "ibadah-Pengingat",
+        "viewport": [
+          740,
+          360
+        ]
+      },
+      {
+        "route": "ibadah-Tasbih",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "ibadah-Tasbih",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "ibadah-Tasbih",
+        "viewport": [
+          740,
+          360
+        ]
+      }
+    ],
+    "scrollSamples": 274,
+    "issues": [],
+    "pageErrors": []
+  },
+  "opened3DGallery": {
+    "screens": [
+      {
+        "route": "game-Kartu-3D",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "game-Kartu-3D",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "game-Kartu-3D",
+        "viewport": [
+          740,
+          360
+        ]
+      }
+    ],
+    "scrollSamples": 101,
+    "issues": [],
+    "pageErrors": []
+  },
+  "opened2DGallery": {
+    "screens": [
+      {
+        "route": "game-Kartu-2D",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "game-Kartu-2D",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "game-Kartu-2D",
+        "viewport": [
+          740,
+          360
+        ]
+      }
+    ],
+    "scrollSamples": 86,
+    "issues": [],
+    "pageErrors": []
+  },
+  "iqraFinal": {
+    "screens": [
+      {
+        "route": "alquran/iqra",
+        "viewport": [
+          320,
+          640
+        ]
+      },
+      {
+        "route": "alquran/iqra",
+        "viewport": [
+          393,
+          760
+        ]
+      },
+      {
+        "route": "alquran/iqra",
+        "viewport": [
+          740,
+          360
+        ]
+      }
+    ],
+    "scrollSamples": 43,
+    "issues": [],
+    "pageErrors": []
+  },
+  "dashboardRegression": [
+    {
+      "account": "guest",
+      "viewport": 320,
+      "width": 292,
+      "titleWidth": 210,
+      "titleHeight": 17.5,
+      "line": 17.5,
+      "descriptionWidth": 210,
+      "overflow": false,
+      "buttons": [
+        {
+          "label": "Kalender",
+          "width": 126,
+          "height": 44,
+          "top": 2372.5,
+          "titleBottom": 2291.5
+        },
+        {
+          "label": "Ganti target",
+          "width": 126,
+          "height": 44,
+          "top": 2372.5,
+          "titleBottom": 2291.5
+        },
+        {
+          "label": "Mulai hafalan",
+          "width": 98,
+          "height": 44,
+          "top": 2678.5,
+          "titleBottom": 2291.5
+        },
+        {
+          "label": "Jadwal pekanan",
+          "width": 98,
+          "height": 44,
+          "top": 2678.5,
+          "titleBottom": 2291.5
+        }
+      ],
+      "callbacks": true
+    },
+    {
+      "account": "free",
+      "viewport": 320,
+      "width": 292,
+      "titleWidth": 210,
+      "titleHeight": 17.5,
+      "line": 17.5,
+      "descriptionWidth": 210,
+      "overflow": false,
+      "buttons": [
+        {
+          "label": "Kalender",
+          "width": 126,
+          "height": 44,
+          "top": 2290.5,
+          "titleBottom": 2209.5
+        },
+        {
+          "label": "Ganti target",
+          "width": 126,
+          "height": 44,
+          "top": 2290.5,
+          "titleBottom": 2209.5
+        },
+        {
+          "label": "Mulai hafalan",
+          "width": 98,
+          "height": 44,
+          "top": 2596.5,
+          "titleBottom": 2209.5
+        },
+        {
+          "label": "Jadwal pekanan",
+          "width": 98,
+          "height": 44,
+          "top": 2596.5,
+          "titleBottom": 2209.5
+        }
+      ],
+      "callbacks": true
+    },
+    {
+      "account": "pro",
+      "viewport": 320,
+      "width": 292,
+      "titleWidth": 210,
+      "titleHeight": 17.5,
+      "line": 17.5,
+      "descriptionWidth": 210,
+      "overflow": false,
+      "buttons": [
+        {
+          "label": "Kalender",
+          "width": 126,
+          "height": 44,
+          "top": 2290.5,
+          "titleBottom": 2209.5
+        },
+        {
+          "label": "Ganti target",
+          "width": 126,
+          "height": 44,
+          "top": 2290.5,
+          "titleBottom": 2209.5
+        },
+        {
+          "label": "Mulai hafalan",
+          "width": 98,
+          "height": 44,
+          "top": 2596.5,
+          "titleBottom": 2209.5
+        },
+        {
+          "label": "Jadwal pekanan",
+          "width": 98,
+          "height": 44,
+          "top": 2596.5,
+          "titleBottom": 2209.5
+        }
+      ],
+      "callbacks": true
+    },
+    {
+      "account": "guest",
+      "viewport": 360,
+      "width": 332,
+      "titleWidth": 250,
+      "titleHeight": 17.5,
+      "line": 17.5,
+      "descriptionWidth": 250,
+      "overflow": false,
+      "buttons": [
+        {
+          "label": "Kalender",
+          "width": 146,
+          "height": 44,
+          "top": 2245.25,
+          "titleBottom": 2184.25
+        },
+        {
+          "label": "Ganti target",
+          "width": 146,
+          "height": 44,
+          "top": 2245.25,
+          "titleBottom": 2184.25
+        },
+        {
+          "label": "Mulai hafalan",
+          "width": 118,
+          "height": 44,
+          "top": 2519.25,
+          "titleBottom": 2184.25
+        },
+        {
+          "label": "Jadwal pekanan",
+          "width": 118,
+          "height": 44,
+          "top": 2519.25,
+          "titleBottom": 2184.25
+        }
+      ],
+      "callbacks": true
+    },
+    {
+      "account": "free",
+      "viewport": 360,
+      "width": 332,
+      "titleWidth": 250,
+      "titleHeight": 17.5,
+      "line": 17.5,
+      "descriptionWidth": 250,
+      "overflow": false,
+      "buttons": [
+        {
+          "label": "Kalender",
+          "width": 146,
+          "height": 44,
+          "top": 2143.25,
+          "titleBottom": 2082.25
+        },
+        {
+          "label": "Ganti target",
+          "width": 146,
+          "height": 44,
+          "top": 2143.25,
+          "titleBottom": 2082.25
+        },
+        {
+          "label": "Mulai hafalan",
+          "width": 118,
+          "height": 44,
+          "top": 2417.25,
+          "titleBottom": 2082.25
+        },
+        {
+          "label": "Jadwal pekanan",
+          "width": 118,
+          "height": 44,
+          "top": 2417.25,
+          "titleBottom": 2082.25
+        }
+      ],
+      "callbacks": true
+    },
+    {
+      "account": "pro",
+      "viewport": 360,
+      "width": 332,
+      "titleWidth": 250,
+      "titleHeight": 17.5,
+      "line": 17.5,
+      "descriptionWidth": 250,
+      "overflow": false,
+      "buttons": [
+        {
+          "label": "Kalender",
+          "width": 146,
+          "height": 44,
+          "top": 2143.25,
+          "titleBottom": 2082.25
+        },
+        {
+          "label": "Ganti target",
+          "width": 146,
+          "height": 44,
+          "top": 2143.25,
+          "titleBottom": 2082.25
+        },
+        {
+          "label": "Mulai hafalan",
+          "width": 118,
+          "height": 44,
+          "top": 2417.25,
+          "titleBottom": 2082.25
+        },
+        {
+          "label": "Jadwal pekanan",
+          "width": 118,
+          "height": 44,
+          "top": 2417.25,
+          "titleBottom": 2082.25
+        }
+      ],
+      "callbacks": true
+    },
+    {
+      "account": "guest",
+      "viewport": 393,
+      "width": 365,
+      "titleWidth": 283,
+      "titleHeight": 17.5,
+      "line": 17.5,
+      "descriptionWidth": 283,
+      "overflow": false,
+      "buttons": [
+        {
+          "label": "Kalender",
+          "width": 162.5,
+          "height": 44,
+          "top": 2175.25,
+          "titleBottom": 2114.25
+        },
+        {
+          "label": "Ganti target",
+          "width": 162.5,
+          "height": 44,
+          "top": 2175.25,
+          "titleBottom": 2114.25
+        },
+        {
+          "label": "Mulai hafalan",
+          "width": 134.5,
+          "height": 44,
+          "top": 2449.25,
+          "titleBottom": 2114.25
+        },
+        {
+          "label": "Jadwal pekanan",
+          "width": 134.5,
+          "height": 44,
+          "top": 2449.25,
+          "titleBottom": 2114.25
+        }
+      ],
+      "callbacks": true
+    },
+    {
+      "account": "free",
+      "viewport": 393,
+      "width": 365,
+      "titleWidth": 283,
+      "titleHeight": 17.5,
+      "line": 17.5,
+      "descriptionWidth": 283,
+      "overflow": false,
+      "buttons": [
+        {
+          "label": "Kalender",
+          "width": 162.5,
+          "height": 44,
+          "top": 2073.25,
+          "titleBottom": 2012.25
+        },
+        {
+          "label": "Ganti target",
+          "width": 162.5,
+          "height": 44,
+          "top": 2073.25,
+          "titleBottom": 2012.25
+        },
+        {
+          "label": "Mulai hafalan",
+          "width": 134.5,
+          "height": 44,
+          "top": 2347.25,
+          "titleBottom": 2012.25
+        },
+        {
+          "label": "Jadwal pekanan",
+          "width": 134.5,
+          "height": 44,
+          "top": 2347.25,
+          "titleBottom": 2012.25
+        }
+      ],
+      "callbacks": true
+    },
+    {
+      "account": "pro",
+      "viewport": 393,
+      "width": 365,
+      "titleWidth": 283,
+      "titleHeight": 17.5,
+      "line": 17.5,
+      "descriptionWidth": 283,
+      "overflow": false,
+      "buttons": [
+        {
+          "label": "Kalender",
+          "width": 162.5,
+          "height": 44,
+          "top": 2073.25,
+          "titleBottom": 2012.25
+        },
+        {
+          "label": "Ganti target",
+          "width": 162.5,
+          "height": 44,
+          "top": 2073.25,
+          "titleBottom": 2012.25
+        },
+        {
+          "label": "Mulai hafalan",
+          "width": 134.5,
+          "height": 44,
+          "top": 2347.25,
+          "titleBottom": 2012.25
+        },
+        {
+          "label": "Jadwal pekanan",
+          "width": 134.5,
+          "height": 44,
+          "top": 2347.25,
+          "titleBottom": 2012.25
+        }
+      ],
+      "callbacks": true
+    },
+    {
+      "account": "guest",
+      "viewport": 740,
+      "width": 712,
+      "titleWidth": 420,
+      "titleHeight": 20,
+      "line": 20,
+      "descriptionWidth": 420.3125,
+      "overflow": false,
+      "buttons": [
+        {
+          "label": "Kalender",
+          "width": 90.25,
+          "height": 44,
+          "top": 1828.5,
+          "titleBottom": 1848.5
+        },
+        {
+          "label": "Ganti target",
+          "width": 91.4375,
+          "height": 44,
+          "top": 1828.5,
+          "titleBottom": 1848.5
+        },
+        {
+          "label": "Mulai hafalan",
+          "width": 300,
+          "height": 44,
+          "top": 2064,
+          "titleBottom": 1848.5
+        },
+        {
+          "label": "Jadwal pekanan",
+          "width": 300,
+          "height": 44,
+          "top": 2064,
+          "titleBottom": 1848.5
+        }
+      ],
+      "callbacks": true
+    },
+    {
+      "account": "free",
+      "viewport": 740,
+      "width": 712,
+      "titleWidth": 420,
+      "titleHeight": 20,
+      "line": 20,
+      "descriptionWidth": 420.3125,
+      "overflow": false,
+      "buttons": [
+        {
+          "label": "Kalender",
+          "width": 90.25,
+          "height": 44,
+          "top": 1713.25,
+          "titleBottom": 1733.25
+        },
+        {
+          "label": "Ganti target",
+          "width": 91.4375,
+          "height": 44,
+          "top": 1713.25,
+          "titleBottom": 1733.25
+        },
+        {
+          "label": "Mulai hafalan",
+          "width": 300,
+          "height": 44,
+          "top": 1948.75,
+          "titleBottom": 1733.25
+        },
+        {
+          "label": "Jadwal pekanan",
+          "width": 300,
+          "height": 44,
+          "top": 1948.75,
+          "titleBottom": 1733.25
+        }
+      ],
+      "callbacks": true
+    },
+    {
+      "account": "pro",
+      "viewport": 740,
+      "width": 712,
+      "titleWidth": 420,
+      "titleHeight": 20,
+      "line": 20,
+      "descriptionWidth": 420.3125,
+      "overflow": false,
+      "buttons": [
+        {
+          "label": "Kalender",
+          "width": 90.25,
+          "height": 44,
+          "top": 1713.25,
+          "titleBottom": 1733.25
+        },
+        {
+          "label": "Ganti target",
+          "width": 91.4375,
+          "height": 44,
+          "top": 1713.25,
+          "titleBottom": 1733.25
+        },
+        {
+          "label": "Mulai hafalan",
+          "width": 300,
+          "height": 44,
+          "top": 1948.75,
+          "titleBottom": 1733.25
+        },
+        {
+          "label": "Jadwal pekanan",
+          "width": 300,
+          "height": 44,
+          "top": 1948.75,
+          "titleBottom": 1733.25
+        }
+      ],
+      "callbacks": true
+    }
+  ],
+  "targetModal": [
+    {
+      "width": 320,
+      "overflow": false,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "SELECT",
+          "height": 44
+        },
+        {
+          "tag": "INPUT",
+          "height": 44
+        },
+        {
+          "tag": "INPUT",
+          "height": 44
+        },
+        {
+          "tag": "SELECT",
+          "height": 44
+        },
+        {
+          "tag": "SELECT",
+          "height": 44
+        },
+        {
+          "tag": "SELECT",
+          "height": 44
+        },
+        {
+          "tag": "INPUT",
+          "height": 44
+        },
+        {
+          "tag": "INPUT",
+          "height": 44
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "BUTTON",
+          "height": 52
+        }
+      ],
+      "scroll": true,
+      "submitReachable": true
+    },
+    {
+      "width": 393,
+      "overflow": false,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "SELECT",
+          "height": 44
+        },
+        {
+          "tag": "INPUT",
+          "height": 44
+        },
+        {
+          "tag": "INPUT",
+          "height": 44
+        },
+        {
+          "tag": "SELECT",
+          "height": 44
+        },
+        {
+          "tag": "SELECT",
+          "height": 44
+        },
+        {
+          "tag": "SELECT",
+          "height": 44
+        },
+        {
+          "tag": "INPUT",
+          "height": 44
+        },
+        {
+          "tag": "INPUT",
+          "height": 44
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        }
+      ],
+      "scroll": true,
+      "submitReachable": true
+    },
+    {
+      "width": 740,
+      "overflow": false,
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "SELECT",
+          "height": 44
+        },
+        {
+          "tag": "INPUT",
+          "height": 44
+        },
+        {
+          "tag": "INPUT",
+          "height": 44
+        },
+        {
+          "tag": "SELECT",
+          "height": 44
+        },
+        {
+          "tag": "SELECT",
+          "height": 44
+        },
+        {
+          "tag": "SELECT",
+          "height": 44
+        },
+        {
+          "tag": "INPUT",
+          "height": 44
+        },
+        {
+          "tag": "INPUT",
+          "height": 44
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        },
+        {
+          "tag": "BUTTON",
+          "height": 44
+        }
+      ],
+      "scroll": true,
+      "submitReachable": true
+    }
+  ],
+  "headerCalendarProfileOpen": [
+    {
+      "width": 320,
+      "action": "menu",
+      "overflow": false,
+      "close": [],
+      "headings": [
+        "Cahaya Tahfiz",
+        "Mulai dari satu ayat",
+        "Lumi(Lumi (Sahabat Cahaya))",
+        "Target Hafalan Sepekan",
+        "Al-Fatihah",
+        "Petualangan Hari Ini",
+        "Ritme Belajar Sepekan"
+      ]
+    },
+    {
+      "width": 320,
+      "action": "calendar",
+      "overflow": false,
+      "close": [
+        {
+          "label": "Tutup kalender progres",
+          "x": 201.140625,
+          "y": 187.91156005859375,
+          "width": 44,
+          "height": 44,
+          "top": 187.91156005859375,
+          "right": 245.140625,
+          "bottom": 231.91156005859375,
+          "left": 201.140625
+        }
+      ],
+      "headings": [
+        "Cahaya Tahfiz",
+        "Mulai dari satu ayat",
+        "Lumi(Lumi (Sahabat Cahaya))",
+        "Target Hafalan Sepekan",
+        "Al-Fatihah",
+        "Petualangan Hari Ini",
+        "Ritme Belajar Sepekan",
+        "Kalender Progres & Agenda Santri"
+      ]
+    },
+    {
+      "width": 320,
+      "action": "goal",
+      "overflow": false,
+      "close": [
+        {
+          "label": "Tutup kalender progres",
+          "x": 201.140625,
+          "y": 187.8980712890625,
+          "width": 44,
+          "height": 44,
+          "top": 187.8980712890625,
+          "right": 245.140625,
+          "bottom": 231.8980712890625,
+          "left": 201.140625
+        }
+      ],
+      "headings": [
+        "Cahaya Tahfiz",
+        "Mulai dari satu ayat",
+        "Lumi(Lumi (Sahabat Cahaya))",
+        "Target Hafalan Sepekan",
+        "Al-Fatihah",
+        "Petualangan Hari Ini",
+        "Ritme Belajar Sepekan",
+        "Kalender Progres & Agenda Santri"
+      ]
+    },
+    {
+      "width": 320,
+      "action": "profile",
+      "overflow": false,
+      "close": [
+        {
+          "label": "Tutup",
+          "x": 246,
+          "y": 81,
+          "width": 44,
+          "height": 44,
+          "top": 81,
+          "right": 290,
+          "bottom": 125,
+          "left": 246
+        }
+      ],
+      "headings": [
+        "Cahaya Tahfiz",
+        "Ruang Profil Santri",
+        "Mulai dari satu ayat",
+        "Lumi(Lumi (Sahabat Cahaya))",
+        "Target Hafalan Sepekan",
+        "Al-Fatihah",
+        "Petualangan Hari Ini",
+        "Ritme Belajar Sepekan"
+      ]
+    },
+    {
+      "width": 393,
+      "action": "menu",
+      "overflow": false,
+      "close": [],
+      "headings": [
+        "Cahaya Tahfiz",
+        "Mulai dari satu ayat",
+        "Lumi(Lumi (Sahabat Cahaya))",
+        "Target Hafalan Sepekan",
+        "Al-Fatihah",
+        "Petualangan Hari Ini",
+        "Ritme Belajar Sepekan"
+      ]
+    },
+    {
+      "width": 393,
+      "action": "calendar",
+      "overflow": false,
+      "close": [
+        {
+          "label": "Tutup kalender progres",
+          "x": 201.140625,
+          "y": 143.81777954101562,
+          "width": 44,
+          "height": 44,
+          "top": 143.81777954101562,
+          "right": 245.140625,
+          "bottom": 187.81777954101562,
+          "left": 201.140625
+        }
+      ],
+      "headings": [
+        "Cahaya Tahfiz",
+        "Mulai dari satu ayat",
+        "Lumi(Lumi (Sahabat Cahaya))",
+        "Target Hafalan Sepekan",
+        "Al-Fatihah",
+        "Petualangan Hari Ini",
+        "Ritme Belajar Sepekan",
+        "Kalender Progres & Agenda Santri"
+      ]
+    },
+    {
+      "width": 393,
+      "action": "goal",
+      "overflow": false,
+      "close": [
+        {
+          "label": "Tutup kalender progres",
+          "x": 201.140625,
+          "y": 143.84841918945312,
+          "width": 44,
+          "height": 44,
+          "top": 143.84841918945312,
+          "right": 245.140625,
+          "bottom": 187.84841918945312,
+          "left": 201.140625
+        }
+      ],
+      "headings": [
+        "Cahaya Tahfiz",
+        "Mulai dari satu ayat",
+        "Lumi(Lumi (Sahabat Cahaya))",
+        "Target Hafalan Sepekan",
+        "Al-Fatihah",
+        "Petualangan Hari Ini",
+        "Ritme Belajar Sepekan",
+        "Kalender Progres & Agenda Santri"
+      ]
+    },
+    {
+      "width": 393,
+      "action": "profile",
+      "overflow": false,
+      "close": [
+        {
+          "label": "Tutup",
+          "x": 319,
+          "y": 78,
+          "width": 44,
+          "height": 44,
+          "top": 78,
+          "right": 363,
+          "bottom": 122,
+          "left": 319
+        }
+      ],
+      "headings": [
+        "Cahaya Tahfiz",
+        "Ruang Profil Santri",
+        "Mulai dari satu ayat",
+        "Lumi(Lumi (Sahabat Cahaya))",
+        "Target Hafalan Sepekan",
+        "Al-Fatihah",
+        "Petualangan Hari Ini",
+        "Ritme Belajar Sepekan"
+      ]
+    },
+    {
+      "width": 740,
+      "action": "menu",
+      "overflow": false,
+      "close": [],
+      "headings": [
+        "Cahaya Tahfiz",
+        "Mulai dari satu ayat",
+        "Lumi(Lumi (Sahabat Cahaya))",
+        "Target Hafalan Sepekan",
+        "Al-Fatihah",
+        "Petualangan Hari Ini",
+        "Ritme Belajar Sepekan"
+      ]
+    },
+    {
+      "width": 740,
+      "action": "calendar",
+      "overflow": false,
+      "close": [
+        {
+          "label": "Tutup kalender progres",
+          "x": 217.140625,
+          "y": 98.5675048828125,
+          "width": 44,
+          "height": 44,
+          "top": 98.5675048828125,
+          "right": 261.140625,
+          "bottom": 142.5675048828125,
+          "left": 217.140625
+        }
+      ],
+      "headings": [
+        "Cahaya Tahfiz",
+        "Mulai dari satu ayat",
+        "Lumi(Lumi (Sahabat Cahaya))",
+        "Target Hafalan Sepekan",
+        "Al-Fatihah",
+        "Petualangan Hari Ini",
+        "Ritme Belajar Sepekan",
+        "Kalender Progres & Agenda Santri"
+      ]
+    },
+    {
+      "width": 740,
+      "action": "goal",
+      "overflow": false,
+      "close": [
+        {
+          "label": "Tutup kalender progres",
+          "x": 217.140625,
+          "y": 98.13909912109375,
+          "width": 44,
+          "height": 44,
+          "top": 98.13909912109375,
+          "right": 261.140625,
+          "bottom": 142.13909912109375,
+          "left": 217.140625
+        }
+      ],
+      "headings": [
+        "Cahaya Tahfiz",
+        "Mulai dari satu ayat",
+        "Lumi(Lumi (Sahabat Cahaya))",
+        "Target Hafalan Sepekan",
+        "Al-Fatihah",
+        "Petualangan Hari Ini",
+        "Ritme Belajar Sepekan",
+        "Kalender Progres & Agenda Santri"
+      ]
+    },
+    {
+      "width": 740,
+      "action": "profile",
+      "overflow": false,
+      "close": [
+        {
+          "label": "Tutup",
+          "x": 658,
+          "y": 94,
+          "width": 44,
+          "height": 44,
+          "top": 94,
+          "right": 702,
+          "bottom": 138,
+          "left": 658
+        }
+      ],
+      "headings": [
+        "Cahaya Tahfiz",
+        "Ruang Profil Santri",
+        "Mulai dari satu ayat",
+        "Lumi(Lumi (Sahabat Cahaya))",
+        "Target Hafalan Sepekan",
+        "Al-Fatihah",
+        "Petualangan Hari Ini",
+        "Ritme Belajar Sepekan"
+      ]
+    }
+  ]
+}

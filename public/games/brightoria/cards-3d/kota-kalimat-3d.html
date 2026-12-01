@@ -149,6 +149,20 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--cream);font-fami
  .btn{padding:.6em 1.05em}
  .row{gap:.55em}
 }
+
+/* v22: layar sempit <=380px — pastikan SEMUA tombol HUD masuk bingkai
+   (sebelumnya tombol mute Duel terpotong 22px di layar 360px) */
+@media (max-width:380px){
+ .hud{top:calc(4px + env(safe-area-inset-top,0px));left:4px;right:4px;gap:.25em}
+ .hud-left,.hud-mid,.hud-right{gap:.25em}
+ .hud .btn-ghost-sm{padding:.34em .5em;min-width:40px}
+ .pill{padding:.22em .5em;font-size:.76em}
+ .pill-lvl{max-width:7.5em}
+ .pill-score{min-width:2.2em}
+ .hearts{padding:.18em .4em;gap:1px;font-size:.8em}
+ .heart{font-size:1.05em}
+ .hud-sub{top:calc(50px + env(safe-area-inset-top,0px))}
+}
 </style>
 <style>
 html,body{width:100%;height:100%;margin:0;overflow:hidden}button{min-height:44px;touch-action:manipulation}button:focus-visible{outline:3px solid #0aa;outline-offset:2px}

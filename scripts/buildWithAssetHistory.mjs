@@ -3,6 +3,16 @@ import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
+// CI validation can build guest fixtures; production deployments require live auth.
+if (process.env.CAHAYA_DEPLOY_TARGET === 'production') {
+  const { loadEnv } = await import('vite');
+  const resolved = { ...loadEnv('production', process.cwd(), ''), ...process.env };
+  if (!resolved.VITE_ADMIN_ROUTE?.trim()) throw new Error('Production admin route must be configured before deploying.');
+  if (!resolved.VITE_CLERK_PUBLISHABLE_KEY?.startsWith('pk_live_')) {
+    throw new Error('Production deployment requires the live Clerk publishable key. Development keys cannot be deployed.');
+  }
+}
+
 // Retain three previously deployed asset generations for still-open lazy routes.
 // Persist this directory between CI runs when deployment does not use this workspace.
 const archive = '.cache/cahaya-asset-history';

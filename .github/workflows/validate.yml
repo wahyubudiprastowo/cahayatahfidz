@@ -56,6 +56,7 @@ jobs:
           npm run audit:quran
           node --import tsx scripts/verifySurahSelection.ts
           node --import tsx scripts/verifyIqraVoice.ts
+          node --import tsx scripts/verifyArabicLetterPuzzle.ts
           node --import tsx scripts/verifyAyahPuzzle.ts
       - name: Offline cache and game runtime regressions
         run: |
@@ -78,6 +79,9 @@ jobs:
             sleep 1
           done
           node scripts/auditPuzzleDrag.mjs
+          node scripts/verifyMobileCardLayout.mjs
+          node scripts/auditLetterPuzzle.mjs
+          node scripts/auditAdminGate.mjs
           node scripts/auditCardBoardLayout.mjs
           BOARD_LANDSCAPE_FIRST=1 node scripts/auditCardBoardLayout.mjs
           node scripts/auditCardV21Frames.mjs

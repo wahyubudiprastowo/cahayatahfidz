@@ -979,14 +979,14 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
               className="bg-gradient-to-r from-emerald-500 to-teal-500 h-full rounded-full transition-all duration-500"
             />
           </div>
-          <div className="flex items-center justify-between text-[9px] text-emerald-800 font-bold pt-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-emerald-800 font-bold pt-0.5">
             <span>{bloomedCount >= 5 ? '🎉 Target Istiqomah Tercapai!' : `Kurang ${5 - bloomedCount} hari lagi untuk Piala Panen`}</span>
             <span>Target: min. 5 Hari</span>
           </div>
         </div>
 
         {/* 7-Day Interactive Garden Grid */}
-        <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5 text-center">
+        <div className="grid grid-cols-4 min-[900px]:grid-cols-7 gap-1.5 text-center">
           {dayNames.map((day, idx) => {
             const isBloomed = gardenDays[idx];
             const isToday = idx === currentDayIdx;
@@ -1064,10 +1064,10 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.96 }}
             onClick={handleWaterGarden}
-            className="w-full min-h-11 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-extrabold text-sm shadow-sm hover:opacity-95 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1"
+            className="w-full min-h-12 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-extrabold text-sm shadow-sm hover:opacity-95 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1"
           >
-            <Droplet size={14} className="fill-white" />
-            <span>Siram Kebun Hari Ini (+15 XP & 1 Benih)</span>
+            <Droplet size={16} className="shrink-0 fill-white" aria-hidden="true" />
+            <span className="min-w-0 text-center leading-4"><span className="block text-xs">Siram kebun hari ini</span><span className="mt-0.5 block text-[11px] font-medium">+15 XP · 1 benih</span></span>
           </motion.button>
         ) : (
           <div className="w-full py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[11px] flex items-center justify-center gap-1.5">
@@ -1081,18 +1081,18 @@ export const LivingCompanionCard: React.FC<LivingCompanionCardProps> = ({
       <div className="grid grid-cols-2 gap-2.5 relative z-10 pt-1">
         <button
           onClick={onOpenRoom}
-          className="flex items-center justify-center gap-2 py-3 px-3 rounded-2xl bg-white border border-[#C9E1ED] hover:border-[#08B9EF] text-[#164C68] font-bold text-xs shadow-xs hover:bg-cyan-50/50 transition-all cursor-pointer"
+          className="flex min-h-12 min-w-0 items-center justify-center gap-2 py-2.5 px-2.5 rounded-2xl bg-white border border-[#C9E1ED] hover:border-[#08B9EF] text-[#164C68] font-bold text-xs shadow-xs hover:bg-cyan-50/50 transition-all cursor-pointer"
         >
-          <Home size={16} className="text-[#08B9EF]" />
-          <span>Kamar Sahabat</span>
+          <Home size={16} className="shrink-0 text-[#08B9EF]" />
+          <span className="min-w-0 leading-4">Kamar Sahabat</span>
         </button>
 
         <button
           onClick={onOpenWorldMap}
-          className="flex items-center justify-center gap-2 py-3 px-3 rounded-2xl bg-gradient-to-r from-[#08B9EF] to-[#07a6d7] text-white font-black text-xs shadow-md shadow-cyan-500/20 active:scale-95 transition-all cursor-pointer"
+          className="flex min-h-12 min-w-0 items-center justify-center gap-2 py-2.5 px-2.5 rounded-2xl bg-gradient-to-r from-[#08B9EF] to-[#07a6d7] text-white font-black text-xs shadow-md shadow-cyan-500/20 active:scale-95 transition-all cursor-pointer"
         >
-          <Compass size={16} />
-          <span>Peta Dunia & Petualangan</span>
+          <Compass size={16} className="shrink-0" />
+          <span className="min-w-0 leading-4">Peta & petualangan</span>
         </button>
       </div>
 

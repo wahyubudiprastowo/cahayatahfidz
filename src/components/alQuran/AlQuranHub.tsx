@@ -50,21 +50,21 @@ export const AlQuranHub: React.FC<AlQuranHubProps> = ({
         const groups = categoryIndex === 0 ? cards.slice(0, 2) : categoryIndex === 1 ? cards.slice(2, 4) : cards.slice(4);
         return <section key={category} aria-label={category} className="space-y-2.5">
           <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4">
-            {groups.map((card) => <button key={card.key} onClick={() => onSelectSubmodule(card.key)} className={`group relative min-h-[104px] overflow-hidden rounded-3xl border ${card.border} bg-gradient-to-br ${card.panel} p-2 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:saturate-110 active:scale-[0.99] sm:min-h-[148px] sm:rounded-[2rem] sm:p-4 md:h-[154px]`}>
+            {groups.map((card) => <button key={card.key} onClick={() => onSelectSubmodule(card.key)} className={`group relative min-h-[104px] overflow-hidden rounded-3xl border ${card.border} bg-gradient-to-br ${card.panel} p-2 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:saturate-110 active:scale-[0.99] sm:min-h-[148px] sm:rounded-[2rem] sm:p-4 md:min-h-[148px]`}>
               <div className="absolute -right-8 -top-10 h-36 w-36 rounded-full bg-white/55 blur-xl transition-transform duration-500 group-hover:scale-125" />
               <div className="absolute bottom-0 right-14 h-20 w-20 rounded-t-full bg-white/35 blur-md" />
               <div className="absolute bottom-0 right-2 h-28 w-24 rounded-t-[3rem] bg-white/25 blur-lg" />
-              <div className="relative flex h-full items-center gap-2 sm:gap-5">
-                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${card.iconBg} ${card.iconColor} shadow-inner transition-transform duration-500 group-hover:scale-105 group-hover:-rotate-2 sm:h-20 sm:w-20 md:h-22 md:w-22`}>
+              <div className="relative flex h-full items-center gap-3 sm:gap-3 lg:gap-4">
+                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${card.iconBg} ${card.iconColor} shadow-inner transition-transform duration-500 group-hover:scale-105 group-hover:-rotate-2 sm:h-12 sm:w-12 lg:h-16 lg:w-16`}>
                   {React.cloneElement(card.icon, { size: 28, strokeWidth: 1.8 })}
                 </div>
                 <div className="min-w-0 flex-1 self-stretch py-1">
                   <span className={`inline-flex rounded-full px-2 py-0.5 text-[9px] font-black sm:px-3 sm:py-1 sm:text-xs ${card.iconBg} ${card.accent}`}>{card.level}</span>
-                  <h3 className="mt-0.5 font-heading text-[13px] font-black tracking-tight text-[#123c69] sm:mt-2 sm:text-xl">{card.title}</h3>
+                  <h3 className="mt-0.5 font-heading text-[13px] font-black tracking-tight text-[#123c69] sm:mt-2 sm:text-base lg:text-lg">{card.title}</h3>
                   <p className="mt-0.5 text-[11px] font-medium text-slate-600 sm:text-sm">{card.subtitle}</p>
                   <span className={`mt-1 inline-flex items-center gap-1 text-[9px] font-bold ${card.accent} sm:mt-3 sm:text-[11px]`}>{card.stat}</span>
                 </div>
-                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-white/80 bg-white/50 ${card.accent} shadow-sm transition-all duration-300 group-hover:translate-x-1 group-hover:bg-white sm:h-10 sm:w-10`}><ChevronRight size={16} strokeWidth={2.5} /></span>
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-white/80 bg-white/50 ${card.accent} shadow-sm transition-all duration-300 group-hover:translate-x-1 group-hover:bg-white sm:h-8 sm:w-8`}><ChevronRight size={16} strokeWidth={2.5} /></span>
               </div>
             </button>)}
           </div>

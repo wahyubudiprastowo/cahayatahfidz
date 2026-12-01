@@ -190,12 +190,12 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
       {/* Smart Goal Sepekan & Porsi Hari Ini */}
       {activeSmartGoal ? (
         <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white rounded-3xl p-4.5 shadow-md border-2 border-amber-300 space-y-3 relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-xl">🎯</span>
-              <div>
+          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 flex-1 items-start gap-2">
+              <span className="shrink-0 text-xl">🎯</span>
+              <div className="min-w-0">
                 <h4 className="text-sm font-black font-heading tracking-tight">
-                  Smart Goal: {activeSmartGoal.title}
+                  {activeSmartGoal.title}
                 </h4>
                 <p className="text-[11px] text-amber-100 font-medium">
                   {activeSmartGoal.completedAyatCount} dari {activeSmartGoal.totalAyat} Ayat Tuntas • Intensitas {activeSmartGoal.intensityLevel}
@@ -205,7 +205,7 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
             {onOpenCalendar && (
               <button
                 onClick={onOpenCalendar}
-                className="min-h-11 px-2.5 py-1 rounded-xl bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all"
+                className="min-h-11 shrink-0 justify-center px-2.5 py-1 rounded-xl bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all"
               >
                 <CalendarIcon size={12} />
                 <span>Kalender</span>
