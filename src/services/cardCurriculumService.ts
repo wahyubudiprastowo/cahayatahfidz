@@ -27,5 +27,6 @@ export function readCardCurriculum(childId:string, store:Pick<Storage,'getItem'|
   daily.done=!!daily.done||Object.entries(totals).some(([key,value])=>value>(Number(daily!.baseline[key])||0));
   try {store.setItem(dailyKey,JSON.stringify(daily));}catch{/* Read-only storage still permits play. */}
   const all=groups.flatMap(s=>s.games);
-  return {groups,total,dailyDone:daily.done,next:(all.find(g=>g.stars<9)||all[0]).game};
+  const starsByGameId=Object.fromEntries(all.map(item=>[item.game.id,item.stars])) as Record<string,number>;
+  return {groups,total,starsByGameId,dailyDone:daily.done,next:(all.find(g=>g.stars<9)||all[0]).game};
 }

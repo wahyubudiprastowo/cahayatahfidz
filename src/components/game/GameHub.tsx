@@ -1,4 +1,5 @@
 import { IMPORTED_CARD_GAMES, IMPORTED_CARD_GAME_REVISION, cardGamePath, type ImportedCardGameId } from '../../data/importedCardGames';
+import { readCardCurriculum } from '../../services/cardCurriculumService';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -116,6 +117,7 @@ export const GameHub: React.FC<GameHubProps> = ({
 
   const [activeGame, setActiveGame] = useState<GameType>(null);
   const [externalGame, setExternalGame] = useState<ExternalGameId | null>(null);
+  const externalBaselineStarsRef = useRef<number>(0);
   const [lastHubTab, setLastHubTab] = useState(initialTab);
   useEffect(() => { setLastHubTab(initialTab); }, [initialTab]);
   const externalPlayerRef = useRef<HTMLDivElement>(null);
@@ -380,6 +382,7 @@ export const GameHub: React.FC<GameHubProps> = ({
   // Start selected game
   const handleStartGame = (gameId: GameType | ExternalGameId) => {
     if (gameId && gameId in EXTERNAL_GAME_PATHS) {
+      externalBaselineStarsRef.current = readCardCurriculum(childId).total;
       setActiveGame(null);
       setExternalGame(gameId as ExternalGameId);
       return;
@@ -926,6 +929,22 @@ export const GameHub: React.FC<GameHubProps> = ({
             onClick={() => {
               if (document.fullscreenElement === externalPlayerRef.current) void document.exitFullscreen().catch(() => {});
               setFullscreenNotice('');
+              const afterStars = readCardCurriculum(childId).total;
+              const deltaStars = Math.max(0, afterStars - externalBaselineStarsRef.current);
+              if (deltaStars > 0) {
+                const today = new Date().toISOString().split('T')[0];
+                const receipt = StorageService.recordPoints(
+                  childId,
+                  'GAME',
+                  deltaStars * 10,
+                  deltaStars,
+                  `Bintang baru ${game.title}`,
+                  'game_session',
+                  `${externalGame}:${today}:${afterStars}`
+                );
+                CompanionService.recordActivity(childId, 'game', receipt.points, deltaStars);
+                setCompanionStateVersion(v => v + 1);
+              }
               setExternalGame(null);
             }}
             aria-label="Kembali ke arena"
@@ -1422,7 +1441,7 @@ export const GameHub: React.FC<GameHubProps> = ({
                     setAudioGuessSelected(null);
                     setAudioGuessFeedback(null);
                   }}
-                  className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
+                  className={`min-h-11 px-3 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
                     audioToAyahMode === 'listen_guess'
                       ? 'bg-white text-[#164C68] shadow-xs font-black'
                       : 'text-slate-600 hover:text-slate-900'
@@ -1439,7 +1458,7 @@ export const GameHub: React.FC<GameHubProps> = ({
                     setHarakatRevealed(false);
                     setHarakatFeedback(null);
                   }}
-                  className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
+                  className={`min-h-11 px-3 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
                     audioToAyahMode === 'voice_challenge'
                       ? 'bg-white text-[#164C68] shadow-xs font-black'
                       : 'text-slate-600 hover:text-slate-900'
@@ -1648,13 +1667,13 @@ export const GameHub: React.FC<GameHubProps> = ({
                               harakatVoiceItems[currentQuestionIndex].audioInfo.ayah
                             )
                           }
-                          className="px-3.5 py-1.5 rounded-xl bg-emerald-200 text-emerald-900 text-xs font-bold hover:bg-emerald-300 transition-colors flex items-center gap-1.5 cursor-pointer"
+                          className="min-h-11 px-3.5 py-1.5 rounded-xl bg-emerald-200 text-emerald-900 text-xs font-bold hover:bg-emerald-300 transition-colors flex items-center gap-1.5 cursor-pointer"
                         >
                           <Volume2 size={14} /> Dengar Suara Qari
                         </button>
                         <button
                           onClick={() => setShowCorrection(!showCorrection)}
-                          className="px-3.5 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-xs font-bold hover:bg-emerald-100 transition-colors cursor-pointer"
+                          className="min-h-11 px-3.5 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-xs font-bold hover:bg-emerald-100 transition-colors cursor-pointer"
                         >
                           {showCorrection ? 'Tutup Koreksi' : 'Lihat Tampilan Koreksi'}
                         </button>

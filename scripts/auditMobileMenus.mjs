@@ -2,7 +2,7 @@
 import {chromium} from 'playwright-core';import{mkdirSync,writeFileSync}from'node:fs';
 const out=process.env.AUDIT_OUTPUT||'/tmp/cahaya-mobile-layout-audit';mkdirSync(out,{recursive:true});
 const routes=['beranda','tahfiz','tahfiz/dengar','tahfiz/latihan_menu','tahfiz/ziadah_config','tahfiz/murojaah','tahfiz/hafalan','alquran','alquran/iqra','alquran/tajwid','alquran/tilawah','alquran/bahasa','alquran/tafsir','alquran/asbab','ibadah','game','akun'].filter(r=>!process.env.AUDIT_ROUTE||r===process.env.AUDIT_ROUTE);
-const submenus=[['game','Arena Game'],['game','Peringkat'],['game','Kamar'],['game','Koleksi'],['game','Kartu 3D'],['game','Kartu 2D'],['ibadah','Adab'],['ibadah','Pengingat'],['ibadah','Doa'],['ibadah','Tasbih']];
+const submenus=[['game','Arena Game'],['game','Peringkat'],['game','Kamar'],['game','Koleksi'],['game','Kartu 3D'],['ibadah','Adab'],['ibadah','Pengingat'],['ibadah','Doa'],['ibadah','Tasbih']];
 const cases=(process.env.AUDIT_SUBMENUS?submenus:routes.map(r=>[r,null])).filter(([,tab])=>!process.env.AUDIT_TAB||tab===process.env.AUDIT_TAB);
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_EXECUTABLE||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined)});const rows=[],issues=[],errors=[];
 try{const page=await browser.newPage({viewport:{width:360,height:760},isMobile:true,hasTouch:true});page.on('pageerror',e=>errors.push(e.message));

@@ -1,4 +1,5 @@
 import { CardCurriculum } from '../game/CardCurriculum';
+import { readCardCurriculum } from '../../services/cardCurriculumService';
 import { IMPORTED_CARD_GAMES, cardGameCover } from '../../data/importedCardGames';
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -195,6 +196,21 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const currentUserAccount = userAccount || StorageService.getUserAccount();
   const accountTier = StorageService.getAccountTier(currentUserAccount);
   const isPro = accountTier === 'pro';
+  const [arenaCategory, setArenaCategory] = useState<'all' | 'cards3d' | 'pulau3d' | 'quran'>('all');
+  const [cardProgress, setCardProgress] = useState(() => readCardCurriculum(child.id));
+
+  useEffect(() => {
+    const refreshCards = () => setCardProgress(readCardCurriculum(child.id));
+    refreshCards();
+    window.addEventListener('storage', refreshCards);
+    window.addEventListener('pageshow', refreshCards);
+    window.addEventListener('cahaya:points-updated', refreshCards);
+    return () => {
+      window.removeEventListener('storage', refreshCards);
+      window.removeEventListener('pageshow', refreshCards);
+      window.removeEventListener('cahaya:points-updated', refreshCards);
+    };
+  }, [child.id]);
 
   const handleShareCard = (payload: SharePayload, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -642,18 +658,86 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             </div>
           </div>
 
-          {(['cards-3d','cards-v5'] as const).map(family => <details key={family} className="rounded-3xl border border-slate-700 bg-[#101a29] p-3 sm:p-4 text-slate-100">
-            <summary className="min-h-12 cursor-pointer py-2 text-sm sm:text-base font-bold">{family === 'cards-3d' ? '🃏 Dunia Kartu Hijaiyah 3D · 9 permainan' : '🎴 Tantangan Kartu Hijaiyah · 4 permainan'}</summary>
-            <p className="mb-3 text-xs text-slate-300">Tiga tingkat belajar. Progres tersimpan untuk masing-masing santri di perangkat ini.{family === 'cards-v5' ? ' Gunakan layar mendatar untuk kartu 2D agar huruf dan tombol lebih jelas.' : ''}</p>
-            {family === 'cards-3d' && <CardCurriculum childId={child.id} onLaunch={onLaunchMiniGame} />}
+          {/* Quick Continue Hero + Lightweight Category Filter */}
+          <div className="rounded-3xl border border-cyan-200 bg-gradient-to-r from-sky-50 via-cyan-50 to-emerald-50 p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-600 text-white">
+                  Rekomendasi Hari Ini
+                </span>
+                <span className="text-xs font-extrabold text-amber-700">
+                  ★ {cardProgress.total}/81 Bintang Kartu 3D
+                </span>
+                {cardProgress.dailyDone && (
+                  <span className="text-[11px] font-bold text-emerald-700">✓ Misi harian tercapai</span>
+                )}
+              </div>
+              <p className="text-xs sm:text-sm font-bold text-[#164C68] mt-1">
+                Lanjutkan tantangan berikutnya: <strong>{cardProgress.next.title}</strong>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onLaunchMiniGame(cardProgress.next.id)}
+              className="min-h-11 shrink-0 rounded-2xl bg-gradient-to-r from-[#08B9EF] to-cyan-600 hover:from-cyan-500 hover:to-cyan-700 text-white px-4 py-2 text-xs sm:text-sm font-black shadow-sm cursor-pointer active:scale-95 transition-all"
+            >
+              ▶ Mainkan: {cardProgress.next.title}
+            </button>
+          </div>
+
+          <div role="tablist" aria-label="Filter kategori arena game" className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            {[
+              { id: 'all', label: '✨ Semua Arena' },
+              { id: 'cards3d', label: '🃏 Kartu 3D (9)' },
+              { id: 'pulau3d', label: '🏝️ Pulau Hijaiyah (8)' },
+              { id: 'quran', label: '📖 Susun, Duel & AI (9)' },
+            ].map((cat) => {
+              const active = arenaCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setArenaCategory(cat.id as typeof arenaCategory)}
+                  className={`min-h-11 shrink-0 whitespace-nowrap rounded-2xl px-3.5 py-2 text-xs font-extrabold border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#164C68] text-white border-[#164C68] shadow-xs'
+                      : 'bg-white text-[#164C68] border-[#C9E1ED] hover:border-[#08B9EF]'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Legacy 2D cards-v5 duplicates are hidden now that cards-3d visual gameplay is active. */}
+          {(arenaCategory === 'all' || arenaCategory === 'cards3d') && (['cards-3d'] as const).map(family => <details key={family} className="rounded-3xl border border-slate-700 bg-[#101a29] p-3 sm:p-4 text-slate-100">
+            <summary className="min-h-12 cursor-pointer py-2 text-sm sm:text-base font-bold">🃏 Dunia Kartu Hijaiyah 3D · 9 permainan</summary>
+            <p className="mb-3 text-xs text-slate-300">Tiga tingkat belajar. Progres tersimpan untuk masing-masing santri di perangkat ini.</p>
+            <CardCurriculum childId={child.id} onLaunch={onLaunchMiniGame} />
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              {IMPORTED_CARD_GAMES.filter(game => game.family === family).map(game => <button key={game.id} type="button" aria-label={`Buka ${game.title}`} onClick={() => onLaunchMiniGame(game.id)} className="min-h-28 rounded-2xl border border-slate-600 bg-slate-800 p-4 text-left hover:border-cyan-300 focus-visible:ring-2 focus-visible:ring-cyan-300">
-                <img src={cardGameCover(game)} alt="" onError={event => {event.currentTarget.style.display='none';}} loading="lazy" decoding="async" className="mb-3 h-28 w-full rounded-xl bg-slate-900 object-cover" /><span aria-hidden="true" className="mr-2">{game.icon}</span><h4 className="text-sm font-bold">{game.title}</h4><p className="mt-1 text-xs text-slate-300">{game.description}</p><span className="mt-3 block text-xs font-bold text-emerald-300">Main sekarang →</span>
-              </button>)}
+              {IMPORTED_CARD_GAMES.filter(game => game.family === family).map(game => {
+                const earnedStars = cardProgress.starsByGameId[game.id] || 0;
+                return (
+                <button key={game.id} type="button" aria-label={`Buka ${game.title}`} onClick={() => onLaunchMiniGame(game.id)} className="min-h-28 rounded-2xl border border-slate-600 bg-slate-800 p-4 text-left hover:border-cyan-300 focus-visible:ring-2 focus-visible:ring-cyan-300 relative">
+                  <img src={cardGameCover(game)} alt="" onError={event => {event.currentTarget.style.display='none';}} loading="lazy" decoding="async" className="mb-3 h-28 w-full rounded-xl bg-slate-900 object-cover" />
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold min-w-0 truncate"><span aria-hidden="true" className="mr-1.5">{game.icon}</span>{game.title}</h4>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${earnedStars >= 9 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-amber-400/15 text-amber-200 border border-amber-300/25'}`}>
+                      {earnedStars >= 9 ? '✓ Tuntas' : `★ ${earnedStars}/9`}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-300">{game.description}</p>
+                  <span className="mt-3 block text-xs font-bold text-emerald-300">Main sekarang →</span>
+                </button>
+              );})}
             </div>
           </details>)}
 
           {/* Dedicated category for the imported Brightoria bundle */}
+          {(arenaCategory === 'all' || arenaCategory === 'pulau3d') && (
           <section className="rounded-3xl border border-slate-700/80 bg-[radial-gradient(circle_at_top_right,#1d4f73,transparent_42%),linear-gradient(145deg,#080d18,#111827_58%,#0b1220)] p-4 sm:p-5 shadow-[0_18px_45px_rgba(8,15,30,0.24)]">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
               <div>
@@ -706,6 +790,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               ))}
             </div>
           </section>
+          )}
 
           {/* Quick Access to Global Duel Leaderboard */}
           <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 rounded-3xl p-4 text-white shadow-sm flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3">
@@ -738,6 +823,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
           </div>
 
           {/* Games Grid */}
+          {(arenaCategory === 'all' || arenaCategory === 'quran') && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {[
               {
@@ -774,17 +860,6 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 illustration: '🎙️ 🌟 📖',
               },
               {
-                id: 'continue_ayah',
-                title: 'Sambung Ayat',
-                isProOnly: true,
-                defaultTag: 'PVP ONLINE',
-                desc: 'Duel sambung ayat Al-Qur\'an seru melawan waktu dan teman!',
-                icon: '🔗',
-                badgeBg: 'bg-rose-500',
-                bannerGradient: 'from-blue-600 via-indigo-600 to-cyan-500',
-                illustration: '⚔️ 📖',
-              },
-              {
                 id: 'arrange_ayah',
                 title: 'Susun Ayat',
                 isProOnly: false,
@@ -804,28 +879,6 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 icon: '🧩', badgeBg: 'bg-indigo-600',
                 bannerGradient: 'from-indigo-600 via-violet-600 to-fuchsia-600',
                 illustration: '🕌 🧩 ✨',
-              },
-              {
-                id: 'missing_word',
-                title: 'Hujan Kata',
-                isProOnly: false,
-                defaultTag: 'PEMAIN TUNGGAL',
-                desc: 'Baca arti lafaz yang jatuh, ingat kata Arabnya lalu ketik tepat!',
-                icon: '🔍',
-                badgeBg: 'bg-emerald-600',
-                bannerGradient: 'from-teal-600 via-emerald-600 to-cyan-700',
-                illustration: '🌧️ ⛵',
-              },
-              {
-                id: 'hijaiyah_sound',
-                title: 'Lebah Ejaan',
-                isProOnly: false,
-                defaultTag: 'PEMAIN TUNGGAL',
-                desc: 'Dengar pelafalan makhraj qari dan ketik kata dengan ejaan sempurna.',
-                icon: '🎧',
-                badgeBg: 'bg-amber-600',
-                bannerGradient: 'from-amber-500 via-yellow-500 to-orange-600',
-                illustration: '🐝 🍯',
               },
               {
                 id: 'arabic_matching',
@@ -1008,6 +1061,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               );
             })}
           </div>
+          )}
         </div>
       )}
 

@@ -8,9 +8,8 @@ try {
  const errors:string[]=[]; page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:5175/tools/ui-audit/index.html?view=gamehub&account=free');
  await page.getByText('Dunia Kartu Hijaiyah 3D · 9 permainan',{exact:false}).waitFor();
- const groups=page.locator('details').filter({has:page.locator('summary').filter({hasText:/Dunia Kartu Hijaiyah|Tantangan Kartu Hijaiyah/})});
- await groups.nth(1).waitFor({state:'attached'});
- assert.equal(await groups.count(),2);
+ const groups=page.locator('details').filter({has:page.locator('summary').filter({hasText:/Dunia Kartu Hijaiyah/})});
+ assert.equal(await groups.count(),1);
  for(const g of await groups.all()) assert.equal(await g.getAttribute('open'),null);
  assert.equal(await page.locator('iframe').count(),0);
  await groups.first().locator('summary').click();
@@ -27,7 +26,7 @@ try {
  await groups.first().locator('summary').click();
  console.log('PASS curriculum launch, real child storage mapping, daily completion and next lesson');
 
- for(const game of IMPORTED_CARD_GAMES){
+ for(const game of IMPORTED_CARD_GAMES.filter(item=>item.family==='cards-3d')){
   const group=page.locator('details').filter({has:page.getByRole('button',{name:`Buka ${game.title}`,exact:true,includeHidden:true})});
   await group.locator('summary').click();
   await page.getByRole('button',{name:`Buka ${game.title}`,exact:true}).click();
