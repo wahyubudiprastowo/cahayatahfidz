@@ -482,14 +482,16 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="font-heading font-black text-sm sm:text-base leading-tight">
-                  Cahaya Tahfiz Payment Gateway
+                  {isPlayBilling ? 'Cahaya Tahfidz PRO' : 'Cahaya Tahfidz Payment Gateway'}
                 </h2>
                 <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.2 rounded-full">
-                  Midtrans Snap
+                  {isPlayBilling ? 'Google Play Billing' : 'Midtrans Snap'}
                 </span>
               </div>
               <p className="text-[11px] text-cyan-200">
-                Pembayaran otomatis melalui QRIS, VA Bank, E-Wallet & Kartu Kredit
+                {isPlayBilling
+                  ? 'Pembayaran resmi & aman melalui Google Play Store'
+                  : 'Pembayaran otomatis melalui QRIS, VA Bank, E-Wallet & Kartu Kredit'}
               </p>
             </div>
           </div>
