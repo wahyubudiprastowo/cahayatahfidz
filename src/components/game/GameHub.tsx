@@ -190,6 +190,12 @@ export const GameHub: React.FC<GameHubProps> = ({
     return () => window.removeEventListener(CURRICULUM_YEAR_EVENT, syncYear);
   }, [childId]);
   const activeAgeTier = getAgeTierConfig(gradeYear);
+  const [sansHarakatMode, setSansHarakatMode] = useState<boolean>(
+    () => activeAgeTier.difficulty.sansHarakatOption
+  );
+  useEffect(() => {
+    setSansHarakatMode(activeAgeTier.difficulty.sansHarakatOption);
+  }, [activeAgeTier.difficulty.sansHarakatOption]);
 
   // Common Question Pointer
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0);
@@ -1014,6 +1020,20 @@ export const GameHub: React.FC<GameHubProps> = ({
           </button>
 
           <div className="flex items-center gap-2">
+            {(activeGame === 'continue_ayah' || activeGame === 'missing_word') && (
+              <button
+                type="button"
+                onClick={() => setSansHarakatMode((v) => !v)}
+                aria-pressed={sansHarakatMode}
+                className={`min-h-11 px-2.5 py-1 rounded-2xl text-[11px] font-black border cursor-pointer transition-all ${
+                  sansHarakatMode
+                    ? 'bg-emerald-600 text-white border-emerald-500 shadow-xs'
+                    : 'bg-white text-[#164C68] border-[#C9E1ED] hover:bg-slate-50'
+                }`}
+              >
+                {sansHarakatMode ? 'Rasm Utsmani ✓' : 'Minim Harakat'}
+              </button>
+            )}
             <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-2xl bg-cyan-50 border border-cyan-200 text-[#164C68] font-black text-[11px]">
               Tahun {activeAgeTier.year} • {activeAgeTier.age} th
             </span>
@@ -1058,7 +1078,10 @@ export const GameHub: React.FC<GameHubProps> = ({
                 Potongan Awal
               </span>
               <p dir="rtl" className="font-quran text-3xl text-[#164C68] font-bold leading-relaxed">
-                {continueAyahItems[currentQuestionIndex].firstPart} ...
+                {sansHarakatMode
+                  ? removeHarakat(continueAyahItems[currentQuestionIndex].firstPart)
+                  : continueAyahItems[currentQuestionIndex].firstPart}{' '}
+                ...
               </p>
             </div>
 

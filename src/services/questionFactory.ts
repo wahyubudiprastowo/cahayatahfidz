@@ -267,7 +267,44 @@ export class QuestionFactory {
     const selected = AdaptiveEloService.selectAdaptiveItems(rotated, childElo, count);
 
     // Shuffle options dynamically to kill index-0 bias
-    return selected.map((q) => AdaptiveEloService.shuffleOptions(q));
+    const baseQuestions = selected.map((q) => AdaptiveEloService.shuffleOptions(q));
+
+    if (tierConfig.difficulty.tajwidBand === 'mahir') {
+      const mutasyabihatBank: ContinueAyahQuestion[] = [
+        {
+          id: 'mut-kafirun-3-5',
+          nodeId: 'hafalan-block-surah-109-1',
+          surah: 'Al-Kafirun (Mutasyabihat)',
+          surahNumber: 109,
+          ayahNumber: 4,
+          firstPart: 'وَلَآ اَنَا۠ عَابِدٌ',
+          options: ['مَّا عَبَدْتُّمْ ۙ', 'مَّا تَعْبُدُوْنَ ۙ', 'مَآ اَعْبُدُ ۚ', 'وَلَآ اَنْتُمْ عٰبِدُوْنَ'],
+          correctIndex: 0,
+          fullArabic: 'وَلَآ اَنَا۠ عَابِدٌ مَّا عَبَدْتُّمْ ۙ',
+          audioInfo: { surah: 109, ayah: 4 },
+          meaning: 'Dan aku tidak pernah menjadi penyembah apa yang kamu sembah.',
+          sourceLabel: 'Dari: Mutasyabihat · Usia 13–15 th',
+        },
+        {
+          id: 'mut-baqarah-aliimran',
+          nodeId: 'hafalan-block-surah-78-1',
+          surah: 'Al-Baqarah vs Ali Imran (Mutasyabihat)',
+          surahNumber: 2,
+          ayahNumber: 255,
+          firstPart: 'اَللّٰهُ لَآ اِلٰهَ اِلَّا هُوَ',
+          options: ['الْحَيُّ الْقَيُّوْمُ ەۚ', 'الْعَزِيْزُ الْحَكِيْمُ', 'السَّمِيْعُ الْعَلِيْمُ', 'غَفُوْرٌ رَّحِيْمٌ'],
+          correctIndex: 0,
+          fullArabic: 'اَللّٰهُ لَآ اِلٰهَ اِلَّا هُوَ الْحَيُّ الْقَيُّوْمُ ەۚ',
+          audioInfo: { surah: 2, ayah: 255 },
+          meaning: 'Allah, tidak ada tuhan selain Dia. Yang Mahahidup, Yang terus menerus mengurus makhluk-Nya.',
+          sourceLabel: 'Dari: Mutasyabihat · Usia 13–15 th',
+        },
+      ].map((q) => AdaptiveEloService.shuffleOptions(q));
+
+      return [...mutasyabihatBank, ...baseQuestions].slice(0, count);
+    }
+
+    return baseQuestions;
   }
 
   // -----------------------------------------------------------
@@ -467,11 +504,22 @@ export class QuestionFactory {
   static generateArabicMatchingRounds(childId?: string): MatchingRound[] {
     const rounds: MatchingRound[] = [];
     const dailySeed = AdaptiveEloService.getDailySeed(childId);
+    const child = childId ? StorageService.getChildren().find((c) => c.id === childId) : undefined;
+    const tierConfig = getAgeTierConfig(getStoredGradeYear(childId, child?.age, child?.learningLevel));
+    const pairCount = tierConfig.difficulty.optionCount;
 
-    // Deep rotation from QURAN_VOCABULARY_LIST (424 items)
-    const shuffledVocab = AdaptiveEloService.seededShuffle([...QURAN_VOCABULARY_LIST], dailySeed);
-    const vocabChunk1 = shuffledVocab.slice(0, 4);
-    const vocabChunk2 = shuffledVocab.slice(4, 8);
+    // Deep rotation from QURAN_VOCABULARY_LIST (424 items), calibrated by age band
+    const bandVocab =
+      tierConfig.difficulty.tajwidBand === 'dasar'
+        ? QURAN_VOCABULARY_LIST.filter((v) => v.arabic.length <= 7)
+        : tierConfig.difficulty.tajwidBand === 'mahir'
+        ? QURAN_VOCABULARY_LIST.filter((v) => v.arabic.length >= 6)
+        : QURAN_VOCABULARY_LIST;
+    const sourceVocab = bandVocab.length >= pairCount * 2 ? bandVocab : QURAN_VOCABULARY_LIST;
+
+    const shuffledVocab = AdaptiveEloService.seededShuffle([...sourceVocab], dailySeed);
+    const vocabChunk1 = shuffledVocab.slice(0, pairCount);
+    const vocabChunk2 = shuffledVocab.slice(pairCount, pairCount * 2);
 
     // Round 1: 424 Vocab Al-Qur'an (Set A)
     rounds.push({
@@ -944,21 +992,39 @@ export class QuestionFactory {
       tier: (item.tier === 1 ? 2 : 3) as 1 | 2 | 3,
     }));
 
-    const bank = [...rawCatalog, ...kasrahCatalog];
+    const child = childId ? StorageService.getChildren().find((c) => c.id === childId) : undefined;
+    const tierConfig = getAgeTierConfig(getStoredGradeYear(childId, child?.age, child?.learningLevel));
+    const allBank = [...rawCatalog, ...kasrahCatalog];
+    const bank =
+      tierConfig.difficulty.tajwidBand === 'dasar'
+        ? allBank.filter((item) => item.tier <= 2)
+        : allBank.filter((item) => item.tier >= 2);
     const dailySeed = AdaptiveEloService.getDailySeed(childId);
-    const rotated = AdaptiveEloService.seededShuffle(bank, dailySeed);
+    const rotated = AdaptiveEloService.seededShuffle(bank.length > 0 ? bank : allBank, dailySeed);
     const childElo = AdaptiveEloService.getChildElo(childId || 'default').rating;
     const selected = AdaptiveEloService.selectAdaptiveItems(rotated, childElo, count);
 
-    return selected.map((item) => ({
-      letter: item.letter,
-      letterName: item.letterName,
-      makhrajHint: item.makhrajHint,
-      soundPrompt: `Dengarkan suara huruf: "${item.letterName}"`,
-      options: [...item.options].sort(() => Math.random() - 0.5),
-      nodeId: `iqra-letter-${item.letter}`,
-      sourceLabel: "Dari: Iqra' & Makharijul Huruf",
-    }));
+    return selected.map((item) => {
+      const correctOpt = item.options.find((o) => o.correct) || item.options[0];
+      const distractors = item.options
+        .filter((o) => !o.correct)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, Math.max(2, tierConfig.difficulty.optionCount - 1));
+      const calibratedOptions = [correctOpt, ...distractors].sort(() => Math.random() - 0.5);
+
+      return {
+        letter: item.letter,
+        letterName: item.letterName,
+        makhrajHint: item.makhrajHint,
+        soundPrompt: `Dengarkan suara huruf: "${item.letterName}"`,
+        options: calibratedOptions,
+        nodeId: `iqra-letter-${item.letter}`,
+        sourceLabel:
+          tierConfig.difficulty.tajwidBand === 'dasar'
+            ? "Dari: Iqra' Dasar (Usia 7–9 th)"
+            : "Dari: Makharijul Huruf Berdekatan (Usia 10–15 th)",
+      };
+    });
   }
 
   // -----------------------------------------------------------
