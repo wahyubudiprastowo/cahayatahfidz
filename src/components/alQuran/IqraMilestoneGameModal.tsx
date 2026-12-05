@@ -28,6 +28,7 @@ import { SURAHS_METADATA } from '../../data/surahsMetadata';
 import { hasDistinctLetterOrder, shuffledLetterTiles, splitArabicLetterTiles } from '../../services/arabicLetterPuzzle';
 import { SoundEffects } from '../../services/soundEffects';
 import { StorageService } from '../../services/storageService';
+import { getAgeTierConfig, getStoredGradeYear } from '../../services/ageCurriculumService';
 
 export type GameMode = 'flash' | 'mystery' | 'puzzle' | 'tajwid';
 export type LetterArenaPack = 'quran' | '1' | '2' | '3' | '4' | '5' | '6';
@@ -120,9 +121,22 @@ export const IqraMilestoneGameModal: React.FC<IqraMilestoneGameModalProps> = ({
   }, [pageNumber, initialMode]);
 
   const [activeMode, setActiveMode] = useState<GameMode>(defaultMode);
-  const [selectedPack, setSelectedPack] = useState<LetterArenaPack>(() =>
-    arenaMode ? 'quran' : ((['1', '2', '3', '4', '5', '6'].includes(activeJilid) ? activeJilid : '1') as LetterArenaPack)
-  );
+  const defaultPackForAge: LetterArenaPack = useMemo(() => {
+    if (!arenaMode) {
+      return (['1', '2', '3', '4', '5', '6'].includes(activeJilid) ? activeJilid : '1') as LetterArenaPack;
+    }
+    const child = childId ? StorageService.getChildren().find((c) => c.id === childId) : undefined;
+    const year = getStoredGradeYear(childId, child?.age, child?.learningLevel);
+    const tier = getAgeTierConfig(year);
+    if (tier.year === 1) return '1';
+    if (tier.year === 2) return '2';
+    if (tier.year === 3) return '3';
+    if (tier.year === 4) return '4';
+    if (tier.year === 5) return '5';
+    if (tier.year === 6) return '6';
+    return 'quran';
+  }, [arenaMode, activeJilid, childId]);
+  const [selectedPack, setSelectedPack] = useState<LetterArenaPack>(defaultPackForAge);
   const [liveQuranWords, setLiveQuranWords] = useState<LetterPoolEntry[]>(ARENA_QURAN_WORDS);
   const [currentRound, setCurrentRound] = useState<number>(0);
   const [score, setScore] = useState<number>(0);

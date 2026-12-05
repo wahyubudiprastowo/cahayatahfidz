@@ -904,7 +904,7 @@ export const GameHub: React.FC<GameHubProps> = ({
           isOpen
           arenaMode
           initialMode="puzzle"
-          activeJilid="1"
+          activeJilid={String(Math.min(6, activeAgeTier.year))}
           pageNumber={5}
           childId={childId}
           onClose={() => {
@@ -917,7 +917,7 @@ export const GameHub: React.FC<GameHubProps> = ({
               window.speechSynthesis.cancel();
               const speech = new SpeechSynthesisUtterance(text);
               speech.lang = 'ar-SA';
-              speech.rate = 0.75;
+              speech.rate = activeAgeTier.difficulty.audioRate;
               window.speechSynthesis.speak(speech);
             }
           }}
