@@ -330,6 +330,9 @@ export class QuestionFactory {
   // -----------------------------------------------------------
   static generateMissingWordQuestions(childId?: string, count: number = 6): MissingWordQuestion[] {
     const targetChildId = childId || StorageService.getActiveChildId();
+    const child = targetChildId ? StorageService.getChildren().find((c) => c.id === targetChildId) : undefined;
+    const tierConfig = getAgeTierConfig(getStoredGradeYear(targetChildId, child?.age, child?.learningLevel));
+    const distractorCount = Math.max(2, tierConfig.difficulty.optionCount - 1);
     const dueBlocks = targetChildId ? StorageService.getDueBlocksForChild(targetChildId) : [];
     const dueQuestions: MissingWordQuestion[] = [];
     const fillerBank: MissingWordQuestion[] = [];
@@ -377,7 +380,7 @@ export class QuestionFactory {
           const distractors = distractorWordsPool
             .filter((w) => w.trim() !== missingWord.trim())
             .sort(() => Math.random() - 0.5)
-            .slice(0, 3);
+            .slice(0, distractorCount);
 
           const options = [missingWord, ...distractors];
 
@@ -1231,7 +1234,7 @@ export class QuestionFactory {
   // 8. GAME: DETEKTIF SURAH (guess_surah)
   // Pulls from SURAHS_METADATA 114 entries!
   // -----------------------------------------------------------
-  static generateGuessSurahItems(count: number = 8): DetectiveSurahQuestion[] {
+  static generateGuessSurahItems(count: number = 8, childId?: string): DetectiveSurahQuestion[] {
     const rawItems: DetectiveSurahQuestion[] = [
       {
         clue1: "Surah ke-105 dalam mushaf Al-Qur'an, terdiri dari 5 ayat dan tergolong Makkiyyah.",
@@ -1323,7 +1326,52 @@ export class QuestionFactory {
       },
     ];
 
-    return rawItems.slice(0, count);
+    const advancedSurahItems: DetectiveSurahQuestion[] = [
+      {
+        clue1: 'Surah pembuka Juz 29 (nomor 67), terdiri dari 30 ayat dan disebut Al-Mani’ah (penghalang azab kubur).',
+        clue2: 'Asbabun Nuzul & keutamaannya diriwayatkan memberi syafaat hingga pembacanya diampuni.',
+        clue3: 'Ayat pertamanya: "تَبٰرَكَ الَّذِيْ بِيَدِهِ الْمُلْكُ ۖ وَهُوَ عَلٰى كُلِّ شَيْءٍ قَدِيْرٌ ۙ"',
+        options: ['Al-Qalam (Pena)', 'Al-Mulk (Kerajaan)', 'Al-Haqqah (Kenyataan)', 'Al-Jinn (Jin)'],
+        correctIndex: 1,
+        surahName: 'Al-Mulk',
+        audioInfo: { surah: 67, ayah: 1 },
+        nodeId: 'hafalan-block-67-1',
+        sourceLabel: 'Dari: Kurikulum Juz 29 (Usia 12–15 th)',
+      },
+      {
+        clue1: 'Surah ke-93 yang turun setelah terhentinya wahyu beberapa waktu untuk menghibur Nabi Muhammad ﷺ.',
+        clue2: 'Mengingatkan nikmat masa kecil Nabi yang yatim lalu dilindungi, dan melarang menghardik peminta-minta.',
+        clue3: 'Ayat pertamanya: "وَالضُّحٰى ۙ"',
+        options: ['Asy-Syarh (Melapangkan)', 'Al-Lail (Malam)', 'Ad-Duha (Waktu Dhuha)', 'At-Tin (Buah Tin)'],
+        correctIndex: 2,
+        surahName: 'Ad-Duha',
+        audioInfo: { surah: 93, ayah: 1 },
+        nodeId: 'hafalan-block-surah-93-1',
+        sourceLabel: 'Dari: Asbabun Nuzul (Usia 13–15 th)',
+      },
+      {
+        clue1: 'Surah ke-58 yang berada di awal Juz 28, mengisahkan seorang sahabiyah (Khaulah binti Tsa’labah) yang mengadu kepada Allah.',
+        clue2: 'Asbabun Nuzulnya turun menjawab doa dan gugatan Khaulah tentang hukum zihar.',
+        clue3: 'Ayat pertamanya: "قَدْ سَمِعَ اللّٰهُ قَوْلَ الَّتِيْ تُجَادِلُكَ فِيْ زَوْجِهَا..."',
+        options: ['Al-Mujadilah (Gugatan)', 'Al-Hasyr (Pengusiran)', 'Al-Mumtahanah (Wanita yang Diuji)', 'As-Saff (Barisan)'],
+        correctIndex: 0,
+        surahName: 'Al-Mujadilah',
+        audioInfo: { surah: 58, ayah: 1 },
+        nodeId: 'hafalan-block-58-1',
+        sourceLabel: 'Dari: Kurikulum Juz 28 & Asbabun Nuzul (Usia 13–15 th)',
+      },
+    ];
+
+    const child = childId ? StorageService.getChildren().find((c) => c.id === childId) : undefined;
+    const tierConfig = getAgeTierConfig(getStoredGradeYear(childId, child?.age, child?.learningLevel));
+    const pool =
+      tierConfig.difficulty.tajwidBand === 'mahir'
+        ? [...advancedSurahItems, ...rawItems]
+        : tierConfig.difficulty.tajwidBand === 'menengah'
+        ? [...rawItems, ...advancedSurahItems.slice(0, 2)]
+        : rawItems;
+
+    return pool.slice(0, count);
   }
 
   // -----------------------------------------------------------

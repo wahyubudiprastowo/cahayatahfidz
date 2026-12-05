@@ -346,7 +346,7 @@ export const GameHub: React.FC<GameHubProps> = ({
     QuestionFactory.generateTajwidClassificationItems(childId)
   );
   const [detectiveSurahItems, setDetectiveSurahItems] = useState<DetectiveSurahQuestion[]>(() =>
-    QuestionFactory.generateGuessSurahItems()
+    QuestionFactory.generateGuessSurahItems(8, childId)
   );
 
   // Keep the existing synchronous QuestionFactory API, but hydrate its data
@@ -363,7 +363,7 @@ export const GameHub: React.FC<GameHubProps> = ({
         setHijaiyahSoundItems(QuestionFactory.generateHijaiyahSoundItems(childId));
         setAudioToAyahData(QuestionFactory.generateAudioToAyahItems(childId));
         setTajwidBasketItems(QuestionFactory.generateTajwidClassificationItems(childId));
-        setDetectiveSurahItems(QuestionFactory.generateGuessSurahItems());
+        setDetectiveSurahItems(QuestionFactory.generateGuessSurahItems(8, childId));
       })
       .catch(() => {
         // The bootstrap dataset remains available if the canonical asset is
@@ -470,7 +470,7 @@ export const GameHub: React.FC<GameHubProps> = ({
       const items = QuestionFactory.generateTajwidClassificationItems(childId);
       setTajwidBasketItems(items);
     } else if (gameId === 'guess_surah') {
-      const items = QuestionFactory.generateGuessSurahItems();
+      const items = QuestionFactory.generateGuessSurahItems(8, childId);
       setDetectiveSurahItems(items);
     }
   };
@@ -939,7 +939,7 @@ export const GameHub: React.FC<GameHubProps> = ({
 
   if (externalGame) {
     const game = EXTERNAL_GAME_PATHS[externalGame];
-    const gamePath = `${externalGame.startsWith('brightoria_') ? game.path.replace(/\.html$/, '') : game.path}?v=${externalGame.startsWith('brightoria_') ? '20261130-19' : IMPORTED_CARD_GAME_REVISION}&profile=${encodeURIComponent(childId || 'guest')}${externalGame === 'brightoria_arcade' ? '&host=cahaya' : ''}`;
+    const gamePath = `${externalGame.startsWith('brightoria_') ? game.path.replace(/\.html$/, '') : game.path}?v=${externalGame.startsWith('brightoria_') ? '20261130-19' : IMPORTED_CARD_GAME_REVISION}&profile=${encodeURIComponent(childId || 'guest')}&year=${activeAgeTier.year}&age=${activeAgeTier.age}&tajwid=${activeAgeTier.difficulty.tajwidBand}${externalGame === 'brightoria_arcade' ? '&host=cahaya' : ''}`;
     return createPortal(
       <div ref={externalPlayerRef} className="fixed inset-0 z-[80] bg-[#08111b] flex flex-col pb-[env(safe-area-inset-bottom)]">
         <div className="shrink-0 min-h-14 px-2 pt-[env(safe-area-inset-top)] bg-white border-b border-[#C9E1ED] flex items-center justify-between gap-2">
@@ -973,6 +973,9 @@ export const GameHub: React.FC<GameHubProps> = ({
           </button>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#164C68]">
             {game.title}
+          </span>
+          <span className="hidden sm:inline-flex shrink-0 items-center rounded-full bg-cyan-50 border border-cyan-200 px-2.5 py-0.5 text-[11px] font-black text-[#164C68]">
+            Tahun {activeAgeTier.year} • {activeAgeTier.age} th
           </span>
           <button
             type="button"
