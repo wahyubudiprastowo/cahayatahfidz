@@ -32,7 +32,11 @@ export const AlQuranHub: React.FC<AlQuranHubProps> = ({
         <div className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-cyan-200/30 blur-2xl" />
         <div className="relative flex items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 text-xl text-white shadow-lg shadow-cyan-500/20 sm:h-12 sm:w-12 sm:text-2xl">✨</div>
+            <img
+              src="/icons/cahaya-tahfidz-logo.png"
+              alt="Logo Cahaya Tahfidz"
+              className="h-10 w-10 sm:h-12 sm:w-12 shrink-0 rounded-2xl bg-white p-1 object-contain shadow-md border border-cyan-100"
+            />
             <div>
               <p className="text-[9px] font-black uppercase tracking-[0.16em] text-cyan-600 sm:text-[10px]">Ruang belajar Al-Qur'an</p>
               <h2 className="mt-1 text-[13px] font-extrabold text-[#164C68] font-heading sm:text-base">Mau belajar apa hari ini?</h2>

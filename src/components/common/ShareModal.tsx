@@ -200,11 +200,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 
               {/* Watermark / Logo badge */}
               <div className="mt-3 pt-2 border-t border-[#C9E1ED]/60 flex items-center justify-between text-[10px] text-[#8C9BA7] font-bold">
-                <span className="flex items-center gap-1 text-[#08B9EF]">
-                  <Sparkles size={12} />
-                  <span>Cahaya Tahfiz AI</span>
+                <span className="flex items-center gap-1.5 text-[#164C68]">
+                  <img src="/icons/cahaya-tahfidz-logo.png" alt="Logo Cahaya Tahfidz" className="w-4 h-4 rounded-sm object-contain" />
+                  <span>Cahaya Tahfidz</span>
                 </span>
-                <span>cahaya-tahfiz.app</span>
+                <span>cahayatahfidz.brightacademy.sch.id</span>
               </div>
             </div>
 

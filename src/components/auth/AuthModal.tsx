@@ -172,8 +172,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between space-y-4">
             <div>
               {/* Header Title */}
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-2xl">🕌</span>
+              <div className="flex items-center gap-2.5 mb-1">
+                <img
+                  src="/icons/cahaya-tahfidz-logo.png"
+                  alt="Logo Cahaya Tahfidz"
+                  className="w-9 h-9 rounded-xl bg-white p-0.5 object-contain border border-[#C9E1ED] shadow-2xs shrink-0"
+                />
                 <h2 className="text-xl sm:text-2xl font-black text-[#164C68] font-heading tracking-tight">
                   {activeTab === 'login'
                     ? 'Masuk Akun Keluarga'

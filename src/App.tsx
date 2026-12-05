@@ -624,7 +624,7 @@ export default function App() {
   };
 
   // Determine Back Button action & Header titles
-  let headerTitle = 'Cahaya Tahfiz';
+  let headerTitle = 'Cahaya Tahfidz';
   let headerSubtitle = 'Belajar & Hafalan';
   let onBackHandler: (() => void) | undefined = undefined;
 
@@ -865,8 +865,8 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setSharePayload({
-                    title: "Cahaya Tahfiz - Belajar & Hafalan Al-Qur'an Anak Berbasis AI",
-                    text: "Dampingi anak belajar dan menghafal Al-Qur'an bersama Cahaya Tahfiz.",
+                    title: "Cahaya Tahfidz - Belajar & Hafalan Al-Qur'an Anak Berbasis AI",
+                    text: "Dampingi anak belajar dan menghafal Al-Qur'an bersama Cahaya Tahfidz.",
                     url: window.location.href,
                     category: 'Aplikasi Edukasi Tahfiz',
                   });
@@ -1389,8 +1389,8 @@ export default function App() {
             onOpenShareModal={(payload) => {
               setSharePayload(
                 payload || {
-                  title: "Cahaya Tahfiz - Belajar & Hafalan Al-Qur'an Anak Berbasis AI",
-                  text: `Dampingi anak belajar tartil, makhraj, dan menghafal Al-Qur'an bersama Sahabat 3D Lumi di Cahaya Tahfiz!`,
+                  title: "Cahaya Tahfidz - Belajar & Hafalan Al-Qur'an Anak Berbasis AI",
+                  text: `Dampingi anak belajar tartil, makhraj, dan menghafal Al-Qur'an bersama Sahabat 3D Lumi di Cahaya Tahfidz!`,
                   url: typeof window !== 'undefined' ? window.location.href : 'https://cahaya-tahfiz.app',
                   category: "Aplikasi Edukasi Tahfiz",
                 }

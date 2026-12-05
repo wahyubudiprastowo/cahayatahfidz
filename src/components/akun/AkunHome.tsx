@@ -986,13 +986,20 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
               <div className="p-6 space-y-4 bg-gradient-to-b from-amber-50/50 via-white to-yellow-50/40 relative">
                 <div className="border border-dashed border-amber-300 rounded-2xl p-5 space-y-3 relative overflow-hidden bg-white/90">
                   {/* Watermark Logo / Icon */}
-                  <div className="text-4xl mx-auto w-16 h-16 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-300 flex items-center justify-center border-2 border-white shadow-md animate-pulse">
-                    {selectedMedalDetail.icon}
+                  <div className="flex items-center justify-center gap-3">
+                    <img
+                      src="/icons/cahaya-tahfidz-logo.png"
+                      alt="Logo Cahaya Tahfidz"
+                      className="w-12 h-12 rounded-2xl bg-white p-1 object-contain border border-amber-200 shadow-xs"
+                    />
+                    <div className="text-4xl w-14 h-14 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-300 flex items-center justify-center border-2 border-white shadow-md animate-pulse">
+                      {selectedMedalDetail.icon}
+                    </div>
                   </div>
 
                   <div>
                     <span className="text-[9px] font-black uppercase tracking-widest text-amber-800 block">
-                      YAYASAN CAHAYATAHFIZ INDONESIA
+                      YAYASAN CAHAYA TAHFIDZ INDONESIA
                     </span>
                     <h3 className="text-base font-black text-[#164C68] font-heading mt-0.5">
                       PIAGAM CAPAIAN HAFALAN

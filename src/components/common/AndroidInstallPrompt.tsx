@@ -66,11 +66,13 @@ export function AndroidInstallPrompt() {
   return (
     <div className="fixed inset-x-3 bottom-4 z-[120] md:hidden rounded-2xl border border-cyan-200 bg-white/95 p-3 shadow-2xl backdrop-blur-md">
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-100 text-cyan-700">
-          <Download size={20} />
-        </div>
+        <img
+          src="/icons/cahaya-tahfidz-logo.png"
+          alt="Logo Cahaya Tahfidz"
+          className="h-10 w-10 shrink-0 rounded-xl bg-white p-0.5 object-contain border border-cyan-100 shadow-2xs"
+        />
         <div className="min-w-0 flex-1">
-          <p className="font-heading text-sm font-black text-[#164C68]">Pasang Cahaya Tahfiz</p>
+          <p className="font-heading text-sm font-black text-[#164C68]">Pasang Cahaya Tahfidz</p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">Akses lebih nyaman dan notifikasi murojaah tetap berjalan di Android.</p>
           <div className="mt-2 flex gap-2">
             <button onClick={install} className="rounded-lg bg-cyan-500 px-3 py-1.5 text-xs font-black text-white">Pasang sekarang</button>

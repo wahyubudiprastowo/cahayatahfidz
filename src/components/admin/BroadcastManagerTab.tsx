@@ -867,10 +867,8 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
             <div className="bg-slate-900 rounded-3xl p-4 sm:p-5 text-white shadow-xl border border-slate-800 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-linear-to-tr from-amber-400 to-amber-200 flex items-center justify-center text-slate-950 font-black text-xs">
-                    CT
-                  </div>
-                  <span className="text-xs font-black tracking-wide">Cahaya Tahfiz App</span>
+                  <img src="/icons/cahaya-tahfidz-logo.png" alt="Logo Cahaya Tahfidz" className="w-7 h-7 rounded-full bg-white p-0.5 object-contain shrink-0" />
+                  <span className="text-xs font-black tracking-wide">Cahaya Tahfidz App</span>
                 </div>
                 <span className="text-[10px] text-slate-400 font-mono">Baru saja</span>
               </div>
@@ -1260,10 +1258,8 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
                 <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/20 shadow-lg space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
-                      <div className="w-5 h-5 rounded-md bg-linear-to-tr from-amber-400 to-amber-200 flex items-center justify-center text-slate-950 font-black text-[9px]">
-                        CT
-                      </div>
-                      <span className="text-[10px] font-black uppercase text-teal-200">CAHAYA TAHFIZ</span>
+                      <img src="/icons/cahaya-tahfidz-logo.png" alt="Logo Cahaya Tahfidz" className="w-5 h-5 rounded-md bg-white p-0.5 object-contain shrink-0" />
+                      <span className="text-[10px] font-black uppercase text-teal-200">CAHAYA TAHFIDZ</span>
                     </div>
                     <span className="text-[9px] text-slate-300">Baru saja</span>
                   </div>

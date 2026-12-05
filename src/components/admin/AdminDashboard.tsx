@@ -5827,7 +5827,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div className="absolute -top-3 left-6 border-2 border-dashed border-emerald-600 text-emerald-700 rounded-full w-24 h-24 flex flex-col items-center justify-center opacity-85 rotate-[-12deg] pointer-events-none">
                       <span className="text-[8px] font-black uppercase">YAYASAN</span>
                       <span className="text-xs font-black uppercase tracking-wider">LUNAS</span>
-                      <span className="text-[7px] font-bold">CAHAYA TAHFIZ</span>
+                      <span className="text-[7px] font-bold">CAHAYA TAHFIDZ</span>
                     </div>
 
                     <span className="text-[10px] text-slate-500 block mb-12">

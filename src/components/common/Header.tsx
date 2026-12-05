@@ -126,14 +126,16 @@ export const Header: React.FC<HeaderProps> = ({
             <div
               onClick={() => onTabChange && onTabChange('beranda')}
               className="flex items-center gap-2 cursor-pointer group"
-              title="Cahaya Tahfiz - Beranda"
+              title="Cahaya Tahfidz - Beranda"
             >
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#08B9EF] to-teal-400 text-white flex items-center justify-center font-black text-sm shadow-xs group-hover:scale-105 transition-transform shrink-0">
-                ✨
-              </div>
+              <img
+                src="/icons/cahaya-tahfidz-logo.png"
+                alt="Logo Cahaya Tahfidz"
+                className="w-9 h-9 rounded-xl bg-white p-0.5 object-contain shadow-xs border border-[#C9E1ED]/80 group-hover:scale-105 transition-transform shrink-0"
+              />
               <div className="hidden sm:block">
                 <span className="text-sm font-black text-[#164C68] font-heading tracking-tight block leading-none">
-                  Cahaya Tahfiz
+                  Cahaya Tahfidz
                 </span>
                 <span className="text-[10px] text-[#8C9BA7] font-bold block leading-none mt-0.5">
                   Santri AI & Qur'an
@@ -148,7 +150,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Mobile Center Title */}
           <div className={`text-center overflow-hidden px-1`}>
             <h1 className="text-sm font-bold text-[#164C68] truncate font-heading tracking-tight">
-              {title || 'Cahaya Tahfiz'}
+              {title || 'Cahaya Tahfidz'}
             </h1>
             {subtitle && (
               <p className="text-[11px] text-[#8C9BA7] font-medium truncate">
