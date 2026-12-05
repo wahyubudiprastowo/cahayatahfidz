@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Compass,
@@ -28,11 +28,6 @@ import { CompanionSprite } from './CompanionSprite';
 import { WorldLandVisual } from './WorldLandVisuals';
 import { RewardStarVisual, RewardOrbVisual } from './ObjectVisuals';
 import { useAppAuth } from '../auth/ClerkAuthContext';
-import type { IslandSceneItem } from './BrightoriaStyleTrailScene';
-
-const BrightoriaStyleTrailScene = React.lazy(() =>
-  import('./BrightoriaStyleTrailScene').then((m) => ({ default: m.BrightoriaStyleTrailScene }))
-);
 
 interface AdventureTrailMapProps {
   child: ChildProfile;
@@ -195,34 +190,6 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
         )
       : 0;
 
-  const islandSceneItems = useMemo<IslandSceneItem[]>(
-    () =>
-      WORLD_LANDS.map((land, idx) => {
-        const nodeIds = LAND_NODE_MAPPING[idx] || [];
-        const nodes = nodeIds.map((id) => learningGraph.nodes[id]).filter(Boolean) as LearningNode[];
-        const masteryPct =
-          nodes.length > 0
-            ? Math.round(
-                nodes.reduce((acc, n) => acc + (learningGraph.userProgress[n.nodeId]?.mastery || 0), 0) /
-                  nodes.length
-              )
-            : 0;
-        const shortTitle = land.name.split(' (')[0];
-        const shortSubtitle = land.tagline.includes('•')
-          ? land.tagline.split('•')[1].trim()
-          : land.tagline;
-        return {
-          land,
-          index: idx,
-          masteryPct,
-          isLocked: child.level < land.levelRequired,
-          shortTitle,
-          shortSubtitle,
-        };
-      }),
-    [child.level, learningGraph]
-  );
-
   // Trigger celebration confetti
   const triggerCelebration = () => {
     try {
@@ -306,6 +273,49 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
     }
     return d;
   };
+
+  // Sample individual glowing pearl dots along the C1 Bezier trail (Brightoria PathDots style)
+  const buildArchipelagoTrailDots = () => {
+    const pts = ARCHIPELAGO_POINTS;
+    const dots: { x: number; y: number; segIdx: number; order: number }[] = [];
+    if (pts.length < 2) return dots;
+    let order = 0;
+    const stepsPerSeg = 9;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+
+      const t1x = (p2.x - p0.x) * 0.32;
+      const t1y = (p2.y - p0.y) * 0.32;
+      const t2x = (p3.x - p1.x) * 0.32;
+      const t2y = (p3.y - p1.y) * 0.32;
+
+      const cp1x = p1.x + t1x;
+      const cp1y = p1.y + t1y;
+      const cp2x = p2.x - t2x;
+      const cp2y = p2.y - t2y;
+
+      for (let s = 1; s < stepsPerSeg; s++) {
+        const t = s / stepsPerSeg;
+        const mt = 1 - t;
+        const x =
+          mt * mt * mt * p1.x +
+          3 * mt * mt * t * cp1x +
+          3 * mt * t * t * cp2x +
+          t * t * t * p2.x;
+        const y =
+          mt * mt * mt * p1.y +
+          3 * mt * mt * t * cp1y +
+          3 * mt * t * t * cp2y +
+          t * t * t * p2.y;
+        dots.push({ x, y, segIdx: i, order: order++ });
+      }
+    }
+    return dots;
+  };
+  const trailDots = buildArchipelagoTrailDots();
 
   return (
     <div className="space-y-4">
@@ -405,55 +415,307 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
         </div>
       </div>
 
-      {/* --- MODE 1: BRIGHTORIA-STYLE INTERACTIVE 3D FLOATING ISLANDS ARCHIPELAGO --- */}
+      {/* --- MODE 1: EXPANSIVE QURANIC ARCHIPELAGO DIORAMA MAP (POLYFORK PAPER-CUT STYLE) --- */}
       {mapViewMode === 'archipelago' && (
-        <div className="relative w-full">
-          <Suspense
-            fallback={
-              <div className="w-full h-[430px] sm:h-[520px] md:h-[560px] rounded-3xl bg-gradient-to-b from-[#5b7fc4] via-[#f0b8d9] to-[#ffd9a0] flex items-center justify-center border-2 border-white/70 shadow-2xl">
-                <div className="px-4 py-2 rounded-full bg-white/90 text-[#164C68] text-xs font-black shadow-md">
-                  Memuat Peta 10 Pulau Cahaya...
+        <div
+          className="relative w-full max-w-2xl mx-auto rounded-3xl overflow-hidden shadow-2xl border-4 border-[#BAE6FD]/80 select-none bg-[#D8EEF8]"
+          style={{ aspectRatio: `${MAP_WIDTH} / ${MAP_HEIGHT}` }}
+        >
+          {/* 1. High-Resolution Stylized 3D Low-Poly Paper-Cut Archipelago Overworld Map */}
+          <img
+            src="/assets/maps/archipelago_papercut_map_portrait.jpg"
+            alt="Peta Petualangan 10 Pulau Cahaya"
+            className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none z-0"
+            loading="eager"
+          />
+
+          {/* 2. Soft Storybook Atmospheric Sunlight Vignette */}
+          <div className="absolute inset-0 pointer-events-none z-5 bg-gradient-to-t from-cyan-900/10 via-transparent to-amber-100/15" />
+
+          {/* 3. Soft Fluffy Paper Clouds Framing Borders (Exact reference style) */}
+          {/* Top Clouds */}
+          <div className="absolute top-0 inset-x-0 h-16 pointer-events-none z-25 overflow-hidden">
+            <svg viewBox="0 0 768 80" className="w-full h-full text-white fill-current filter drop-shadow-sm opacity-90" preserveAspectRatio="none">
+              <path d="M 0 0 L 768 0 L 768 25 Q 720 55 660 30 Q 600 65 530 35 Q 460 70 384 30 Q 300 75 220 35 Q 150 65 80 30 Q 30 50 0 25 Z" opacity="0.95" />
+              <path d="M 0 0 L 768 0 L 768 15 Q 700 40 640 20 Q 560 45 490 22 Q 410 48 350 20 Q 270 50 190 22 Q 110 42 0 15 Z" opacity="0.6" />
+            </svg>
+          </div>
+
+          {/* Bottom Clouds */}
+          <div className="absolute bottom-0 inset-x-0 h-20 pointer-events-none z-25 overflow-hidden">
+            <svg viewBox="0 0 768 90" className="w-full h-full text-white fill-current filter drop-shadow-md opacity-95" preserveAspectRatio="none">
+              <path d="M 0 90 L 768 90 L 768 55 Q 710 20 640 45 Q 570 15 490 48 Q 420 18 350 50 Q 280 12 200 45 Q 130 18 60 48 Q 20 28 0 55 Z" opacity="0.95" />
+              <path d="M 0 90 L 768 90 L 768 65 Q 690 40 620 60 Q 540 35 460 62 Q 380 38 310 60 Q 230 32 160 58 Q 80 38 0 65 Z" opacity="0.65" />
+            </svg>
+          </div>
+
+          {/* Drifting Clouds */}
+          <motion.div
+            animate={{ x: [-15, 25, -15] }}
+            transition={{ repeat: Infinity, duration: 18, ease: 'easeInOut' }}
+            className="absolute top-28 left-6 text-3xl opacity-75 select-none pointer-events-none z-10 filter drop-shadow-xs"
+          >
+            ☁️
+          </motion.div>
+          <motion.div
+            animate={{ x: [20, -20, 20] }}
+            transition={{ repeat: Infinity, duration: 22, ease: 'easeInOut' }}
+            className="absolute top-1/2 right-6 text-3xl opacity-70 select-none pointer-events-none z-10 filter drop-shadow-xs"
+          >
+            ☁️
+          </motion.div>
+
+          {/* 4. Brightoria-Style Glowing Pearl-Dot Adventure Trail SVG (Connecting all 10 Islands) */}
+          <svg
+            viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+            className="absolute inset-0 w-full h-full pointer-events-none z-15"
+            preserveAspectRatio="none"
+          >
+            <defs>
+              <filter id="trailGlow" x="-30%" y="-30%" width="160%" height="160%">
+                <feDropShadow dx="0" dy="0" stdDeviation="4" floodColor="#FDE047" floodOpacity="0.85" />
+              </filter>
+              <radialGradient id="pearlDotActive" cx="35%" cy="35%" r="65%">
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="60%" stopColor="#FEF08A" />
+                <stop offset="100%" stopColor="#F59E0B" />
+              </radialGradient>
+              <radialGradient id="pearlDotLocked" cx="35%" cy="35%" r="65%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.9" />
+                <stop offset="100%" stopColor="#BAE6FD" stopOpacity="0.7" />
+              </radialGradient>
+            </defs>
+
+            {/* Soft Golden-Sky Under-Glow Path */}
+            <path
+              d={buildArchipelagoTrailPath()}
+              fill="none"
+              stroke="#FEF08A"
+              strokeWidth="12"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity="0.24"
+            />
+            <path
+              d={buildArchipelagoTrailPath()}
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity="0.32"
+            />
+
+            {/* Individual Glowing Pearl Dots along the Curve (Brightoria PathDots Style) */}
+            {trailDots.map((dot) => {
+              const isSegUnlocked = child.level >= (WORLD_LANDS[dot.segIdx + 1]?.levelRequired ?? 1);
+              return (
+                <g key={dot.order}>
+                  <circle
+                    cx={dot.x}
+                    cy={dot.y}
+                    r={isSegUnlocked ? 6.5 : 5.2}
+                    fill={isSegUnlocked ? 'url(#pearlDotActive)' : 'url(#pearlDotLocked)'}
+                    filter={isSegUnlocked ? 'url(#trailGlow)' : undefined}
+                    opacity={isSegUnlocked ? 0.96 : 0.72}
+                  >
+                    <animate
+                      attributeName="r"
+                      values={isSegUnlocked ? '5.4;7.2;5.4' : '4.6;5.8;4.6'}
+                      dur="2.2s"
+                      begin={`${(dot.order * 0.08).toFixed(2)}s`}
+                      repeatCount="indefinite"
+                    />
+                  </circle>
+                  <circle
+                    cx={dot.x - 1.4}
+                    cy={dot.y - 1.4}
+                    r={1.7}
+                    fill="#FFFFFF"
+                    opacity={0.9}
+                  />
+                </g>
+              );
+            })}
+          </svg>
+
+          {/* 7. Interactive Bonus Treasure Chests along the Trail */}
+          {/* Chest 1: Between Island 3 (Gua Gema) & 4 (Desa Iqra) */}
+          <div
+            className="absolute z-25"
+            style={{
+              left: `${(460 / MAP_WIDTH) * 100}%`,
+              top: `${(860 / MAP_HEIGHT) * 100}%`,
+              transform: 'translate(-50%, -50%)',
+            }}
+          >
+            <motion.button
+              whileHover={{ scale: 1.15 }}
+              whileTap={{ scale: 0.9 }}
+              onClick={() => handleOpenChest(1)}
+              className="w-11 h-11 min-w-11 min-h-11 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-300 border-2 border-white shadow-xl flex flex-col items-center justify-center cursor-pointer relative"
+              title="Peti Hadiah Bintang Al-Kautsar!"
+            >
+              <div className="flex items-center justify-center">
+                {openedChest === 1 ? <RewardOrbVisual size={24} /> : <RewardStarVisual size={24} />}
+              </div>
+                <span className="hidden sm:block text-[8.5px] font-black text-[#164C68] bg-white/95 px-1.5 rounded-full -bottom-2 absolute border border-amber-300 shadow-xs">
+                {openedChest === 1 ? 'Terbuka' : 'Bonus'}
+              </span>
+            </motion.button>
+          </div>
+
+          {/* Chest 2: Between Island 7 (Kebun Bahasa) & 8 (Pustaka Hikmah) */}
+          <div
+            className="absolute z-25"
+            style={{
+              left: `${(460 / MAP_WIDTH) * 100}%`,
+              top: `${(395 / MAP_HEIGHT) * 100}%`,
+              transform: 'translate(-50%, -50%)',
+            }}
+          >
+            <motion.button
+              whileHover={{ scale: 1.15 }}
+              whileTap={{ scale: 0.9 }}
+              onClick={() => handleOpenChest(2)}
+              className="w-11 h-11 min-w-11 min-h-11 rounded-2xl bg-gradient-to-tr from-purple-500 to-pink-400 border-2 border-white shadow-xl flex flex-col items-center justify-center cursor-pointer relative"
+              title="Peti Hadiah Orb Cahaya Hikmah!"
+            >
+              <div className="flex items-center justify-center">
+                {openedChest === 2 ? <RewardStarVisual size={24} /> : <RewardOrbVisual size={24} />}
+              </div>
+                <span className="hidden sm:block text-[8.5px] font-black text-[#164C68] bg-white/95 px-1.5 rounded-full -bottom-2 absolute border border-purple-300 shadow-xs">
+                {openedChest === 2 ? 'Terbuka' : 'Bonus'}
+              </span>
+            </motion.button>
+          </div>
+
+          {/* 8. RENDER 10 SLEEK HERALDIC ADVENTURE SHIELD PINS (Mobile Overworld Style - Zero Clutter) */}
+          {ARCHIPELAGO_POINTS.map((pt, idx) => {
+            const land = WORLD_LANDS[idx];
+            const isLocked = child.level < land.levelRequired;
+            const isSelected = activeLevelIdx === idx;
+            const isCompleted = child.level >= land.levelRequired;
+
+            const leftPercent = (pt.x / MAP_WIDTH) * 100;
+            const topPercent = (pt.y / MAP_HEIGHT) * 100;
+
+            return (
+              <div
+                key={land.id}
+                className="absolute z-20"
+                style={{
+                  left: `${leftPercent}%`,
+                  top: `${topPercent}%`,
+                  transform: 'translate(-50%, -85%)',
+                }}
+              >
+                <div className="relative flex flex-col items-center">
+                  {/* Active Golden Aura Ripple */}
+                  {isSelected && (
+                    <motion.div
+                      className="absolute -inset-2.5 rounded-full border-2 border-[#F59E0B] pointer-events-none"
+                      animate={{
+                        scale: [1, 1.35, 1],
+                        opacity: [0.95, 0.25, 0.95],
+                      }}
+                      transition={{
+                        repeat: Infinity,
+                        duration: 2.2,
+                        ease: 'easeInOut',
+                      }}
+                    />
+                  )}
+
+                  {/* COMPANION PET MASCOT ANIMATED ON THE ACTIVE ISLAND */}
+                  {isSelected && (
+                    <motion.div
+                      layoutId="active-companion-mascot"
+                      initial={false}
+                      animate={{
+                        y: isJumping ? -30 : [0, -5, 0],
+                        scale: isJumping ? 1.2 : 1,
+                        rotate: isJumping ? [0, -6, 6, 0] : 0,
+                      }}
+                      transition={{
+                        type: 'spring',
+                        stiffness: 280,
+                        damping: 18,
+                        y: isJumping
+                          ? { duration: 0.35 }
+                          : { repeat: Infinity, duration: 2.2, ease: 'easeInOut' },
+                      }}
+                      className="absolute -top-14 z-35 pointer-events-none flex flex-col items-center"
+                    >
+                      {/* Friendly Speech Bubble */}
+                      <motion.div
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="bg-white/95 text-[#1E293B] font-black text-[8.5px] px-2 py-0.5 rounded-full shadow-lg whitespace-nowrap mb-0.5 border border-[#F59E0B] flex items-center gap-1"
+                      >
+                        <Sparkles size={9} className="text-amber-500" />
+                        <span>Ayo Belajar!</span>
+                      </motion.div>
+
+                      {/* Companion Avatar */}
+                      <div className="filter drop-shadow-[0_6px_8px_rgba(0,0,0,0.3)] flex items-center justify-center">
+                        <CompanionSprite
+                          species={companion.species || 'lumi'}
+                          stage={stageConfig.id}
+                          mood="content"
+                          size={38}
+                        />
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {/* BRIGHTORIA-STYLE GLOWING ISLAND WAYPOINT DOT */}
+                  <motion.button
+                    whileHover={{ scale: 1.15, y: -2 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => handleSelectLevel(idx)}
+                    className="relative z-10 flex flex-col items-center cursor-pointer group"
+                    title={`${land.name} (Tahap #${idx + 1})`}
+                  >
+                    {/* Glowing Pearl/Ring Waypoint Dot */}
+                    <div
+                      className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border-2 transition-all ${
+                        isSelected
+                          ? 'bg-gradient-to-br from-[#FEF08A] via-[#F59E0B] to-[#D97706] border-white shadow-[0_0_16px_rgba(253,224,71,0.95)] ring-4 ring-amber-300/60'
+                          : isCompleted
+                          ? 'bg-gradient-to-br from-[#67E8F9] via-[#06B6D4] to-[#0284C7] border-white shadow-[0_0_12px_rgba(56,189,248,0.8)]'
+                          : 'bg-gradient-to-br from-slate-500 to-slate-700 border-slate-200 shadow-md'
+                      }`}
+                    >
+                      {isCompleted ? (
+                        <CheckCircle2 size={16} className="text-white drop-shadow stroke-[3]" />
+                      ) : isLocked ? (
+                        <Lock size={13} className="text-white drop-shadow" />
+                      ) : (
+                        <span className="text-white font-black text-xs drop-shadow">{idx + 1}</span>
+                      )}
+                    </div>
+
+                    {/* Sleek Island Title Pill Badge — Brightoria cream/crimson card style */}
+                    {isSelected && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -4, scale: 0.9 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        className="mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black border-2 border-[#FDE047] bg-[#7f1d1d]/95 text-white scale-105 shadow-lg whitespace-nowrap"
+                      >
+                        #{idx + 1} {land.name.split(' (')[0]}
+                      </motion.div>
+                    )}
+                    {!isSelected && (
+                      <div className="opacity-0 group-hover:opacity-100 transition-opacity mt-1.5 px-2 py-0.5 rounded-full text-[9px] font-black bg-[#fff8ea]/95 text-[#164C68] border border-white shadow-md whitespace-nowrap pointer-events-none">
+                        #{idx + 1} {land.name.split(' (')[0]}
+                      </div>
+                    )}
+                  </motion.button>
                 </div>
               </div>
-            }
-          >
-            <BrightoriaStyleTrailScene
-              items={islandSceneItems}
-              activeIndex={activeLevelIdx}
-              onSelectIsland={handleSelectLevel}
-              onEnterIsland={(idx) => {
-                const land = WORLD_LANDS[idx];
-                if (land && child.level >= land.levelRequired) {
-                  onNavigateToLand(land.destinationTab, land.destinationSubView);
-                }
-              }}
-            />
-          </Suspense>
-
-          {/* Compact Floating Bonus Chest Bar (Preserves Peti Harta Karun rewards) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 px-1">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleOpenChest(1)}
-                className="min-h-11 px-3 py-1.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-300 text-[#164C68] border-2 border-white shadow-sm text-xs font-black flex items-center gap-1.5 cursor-pointer hover:brightness-105 active:scale-95 transition-all"
-              >
-                {openedChest === 1 ? <RewardOrbVisual size={20} /> : <RewardStarVisual size={20} />}
-                <span>{openedChest === 1 ? 'Peti Bintang Terbuka' : 'Bonus Bintang'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleOpenChest(2)}
-                className="min-h-11 px-3 py-1.5 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-400 text-white border-2 border-white shadow-sm text-xs font-black flex items-center gap-1.5 cursor-pointer hover:brightness-105 active:scale-95 transition-all"
-              >
-                {openedChest === 2 ? <RewardStarVisual size={20} /> : <RewardOrbVisual size={20} />}
-                <span>{openedChest === 2 ? 'Orb Hikmah Terbuka' : 'Bonus Hikmah'}</span>
-              </button>
-            </div>
-            <span className="text-[11px] font-bold text-[#164C68]/80 bg-white/80 px-2.5 py-1 rounded-full border border-[#C9E1ED]">
-              Ketuk 2x pulau terpilih untuk langsung masuk
-            </span>
-          </div>
+            );
+          })}
         </div>
       )}
 
