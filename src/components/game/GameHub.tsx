@@ -1189,7 +1189,9 @@ export const GameHub: React.FC<GameHubProps> = ({
             {/* Prompt with gap */}
             <div className="bg-amber-50/60 border-2 border-amber-300 rounded-3xl p-5 shadow-xs">
               <p dir="rtl" className="font-quran text-3xl text-[#164C68] font-bold leading-relaxed">
-                {missingWordItems[currentQuestionIndex].prompt}
+                {sansHarakatMode
+                  ? removeHarakat(missingWordItems[currentQuestionIndex].prompt)
+                  : missingWordItems[currentQuestionIndex].prompt}
               </p>
               <p className="text-xs text-amber-800 font-semibold mt-2">
                 💡 {missingWordItems[currentQuestionIndex].hint}
@@ -1216,7 +1218,7 @@ export const GameHub: React.FC<GameHubProps> = ({
                     disabled={missingFeedback !== null}
                     className={`p-3.5 rounded-2xl border-2 font-quran text-2xl font-bold transition-all shadow-xs cursor-pointer ${style}`}
                   >
-                    {opt}
+                    {sansHarakatMode ? removeHarakat(opt) : opt}
                   </button>
                 );
               })}
@@ -1973,7 +1975,7 @@ export const GameHub: React.FC<GameHubProps> = ({
                     disabled={surahGuessFeedback !== null}
                     className={`p-3.5 rounded-2xl border-2 text-center text-xs font-black transition-all shadow-xs cursor-pointer ${style}`}
                   >
-                    {opt}
+                    {sansHarakatMode ? removeHarakat(opt) : opt}
                   </button>
                 );
               })}
