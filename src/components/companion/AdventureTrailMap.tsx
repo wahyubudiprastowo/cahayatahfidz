@@ -28,6 +28,11 @@ import { CompanionSprite } from './CompanionSprite';
 import { WorldLandVisual } from './WorldLandVisuals';
 import { RewardStarVisual, RewardOrbVisual } from './ObjectVisuals';
 import { useAppAuth } from '../auth/ClerkAuthContext';
+import {
+  CURRICULUM_YEAR_EVENT,
+  getAgeTierConfig,
+  getStoredGradeYear,
+} from '../../services/ageCurriculumService';
 
 interface AdventureTrailMapProps {
   child: ChildProfile;
@@ -164,6 +169,16 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
   const [isJumping, setIsJumping] = useState<boolean>(false);
   const [openedChest, setOpenedChest] = useState<number | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [gradeYear, setGradeYear] = useState<number>(() =>
+    getStoredGradeYear(child.id, child.age, child.learningLevel)
+  );
+  useEffect(() => {
+    const syncYear = () => setGradeYear(getStoredGradeYear(child.id, child.age, child.learningLevel));
+    syncYear();
+    window.addEventListener(CURRICULUM_YEAR_EVENT, syncYear);
+    return () => window.removeEventListener(CURRICULUM_YEAR_EVENT, syncYear);
+  }, [child.id, child.age, child.learningLevel]);
+  const activeAgeTier = getAgeTierConfig(gradeYear);
 
   const stageConfig: StageConfig = getStageForXp(companion.xp);
   const activeLand = WORLD_LANDS[activeLevelIdx];
@@ -331,12 +346,15 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
             <Compass size={24} strokeWidth={2.5} />
           </motion.div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[10px] font-black uppercase tracking-wider text-[#08B9EF] bg-cyan-50 px-2 py-0.5 rounded-full border border-cyan-200">
                 Peta Petualangan Al-Qur’an
               </span>
               <span className="bg-[#E8F3D9] text-[#48702C] text-[10px] font-black px-2 py-0.5 rounded-full shadow-xs">
                 Level {child.level}
+              </span>
+              <span className="bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-black px-2 py-0.5 rounded-full">
+                Tahun {activeAgeTier.year} • {activeAgeTier.age} th
               </span>
             </div>
             <h3 className="text-sm sm:text-base font-black font-heading text-[#164C68]">

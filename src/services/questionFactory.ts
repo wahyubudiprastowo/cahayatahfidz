@@ -1135,8 +1135,46 @@ export class QuestionFactory {
       },
     ];
 
+    const advancedListenGuess: AudioGuessAyahQuestion[] = [
+      {
+        surahName: 'Al-Mulk Ayat 1 (Juz 29)',
+        audioInfo: { surah: 67, ayah: 1 },
+        promptText: 'Dengarkan lantunan Syaikh Qari lalu pilih ayat pembuka Juz 29 yang tepat:',
+        options: [
+          { arabic: 'تَبٰرَكَ الَّذِيْ بِيَدِهِ الْمُلْكُ ۖ', latin: 'Tabārakallażī biyadihil-mulk', isCorrect: true },
+          { arabic: 'نٓ ۚ وَالْقَلَمِ وَمَا يَسْطُرُوْنَ ۙ', latin: 'Nūn, wal-qalami wa mā yasṭurūn', isCorrect: false },
+          { arabic: 'اَلْحَاۤقَّةُ ۙ مَا الْحَاۤقَّةُ ۚ', latin: 'Al-ḥāqqah, mal-ḥāqqah', isCorrect: false },
+        ].sort(() => Math.random() - 0.5),
+        meaning: 'Mahasuci Allah yang menguasai (segala) kerajaan.',
+        nodeId: 'hafalan-block-67-1',
+        sourceLabel: 'Dari: Kurikulum Juz 29 (Usia 12–15 th)',
+      },
+      {
+        surahName: 'An-Naba Ayat 1–2 (Juz 30)',
+        audioInfo: { surah: 78, ayah: 1 },
+        promptText: 'Dengarkan lantunan Syaikh Qari lalu pilih ayat pembuka Surah An-Naba:',
+        options: [
+          { arabic: 'عَمَّ يَتَسَاۤءَلُوْنَ ۚ', latin: '‘Amma yatasā’alūn', isCorrect: true },
+          { arabic: 'وَالنّٰزِعٰتِ غَرْقًا ۙ', latin: 'Wan-nāzi‘āti garqā', isCorrect: false },
+          { arabic: 'عَبَسَ وَتَوَلّٰى ۙ', latin: '‘Abasa wa tawallā', isCorrect: false },
+        ].sort(() => Math.random() - 0.5),
+        meaning: 'Tentang apakah mereka saling bertanya-tanya?',
+        nodeId: 'hafalan-block-surah-78-1',
+        sourceLabel: 'Dari: Kurikulum Juz 30 Menengah (Usia 10–15 th)',
+      },
+    ];
+
+    const child = childId ? StorageService.getChildren().find((c) => c.id === childId) : undefined;
+    const tierConfig = getAgeTierConfig(getStoredGradeYear(childId, child?.age, child?.learningLevel));
+    const listenPool =
+      tierConfig.difficulty.tajwidBand === 'mahir'
+        ? [...advancedListenGuess, ...rawListenGuess]
+        : tierConfig.difficulty.tajwidBand === 'menengah'
+        ? [advancedListenGuess[1], ...rawListenGuess, advancedListenGuess[0]]
+        : rawListenGuess;
+
     return {
-      listenGuess: rawListenGuess.slice(0, count),
+      listenGuess: listenPool.slice(0, count),
       harakatVoice,
     };
   }
