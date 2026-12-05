@@ -36,6 +36,7 @@ import { CompanionService } from '../../services/companionService';
 import { globalDuelSocket, DuelPlayer } from '../../services/duelWebSocketService';
 import { DUEL_QUESTIONS_CATALOG, DuelQuestion } from '../../data/duelQuestionsData';
 import { QuestionFactory } from '../../services/questionFactory';
+import { getAgeTierConfig, getStoredGradeYear } from '../../services/ageCurriculumService';
 import { hydrateCanonicalQuranData } from '../../data/quranData';
 import { Button } from '../common/Button';
 import { useAppAuth } from '../auth/ClerkAuthContext';
@@ -117,7 +118,10 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
       .catch(() => {});
     return () => { active = false; };
   }, [childId]);
-  const [timeLeft, setTimeLeft] = useState<number>(10);
+  const duelChild = StorageService.getChildren().find((c) => c.id === childId) || activeChild;
+  const ageTier = getAgeTierConfig(getStoredGradeYear(childId, duelChild?.age, duelChild?.learningLevel));
+  const roundDuration = ageTier.difficulty.roundSeconds;
+  const [timeLeft, setTimeLeft] = useState<number>(roundDuration);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [roundFeedback, setRoundFeedback] = useState<'hit' | 'miss' | null>(null);
   const [attackAnimation, setAttackAnimation] = useState<'player_attack' | 'enemy_attack' | null>(null);
@@ -301,7 +305,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
 
   const startTimer = () => {
     clearInterval(roundTimerRef.current);
-    setTimeLeft(10);
+    setTimeLeft(roundDuration);
     roundTimerRef.current = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
@@ -317,7 +321,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
   const handleTimeOut = () => {
     if (selectedOption === null) {
       // Auto submit timeout
-      globalDuelSocket.submitAnswer(roomCode, currentRound, -1, 10);
+      globalDuelSocket.submitAnswer(roomCode, currentRound, -1, roundDuration);
     }
   };
 
@@ -435,7 +439,7 @@ export const SantriDuelArena: React.FC<SantriDuelArenaProps> = ({
     if (selectedOption !== null) return; // Already answered
     setSelectedOption(idx);
     clearInterval(roundTimerRef.current);
-    const timeSpent = 10 - timeLeft;
+    const timeSpent = Math.max(1, roundDuration - timeLeft);
     globalDuelSocket.submitAnswer(roomCode, currentRound, idx, timeSpent);
   };
 

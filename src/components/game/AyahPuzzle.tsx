@@ -14,6 +14,9 @@ import { PuzzleCelebration, type PuzzleRewardMoment } from './PuzzleCelebration'
 import { useAppAuth } from '../auth/ClerkAuthContext';
 import { getVerifiedAccountTier } from '../../services/accountAccess';
 import { hasWordHint, practicePages, puzzleRewardId, PuzzleLevel, wordChoices, readPuzzleHearts, savePuzzleHearts, PUZZLE_HEARTS, RECOVERY_TARGET, RECOVERY_HEARTS } from '../../services/ayahPuzzle';
+import { getAgeTierConfig, getStoredGradeYear } from '../../services/ageCurriculumService';
+
+const stripHarakat = (text: string) => text.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '');
 
 export function AyahPuzzle({ childId, onClose }: { childId: string; onClose: () => void }) {
   const { isLoaded, isSignedIn, userId } = useAppAuth();
@@ -39,6 +42,8 @@ export function AyahPuzzle({ childId, onClose }: { childId: string; onClose: () 
   const [reward, setReward] = useState<number | null>(null);
   const [solved, setSolved] = useState<Record<number, boolean>>({});
   const [profile, setProfile] = useState(() => StorageService.getActiveChild());
+  const ageTier = getAgeTierConfig(getStoredGradeYear(childId, profile?.age, profile?.learningLevel));
+  const [sansHarakat, setSansHarakat] = useState<boolean>(() => ageTier.difficulty.sansHarakatOption);
   const [settings, setSettings] = useState(false);
   const [mission, setMission] = useState(false);
   const [missionStep, setMissionStep] = useState(0);
@@ -282,7 +287,7 @@ export function AyahPuzzle({ childId, onClose }: { childId: string; onClose: () 
                         return <React.Fragment key={index}>
                           <span data-puzzle-drop-target={cursor && !loading && hearts > 0 ? true : undefined} data-filled={active ? filled : undefined} data-hint={active ? !filled && hint : undefined} aria-label={filled || hint ? word : 'Kata ' + (index + 1) + ' belum diisi'}
                             className={'inline-block min-w-[1.4em] rounded border-b border-dashed px-0.5 align-baseline ' + (filled ? 'border-transparent text-emerald-900 ' + (active && index === placed.length - 1 ? 'puzzle-word-placed ' : '') : 'border-[#c5d3b5] ') + (cursor ? 'puzzle-drop-slot bg-[#ffe893] ring-1 ring-[#ead36c]' : '')}>
-                            {filled ? word : hint ? <span className="text-[#536856] opacity-25">{word}</span> : <span className="inline-block w-[1.5em]" aria-hidden="true">&nbsp;</span>}
+                            {filled ? (sansHarakat ? stripHarakat(word) : word) : hint ? <span className="text-[#536856] opacity-25">{sansHarakat ? stripHarakat(word) : word}</span> : <span className="inline-block w-[1.5em]" aria-hidden="true">&nbsp;</span>}
                           </span>{' '}
                         </React.Fragment>;
                       })}
@@ -318,7 +323,7 @@ export function AyahPuzzle({ childId, onClose }: { childId: string; onClose: () 
                 {choices.map((id, index) => <button key={id} {...drag.bind(id)} data-puzzle-choice={id} data-card-tone={index % 4} data-wrong={wrongIds.includes(id) || undefined} disabled={wrongIds.includes(id)}
                   className="puzzle-word-card relative min-h-14 rounded-2xl border-2 border-b-4 px-3 py-2 font-ayah-puzzle text-[clamp(16px,4.5vw,21px)] leading-relaxed text-[#315b50] disabled:opacity-35">
                   <svg aria-hidden="true" className="puzzle-card-grip" viewBox="0 0 12 12" width="10" height="10"><path d="M3 2v.1M8 2v.1M3 6v.1M8 6v.1M3 10v.1M8 10v.1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-                  {words[id]}
+                  {sansHarakat ? stripHarakat(words[id]) : words[id]}
                 </button>)}
               </div>)}
         </footer>
@@ -328,6 +333,10 @@ export function AyahPuzzle({ childId, onClose }: { childId: string; onClose: () 
           <div className="flex items-center justify-between"><h3 className="font-bold">Pilihan latihan</h3><button aria-label="Tutup pilihan" onClick={() => setSettings(false)} className="min-h-11 min-w-11 text-xl">×</button></div>
           <p className="text-xs font-semibold text-emerald-800">{tier === 'pro' ? 'PRO · 114 surah / 30 juz terbuka' : `${allowed.length} surah tersedia untuk ${tier === 'guest' ? 'Mode Tamu' : 'paket Free'}`}</p><label className="block">Surah<select aria-label="Surah permainan" value={surah} onChange={e => setSurah(Number(e.target.value))} className="mt-1 min-h-12 w-full rounded-xl border border-sky-200 px-2">{allowed.map(s => <option key={s.number} value={s.number}>{s.number}. {s.nameLatin}</option>)}</select></label>
           <label className="block">Tingkat petunjuk<select aria-label="Level petunjuk" value={level} onChange={e => setLevel(Number(e.target.value) as PuzzleLevel)} className="mt-1 min-h-12 w-full rounded-xl border border-sky-200 px-2"><option value={1}>1 · Semua samar</option><option value={2}>2 · Sebagian samar</option><option value={3}>3 · Tanpa petunjuk</option></select></label>
+          <label className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 cursor-pointer">
+            <span className="text-xs font-bold text-emerald-950">Mode Rasm Utsmani (Minim Harakat) · Tahun {ageTier.year}</span>
+            <input type="checkbox" checked={sansHarakat} onChange={e => setSansHarakat(e.target.checked)} className="h-4 w-4 accent-emerald-600" />
+          </label>
           <p className="text-xs leading-5 text-emerald-800">Kartu pilihan kata selalu diacak. Urutan ayat tetap mengikuti surah.</p>
           <p className="text-xs leading-relaxed">Salah satu kata mengurangi satu hati. Misi mencocokkan 3 kata memulihkan 2 hati tanpa menghapus susunan. Hati berlaku untuk profil ini, termasuk setelah keluar atau mengganti tingkat.</p>
           <p className="text-xs leading-relaxed">Dapatkan hingga {level * 5} XP per ayat. XP sekali per ayat, tingkat, dan hari; mengikuti batas harian. Menyusun kata bukan penilaian bacaan atau bukti hafal.</p>
