@@ -2,6 +2,8 @@ import { useAuth, useUser } from '@clerk/react';
 import { useEffect, useRef } from 'react';
 import { StorageService } from '../../services/storageService';
 import { UserAccount } from '../../types';
+import { useAppAuth } from './ClerkAuthContext';
+import { getDirectGoogleSession } from '../../services/directGoogleAuth';
 
 interface ClerkAccountBridgeProps {
   onAccountSynced?: (account: UserAccount) => void;
@@ -9,8 +11,13 @@ interface ClerkAccountBridgeProps {
 
 /** Syncs the signed-in Clerk identity into the Neon-backed account record. */
 export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps) {
-  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const { isLoaded: clerkLoaded, isSignedIn: clerkSignedIn, getToken: clerkGetToken } = useAuth();
   const { user } = useUser();
+  const appAuth = useAppAuth();
+  const directSession = getDirectGoogleSession();
+  const isLoaded = appAuth.isLoaded || clerkLoaded;
+  const isSignedIn = appAuth.isSignedIn || clerkSignedIn;
+  const getToken = appAuth.isSignedIn ? appAuth.getToken : clerkGetToken;
   const lastSyncKey = useRef<string | null>(null);
 
   useEffect(() => {
@@ -26,9 +33,12 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
     } catch {
       pendingProfile = null;
     }
-    const syncKey = user ? `${user.id}:${user.primaryEmailAddress?.emailAddress || ''}:${pendingProfile ? JSON.stringify(pendingProfile) : ''}` : null;
+    const activeId = user?.id || directSession?.user?.id || appAuth.userId;
+    const activeEmail = user?.primaryEmailAddress?.emailAddress || directSession?.user?.email || appAuth.userEmail || '';
+    const activeName = user?.fullName || user?.firstName || directSession?.user?.displayName || 'Pengguna Cahaya Tahfiz';
+    const syncKey = activeId ? `${activeId}:${activeEmail}:${pendingProfile ? JSON.stringify(pendingProfile) : ''}` : null;
     const cachedAccount = StorageService.getUserAccount();
-    if (!isLoaded || !isSignedIn || !user || (lastSyncKey.current === syncKey && cachedAccount.isRegistered)) return;
+    if (!isLoaded || !isSignedIn || !activeId || (lastSyncKey.current === syncKey && cachedAccount.isRegistered)) return;
 
     let cancelled = false;
     void (async () => {
@@ -53,8 +63,8 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            email: user.primaryEmailAddress?.emailAddress || '',
-            displayName: pendingProfile?.parentName || user.fullName || user.firstName || 'Pengguna Cahaya Tahfiz',
+            email: activeEmail,
+            displayName: pendingProfile?.parentName || activeName,
             whatsapp: pendingProfile?.whatsapp || null,
             childName: pendingProfile?.childName || null,
             referralCode: StorageService.getPendingReferralCode(),
@@ -71,12 +81,12 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
       }
       await response.json();
       if (pendingProfile) sessionStorage.removeItem('cahaya_pending_registration_profile');
-      const email = user.primaryEmailAddress?.emailAddress || `${user.id}@clerk.user`;
-      const provider = user.externalAccounts?.some((account) => {
+      const email = activeEmail || `${activeId}@cahayatahfidz.user`;
+      const provider = !user || user.externalAccounts?.some((account) => {
         const providerId = String(account.provider || account.providerUserId || '').toLowerCase();
         return providerId.includes('google');
       }) ? 'google' : 'email';
-      StorageService.loginWithProvider(email, provider, user.fullName || undefined);
+      StorageService.loginWithProvider(email, provider, activeName);
 
       // The API is the authority for the tier. The local account is only a
       // presentation cache so offline UI does not silently grant Pro access.
@@ -86,7 +96,7 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
       if (entitlementResponse.ok) {
         const entitlements = await entitlementResponse.json();
         if (entitlements.tier === 'pro' || entitlements.tier === 'free') {
-          StorageService.setServerAccountTier(entitlements.tier, user.id);
+          StorageService.setServerAccountTier(entitlements.tier, activeId);
         }
       }
       const meResponse = await fetch('/api/me', {

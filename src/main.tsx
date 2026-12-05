@@ -5,6 +5,7 @@ import App from './App.tsx';
 import './index.css';
 import { ClerkAuthContextBridge } from './components/auth/ClerkAuthContext';
 import { consumePendingAdminSignIn, getAdminHash, isAdminRoute } from './services/adminAccess';
+import { consumeDirectGoogleHashCallback } from './services/directGoogleAuth';
 
 class AppLoadBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -87,6 +88,9 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 }
 
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+if (typeof window !== 'undefined' && window.location.hash.includes('id_token=')) {
+  void consumeDirectGoogleHashCallback();
+}
 const isClerkCallback = typeof window !== 'undefined' && window.location.pathname === '/sso-callback';
 if (typeof window !== 'undefined' && !isClerkCallback && consumePendingAdminSignIn() && !isAdminRoute()) {
   window.location.hash = getAdminHash();

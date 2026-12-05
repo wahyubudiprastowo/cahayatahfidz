@@ -1,5 +1,12 @@
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useAuth, useClerk } from '@clerk/react';
+import {
+  clearDirectGoogleSession,
+  DIRECT_GOOGLE_AUTH_EVENT,
+  getDirectGoogleSession,
+  startDirectGoogleOAuth,
+  type DirectGoogleSession,
+} from '../../services/directGoogleAuth';
 
 export interface AppAuthContextValue {
   isLoaded: boolean;
@@ -35,40 +42,39 @@ export function ClerkAuthContextBridge({ children }: { children: ReactNode }) {
   const { getToken: clerkGetToken, isLoaded, isSignedIn, userId } = useAuth();
   const clerk = useClerk();
   const { openSignIn, openSignUp, setActive, signOut } = clerk;
-  const userEmail = (clerk as any)?.user?.primaryEmailAddress?.emailAddress || null;
+  const [directSession, setDirectSession] = useState<DirectGoogleSession | null>(() => getDirectGoogleSession());
+  useEffect(() => {
+    const syncDirect = () => setDirectSession(getDirectGoogleSession());
+    window.addEventListener(DIRECT_GOOGLE_AUTH_EVENT, syncDirect);
+    window.addEventListener('storage', syncDirect);
+    return () => {
+      window.removeEventListener(DIRECT_GOOGLE_AUTH_EVENT, syncDirect);
+      window.removeEventListener('storage', syncDirect);
+    };
+  }, []);
+  const userEmail = (clerk as any)?.user?.primaryEmailAddress?.emailAddress || directSession?.user?.email || null;
+  const effectiveSignedIn = Boolean(isSignedIn || directSession);
+  const effectiveUserId = userId || directSession?.user?.id || null;
   const getClient = () => {
     const client = (clerk as any).client;
     if (!client) throw new Error('Clerk belum siap. Muat ulang halaman lalu coba lagi.');
     return client;
   };
   const getAuthToken = useCallback(async () => {
-    if (!isLoaded || !isSignedIn) return null;
+    if (directSession?.token && !isSignedIn) return directSession.token;
+    if (!isLoaded || !isSignedIn) return directSession?.token || null;
     for (const delay of [0, 250, 750, 1500]) {
       if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
       const token = await clerkGetToken();
       if (token) return token;
     }
-    return null;
-  }, [clerkGetToken, isLoaded, isSignedIn]);
+    return directSession?.token || null;
+  }, [clerkGetToken, directSession, isLoaded, isSignedIn]);
   const signInWithGoogle = async () => {
-    const origin = window.location.origin;
-    const returnUrl = `${origin}/${window.location.hash || '#/beranda'}`;
-    await getClient().signIn.authenticateWithRedirect({
-      strategy: 'oauth_google',
-      redirectUrl: `${origin}/sso-callback`,
-      redirectUrlComplete: returnUrl,
-      oidcPrompt: 'select_account',
-    });
+    startDirectGoogleOAuth();
   };
   const signUpWithGoogle = async () => {
-    const origin = window.location.origin;
-    const returnUrl = `${origin}/${window.location.hash || '#/beranda'}`;
-    await getClient().signUp.authenticateWithRedirect({
-      strategy: 'oauth_google',
-      redirectUrl: `${origin}/sso-callback`,
-      redirectUrlComplete: returnUrl,
-      oidcPrompt: 'select_account',
-    });
+    startDirectGoogleOAuth();
   };
   const signInWithEmail = async (email: string, password: string) => {
     const result = await getClient().signIn.create({ identifier: email, password });
@@ -102,11 +108,12 @@ export function ClerkAuthContextBridge({ children }: { children: ReactNode }) {
     await setActive({ session: result.createdSessionId });
   };
   const handleSignOut = useCallback(async () => {
-    await signOut();
-  }, [signOut]);
+    clearDirectGoogleSession();
+    if (isSignedIn) await signOut();
+  }, [isSignedIn, signOut]);
   const value = useMemo(
-    () => ({ isLoaded, isSignedIn: Boolean(isSignedIn), userId: userId || null, userEmail, getToken: getAuthToken, openSignIn, openSignUp, signOut: handleSignOut, signInWithGoogle, signUpWithGoogle, signInWithEmail, verifyEmailSecondFactor, signUpWithEmail, verifyEmailSignup }),
-    [getAuthToken, isLoaded, isSignedIn, userId, userEmail, openSignIn, openSignUp, handleSignOut, clerk, setActive]
+    () => ({ isLoaded: isLoaded || Boolean(directSession), isSignedIn: effectiveSignedIn, userId: effectiveUserId, userEmail, getToken: getAuthToken, openSignIn, openSignUp, signOut: handleSignOut, signInWithGoogle, signUpWithGoogle, signInWithEmail, verifyEmailSecondFactor, signUpWithEmail, verifyEmailSignup }),
+    [getAuthToken, isLoaded, directSession, effectiveSignedIn, effectiveUserId, userEmail, openSignIn, openSignUp, handleSignOut, clerk, setActive]
   );
 
   return <AppAuthContext.Provider value={value}>{children}</AppAuthContext.Provider>;

@@ -32,6 +32,8 @@ interface Env {
   DATABASE_URL?: string;
   CLERK_SECRET_KEY?: string;
   CLERK_WEBHOOK_SIGNING_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_SESSION_SECRET?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
   APP_URL?: string;
@@ -948,8 +950,76 @@ async function readJson(request: Request): Promise<Record<string, any>> {
   }
 }
 
+const DEFAULT_GOOGLE_CLIENT_ID =
+  '264188871735-5tos4u0ooj6g8kvdvkmki7a7vkqb6kr3.apps.googleusercontent.com';
+
+function toBase64Url(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function fromBase64Url(str: string): Uint8Array<ArrayBuffer> {
+  const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+  const bin = atob(padded);
+  const out = new Uint8Array(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function getDirectSessionKey(env: Env): Promise<CryptoKey | null> {
+  const secret = env.GOOGLE_SESSION_SECRET || env.CLERK_SECRET_KEY;
+  if (!secret) return null;
+  return crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign', 'verify']
+  );
+}
+
+async function signDirectSessionToken(
+  payload: { sub: string; email: string; name?: string },
+  env: Env
+): Promise<string | null> {
+  const key = await getDirectSessionKey(env);
+  if (!key) return null;
+  const fullPayload = { ...payload, exp: Date.now() + 30 * 24 * 60 * 60 * 1000 };
+  const body = toBase64Url(new TextEncoder().encode(JSON.stringify(fullPayload)));
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body)));
+  return `cg1.${body}.${toBase64Url(sig)}`;
+}
+
+async function verifyDirectSessionToken(token: string, env: Env): Promise<{ sub: string; email?: string } | null> {
+  if (!token.startsWith('cg1.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const key = await getDirectSessionKey(env);
+  if (!key) return null;
+  try {
+    const sigBytes = fromBase64Url(parts[2]);
+    const valid = await crypto.subtle.verify(
+      'HMAC',
+      key,
+      sigBytes,
+      new TextEncoder().encode(parts[1])
+    );
+    if (!valid) return null;
+    const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(parts[1])));
+    if (!payload?.sub || !payload?.exp || Number(payload.exp) < Date.now()) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
 async function clerkUserId(request: Request, env: Env): Promise<string | null> {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
+  if (token?.startsWith('cg1.')) {
+    const direct = await verifyDirectSessionToken(token, env);
+    if (direct?.sub) return direct.sub;
+  }
   if (token && env.CLERK_SECRET_KEY) {
     try {
       const payload = await verifyToken(token, { secretKey: env.CLERK_SECRET_KEY });
@@ -1085,6 +1155,82 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     if (path === '/api/pricing/plans' && method === 'GET') {
       const rows = await db(env).query(`select plan_key, price_idr, original_price_idr from subscription_plan_prices`) as PlanPriceRow[];
       return json({ plans: publishedPlans(rows) }, 200, { 'cache-control': 'no-store' });
+    }
+
+    if (path === '/api/auth/google/token' && method === 'POST') {
+      const body = await readJson(request);
+      const idToken = String(body.idToken || '').trim();
+      if (!idToken) return errorJson('Token Google diperlukan', 400);
+
+      const expectedClientId = env.GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID;
+      const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+      if (!verifyRes.ok) return errorJson('Token Google tidak valid atau kedaluwarsa', 401);
+      const info = (await verifyRes.json()) as Record<string, any>;
+      if (info.aud !== expectedClientId) return errorJson('Client ID Google tidak cocok', 401);
+      if (info.email_verified !== true && info.email_verified !== 'true') {
+        return errorJson('Email Google belum terverifikasi', 401);
+      }
+      if (!info.email || !info.sub || Number(info.exp || 0) * 1000 <= Date.now()) {
+        return errorJson('Sesi Google tidak valid', 401);
+      }
+
+      const email = String(info.email).trim().toLowerCase();
+      const displayName = String(info.name || info.given_name || 'Pengguna Cahaya Tahfiz').trim().slice(0, 120);
+      const requestIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() || null;
+      const sql = db(env);
+
+      const existing = (await sql.query(
+        `select id, clerk_user_id, email, display_name, role, tier, is_suspended
+         from users where lower(email) = lower($1) order by created_at asc limit 1`,
+        [email]
+      )) as UserRow[];
+
+      let userRow: UserRow | undefined = existing[0];
+      if (userRow) {
+        if (userRow.is_suspended) return errorJson('Akun ditangguhkan', 403);
+        const updated = (await sql.query(
+          `update users set
+             display_name = coalesce(nullif(display_name, ''), $2),
+             last_seen_ip = coalesce($3, last_seen_ip),
+             updated_at = now(), last_seen_at = now()
+           where id = $1
+           returning id, clerk_user_id, email, display_name, role, tier, is_suspended`,
+          [userRow.id, displayName, requestIp]
+        )) as UserRow[];
+        userRow = updated[0] || userRow;
+      } else {
+        const googleKey = `google:${String(info.sub)}`;
+        const inserted = (await sql.query(
+          `insert into users (clerk_user_id, email, display_name, tier, last_seen_ip)
+           values ($1, $2, $3, 'free', $4)
+           on conflict (clerk_user_id) do update set
+             email = coalesce(excluded.email, users.email),
+             display_name = coalesce(nullif(users.display_name, ''), excluded.display_name),
+             last_seen_ip = coalesce(excluded.last_seen_ip, users.last_seen_ip),
+             updated_at = now(), last_seen_at = now()
+           returning id, clerk_user_id, email, display_name, role, tier, is_suspended`,
+          [googleKey, email, displayName, requestIp]
+        )) as UserRow[];
+        userRow = inserted[0];
+      }
+
+      if (!userRow) return errorJson('Gagal menyimpan akun Google', 500);
+      const sessionToken = await signDirectSessionToken(
+        { sub: userRow.clerk_user_id, email, name: userRow.display_name || displayName },
+        env
+      );
+      if (!sessionToken) return errorJson('Konfigurasi sesi belum lengkap di server', 500);
+
+      return json({
+        sessionToken,
+        user: {
+          id: userRow.clerk_user_id,
+          email: userRow.email || email,
+          displayName: userRow.display_name || displayName,
+          role: userRow.role,
+          tier: userRow.tier,
+        },
+      });
     }
 
     if (path === '/api/me/sync' && method === 'POST') {
