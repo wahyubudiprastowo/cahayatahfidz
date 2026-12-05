@@ -331,31 +331,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {/* TAB CONTENT: LOGIN / REGISTER CHANNELS */}
               {activeTab !== 'switch' && (
                 <div className="mt-4 space-y-4">
-                  {/* Channel Switcher Tabs */}
-                  <div className="grid grid-cols-3 gap-1.5">
+                  {/* Channel Switcher Tab: Direct Google Sign-In */}
+                  <div className="grid grid-cols-1 gap-1.5">
                     <button
                       type="button"
                       onClick={() => setAuthChannel('google')}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                        authChannel === 'google'
-                          ? 'border-[#08B9EF] bg-cyan-50/60 text-[#08B9EF] shadow-2xs font-black'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
+                      className="py-2 px-2 rounded-xl text-xs font-black border border-[#08B9EF] bg-cyan-50/60 text-[#08B9EF] shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <span>🌐</span>
                       <span>Google / Gmail</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAuthChannel('email')}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                        authChannel === 'email'
-                          ? 'border-[#164C68] bg-slate-100 text-[#164C68] shadow-2xs font-black'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span>📧</span>
-                      <span>Email</span>
                     </button>
                   </div>
 
@@ -363,7 +347,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <div className="space-y-3 p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200">
                       <div>
                         <p className="text-xs font-black text-emerald-950">Data wali & profil anak</p>
-                        <p className="text-[11px] text-emerald-800 mt-1">WhatsApp hanya untuk follow-up aplikasi. Login tetap memakai Google atau email.</p>
+                        <p className="text-[11px] text-emerald-800 mt-1">WhatsApp hanya untuk follow-up aplikasi. Login memakai akun Google.</p>
                       </div>
                       <div>
                         <label className="text-[11px] font-bold text-slate-600 block mb-1">Nomor WhatsApp Orang Tua/Wali</label>
@@ -392,7 +376,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         </p>
                       </div>
 
-                      {/* Google OAuth is handled by Clerk; no personal account is prefilled. */}
+                      {/* Direct Google OAuth; no personal account is prefilled. */}
                       <button
                         type="button"
                         onClick={() => handleGoogleLogin()}

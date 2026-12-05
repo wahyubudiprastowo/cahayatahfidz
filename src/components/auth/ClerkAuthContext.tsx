@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useAuth, useClerk } from '@clerk/react';
 import {
   clearDirectGoogleSession,
   DIRECT_GOOGLE_AUTH_EVENT,
@@ -26,7 +25,7 @@ export interface AppAuthContextValue {
 }
 
 const defaultAuth: AppAuthContextValue = {
-  isLoaded: false,
+  isLoaded: true,
   isSignedIn: false,
   userId: null,
   getToken: async () => null,
@@ -35,14 +34,11 @@ const defaultAuth: AppAuthContextValue = {
 export const AppAuthContext = createContext<AppAuthContextValue>(defaultAuth);
 
 /**
- * Bridges Clerk into the app without making the entire app depend on Clerk.
- * This component must only be rendered inside ClerkProvider.
+ * Provides Direct Google OAuth session state across the app without Clerk.
  */
 export function ClerkAuthContextBridge({ children }: { children: ReactNode }) {
-  const { getToken: clerkGetToken, isLoaded, isSignedIn, userId } = useAuth();
-  const clerk = useClerk();
-  const { openSignIn, openSignUp, setActive, signOut } = clerk;
   const [directSession, setDirectSession] = useState<DirectGoogleSession | null>(() => getDirectGoogleSession());
+
   useEffect(() => {
     const syncDirect = () => setDirectSession(getDirectGoogleSession());
     window.addEventListener(DIRECT_GOOGLE_AUTH_EVENT, syncDirect);
@@ -52,68 +48,49 @@ export function ClerkAuthContextBridge({ children }: { children: ReactNode }) {
       window.removeEventListener('storage', syncDirect);
     };
   }, []);
-  const userEmail = (clerk as any)?.user?.primaryEmailAddress?.emailAddress || directSession?.user?.email || null;
-  const effectiveSignedIn = Boolean(isSignedIn || directSession);
-  const effectiveUserId = userId || directSession?.user?.id || null;
-  const getClient = () => {
-    const client = (clerk as any).client;
-    if (!client) throw new Error('Clerk belum siap. Muat ulang halaman lalu coba lagi.');
-    return client;
-  };
+
+  const isSignedIn = Boolean(directSession);
+  const userId = directSession?.user?.id || null;
+  const userEmail = directSession?.user?.email || null;
+
   const getAuthToken = useCallback(async () => {
-    if (directSession?.token && !isSignedIn) return directSession.token;
-    if (!isLoaded || !isSignedIn) return directSession?.token || null;
-    for (const delay of [0, 250, 750, 1500]) {
-      if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
-      const token = await clerkGetToken();
-      if (token) return token;
-    }
-    return directSession?.token || null;
-  }, [clerkGetToken, directSession, isLoaded, isSignedIn]);
-  const signInWithGoogle = async () => {
+    return getDirectGoogleSession()?.token || null;
+  }, []);
+
+  const signInWithGoogle = useCallback(async () => {
     startDirectGoogleOAuth();
-  };
-  const signUpWithGoogle = async () => {
+  }, []);
+
+  const signUpWithGoogle = useCallback(async () => {
     startDirectGoogleOAuth();
-  };
-  const signInWithEmail = async (email: string, password: string) => {
-    const result = await getClient().signIn.create({ identifier: email, password });
-    if (result.status === 'needs_second_factor') return { secondFactorRequired: true };
-    if (result.status !== 'complete' || !result.createdSessionId) {
-      throw new Error('Login email belum selesai. Periksa email dan kata sandi.');
-    }
-    await setActive({ session: result.createdSessionId });
-    return { secondFactorRequired: false };
-  };
-  const verifyEmailSecondFactor = async (code: string) => {
-    const result = await getClient().signIn.attemptSecondFactor({ strategy: 'totp', code });
-    if (result.status !== 'complete' || !result.createdSessionId) throw new Error('Kode authenticator belum dapat diverifikasi.');
-    await setActive({ session: result.createdSessionId });
-  };
-  const signUpWithEmail = async (email: string, password: string) => {
-    const signUp = getClient().signUp;
-    const result = await signUp.create({ emailAddress: email, password });
-    if (result.status === 'complete' && result.createdSessionId) {
-      await setActive({ session: result.createdSessionId });
-      return { verificationRequired: false };
-    }
-    await signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
-    return { verificationRequired: true };
-  };
-  const verifyEmailSignup = async (code: string) => {
-    const result = await getClient().signUp.attemptEmailAddressVerification({ code });
-    if (result.status !== 'complete' || !result.createdSessionId) {
-      throw new Error('Kode belum dapat diverifikasi. Pastikan 6 digit kode benar.');
-    }
-    await setActive({ session: result.createdSessionId });
-  };
+  }, []);
+
+  const openSignIn = useCallback(() => {
+    window.dispatchEvent(new CustomEvent('cahaya:open-auth-modal', { detail: { mode: 'login' } }));
+  }, []);
+
+  const openSignUp = useCallback(() => {
+    window.dispatchEvent(new CustomEvent('cahaya:open-auth-modal', { detail: { mode: 'register' } }));
+  }, []);
+
   const handleSignOut = useCallback(async () => {
     clearDirectGoogleSession();
-    if (isSignedIn) await signOut();
-  }, [isSignedIn, signOut]);
-  const value = useMemo(
-    () => ({ isLoaded: isLoaded || Boolean(directSession), isSignedIn: effectiveSignedIn, userId: effectiveUserId, userEmail, getToken: getAuthToken, openSignIn, openSignUp, signOut: handleSignOut, signInWithGoogle, signUpWithGoogle, signInWithEmail, verifyEmailSecondFactor, signUpWithEmail, verifyEmailSignup }),
-    [getAuthToken, isLoaded, directSession, effectiveSignedIn, effectiveUserId, userEmail, openSignIn, openSignUp, handleSignOut, clerk, setActive]
+  }, []);
+
+  const value = useMemo<AppAuthContextValue>(
+    () => ({
+      isLoaded: true,
+      isSignedIn,
+      userId,
+      userEmail,
+      getToken: getAuthToken,
+      openSignIn,
+      openSignUp,
+      signOut: handleSignOut,
+      signInWithGoogle,
+      signUpWithGoogle,
+    }),
+    [getAuthToken, isSignedIn, userId, userEmail, openSignIn, openSignUp, handleSignOut, signInWithGoogle, signUpWithGoogle]
   );
 
   return <AppAuthContext.Provider value={value}>{children}</AppAuthContext.Provider>;

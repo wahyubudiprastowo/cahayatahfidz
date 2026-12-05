@@ -1,4 +1,3 @@
-import { AuthenticateWithRedirectCallback, ClerkProvider } from '@clerk/react';
 import { Component, type ReactNode } from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
@@ -87,7 +86,6 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   });
 }
 
-const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 if (
   typeof window !== 'undefined' &&
   (window.location.hash.includes('id_token=') ||
@@ -96,18 +94,13 @@ if (
 ) {
   void consumeDirectGoogleHashCallback();
 }
-const isClerkCallback = typeof window !== 'undefined' && window.location.pathname === '/sso-callback';
-if (typeof window !== 'undefined' && !isClerkCallback && consumePendingAdminSignIn() && !isAdminRoute()) {
+if (typeof window !== 'undefined' && consumePendingAdminSignIn() && !isAdminRoute()) {
   window.location.hash = getAdminHash();
 }
-const app = publishableKey ? (
-  <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
-    <ClerkAuthContextBridge>
-      {isClerkCallback ? <AuthenticateWithRedirectCallback /> : <App />}
-    </ClerkAuthContextBridge>
-  </ClerkProvider>
-) : (
-  <App />
+const app = (
+  <ClerkAuthContextBridge>
+    <App />
+  </ClerkAuthContextBridge>
 );
 
 createRoot(document.getElementById('root')!).render(<AppLoadBoundary>{app}</AppLoadBoundary>);

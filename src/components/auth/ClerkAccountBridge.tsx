@@ -1,4 +1,3 @@
-import { useAuth, useUser } from '@clerk/react';
 import { useEffect, useRef } from 'react';
 import { StorageService } from '../../services/storageService';
 import { UserAccount } from '../../types';
@@ -9,15 +8,9 @@ interface ClerkAccountBridgeProps {
   onAccountSynced?: (account: UserAccount) => void;
 }
 
-/** Syncs the signed-in Clerk identity into the Neon-backed account record. */
+/** Syncs the signed-in Google identity into the Neon-backed account record. */
 export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps) {
-  const { isLoaded: clerkLoaded, isSignedIn: clerkSignedIn, getToken: clerkGetToken } = useAuth();
-  const { user } = useUser();
-  const appAuth = useAppAuth();
-  const directSession = getDirectGoogleSession();
-  const isLoaded = appAuth.isLoaded || clerkLoaded;
-  const isSignedIn = appAuth.isSignedIn || clerkSignedIn;
-  const getToken = appAuth.isSignedIn ? appAuth.getToken : clerkGetToken;
+  const { isLoaded, isSignedIn, userId, userEmail, getToken } = useAppAuth();
   const lastSyncKey = useRef<string | null>(null);
 
   useEffect(() => {
@@ -33,9 +26,10 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
     } catch {
       pendingProfile = null;
     }
-    const activeId = user?.id || directSession?.user?.id || appAuth.userId;
-    const activeEmail = user?.primaryEmailAddress?.emailAddress || directSession?.user?.email || appAuth.userEmail || '';
-    const activeName = user?.fullName || user?.firstName || directSession?.user?.displayName || 'Pengguna Cahaya Tahfiz';
+    const directSession = getDirectGoogleSession();
+    const activeId = directSession?.user?.id || userId;
+    const activeEmail = directSession?.user?.email || userEmail || '';
+    const activeName = directSession?.user?.displayName || 'Pengguna Cahaya Tahfiz';
     const syncKey = activeId ? `${activeId}:${activeEmail}:${pendingProfile ? JSON.stringify(pendingProfile) : ''}` : null;
     const cachedAccount = StorageService.getUserAccount();
     if (!isLoaded || !isSignedIn || !activeId || (lastSyncKey.current === syncKey && cachedAccount.isRegistered)) return;
@@ -45,15 +39,13 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
       let token: string | null = null;
       let response: Response | null = null;
       let lastFailure = 'unknown';
-      // Clerk can finish hydrating after the first React render and the Worker
-      // can briefly be cold. Do not strand a valid session in Guest mode after
-      // one transient 401/5xx response.
+
       for (const delay of [0, 300, 1000, 2500]) {
         if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
         if (cancelled) return;
         token = await getToken();
         if (!token) {
-          lastFailure = 'Clerk token belum tersedia';
+          lastFailure = 'Token sesi Google belum tersedia';
           continue;
         }
         response = await fetch('/api/me/sync', {
@@ -76,20 +68,14 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
       }
 
       if (!response?.ok || !token || cancelled) {
-        console.warn('[Clerk account sync] Neon sync belum berhasil:', lastFailure);
+        console.warn('[Google account sync] Neon sync belum berhasil:', lastFailure);
         return;
       }
       await response.json();
       if (pendingProfile) sessionStorage.removeItem('cahaya_pending_registration_profile');
       const email = activeEmail || `${activeId}@cahayatahfidz.user`;
-      const provider = !user || user.externalAccounts?.some((account) => {
-        const providerId = String(account.provider || account.providerUserId || '').toLowerCase();
-        return providerId.includes('google');
-      }) ? 'google' : 'email';
-      StorageService.loginWithProvider(email, provider, activeName);
+      StorageService.loginWithProvider(email, 'google', activeName);
 
-      // The API is the authority for the tier. The local account is only a
-      // presentation cache so offline UI does not silently grant Pro access.
       const entitlementResponse = await fetch('/api/me/entitlements', {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -99,37 +85,17 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
           StorageService.setServerAccountTier(entitlements.tier, activeId);
         }
       }
-      const meResponse = await fetch('/api/me', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (meResponse.ok) {
-        const mePayload = await meResponse.json();
-        const role = String(mePayload.user?.role || 'user');
-        if (['user', 'affiliate', 'guru', 'finance', 'admin', 'super_admin'].includes(role)) {
-          StorageService.setAccountRole(role as NonNullable<UserAccount['role']>);
-        }
-      }
-      const childrenResponse = await fetch('/api/children', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (childrenResponse.ok) {
-        const childrenPayload = await childrenResponse.json();
-        StorageService.syncChildrenFromCloud(childrenPayload.children || []);
-      }
-      const syncedAccount = StorageService.getUserAccount();
+
       lastSyncKey.current = syncKey;
-      // App is mounted beside this bridge, so publish the authoritative
-      // account update instead of leaving App's initial guest state stale.
-      window.dispatchEvent(new CustomEvent('cahaya-account-synced', { detail: syncedAccount }));
-      onAccountSynced?.(syncedAccount);
+      onAccountSynced?.(StorageService.getUserAccount());
     })().catch((error) => {
-      console.warn('[Clerk account sync]', error);
+      console.warn('[Google account sync] gagal:', error);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [getToken, isLoaded, isSignedIn, onAccountSynced, user]);
+  }, [getToken, isLoaded, isSignedIn, onAccountSynced, userEmail, userId]);
 
   return null;
 }

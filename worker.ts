@@ -11,8 +11,6 @@ import { buildAdaptiveRecitationReview } from './src/services/adaptiveRecitation
 import { transcribeArabicAudio } from './src/services/arabicAsr';
 import { transcribeWithQuranAsr } from './src/services/quranAsr';
 import { neon } from '@neondatabase/serverless';
-import { verifyToken } from '@clerk/backend';
-import { verifyWebhook } from '@clerk/backend/webhooks';
 import { AI_DAILY_QUOTAS, SUBSCRIPTION_PLANS, publishedPlans, type PlanPriceRow } from './src/config/pricing';
 import { SURAHS_METADATA } from './src/data/surahsMetadata';
 import { audioBase64Payload } from './src/services/audioDataUrl';
@@ -1020,14 +1018,6 @@ async function clerkUserId(request: Request, env: Env): Promise<string | null> {
   if (token?.startsWith('cg1.')) {
     const direct = await verifyDirectSessionToken(token, env);
     if (direct?.sub) return direct.sub;
-  }
-  if (token && env.CLERK_SECRET_KEY) {
-    try {
-      const payload = await verifyToken(token, { secretKey: env.CLERK_SECRET_KEY });
-      return payload.sub || null;
-    } catch {
-      // Continue to dev identity fallback if token fails and dev identity is enabled
-    }
   }
   if (env.ALLOW_DEV_IDENTITY === 'true') {
     return request.headers.get('x-dev-user-id')?.trim() || null;
@@ -3230,42 +3220,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     }
 
     if (path === '/api/webhooks/clerk' && method === 'POST') {
-      if (!env.CLERK_WEBHOOK_SIGNING_SECRET) return errorJson('CLERK_WEBHOOK_SIGNING_SECRET belum dikonfigurasi', 503);
-      let event: Awaited<ReturnType<typeof verifyWebhook>>;
-      try {
-        event = await verifyWebhook(request.clone(), { signingSecret: env.CLERK_WEBHOOK_SIGNING_SECRET });
-      } catch {
-        return errorJson('Signature Clerk webhook tidak valid', 400);
-      }
-      const eventId = request.headers.get('svix-id') || request.headers.get('webhook-id');
-      if (!eventId) return errorJson('Missing webhook id', 400);
-      const sql = db(env);
-      const accepted = await sql.query(
-        `insert into clerk_webhook_events (event_id, event_type) values ($1, $2) on conflict (event_id) do nothing returning event_id`,
-        [eventId, event.type]
-      ) as { event_id: string }[];
-      if (!accepted[0]) return new Response('Already processed', { status: 200 });
-      if (event.type === 'user.created' || event.type === 'user.updated') {
-        const data = event.data as any;
-        await sql.query(
-          `insert into users (clerk_user_id, email, display_name, tier) values ($1, $2, $3, 'free')
-           on conflict (clerk_user_id) do update set email = excluded.email, display_name = excluded.display_name, updated_at = now(), last_seen_at = now()`,
-          [data.id, data.email_addresses?.[0]?.email_address || null, `${data.first_name || ''} ${data.last_name || ''}`.trim() || null]
-        );
-      } else if (event.type === 'user.deleted') {
-        await sql.query(`update users set is_suspended = true, suspended_reason = 'Clerk user deleted', updated_at = now() where clerk_user_id = $1`, [event.data.id]);
-      } else if (event.type === 'session.created') {
-        const data = event.data as any;
-        await sql.query(
-          `insert into user_login_events (user_id, session_id, ip_address, user_agent)
-           select id, $2, $3, $4 from users
-           where clerk_user_id = $1 and not exists (
-             select 1 from user_login_events le where le.session_id = $2
-           )`,
-          [data.user_id, data.id || eventId, request.headers.get('CF-Connecting-IP') || null, request.headers.get('User-Agent')?.slice(0, 500) || null]
-        );
-      }
-      return new Response('OK', { status: 200 });
+      return errorJson('Clerk webhook sudah dinonaktifkan; autentikasi memakai Google OAuth langsung.', 410);
     }
 
     if (path === '/api/webhooks/midtrans' && method === 'POST') {
@@ -4216,14 +4171,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (!users[0]) return errorJson('Pengguna tidak ditemukan', 404);
       const policyError = resetPasswordError(admin.role, admin.id, users[0].role, users[0].id);
       if (policyError) return errorJson(policyError, users[0].id === admin.id ? 400 : 403);
-      const clerkResponse = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(users[0].clerk_user_id)}`, {
-        method: 'PATCH',
-        headers: { authorization: `Bearer ${env.CLERK_SECRET_KEY}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ password }),
-      });
-      if (!clerkResponse.ok) return errorJson('Clerk gagal mereset password pengguna', 502);
-      await sql.query(`insert into admin_audit_logs (actor_user_id, action, target_user_id, metadata) values ($1, 'user_reset_password', $2, $3::jsonb)`, [admin.id, users[0].id, JSON.stringify({ source: 'clerk_backend', reason })]);
-      return json({ ok: true });
+      return errorJson('Akun kini menggunakan login Google langsung; pemulihan sandi Clerk sudah dinonaktifkan.', 410);
     }
 
     if (path === '/api/admin/subscriptions/assign' && method === 'POST') {

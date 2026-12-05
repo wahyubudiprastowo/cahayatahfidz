@@ -161,7 +161,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Zone 3: Right Unified Stats & Clearly Separated Child vs Parent Triggers */}
         <button type="button" aria-label="Menu akun dan kalender" aria-expanded={showHeaderActions} aria-controls="header-actions" onClick={() => setShowHeaderActions(value => !value)} className="md:hidden min-h-12 shrink-0 rounded-xl border border-[#C9E1ED] bg-white px-3 text-sm font-semibold text-[#164C68]">{showHeaderActions ? 'Tutup' : 'Menu'}</button>
         <div id="header-actions" onClickCapture={event => { if ((event.target as HTMLElement).closest('[aria-label="Buka Kalender & Evaluasi Santri"],[aria-label^="Profil Santri:"],[aria-label="Menu Orang Tua & Dasbor Wali"]')) setShowHeaderActions(false); }} className={`${showHeaderActions ? 'flex' : 'hidden'} absolute top-full inset-x-3 mt-1 z-40 min-w-0 flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#C9E1ED] bg-white p-3 shadow-lg md:relative md:inset-auto md:mt-0 md:flex md:w-auto md:shrink-0 md:flex-nowrap md:border-0 md:bg-transparent md:p-0 md:shadow-none xl:gap-2`}>
-          {import.meta.env.VITE_CLERK_PUBLISHABLE_KEY && <ClerkAuthControls />}
+          <ClerkAuthControls />
           {rightAction ? (
             rightAction
           ) : activeChild ? (

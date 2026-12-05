@@ -10,8 +10,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
 import { assertDatabaseConnection, neonConfigured, query } from './src/server/neonDb.js';
-import { verifyToken } from '@clerk/backend';
-import { verifyWebhook } from '@clerk/backend/webhooks';
+import crypto from 'node:crypto';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { AI_DAILY_QUOTAS, SUBSCRIPTION_PLANS, publishedPlans, type PlanPriceRow } from './src/config/pricing.js';
 import worker from './worker.js';
@@ -32,60 +31,8 @@ async function startServer() {
   const PORT = process.env.PORT || 3000;
   const server = http.createServer(app);
 
-  // Clerk webhook route must receive the raw body before express.json runs.
-  // The signature is verified before any event data is trusted.
-  app.post('/api/webhooks/clerk', express.raw({ type: 'application/json', limit: '2mb' }), async (req, res) => {
-    try {
-      const rawBody = Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : req.body;
-      const headers = new Headers();
-      for (const [name, value] of Object.entries(req.headers)) {
-        if (typeof value === 'string') headers.set(name, value);
-        else if (Array.isArray(value)) headers.set(name, value.join(', '));
-      }
-
-      const event = await verifyWebhook(
-        new Request(`${req.protocol}://${req.get('host')}${req.originalUrl}`, {
-          method: 'POST',
-          headers,
-          body: rawBody,
-        })
-      );
-      const eventId = req.header('svix-id') || req.header('webhook-id');
-      if (!eventId) return res.status(400).send('Missing webhook id');
-      if (!neonConfigured) return res.status(503).json({ error: 'Neon database belum dikonfigurasi' });
-
-      const accepted = await query<{ event_id: string }>(
-        `insert into clerk_webhook_events (event_id, event_type)
-         values ($1, $2) on conflict (event_id) do nothing returning event_id`,
-        [eventId, event.type]
-      );
-      if (!accepted[0]) return res.status(200).send('Already processed');
-
-      if (event.type === 'user.created' || event.type === 'user.updated') {
-        const email = event.data.email_addresses?.[0]?.email_address || null;
-        const displayName = `${event.data.first_name || ''} ${event.data.last_name || ''}`.trim() || null;
-        await query(
-          `insert into users (clerk_user_id, email, display_name, tier)
-           values ($1, $2, $3, 'free')
-           on conflict (clerk_user_id) do update set
-             email = excluded.email,
-             display_name = excluded.display_name,
-             updated_at = now(), last_seen_at = now()`,
-          [event.data.id, email, displayName]
-        );
-      } else if (event.type === 'user.deleted') {
-        await query(
-          `update users set is_suspended = true, suspended_reason = 'Clerk user deleted', updated_at = now()
-           where clerk_user_id = $1`,
-          [event.data.id]
-        );
-      }
-
-      return res.status(200).send('OK');
-    } catch (error: any) {
-      console.error('[Clerk Webhook Error]', error);
-      return res.status(400).send('Webhook verification or processing failed');
-    }
+  app.post('/api/webhooks/clerk', (_req, res) => {
+    res.status(410).json({ error: 'Clerk webhook sudah dinonaktifkan.' });
   });
 
   // JSON Body Parser for Base64 Audio and Tahfiz Metadata
@@ -101,17 +48,29 @@ async function startServer() {
     is_suspended: boolean;
   };
 
+  function verifyDirectSessionTokenServer(token: string): { sub: string } | null {
+    if (!token.startsWith('cg1.')) return null;
+    const parts = token.split('.');
+    const secret = process.env.GOOGLE_SESSION_SECRET || process.env.CLERK_SECRET_KEY;
+    if (parts.length !== 3 || !secret) return null;
+    try {
+      const expected = crypto.createHmac('sha256', secret).update(parts[1]).digest('base64url');
+      if (parts[2] !== expected) return null;
+      const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+      if (!payload?.sub || !payload?.exp || Number(payload.exp) < Date.now()) return null;
+      return payload;
+    } catch {
+      return null;
+    }
+  }
+
   async function getAuthenticatedClerkUserId(req: express.Request): Promise<string | null> {
     const authorization = req.header('authorization') || '';
     const token = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
 
-    if (token && process.env.CLERK_SECRET_KEY) {
-      try {
-        const payload = await verifyToken(token, { secretKey: process.env.CLERK_SECRET_KEY });
-        return payload.sub || null;
-      } catch {
-        return null;
-      }
+    if (token) {
+      const direct = verifyDirectSessionTokenServer(token);
+      if (direct?.sub) return direct.sub;
     }
 
     if (process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_IDENTITY === 'true') {
@@ -1337,9 +1296,9 @@ Kembalikan jawaban HANYA dalam format JSON terstruktur:`;
   attachDuelServer(server, {
     production: process.env.NODE_ENV === 'production', bots: NATURAL_USER_BOTS, onMatch: recordMatchToLiveFeed,
     authenticate: async (token, childId) => {
-      if (!neonConfigured || !process.env.CLERK_SECRET_KEY) return null;
+      if (!neonConfigured) return null;
       return authenticateDuelIdentity(token, childId,
-        (jwt) => verifyToken(jwt, { secretKey: process.env.CLERK_SECRET_KEY }), query);
+        async (jwt) => verifyDirectSessionTokenServer(jwt) as any, query);
     },
   });
 

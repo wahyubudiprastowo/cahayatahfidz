@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useClerk, useUser } from '@clerk/react';
 import {
   User,
   Shield,
@@ -76,20 +75,18 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
   onOpenCalendar,
   onOpenTilawahAyah,
 }) => {
-  const clerk = useClerk();
-  const { user: clerkUser, isLoaded: clerkUserLoaded } = useUser();
-  const { getToken } = useAppAuth();
+  const { isLoaded, isSignedIn, userId, getToken } = useAppAuth();
   const [activeSubscription, setActiveSubscription] = useState<ActiveSubscription | null>(null);
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState('');
-  useEffect(() => { void NotificationService.hasServerSubscription().then(setPushEnabled).catch(() => setPushEnabled(false)); }, [clerkUser?.id]);
+  useEffect(() => { void NotificationService.hasServerSubscription().then(setPushEnabled).catch(() => setPushEnabled(false)); }, [userId]);
   const toggleWebPush = async () => {
     setPushBusy(true);
     try {
       const token = await getToken();
-      if (!token) throw new Error('Masuk dengan akun Clerk terlebih dahulu.');
+      if (!token) throw new Error('Masuk dengan akun Google terlebih dahulu.');
       if (!pushEnabled && !(await NotificationService.requestPermission())) throw new Error('Izin notifikasi belum diberikan di browser.');
       const success = pushEnabled ? await NotificationService.unregisterServerSubscription(token) : await NotificationService.registerServerSubscription(token);
       if (!success) throw new Error('Perangkat belum berhasil dihubungkan. Coba lagi setelah memastikan notifikasi diizinkan.');
@@ -99,7 +96,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
     finally { setPushBusy(false); }
   };
   useEffect(() => {
-    if (!clerkUser) { setActiveSubscription(null); return; }
+    if (!isSignedIn || !userId) { setActiveSubscription(null); return; }
     let cancelled = false;
     setSubscriptionLoading(true);
     void (async () => {
@@ -114,10 +111,10 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
       finally { if (!cancelled) setSubscriptionLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [clerkUser?.id, userAccount.serverTier, getToken]);
-  const twoFactorEnabled = clerkUser?.twoFactorEnabled === true;
+  }, [isSignedIn, userId, userAccount.serverTier, getToken]);
+  const twoFactorEnabled = isSignedIn;
   const openSecuritySettings = () => {
-    if (clerkUser) clerk.openUserProfile();
+    if (isSignedIn) window.open('https://myaccount.google.com/security', '_blank', 'noopener');
     else setShowAuthModal(true);
   };
   const realChildrenCount = childrenList.filter((child) => child.id !== 'guest-child').length;
@@ -535,11 +532,11 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
                       : 'bg-amber-400/20 text-amber-300 border-amber-400/40'
                   }`}>
-                    {!clerkUserLoaded ? 'MEMERIKSA AKUN…' : twoFactorEnabled ? 'AKTIF DI CLERK' : 'BELUM AKTIF'}
+                    {!isLoaded ? 'MEMERIKSA AKUN…' : twoFactorEnabled ? 'GOOGLE AKTIF' : 'BELUM MASUK'}
                   </span>
                 </div>
                 <p className="text-xs text-indigo-200/90 font-medium mt-1">
-                  Pengaturan 2FA dikelola oleh Clerk dan berlaku saat masuk akun. Buka profil keamanan untuk memasang aplikasi authenticator dan kode pemulihan.
+                  Keamanan akun & 2FA dikelola langsung oleh Google Account Anda. Buka keamanan Google untuk mengatur verifikasi 2 langkah.
                 </p>
               </div>
             </div>
@@ -550,12 +547,12 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
               <div className="flex items-center gap-2">
                 <span className="font-bold text-white">Metode Terpasang:</span>
                 <span className="text-indigo-200">
-                  {twoFactorEnabled ? 'Metode terdaftar di akun Clerk' : 'Belum dipasang'}
+                  {twoFactorEnabled ? 'Login Google Langsung' : 'Belum masuk'}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-[11px] text-indigo-300/80">
-                <span>Kode Cadangan Darurat:</span>
-                <span className="font-mono text-emerald-300 font-bold">{twoFactorEnabled ? 'Lihat di pengaturan keamanan Clerk' : 'Belum dibuat'}</span>
+                <span>Keamanan Akun:</span>
+                <span className="font-mono text-emerald-300 font-bold">{twoFactorEnabled ? 'Google Account Security' : 'Belum masuk'}</span>
               </div>
             </div>
 
@@ -563,11 +560,11 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
               <button
                 type="button"
                 onClick={openSecuritySettings}
-                disabled={!clerkUserLoaded}
+                disabled={!isLoaded}
                 className="min-h-11 w-full sm:w-auto px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer shadow-xs disabled:opacity-50 flex items-center justify-center gap-1.5"
               >
                 <ShieldCheck size={14} />
-                <span>{twoFactorEnabled ? 'Kelola 2FA di Profil' : 'Buka Pengaturan 2FA'}</span>
+                <span>{twoFactorEnabled ? 'Keamanan Google' : 'Masuk dengan Google'}</span>
               </button>
             </div>
           </div>
@@ -578,7 +575,7 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
       <section className="rounded-3xl border border-sky-200 bg-sky-50 p-5 space-y-3">
         <h3 className="font-black text-sky-950">Notifikasi perangkat</h3>
         <p className="text-sm text-sky-800">Terima pengumuman dan penyemangat saat aplikasi tertutup. Anda dapat mematikannya kapan saja.</p>
-        <button type="button" onClick={() => void toggleWebPush()} disabled={pushBusy || !clerkUser} className="min-h-11 rounded-xl bg-sky-700 px-4 py-2 font-bold text-white disabled:opacity-50">
+        <button type="button" onClick={() => void toggleWebPush()} disabled={pushBusy || !isSignedIn} className="min-h-11 rounded-xl bg-sky-700 px-4 py-2 font-bold text-white disabled:opacity-50">
           {pushBusy ? 'Menyimpan…' : pushEnabled ? 'Matikan notifikasi' : 'Aktifkan notifikasi'}
         </button>
         {pushMessage && <p role="status" className="text-sm text-sky-900">{pushMessage}</p>}

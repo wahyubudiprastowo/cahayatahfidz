@@ -204,12 +204,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [planPriceSaving, setPlanPriceSaving] = useState<string | null>(null);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
-  const { getToken, isLoaded: clerkLoaded, isSignedIn, userEmail, openSignIn, signOut } = useAppAuth();
+  const { getToken, isLoaded: clerkLoaded, isSignedIn, userEmail, openSignIn, signInWithGoogle, signOut } = useAppAuth();
   const activeAccountEmail = userEmail || currentUser?.email || '';
   const openAdminSignIn = () => {
     markPendingAdminSignIn();
-    const targetUrl = typeof window !== 'undefined' ? window.location.href : undefined;
-    openSignIn?.(targetUrl ? { fallbackRedirectUrl: targetUrl, signUpFallbackRedirectUrl: targetUrl } : {});
+    if (signInWithGoogle) {
+      void signInWithGoogle();
+    } else {
+      openSignIn?.();
+    }
   };
   const switchAdminAccount = async () => {
     await signOut?.();

@@ -1,4 +1,3 @@
-import { Show, UserButton } from '@clerk/react';
 import { useAppAuth } from './ClerkAuthContext';
 
 export function ClerkAuthControls() {
@@ -11,20 +10,15 @@ export function ClerkAuthControls() {
   if (isSignedIn) {
     return (
       <div className="flex items-center gap-1.5">
-        <Show when="signed-in">
-          <UserButton />
-        </Show>
-        <Show when="signed-out">
-          <button
-            type="button"
-            onClick={() => void signOut?.()}
-            title={userEmail || 'Keluar akun Google'}
-            className="inline-flex min-h-11 items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 text-xs font-black hover:bg-emerald-100 cursor-pointer"
-          >
-            <span className="max-w-[110px] truncate">{userEmail || 'Google Aktif'}</span>
-            <span className="text-[10px] text-rose-700">Keluar</span>
-          </button>
-        </Show>
+        <button
+          type="button"
+          onClick={() => void signOut?.()}
+          title={userEmail || 'Keluar akun Google'}
+          className="inline-flex min-h-11 items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 text-xs font-black hover:bg-emerald-100 cursor-pointer"
+        >
+          <span className="max-w-[110px] truncate">{userEmail || 'Google Aktif'}</span>
+          <span className="text-[10px] text-rose-700">Keluar</span>
+        </button>
       </div>
     );
   }

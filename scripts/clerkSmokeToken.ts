@@ -1,26 +1,21 @@
-import { createClerkClient } from '@clerk/backend';
+import crypto from 'node:crypto';
 
-/** The saved JWT only identifies a dedicated smoke session. Mint a fresh
- * short-lived token before each run; never print or persist the new token. */
-export async function clerkSmokeToken(name: 'CLERK_TEST_BEARER_TOKEN_FREE' | 'CLERK_TEST_BEARER_TOKEN_PRO'): Promise<string> {
-  const configured = process.env[name]?.trim();
-  if (!configured) throw new Error(`${name} belum tersedia di .env.`);
-  const parts = configured.split('.');
-  if (parts.length !== 3) throw new Error(`${name} bukan JWT Clerk yang valid.`);
-  let claims: { sid?: string; exp?: number };
-  try {
-    claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
-  } catch {
-    throw new Error(`${name} tidak dapat dibaca.`);
-  }
-  if (!claims.sid) throw new Error(`${name} tidak memiliki session ID.`);
-  const secretKey = process.env.CLERK_SECRET_KEY;
-  if (!secretKey) {
-    if (Number(claims.exp || 0) * 1000 <= Date.now() + 15_000) throw new Error(`${name} sudah hampir kedaluwarsa dan CLERK_SECRET_KEY tidak tersedia.`);
-    return configured;
-  }
-  const clerk = createClerkClient({ secretKey });
-  const result = await clerk.sessions.getToken(claims.sid);
-  if (!result.jwt) throw new Error(`Sesi Clerk untuk ${name} tidak dapat menerbitkan JWT baru.`);
-  return result.jwt;
+/**
+ * Generates a short-lived cg1. HMAC-SHA256 direct session token for smoke scripts
+ * without depending on Clerk.
+ */
+export async function clerkSmokeToken(userId: string): Promise<string> {
+  const secret = process.env.GOOGLE_SESSION_SECRET || process.env.CLERK_SECRET_KEY;
+  if (!secret) throw new Error('GOOGLE_SESSION_SECRET / CLERK_SECRET_KEY is required for smoke token');
+  const payload = Buffer.from(
+    JSON.stringify({
+      sub: userId,
+      email: `${userId}@smoke.local`,
+      name: 'Smoke Test User',
+      exp: Date.now() + 10 * 60 * 1000,
+    }),
+    'utf8'
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+  return `cg1.${payload}.${sig}`;
 }
