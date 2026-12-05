@@ -33,6 +33,7 @@ interface Env {
   CLERK_SECRET_KEY?: string;
   CLERK_WEBHOOK_SIGNING_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_SESSION_SECRET?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
@@ -1159,10 +1160,38 @@ async function api(request: Request, env: Env): Promise<Response | null> {
 
     if (path === '/api/auth/google/token' && method === 'POST') {
       const body = await readJson(request);
-      const idToken = String(body.idToken || '').trim();
-      if (!idToken) return errorJson('Token Google diperlukan', 400);
-
       const expectedClientId = env.GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID;
+      let idToken = String(body.idToken || '').trim();
+      const code = String(body.code || '').trim();
+      const redirectUri = String(body.redirectUri || '').trim();
+
+      if (!idToken && code) {
+        if (!env.GOOGLE_CLIENT_SECRET) {
+          return errorJson('GOOGLE_CLIENT_SECRET belum dikonfigurasi di Worker', 500);
+        }
+        const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            code,
+            client_id: expectedClientId,
+            client_secret: env.GOOGLE_CLIENT_SECRET,
+            redirect_uri: redirectUri || `${new URL(request.url).origin}/`,
+            grant_type: 'authorization_code',
+          }).toString(),
+        });
+        const tokenPayload = (await tokenRes.json().catch(() => ({}))) as Record<string, any>;
+        if (!tokenRes.ok || !tokenPayload.id_token) {
+          return errorJson(
+            `Penukaran kode Google gagal: ${tokenPayload.error_description || tokenPayload.error || tokenRes.status}`,
+            401
+          );
+        }
+        idToken = String(tokenPayload.id_token).trim();
+      }
+
+      if (!idToken) return errorJson('Token atau kode Google diperlukan', 400);
+
       const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
       if (!verifyRes.ok) return errorJson('Token Google tidak valid atau kedaluwarsa', 401);
       const info = (await verifyRes.json()) as Record<string, any>;

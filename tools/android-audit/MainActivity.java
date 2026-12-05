@@ -67,6 +67,11 @@ public final class MainActivity extends Activity {
         if (intent == null || web == null) return false;
         Uri data = intent.getData();
         if (data != null && "cahayatahfidz".equals(data.getScheme()) && "auth-callback".equals(data.getHost())) {
+            String code = data.getQueryParameter("code");
+            if (code != null && !code.isEmpty()) {
+                web.loadUrl(ReminderReceiver.ORIGIN + "/?code=" + Uri.encode(code));
+                return true;
+            }
             String idToken = data.getQueryParameter("id_token");
             if (idToken != null && !idToken.isEmpty()) {
                 web.loadUrl(ReminderReceiver.ORIGIN + "/#id_token=" + Uri.encode(idToken));

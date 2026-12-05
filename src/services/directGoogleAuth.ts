@@ -67,13 +67,12 @@ export function startDirectGoogleOAuth(): void {
     // Ignore
   }
   const isAndroidApk = Boolean((window as any).AndroidCahayaTahfidz);
-  const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
   const params = new URLSearchParams({
     client_id: DIRECT_GOOGLE_CLIENT_ID,
     redirect_uri: `${origin}/`,
-    response_type: 'id_token',
+    response_type: 'code',
     scope: 'openid email profile',
-    nonce,
+    access_type: 'online',
     state: isAndroidApk ? 'apk' : 'web',
     prompt: 'select_account',
   });
@@ -84,21 +83,25 @@ let pendingCallbackPromise: Promise<boolean> | null = null;
 
 export function consumeDirectGoogleHashCallback(): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false);
+  const searchParams = new URLSearchParams(window.location.search || '');
   const hash = window.location.hash || '';
-  if (!hash.includes('id_token=')) return pendingCallbackPromise || Promise.resolve(false);
+  const hashParams = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
 
-  const rawParams = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
-  const idToken = rawParams.get('id_token');
-  if (!idToken) return Promise.resolve(false);
+  const code = searchParams.get('code') || hashParams.get('code');
+  const idToken = hashParams.get('id_token') || searchParams.get('id_token');
+  const state = searchParams.get('state') || hashParams.get('state');
+
+  if (!code && !idToken) return pendingCallbackPromise || Promise.resolve(false);
 
   // If Google OAuth was initiated from the Android WebView APK and returned in Chrome,
-  // hand the id_token back to the APK via custom scheme deep link.
-  if (rawParams.get('state') === 'apk' && !(window as any).AndroidCahayaTahfidz) {
-    window.location.replace(`cahayatahfidz://auth-callback?id_token=${encodeURIComponent(idToken)}`);
+  // hand the code/id_token back to the APK via custom scheme deep link.
+  if (state === 'apk' && !(window as any).AndroidCahayaTahfidz) {
+    const param = code ? `code=${encodeURIComponent(code)}` : `id_token=${encodeURIComponent(idToken!)}`;
+    window.location.replace(`cahayatahfidz://auth-callback?${param}`);
     return Promise.resolve(false);
   }
 
-  // Immediately restore clean hash before app router reads it
+  // Immediately restore clean URL before app router reads it
   let returnHash = '#/beranda';
   try {
     returnHash = sessionStorage.getItem(RETURN_HASH_KEY) || '#/beranda';
@@ -106,12 +109,16 @@ export function consumeDirectGoogleHashCallback(): Promise<boolean> {
   } catch {
     returnHash = '#/beranda';
   }
-  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${returnHash}`);
+  window.history.replaceState(null, '', `${window.location.pathname}${returnHash}`);
 
   pendingCallbackPromise = fetch('/api/auth/google/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ idToken }),
+    body: JSON.stringify(
+      code
+        ? { code, redirectUri: `${window.location.origin}/` }
+        : { idToken }
+    ),
   })
     .then(async (res) => {
       if (!res.ok) return false;

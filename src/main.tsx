@@ -88,7 +88,12 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 }
 
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
-if (typeof window !== 'undefined' && window.location.hash.includes('id_token=')) {
+if (
+  typeof window !== 'undefined' &&
+  (window.location.hash.includes('id_token=') ||
+    window.location.search.includes('code=') ||
+    window.location.hash.includes('code='))
+) {
   void consumeDirectGoogleHashCallback();
 }
 const isClerkCallback = typeof window !== 'undefined' && window.location.pathname === '/sso-callback';
