@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Compass,
@@ -28,6 +28,11 @@ import { CompanionSprite } from './CompanionSprite';
 import { WorldLandVisual } from './WorldLandVisuals';
 import { RewardStarVisual, RewardOrbVisual } from './ObjectVisuals';
 import { useAppAuth } from '../auth/ClerkAuthContext';
+import type { IslandSceneItem } from './BrightoriaStyleTrailScene';
+
+const BrightoriaStyleTrailScene = React.lazy(() =>
+  import('./BrightoriaStyleTrailScene').then((m) => ({ default: m.BrightoriaStyleTrailScene }))
+);
 
 interface AdventureTrailMapProps {
   child: ChildProfile;
@@ -189,6 +194,34 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
           ) / activeLandNodes.length
         )
       : 0;
+
+  const islandSceneItems = useMemo<IslandSceneItem[]>(
+    () =>
+      WORLD_LANDS.map((land, idx) => {
+        const nodeIds = LAND_NODE_MAPPING[idx] || [];
+        const nodes = nodeIds.map((id) => learningGraph.nodes[id]).filter(Boolean) as LearningNode[];
+        const masteryPct =
+          nodes.length > 0
+            ? Math.round(
+                nodes.reduce((acc, n) => acc + (learningGraph.userProgress[n.nodeId]?.mastery || 0), 0) /
+                  nodes.length
+              )
+            : 0;
+        const shortTitle = land.name.split(' (')[0];
+        const shortSubtitle = land.tagline.includes('•')
+          ? land.tagline.split('•')[1].trim()
+          : land.tagline;
+        return {
+          land,
+          index: idx,
+          masteryPct,
+          isLocked: child.level < land.levelRequired,
+          shortTitle,
+          shortSubtitle,
+        };
+      }),
+    [child.level, learningGraph]
+  );
 
   // Trigger celebration confetti
   const triggerCelebration = () => {
@@ -372,319 +405,55 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
         </div>
       </div>
 
-      {/* --- MODE 1: EXPANSIVE QURANIC ARCHIPELAGO DIORAMA MAP (POLYFORK PAPER-CUT STYLE) --- */}
+      {/* --- MODE 1: BRIGHTORIA-STYLE INTERACTIVE 3D FLOATING ISLANDS ARCHIPELAGO --- */}
       {mapViewMode === 'archipelago' && (
-        <div
-          className="relative w-full max-w-2xl mx-auto rounded-3xl overflow-hidden shadow-2xl border-4 border-[#BAE6FD]/80 select-none bg-[#D8EEF8]"
-          style={{ aspectRatio: `${MAP_WIDTH} / ${MAP_HEIGHT}` }}
-        >
-          {/* 1. High-Resolution Stylized 3D Low-Poly Paper-Cut Archipelago Overworld Map */}
-          <img
-            src="/assets/maps/archipelago_papercut_map_portrait.jpg"
-            alt="Peta Petualangan 10 Pulau Cahaya"
-            className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none z-0"
-            loading="eager"
-          />
-
-          {/* 2. Soft Storybook Atmospheric Sunlight Vignette */}
-          <div className="absolute inset-0 pointer-events-none z-5 bg-gradient-to-t from-cyan-900/10 via-transparent to-amber-100/15" />
-
-          {/* 3. Soft Fluffy Paper Clouds Framing Borders (Exact reference style) */}
-          {/* Top Clouds */}
-          <div className="absolute top-0 inset-x-0 h-16 pointer-events-none z-25 overflow-hidden">
-            <svg viewBox="0 0 768 80" className="w-full h-full text-white fill-current filter drop-shadow-sm opacity-90" preserveAspectRatio="none">
-              <path d="M 0 0 L 768 0 L 768 25 Q 720 55 660 30 Q 600 65 530 35 Q 460 70 384 30 Q 300 75 220 35 Q 150 65 80 30 Q 30 50 0 25 Z" opacity="0.95" />
-              <path d="M 0 0 L 768 0 L 768 15 Q 700 40 640 20 Q 560 45 490 22 Q 410 48 350 20 Q 270 50 190 22 Q 110 42 0 15 Z" opacity="0.6" />
-            </svg>
-          </div>
-
-          {/* Bottom Clouds */}
-          <div className="absolute bottom-0 inset-x-0 h-20 pointer-events-none z-25 overflow-hidden">
-            <svg viewBox="0 0 768 90" className="w-full h-full text-white fill-current filter drop-shadow-md opacity-95" preserveAspectRatio="none">
-              <path d="M 0 90 L 768 90 L 768 55 Q 710 20 640 45 Q 570 15 490 48 Q 420 18 350 50 Q 280 12 200 45 Q 130 18 60 48 Q 20 28 0 55 Z" opacity="0.95" />
-              <path d="M 0 90 L 768 90 L 768 65 Q 690 40 620 60 Q 540 35 460 62 Q 380 38 310 60 Q 230 32 160 58 Q 80 38 0 65 Z" opacity="0.65" />
-            </svg>
-          </div>
-
-          {/* Drifting Clouds */}
-          <motion.div
-            animate={{ x: [-15, 25, -15] }}
-            transition={{ repeat: Infinity, duration: 18, ease: 'easeInOut' }}
-            className="absolute top-28 left-6 text-3xl opacity-75 select-none pointer-events-none z-10 filter drop-shadow-xs"
-          >
-            ☁️
-          </motion.div>
-          <motion.div
-            animate={{ x: [20, -20, 20] }}
-            transition={{ repeat: Infinity, duration: 22, ease: 'easeInOut' }}
-            className="absolute top-1/2 right-6 text-3xl opacity-70 select-none pointer-events-none z-10 filter drop-shadow-xs"
-          >
-            ☁️
-          </motion.div>
-
-          {/* 4. White Dotted Adventure Trail SVG (Connecting all 10 Shield Pins) */}
-          <svg
-            viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
-            className="absolute inset-0 w-full h-full pointer-events-none z-15"
-            preserveAspectRatio="none"
-          >
-            <defs>
-              <filter id="trailGlow" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#0F172A" floodOpacity="0.45" />
-              </filter>
-            </defs>
-
-            {/* Trail Drop Shadow */}
-            <path
-              d={buildArchipelagoTrailPath()}
-              fill="none"
-              stroke="#0369A1"
-              strokeWidth="9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity="0.3"
-              filter="url(#trailGlow)"
-            />
-
-            {/* Golden Pathway Ribbon */}
-            <path
-              d={buildArchipelagoTrailPath()}
-              fill="none"
-              stroke="#D97706"
-              strokeWidth="6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity="0.75"
-            />
-
-            {/* Crisp White Stepping Stone Dashes (Matching Reference Map) */}
-            <path
-              d={buildArchipelagoTrailPath()}
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth="3.2"
-              strokeDasharray="8 12"
-              strokeLinecap="round"
-              opacity="0.95"
-            />
-          </svg>
-
-          {/* 7. Interactive Bonus Treasure Chests along the Trail */}
-          {/* Chest 1: Between Island 3 (Gua Gema) & 4 (Desa Iqra) */}
-          <div
-            className="absolute z-25"
-            style={{
-              left: `${(460 / MAP_WIDTH) * 100}%`,
-              top: `${(860 / MAP_HEIGHT) * 100}%`,
-              transform: 'translate(-50%, -50%)',
-            }}
-          >
-            <motion.button
-              whileHover={{ scale: 1.15 }}
-              whileTap={{ scale: 0.9 }}
-              onClick={() => handleOpenChest(1)}
-              className="w-11 h-11 min-w-11 min-h-11 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-300 border-2 border-white shadow-xl flex flex-col items-center justify-center cursor-pointer relative"
-              title="Peti Hadiah Bintang Al-Kautsar!"
-            >
-              <div className="flex items-center justify-center">
-                {openedChest === 1 ? <RewardOrbVisual size={24} /> : <RewardStarVisual size={24} />}
-              </div>
-                <span className="hidden sm:block text-[8.5px] font-black text-[#164C68] bg-white/95 px-1.5 rounded-full -bottom-2 absolute border border-amber-300 shadow-xs">
-                {openedChest === 1 ? 'Terbuka' : 'Bonus'}
-              </span>
-            </motion.button>
-          </div>
-
-          {/* Chest 2: Between Island 7 (Kebun Bahasa) & 8 (Pustaka Hikmah) */}
-          <div
-            className="absolute z-25"
-            style={{
-              left: `${(460 / MAP_WIDTH) * 100}%`,
-              top: `${(395 / MAP_HEIGHT) * 100}%`,
-              transform: 'translate(-50%, -50%)',
-            }}
-          >
-            <motion.button
-              whileHover={{ scale: 1.15 }}
-              whileTap={{ scale: 0.9 }}
-              onClick={() => handleOpenChest(2)}
-              className="w-11 h-11 min-w-11 min-h-11 rounded-2xl bg-gradient-to-tr from-purple-500 to-pink-400 border-2 border-white shadow-xl flex flex-col items-center justify-center cursor-pointer relative"
-              title="Peti Hadiah Orb Cahaya Hikmah!"
-            >
-              <div className="flex items-center justify-center">
-                {openedChest === 2 ? <RewardStarVisual size={24} /> : <RewardOrbVisual size={24} />}
-              </div>
-                <span className="hidden sm:block text-[8.5px] font-black text-[#164C68] bg-white/95 px-1.5 rounded-full -bottom-2 absolute border border-purple-300 shadow-xs">
-                {openedChest === 2 ? 'Terbuka' : 'Bonus'}
-              </span>
-            </motion.button>
-          </div>
-
-          {/* 8. RENDER 10 SLEEK HERALDIC ADVENTURE SHIELD PINS (Mobile Overworld Style - Zero Clutter) */}
-          {ARCHIPELAGO_POINTS.map((pt, idx) => {
-            const land = WORLD_LANDS[idx];
-            const isLocked = child.level < land.levelRequired;
-            const isSelected = activeLevelIdx === idx;
-            const isCompleted = child.level >= land.levelRequired;
-
-            const leftPercent = (pt.x / MAP_WIDTH) * 100;
-            const topPercent = (pt.y / MAP_HEIGHT) * 100;
-
-            return (
-              <div
-                key={land.id}
-                className="absolute z-20"
-                style={{
-                  left: `${leftPercent}%`,
-                  top: `${topPercent}%`,
-                  transform: 'translate(-50%, -85%)',
-                }}
-              >
-                <div className="relative flex flex-col items-center">
-                  {/* Active Golden Aura Ripple */}
-                  {isSelected && (
-                    <motion.div
-                      className="absolute -inset-2.5 rounded-full border-2 border-[#F59E0B] pointer-events-none"
-                      animate={{
-                        scale: [1, 1.35, 1],
-                        opacity: [0.95, 0.25, 0.95],
-                      }}
-                      transition={{
-                        repeat: Infinity,
-                        duration: 2.2,
-                        ease: 'easeInOut',
-                      }}
-                    />
-                  )}
-
-                  {/* COMPANION PET MASCOT ANIMATED ON THE ACTIVE ISLAND */}
-                  {isSelected && (
-                    <motion.div
-                      layoutId="active-companion-mascot"
-                      initial={false}
-                      animate={{
-                        y: isJumping ? -30 : [0, -5, 0],
-                        scale: isJumping ? 1.2 : 1,
-                        rotate: isJumping ? [0, -6, 6, 0] : 0,
-                      }}
-                      transition={{
-                        type: 'spring',
-                        stiffness: 280,
-                        damping: 18,
-                        y: isJumping
-                          ? { duration: 0.35 }
-                          : { repeat: Infinity, duration: 2.2, ease: 'easeInOut' },
-                      }}
-                      className="absolute -top-14 z-35 pointer-events-none flex flex-col items-center"
-                    >
-                      {/* Friendly Speech Bubble */}
-                      <motion.div
-                        initial={{ opacity: 0, y: 4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="bg-white/95 text-[#1E293B] font-black text-[8.5px] px-2 py-0.5 rounded-full shadow-lg whitespace-nowrap mb-0.5 border border-[#F59E0B] flex items-center gap-1"
-                      >
-                        <Sparkles size={9} className="text-amber-500" />
-                        <span>Ayo Belajar!</span>
-                      </motion.div>
-
-                      {/* Companion Avatar */}
-                      <div className="filter drop-shadow-[0_6px_8px_rgba(0,0,0,0.3)] flex items-center justify-center">
-                        <CompanionSprite
-                          species={companion.species || 'lumi'}
-                          stage={stageConfig.id}
-                          mood="content"
-                          size={38}
-                        />
-                      </div>
-                    </motion.div>
-                  )}
-
-                  {/* HERALDIC SHIELD BANNER PIN ON WOODEN STAKE (No Giant Cards - Reference Game Style) */}
-                  <motion.button
-                    whileHover={{ scale: 1.15, y: -3 }}
-                    whileTap={{ scale: 0.92 }}
-                    onClick={() => handleSelectLevel(idx)}
-                    className="relative z-10 flex flex-col items-center cursor-pointer group"
-                    title={`${land.name} (Tahap #${idx + 1})`}
-                  >
-                    {/* Mounted Heraldic Adventure Shield Badge */}
-                    <div className="relative w-8.5 h-10.5 sm:w-9.5 sm:h-12 filter drop-shadow-md">
-                      <svg viewBox="0 0 44 54" className="w-full h-full">
-                        <defs>
-                          <linearGradient id={`shieldPinCompleted-${idx}`} x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#06b6d4" />
-                            <stop offset="100%" stopColor="#0284c7" />
-                          </linearGradient>
-                          <linearGradient id={`shieldPinActive-${idx}`} x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#fbbf24" />
-                            <stop offset="100%" stopColor="#d97706" />
-                          </linearGradient>
-                          <linearGradient id={`shieldPinLocked-${idx}`} x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#64748b" />
-                            <stop offset="100%" stopColor="#334155" />
-                          </linearGradient>
-                        </defs>
-
-                        {/* Outer Heraldic Shield */}
-                        <path
-                          d="M 4 4 L 40 4 Q 40 26 22 50 Q 4 26 4 4 Z"
-                          fill={
-                            isSelected
-                              ? `url(#shieldPinActive-${idx})`
-                              : isCompleted
-                              ? `url(#shieldPinCompleted-${idx})`
-                              : `url(#shieldPinLocked-${idx})`
-                          }
-                          stroke={isSelected ? '#FFFFFF' : isCompleted ? '#FEF08A' : '#CBD5E1'}
-                          strokeWidth="2.8"
-                          strokeLinejoin="round"
-                        />
-
-                        {/* Inner Bevel */}
-                        <path
-                          d="M 8 7 L 36 7 Q 36 24 22 44 Q 8 24 8 7 Z"
-                          fill="none"
-                          stroke="rgba(255,255,255,0.4)"
-                          strokeWidth="1.2"
-                        />
-                      </svg>
-
-                      {/* Shield Emblem (✓, ?, or #) */}
-                      <div className="absolute inset-0 flex items-center justify-center pb-1">
-                        {isCompleted ? (
-                          <CheckCircle2 size={15} className="text-white drop-shadow stroke-[3.5]" />
-                        ) : isLocked ? (
-                          <span className="text-white font-black text-xs font-mono drop-shadow">?</span>
-                        ) : (
-                          <span className="text-white font-black text-xs drop-shadow">#{idx + 1}</span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Wooden Flag Stake planted into the island */}
-                    <div className="w-1.5 h-3 bg-[#78350F] rounded-b-xs shadow-xs" />
-                    <div className="w-4 h-1 bg-[#451A03] rounded-full opacity-60 -mt-0.5" />
-
-                    {/* Sleek Island Title Pill Badge — Shown on active selection and hover to eliminate clutter & double text overlap */}
-                    {isSelected && (
-                      <motion.div
-                        initial={{ opacity: 0, y: -4, scale: 0.9 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        className="mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border border-white bg-amber-400 text-amber-950 scale-105 shadow-lg shadow-amber-500/25 ring-2 ring-amber-300 whitespace-nowrap"
-                      >
-                        #{idx + 1} {land.name.split(' (')[0]}
-                      </motion.div>
-                    )}
-                    {!isSelected && (
-                      <div className="opacity-0 group-hover:opacity-100 transition-opacity mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-900/90 text-cyan-200 border border-cyan-400/40 shadow-md whitespace-nowrap pointer-events-none">
-                        #{idx + 1} {land.name.split(' (')[0]}
-                      </div>
-                    )}
-                  </motion.button>
+        <div className="relative w-full">
+          <Suspense
+            fallback={
+              <div className="w-full h-[430px] sm:h-[520px] md:h-[560px] rounded-3xl bg-gradient-to-b from-[#5b7fc4] via-[#f0b8d9] to-[#ffd9a0] flex items-center justify-center border-2 border-white/70 shadow-2xl">
+                <div className="px-4 py-2 rounded-full bg-white/90 text-[#164C68] text-xs font-black shadow-md">
+                  Memuat Peta 10 Pulau Cahaya...
                 </div>
               </div>
-            );
-          })}
+            }
+          >
+            <BrightoriaStyleTrailScene
+              items={islandSceneItems}
+              activeIndex={activeLevelIdx}
+              onSelectIsland={handleSelectLevel}
+              onEnterIsland={(idx) => {
+                const land = WORLD_LANDS[idx];
+                if (land && child.level >= land.levelRequired) {
+                  onNavigateToLand(land.destinationTab, land.destinationSubView);
+                }
+              }}
+            />
+          </Suspense>
+
+          {/* Compact Floating Bonus Chest Bar (Preserves Peti Harta Karun rewards) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 px-1">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleOpenChest(1)}
+                className="min-h-11 px-3 py-1.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-300 text-[#164C68] border-2 border-white shadow-sm text-xs font-black flex items-center gap-1.5 cursor-pointer hover:brightness-105 active:scale-95 transition-all"
+              >
+                {openedChest === 1 ? <RewardOrbVisual size={20} /> : <RewardStarVisual size={20} />}
+                <span>{openedChest === 1 ? 'Peti Bintang Terbuka' : 'Bonus Bintang'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenChest(2)}
+                className="min-h-11 px-3 py-1.5 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-400 text-white border-2 border-white shadow-sm text-xs font-black flex items-center gap-1.5 cursor-pointer hover:brightness-105 active:scale-95 transition-all"
+              >
+                {openedChest === 2 ? <RewardStarVisual size={20} /> : <RewardOrbVisual size={20} />}
+                <span>{openedChest === 2 ? 'Orb Hikmah Terbuka' : 'Bonus Hikmah'}</span>
+              </button>
+            </div>
+            <span className="text-[11px] font-bold text-[#164C68]/80 bg-white/80 px-2.5 py-1 rounded-full border border-[#C9E1ED]">
+              Ketuk 2x pulau terpilih untuk langsung masuk
+            </span>
+          </div>
         </div>
       )}
 
