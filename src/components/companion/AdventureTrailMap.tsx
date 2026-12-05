@@ -274,13 +274,10 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
     return d;
   };
 
-  // Sample individual glowing pearl dots along the C1 Bezier trail (Brightoria PathDots style)
-  const buildArchipelagoTrailDots = () => {
+  // Build per-segment Bezier path strings for flowing Brightoria-style glowing dots
+  const buildArchipelagoSegments = () => {
     const pts = ARCHIPELAGO_POINTS;
-    const dots: { x: number; y: number; segIdx: number; order: number }[] = [];
-    if (pts.length < 2) return dots;
-    let order = 0;
-    const stepsPerSeg = 9;
+    const segs: { id: number; pathD: string }[] = [];
     for (let i = 0; i < pts.length - 1; i++) {
       const p0 = pts[Math.max(0, i - 1)];
       const p1 = pts[i];
@@ -297,25 +294,14 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
       const cp2x = p2.x - t2x;
       const cp2y = p2.y - t2y;
 
-      for (let s = 1; s < stepsPerSeg; s++) {
-        const t = s / stepsPerSeg;
-        const mt = 1 - t;
-        const x =
-          mt * mt * mt * p1.x +
-          3 * mt * mt * t * cp1x +
-          3 * mt * t * t * cp2x +
-          t * t * t * p2.x;
-        const y =
-          mt * mt * mt * p1.y +
-          3 * mt * mt * t * cp1y +
-          3 * mt * t * t * cp2y +
-          t * t * t * p2.y;
-        dots.push({ x, y, segIdx: i, order: order++ });
-      }
+      segs.push({
+        id: i,
+        pathD: `M ${p1.x} ${p1.y} C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x} ${p2.y}`,
+      });
     }
-    return dots;
+    return segs;
   };
-  const trailDots = buildArchipelagoTrailDots();
+  const trailSegments = buildArchipelagoSegments();
 
   return (
     <div className="space-y-4">
@@ -465,77 +451,47 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
             ☁️
           </motion.div>
 
-          {/* 4. Brightoria-Style Glowing Pearl-Dot Adventure Trail SVG (Connecting all 10 Islands) */}
+          {/* 4. Brightoria-Style Pure Flowing Glowing Pearl Dots (No solid line) */}
           <svg
             viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
             className="absolute inset-0 w-full h-full pointer-events-none z-15"
             preserveAspectRatio="none"
           >
             <defs>
-              <filter id="trailGlow" x="-30%" y="-30%" width="160%" height="160%">
-                <feDropShadow dx="0" dy="0" stdDeviation="4" floodColor="#FDE047" floodOpacity="0.85" />
+              <filter id="trailGlow" x="-40%" y="-40%" width="180%" height="180%">
+                <feDropShadow dx="0" dy="0" stdDeviation="3.5" floodColor="#FFFBEB" floodOpacity="0.95" />
               </filter>
               <radialGradient id="pearlDotActive" cx="35%" cy="35%" r="65%">
                 <stop offset="0%" stopColor="#FFFFFF" />
-                <stop offset="60%" stopColor="#FEF08A" />
-                <stop offset="100%" stopColor="#F59E0B" />
+                <stop offset="65%" stopColor="#FFF7CC" />
+                <stop offset="100%" stopColor="#FDE047" />
               </radialGradient>
               <radialGradient id="pearlDotLocked" cx="35%" cy="35%" r="65%">
-                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.9" />
-                <stop offset="100%" stopColor="#BAE6FD" stopOpacity="0.7" />
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
+                <stop offset="100%" stopColor="#BAE6FD" stopOpacity="0.55" />
               </radialGradient>
             </defs>
 
-            {/* Soft Golden-Sky Under-Glow Path */}
-            <path
-              d={buildArchipelagoTrailPath()}
-              fill="none"
-              stroke="#FEF08A"
-              strokeWidth="12"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity="0.24"
-            />
-            <path
-              d={buildArchipelagoTrailPath()}
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity="0.32"
-            />
-
-            {/* Individual Glowing Pearl Dots along the Curve (Brightoria PathDots Style) */}
-            {trailDots.map((dot) => {
-              const isSegUnlocked = child.level >= (WORLD_LANDS[dot.segIdx + 1]?.levelRequired ?? 1);
-              return (
-                <g key={dot.order}>
-                  <circle
-                    cx={dot.x}
-                    cy={dot.y}
-                    r={isSegUnlocked ? 6.5 : 5.2}
-                    fill={isSegUnlocked ? 'url(#pearlDotActive)' : 'url(#pearlDotLocked)'}
-                    filter={isSegUnlocked ? 'url(#trailGlow)' : undefined}
-                    opacity={isSegUnlocked ? 0.96 : 0.72}
-                  >
-                    <animate
-                      attributeName="r"
-                      values={isSegUnlocked ? '5.4;7.2;5.4' : '4.6;5.8;4.6'}
-                      dur="2.2s"
-                      begin={`${(dot.order * 0.08).toFixed(2)}s`}
-                      repeatCount="indefinite"
-                    />
-                  </circle>
-                  <circle
-                    cx={dot.x - 1.4}
-                    cy={dot.y - 1.4}
-                    r={1.7}
-                    fill="#FFFFFF"
-                    opacity={0.9}
+            {trailSegments.map((seg) => {
+              const isSegUnlocked = child.level >= (WORLD_LANDS[seg.id + 1]?.levelRequired ?? 1);
+              const dotsPerSeg = 7;
+              const dur = 4.2;
+              return Array.from({ length: dotsPerSeg }).map((_, k) => (
+                <circle
+                  key={`${seg.id}-${k}`}
+                  r={isSegUnlocked ? 6.2 : 4.8}
+                  fill={isSegUnlocked ? 'url(#pearlDotActive)' : 'url(#pearlDotLocked)'}
+                  filter={isSegUnlocked ? 'url(#trailGlow)' : undefined}
+                  opacity={isSegUnlocked ? 0.96 : 0.65}
+                >
+                  <animateMotion
+                    path={seg.pathD}
+                    dur={`${dur}s`}
+                    begin={`${-((k * dur) / dotsPerSeg).toFixed(2)}s`}
+                    repeatCount="indefinite"
                   />
-                </g>
-              );
+                </circle>
+              ));
             })}
           </svg>
 
@@ -590,12 +546,20 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
             </motion.button>
           </div>
 
-          {/* 8. RENDER 10 SLEEK HERALDIC ADVENTURE SHIELD PINS (Mobile Overworld Style - Zero Clutter) */}
+          {/* 8. RENDER 10 BRIGHTORIA-STYLE ISLAND NODES & FLOATING LABEL CARDS */}
           {ARCHIPELAGO_POINTS.map((pt, idx) => {
             const land = WORLD_LANDS[idx];
             const isLocked = child.level < land.levelRequired;
             const isSelected = activeLevelIdx === idx;
-            const isCompleted = child.level >= land.levelRequired;
+            const nodeIds = LAND_NODE_MAPPING[idx] || [];
+            const nodes = nodeIds.map((id) => learningGraph.nodes[id]).filter(Boolean) as LearningNode[];
+            const islandPct =
+              nodes.length > 0
+                ? Math.round(
+                    nodes.reduce((acc, n) => acc + (learningGraph.userProgress[n.nodeId]?.mastery || 0), 0) /
+                      nodes.length
+                  )
+                : 0;
 
             const leftPercent = (pt.x / MAP_WIDTH) * 100;
             const topPercent = (pt.y / MAP_HEIGHT) * 100;
@@ -603,11 +567,11 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
             return (
               <div
                 key={land.id}
-                className="absolute z-20"
+                className={`absolute ${isSelected ? 'z-30' : 'z-20'}`}
                 style={{
                   left: `${leftPercent}%`,
                   top: `${topPercent}%`,
-                  transform: 'translate(-50%, -85%)',
+                  transform: 'translate(-50%, -50%)',
                 }}
               >
                 <div className="relative flex flex-col items-center">
@@ -669,48 +633,47 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
                     </motion.div>
                   )}
 
-                  {/* BRIGHTORIA-STYLE GLOWING ISLAND WAYPOINT DOT */}
+                  {/* BRIGHTORIA-STYLE GLOWING BEACON DOT + FLOATING LABEL CARD */}
                   <motion.button
-                    whileHover={{ scale: 1.15, y: -2 }}
-                    whileTap={{ scale: 0.92 }}
+                    whileHover={{ scale: 1.08, y: -2 }}
+                    whileTap={{ scale: 0.94 }}
                     onClick={() => handleSelectLevel(idx)}
                     className="relative z-10 flex flex-col items-center cursor-pointer group"
-                    title={`${land.name} (Tahap #${idx + 1})`}
+                    title={`${land.name} (${islandPct}%)`}
                   >
-                    {/* Glowing Pearl/Ring Waypoint Dot */}
+                    {/* Glowing Pearl Anchor Dot */}
                     <div
-                      className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border-2 transition-all ${
+                      className={`w-4 h-4 sm:w-4.5 sm:h-4.5 rounded-full border-2 border-white transition-all ${
                         isSelected
-                          ? 'bg-gradient-to-br from-[#FEF08A] via-[#F59E0B] to-[#D97706] border-white shadow-[0_0_16px_rgba(253,224,71,0.95)] ring-4 ring-amber-300/60'
-                          : isCompleted
-                          ? 'bg-gradient-to-br from-[#67E8F9] via-[#06B6D4] to-[#0284C7] border-white shadow-[0_0_12px_rgba(56,189,248,0.8)]'
-                          : 'bg-gradient-to-br from-slate-500 to-slate-700 border-slate-200 shadow-md'
+                          ? 'bg-[#FDE047] shadow-[0_0_16px_rgba(253,224,71,1)] ring-4 ring-amber-300/60 scale-110'
+                          : isLocked
+                          ? 'bg-slate-500 shadow-sm'
+                          : 'bg-[#FFFBEB] shadow-[0_0_12px_rgba(255,251,235,0.95)]'
+                      }`}
+                    />
+
+                    {/* Brightoria Floating Island Card (Title + Mastery %) */}
+                    <div
+                      className={`mt-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-xl border text-center shadow-lg transition-all whitespace-nowrap ${
+                        isSelected
+                          ? 'bg-[#7f1d1d]/95 text-white border-[#FDE047] border-2 scale-105 shadow-amber-500/25'
+                          : isLocked
+                          ? 'bg-slate-800/85 text-slate-200 border-slate-400/50'
+                          : 'bg-[#fff8ea]/92 text-[#164C68] border-white/95 hover:bg-white'
                       }`}
                     >
-                      {isCompleted ? (
-                        <CheckCircle2 size={16} className="text-white drop-shadow stroke-[3]" />
-                      ) : isLocked ? (
-                        <Lock size={13} className="text-white drop-shadow" />
-                      ) : (
-                        <span className="text-white font-black text-xs drop-shadow">{idx + 1}</span>
-                      )}
-                    </div>
-
-                    {/* Sleek Island Title Pill Badge — Brightoria cream/crimson card style */}
-                    {isSelected && (
-                      <motion.div
-                        initial={{ opacity: 0, y: -4, scale: 0.9 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        className="mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black border-2 border-[#FDE047] bg-[#7f1d1d]/95 text-white scale-105 shadow-lg whitespace-nowrap"
-                      >
-                        #{idx + 1} {land.name.split(' (')[0]}
-                      </motion.div>
-                    )}
-                    {!isSelected && (
-                      <div className="opacity-0 group-hover:opacity-100 transition-opacity mt-1.5 px-2 py-0.5 rounded-full text-[9px] font-black bg-[#fff8ea]/95 text-[#164C68] border border-white shadow-md whitespace-nowrap pointer-events-none">
-                        #{idx + 1} {land.name.split(' (')[0]}
+                      <div className="flex items-center justify-center gap-1 text-[9px] sm:text-[10px] font-black leading-tight">
+                        {isLocked && <Lock size={9} className="text-slate-300" />}
+                        <span>{land.name.split(' (')[0]}</span>
                       </div>
-                    )}
+                      <div
+                        className={`text-[9px] sm:text-[10px] font-black leading-none mt-0.5 ${
+                          isSelected ? 'text-[#FDE047]' : isLocked ? 'text-slate-300' : 'text-[#9a3412]'
+                        }`}
+                      >
+                        {islandPct}%
+                      </div>
+                    </div>
                   </motion.button>
                 </div>
               </div>
