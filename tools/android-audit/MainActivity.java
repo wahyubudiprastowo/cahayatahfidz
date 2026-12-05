@@ -63,9 +63,23 @@ public final class MainActivity extends Activity {
         if(request==41){event("cahaya:native-notification-permission",ReminderReceiver.permitted(this)?"granted":"denied");ReminderReceiver.schedule(this);}
         if(request==42&&locationCallback!=null){boolean granted=checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;locationCallback.invoke(locationOrigin,granted,false);locationCallback=null;}
     }
+    private boolean handleAuthDeepLink(Intent intent) {
+        if (intent == null || web == null) return false;
+        Uri data = intent.getData();
+        if (data != null && "cahayatahfidz".equals(data.getScheme()) && "auth-callback".equals(data.getHost())) {
+            String idToken = data.getQueryParameter("id_token");
+            if (idToken != null && !idToken.isEmpty()) {
+                web.loadUrl(ReminderReceiver.ORIGIN + "/#id_token=" + Uri.encode(idToken));
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (handleAuthDeepLink(intent)) return;
         // A launcher resume must preserve the current game/WebView. Only an explicit
         // notification destination requests navigation through the existing allowlist.
         String route = intent.getStringExtra("route");
@@ -126,6 +140,7 @@ public final class MainActivity extends Activity {
         });
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        if (handleAuthDeepLink(getIntent())) return;
         if (saved == null || web.restoreState(saved) == null)
             web.loadUrl(ReminderReceiver.ORIGIN+ReminderReceiver.target(getIntent().getStringExtra("route")));
     }

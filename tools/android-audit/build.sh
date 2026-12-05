@@ -10,7 +10,7 @@ audit_output="${1:-$audit_build/cahaya-tahfidz-gpu.apk}"
 mkdir -p "$audit_build/classes" "$audit_build/dex"
 javac -source 8 -target 8 -classpath "$audit_platform" -d "$audit_build/classes" "$audit_root"/tools/android-audit/*.java
 audit_classes=()
-while IFS= read -r file; do audit_classes+=("$file"); done < <(rg --files "$audit_build/classes" -g '*.class')
+while IFS= read -r file; do audit_classes+=("$file"); done < <(find "$audit_build/classes" -name '*.class')
 "$audit_tools/d8" --lib "$audit_platform" --min-api 23 --output "$audit_build/dex" "${audit_classes[@]}"
 "$audit_tools/aapt2" link -I "$audit_platform" --manifest "$audit_root/tools/android-audit/AndroidManifest.xml" -o "$audit_build/base.apk"
 jar uf "$audit_build/base.apk" -C "$audit_build/dex" classes.dex

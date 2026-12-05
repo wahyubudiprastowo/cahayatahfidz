@@ -66,6 +66,7 @@ export function startDirectGoogleOAuth(): void {
   } catch {
     // Ignore
   }
+  const isAndroidApk = Boolean((window as any).AndroidCahayaTahfidz);
   const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
   const params = new URLSearchParams({
     client_id: DIRECT_GOOGLE_CLIENT_ID,
@@ -73,6 +74,7 @@ export function startDirectGoogleOAuth(): void {
     response_type: 'id_token',
     scope: 'openid email profile',
     nonce,
+    state: isAndroidApk ? 'apk' : 'web',
     prompt: 'select_account',
   });
   window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
@@ -88,6 +90,13 @@ export function consumeDirectGoogleHashCallback(): Promise<boolean> {
   const rawParams = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
   const idToken = rawParams.get('id_token');
   if (!idToken) return Promise.resolve(false);
+
+  // If Google OAuth was initiated from the Android WebView APK and returned in Chrome,
+  // hand the id_token back to the APK via custom scheme deep link.
+  if (rawParams.get('state') === 'apk' && !(window as any).AndroidCahayaTahfidz) {
+    window.location.replace(`cahayatahfidz://auth-callback?id_token=${encodeURIComponent(idToken)}`);
+    return Promise.resolve(false);
+  }
 
   // Immediately restore clean hash before app router reads it
   let returnHash = '#/beranda';
