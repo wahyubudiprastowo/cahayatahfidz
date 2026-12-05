@@ -476,22 +476,41 @@ export const AdventureTrailMap: React.FC<AdventureTrailMapProps> = ({
               const isSegUnlocked = child.level >= (WORLD_LANDS[seg.id + 1]?.levelRequired ?? 1);
               const dotsPerSeg = 7;
               const dur = 4.2;
-              return Array.from({ length: dotsPerSeg }).map((_, k) => (
-                <circle
-                  key={`${seg.id}-${k}`}
-                  r={isSegUnlocked ? 6.2 : 4.8}
-                  fill={isSegUnlocked ? 'url(#pearlDotActive)' : 'url(#pearlDotLocked)'}
-                  filter={isSegUnlocked ? 'url(#trailGlow)' : undefined}
-                  opacity={isSegUnlocked ? 0.96 : 0.65}
-                >
-                  <animateMotion
-                    path={seg.pathD}
-                    dur={`${dur}s`}
-                    begin={`${-((k * dur) / dotsPerSeg).toFixed(2)}s`}
-                    repeatCount="indefinite"
-                  />
-                </circle>
-              ));
+              return Array.from({ length: dotsPerSeg }).map((_, k) => {
+                const beginOffset = `${-((k * dur) / dotsPerSeg).toFixed(2)}s`;
+                return (
+                  <circle
+                    key={`${seg.id}-${k}`}
+                    r={isSegUnlocked ? 6.2 : 4.8}
+                    fill={isSegUnlocked ? 'url(#pearlDotActive)' : 'url(#pearlDotLocked)'}
+                    filter={isSegUnlocked ? 'url(#trailGlow)' : undefined}
+                    opacity={isSegUnlocked ? 0.96 : 0.65}
+                  >
+                    <animateMotion
+                      path={seg.pathD}
+                      dur={`${dur}s`}
+                      begin={beginOffset}
+                      repeatCount="indefinite"
+                    />
+                    <animate
+                      attributeName="r"
+                      values={isSegUnlocked ? '1.6; 5.6; 8.0; 5.6; 1.6' : '1.4; 4.2; 6.0; 4.2; 1.4'}
+                      keyTimes="0; 0.25; 0.5; 0.75; 1"
+                      dur={`${dur}s`}
+                      begin={beginOffset}
+                      repeatCount="indefinite"
+                    />
+                    <animate
+                      attributeName="opacity"
+                      values={isSegUnlocked ? '0.18; 0.85; 1; 0.85; 0.18' : '0.15; 0.55; 0.75; 0.55; 0.15'}
+                      keyTimes="0; 0.25; 0.5; 0.75; 1"
+                      dur={`${dur}s`}
+                      begin={beginOffset}
+                      repeatCount="indefinite"
+                    />
+                  </circle>
+                );
+              });
             })}
           </svg>
 
