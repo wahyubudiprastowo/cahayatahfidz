@@ -201,6 +201,15 @@ export default function App() {
   const [showStarShopModal, setShowStarShopModal] = useState<boolean>(false);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | 'switch'>('register');
+  useEffect(() => {
+    const handleOpenAuth = (event: Event) => {
+      const mode = (event as CustomEvent<{ mode?: 'login' | 'register' | 'switch' }>).detail?.mode || 'login';
+      setAuthModalMode(mode);
+      setShowAuthModal(true);
+    };
+    window.addEventListener('cahaya:open-auth-modal', handleOpenAuth);
+    return () => window.removeEventListener('cahaya:open-auth-modal', handleOpenAuth);
+  }, []);
   const [showPlanModal, setShowPlanModal] = useState<boolean>(false);
   const [showCheckoutModal, setShowCheckoutModal] = useState<boolean>(false);
   const [showAiTokenModal, setShowAiTokenModal] = useState<boolean>(false);
