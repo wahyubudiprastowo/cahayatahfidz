@@ -23,6 +23,7 @@ import { StorageService } from '../../services/storageService';
 import { CompanionSprite } from '../companion/CompanionSprite';
 import { useAppAuth } from '../auth/ClerkAuthContext';
 import { loadMidtransSnap } from './PaymentCheckoutModal';
+import { getGooglePlayStarProduct, isAndroidPlayBillingAvailable, purchaseViaGooglePlay } from '../../services/playBilling';
 import {
   PrayerRugVisual,
   BloomingTreeVisual,
@@ -143,6 +144,29 @@ export const StarShopModal: React.FC<StarShopModalProps> = ({
     setIsProcessing(true);
     setActionNotice(null);
     try {
+      if (isAndroidPlayBillingAvailable()) {
+        const gpProduct = getGooglePlayStarProduct(selectedPack.id);
+        const result = await purchaseViaGooglePlay({
+          productId: gpProduct.productId,
+          productType: gpProduct.productType,
+          starPackId: selectedPack.id,
+          childId: child.id,
+          getToken,
+        });
+        setIsProcessing(false);
+        if (result.pending) {
+          setActionNotice(result.message);
+          return;
+        }
+        const totalStarsPurchased = selectedPack.baseStars + selectedPack.bonusStars;
+        setPaymentSuccess(`Pembelian Google Play berhasil! ${totalStarsPurchased} ⭐ sudah ditambahkan.`);
+        playSound(659.25);
+        try { confetti({ particleCount: 50, spread: 70, origin: { y: 0.6 }, colors: ['#FFD83E', '#08B9EF', '#81E850', '#FF946F'] }); } catch {}
+        onStarsUpdated();
+        setTimeout(() => setPaymentSuccess(null), 5000);
+        return;
+      }
+
       const token = await getToken();
       if (!token) throw new Error('Silakan masuk terlebih dahulu untuk membeli bintang.');
       const response = await fetch('/api/payments/midtrans/create', {

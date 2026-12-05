@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'id.sch.brightacademy.cahayatahfidz'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "id.sch.brightacademy.cahayatahfidz"
+        minSdk 23
+        targetSdk 35
+        versionCode 3
+        versionName "1.0.2"
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("CAHAYA_RELEASE_KEYSTORE") ?: "${System.getProperty('user.home')}/.android/cahaya-tahfidz-release.jks"
+            def ksPass = System.getenv("CAHAYA_RELEASE_STOREPASS") ?: "CahayaTahfidz2026!"
+            storeFile file(ksPath)
+            storePassword ksPass
+            keyAlias System.getenv("CAHAYA_RELEASE_KEY_ALIAS") ?: "cahaya-release"
+            keyPassword System.getenv("CAHAYA_RELEASE_KEYPASS") ?: ksPass
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    implementation 'com.android.billingclient:billing:7.1.1'
+}

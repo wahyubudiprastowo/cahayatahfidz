@@ -27,8 +27,9 @@ import confetti from 'canvas-confetti';
 import { UserAccount, PaymentTransaction } from '../../types';
 import { StorageService } from '../../services/storageService';
 import { useAppAuth } from '../auth/ClerkAuthContext';
-import { SUBSCRIPTION_PLANS } from '../../config/pricing';
+import { SUBSCRIPTION_PLANS, type SubscriptionPlanKey } from '../../config/pricing';
 import { usePublishedSubscriptionPlans } from '../../services/subscriptionPricing';
+import { GOOGLE_PLAY_PLAN_PRODUCTS, isAndroidPlayBillingAvailable, purchaseViaGooglePlay } from '../../services/playBilling';
 
 declare global {
   interface Window {
@@ -104,6 +105,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
   onSuccess,
 }) => {
   const { getToken, isSignedIn } = useAppAuth();
+  const isPlayBilling = isAndroidPlayBillingAvailable();
   const { plans, status: pricingStatus } = usePublishedSubscriptionPlans(isOpen);
   const [currentPlanId, setCurrentPlanId] = useState<string>(selectedPlanId);
   const [currency, setCurrency] = useState<'USD' | 'IDR'>('IDR');
@@ -346,7 +348,59 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
       return;
     }
     if (!isSignedIn) {
-      setReferralFeedback('Silakan masuk dengan Clerk sebelum melakukan pembayaran PRO.');
+      setReferralFeedback('Silakan masuk dengan akun Google sebelum melakukan pembayaran PRO.');
+      return;
+    }
+
+    if (isPlayBilling) {
+      const mapping = GOOGLE_PLAY_PLAN_PRODUCTS[plan.id as SubscriptionPlanKey];
+      if (!mapping) {
+        setReferralFeedback('Produk Google Play untuk paket ini belum tersedia.');
+        return;
+      }
+      setIsProcessing(true);
+      setProcessingStep('Membuka Google Play Billing...');
+      try {
+        const result = await purchaseViaGooglePlay({
+          productId: mapping.productId,
+          productType: mapping.productType,
+          planKey: plan.id as SubscriptionPlanKey,
+          getToken,
+        });
+        setIsProcessing(false);
+        setProcessingStep('');
+        if (result.pending) {
+          setReferralFeedback(result.message);
+          return;
+        }
+        const txRecord: PaymentTransaction = {
+          id: `gp_${Date.now()}`,
+          userId: userAccount.id,
+          userName: payerName || userAccount.parentName,
+          userEmail: payerEmail || userAccount.email,
+          userWhatsapp: payerWhatsapp || userAccount.whatsapp,
+          invoiceNumber: `GP-${Date.now()}`,
+          planId: plan.id,
+          planName: plan.name,
+          amountUsd: finalPriceUsd,
+          amountIdr: plan.priceIdr,
+          paymentMethod: 'card',
+          paymentMethodDetails: 'Google Play Billing',
+          status: 'success',
+          createdAt: new Date().toISOString(),
+        };
+        StorageService.recordPayment(txRecord);
+        const updatedAcc = StorageService.setServerAccountTier('pro');
+        setCompletedTx(txRecord);
+        onSuccess(updatedAcc);
+        try {
+          confetti({ particleCount: 70, spread: 80, origin: { y: 0.6 }, colors: ['#08B9EF', '#FFD83E', '#81E850', '#164C68'] });
+        } catch {}
+      } catch (error: any) {
+        setIsProcessing(false);
+        setProcessingStep('');
+        setReferralFeedback(error.message || 'Pembelian Google Play gagal.');
+      }
       return;
     }
 
@@ -742,7 +796,26 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                 </div>
               </div>
 
-              {/* SECTION B: Payment Method Tabs */}
+              {/* SECTION B: Payment Method Tabs (Midtrans on Web, Google Play Billing on Android APK) */}
+              {isPlayBilling ? (
+                <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-white border border-emerald-200 flex items-center justify-center shrink-0">
+                      <Smartphone size={20} className="text-emerald-700" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-black text-emerald-950">Google Play Billing Resmi</p>
+                      <p className="text-[11px] text-emerald-800">
+                        Bayar langsung lewat Saldo Google Play, GoPay, DANA, ShopeePay, Pulsa, atau Kartu via Google Play.
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-emerald-700">
+                    SKU Produk: <code className="font-mono font-bold">{GOOGLE_PLAY_PLAN_PRODUCTS[plan.id as SubscriptionPlanKey]?.productId}</code>
+                  </p>
+                </div>
+              ) : (
+              <>
               <div>
                 <label className="text-xs font-black text-[#164C68] block mb-2">
                   Metode Pembayaran Resmi
@@ -945,7 +1018,14 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                     {referralFeedback}
                   </p>
                 )}
-              </div>
+                </div>
+              </>
+              )}
+              {isPlayBilling && referralFeedback && (
+                <p className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                  {referralFeedback}
+                </p>
+              )}
 
               {/* Agreement checkbox */}
               <div className="flex items-start gap-2 pt-1">
@@ -979,7 +1059,9 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                     <>
                       <Lock size={15} />
                       <span>
-                        Bayar Sekarang {currency === 'IDR' ? `Rp ${estimatedTotalIdr.toLocaleString('id-ID')}` : `$${finalPriceUsd}`}
+                        {isPlayBilling
+                          ? 'Lanjutkan ke Google Play Billing'
+                          : `Bayar Sekarang ${currency === 'IDR' ? `Rp ${estimatedTotalIdr.toLocaleString('id-ID')}` : `$${finalPriceUsd}`}`}
                       </span>
                     </>
                   )}
@@ -989,7 +1071,9 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
               {/* Trust Badge Footer */}
               <div className="text-[10px] text-slate-400 text-center space-y-0.5">
                 <p>
-                  🛡️ Transaksi Dilindungi Enkripsi 256-Bit SSL Midtrans & Bank Indonesia.
+                  {isPlayBilling
+                    ? '🛡️ Pembayaran resmi, aman, dan terkelola langsung melalui Google Play Store.'
+                    : '🛡️ Transaksi Dilindungi Enkripsi 256-Bit SSL Midtrans & Bank Indonesia.'}
                 </p>
               </div>
             </div>

@@ -42,6 +42,8 @@ interface Env {
   MIDTRANS_IS_PRODUCTION?: string;
   MIDTRANS_IRIS_API_KEY?: string;
   MIDTRANS_IRIS_BASE_URL?: string;
+  GOOGLE_PLAY_SERVICE_ACCOUNT_JSON?: string;
+  GOOGLE_PLAY_PACKAGE_NAME?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_SUBJECT?: string;
   VAPID_PRIVATE_KEY?: string;
@@ -3431,6 +3433,136 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       ) as Array<Record<string, unknown>>;
       if (!payments[0]) return errorJson('Invoice pembayaran tidak ditemukan', 404);
       return json({ payment: payments[0] });
+    }
+
+    if (path === '/api/payments/google-play/verify' && method === 'POST') {
+      const user = await requireUser(request, env);
+      if (user instanceof Response) return user;
+      const body = await readJson(request);
+      const purchaseToken = String(body.purchaseToken || '').trim();
+      const productId = String(body.productId || '').trim();
+      const productType = body.productType === 'subs' ? 'subs' : 'inapp';
+      const orderId = String(body.orderId || `GP-${Date.now()}`).trim().slice(0, 120);
+      const planKey = String(body.planKey || '').trim();
+      const starPackId = String(body.starPackId || '').trim();
+      const childId = String(body.childId || '').trim();
+
+      if (!purchaseToken || !productId) return errorJson('Data pembelian Google Play tidak lengkap.', 400);
+      if (!env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON) {
+        return errorJson('Verifikasi Google Play Billing di server belum dikonfigurasi (GOOGLE_PLAY_SERVICE_ACCOUNT_JSON).', 503);
+      }
+
+      const resolvedPlanKey = starPackId || planKey;
+      const plan = plans[resolvedPlanKey];
+      if (!plan) return errorJson('Paket produk Google Play tidak dikenali.', 400);
+
+      let sa: { client_email?: string; private_key?: string };
+      try {
+        sa = JSON.parse(env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON);
+      } catch {
+        return errorJson('Konfigurasi GOOGLE_PLAY_SERVICE_ACCOUNT_JSON tidak valid.', 500);
+      }
+      if (!sa.client_email || !sa.private_key) {
+        return errorJson('Kredensial Service Account Google Play tidak lengkap.', 500);
+      }
+
+      const pkgName = env.GOOGLE_PLAY_PACKAGE_NAME || 'id.sch.brightacademy.cahayatahfidz';
+      const pemBody = sa.private_key
+        .replace(/-----BEGIN PRIVATE KEY-----/g, '')
+        .replace(/-----END PRIVATE KEY-----/g, '')
+        .replace(/\s+/g, '');
+      const keyBytes = Uint8Array.from(atob(pemBody), (c) => c.charCodeAt(0));
+      const privateKey = await crypto.subtle.importKey(
+        'pkcs8',
+        keyBytes.buffer,
+        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+      const nowSec = Math.floor(Date.now() / 1000);
+      const b64u = (obj: unknown) =>
+        btoa(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+      const unsignedJwt = `${b64u({ alg: 'RS256', typ: 'JWT' })}.${b64u({
+        iss: sa.client_email,
+        scope: 'https://www.googleapis.com/auth/androidpublisher',
+        aud: 'https://oauth2.googleapis.com/token',
+        iat: nowSec,
+        exp: nowSec + 3600,
+      })}`;
+      const sigBuf = await crypto.subtle.sign(
+        'RSASSA-PKCS1-v1_5',
+        privateKey,
+        new TextEncoder().encode(unsignedJwt)
+      );
+      const sigB64u = btoa(String.fromCharCode(...new Uint8Array(sigBuf)))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/g, '');
+      const oauthRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+          assertion: `${unsignedJwt}.${sigB64u}`,
+        }),
+      });
+      const oauthJson = await oauthRes.json().catch(() => ({})) as { access_token?: string; error_description?: string };
+      if (!oauthRes.ok || !oauthJson.access_token) {
+        return errorJson(oauthJson.error_description || 'Gagal otorisasi Google Play Developer API.', 502);
+      }
+
+      const verifyUrl = productType === 'subs'
+        ? `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(pkgName)}/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`
+        : `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(pkgName)}/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`;
+      const gpRes = await fetch(verifyUrl, {
+        headers: { Authorization: `Bearer ${oauthJson.access_token}` },
+      });
+      const gpData = await gpRes.json().catch(() => ({})) as Record<string, unknown>;
+      if (!gpRes.ok) {
+        return errorJson('Pembelian Google Play tidak valid atau belum terkonfirmasi.', 400);
+      }
+
+      if (productType === 'subs') {
+        const subState = String(gpData.subscriptionState || '');
+        if (subState !== 'SUBSCRIPTION_STATE_ACTIVE' && subState !== 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD') {
+          return errorJson(`Status langganan Google Play belum aktif (${subState || 'unknown'}).`, 402);
+        }
+      } else if (Number(gpData.purchaseState) !== 0) {
+        return errorJson('Pembelian Google Play belum berstatus lunas.', 402);
+      }
+
+      const sql = db(env);
+      const providerPaymentId = `gp:${purchaseToken.slice(0, 96)}`;
+      await sql.query(
+        `insert into payments (user_id, child_id, provider, provider_payment_id, invoice_number, plan_key, payment_method, amount_minor, base_amount_minor, currency, status, paid_at, raw_event)
+         values ($1, $2, 'google_play', $3, $4, $5, 'google_play_billing', $6, $6, 'IDR', 'paid', now(), $7::jsonb)
+         on conflict (provider_payment_id) do update set status = 'paid', paid_at = coalesce(payments.paid_at, now()), updated_at = now()`,
+        [user.id, childId || null, providerPaymentId, orderId, resolvedPlanKey, plan.amountIdr, JSON.stringify({ productId, productType, gpData })]
+      );
+
+      if (plan.kind === 'stars') {
+        if (childId && plan.stars) {
+          await sql.query(
+            `update children set total_stars = total_stars + $1, updated_at = now() where id = $2 and user_id = $3`,
+            [plan.stars, childId, user.id]
+          );
+        }
+      } else {
+        await sql.query(
+          `insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at)
+           values ($1, 'google_play', $2, $3, 'active', now(), case when $4 >= 999 then null else now() + ($4::text || ' months')::interval end)
+           on conflict (provider_subscription_id) do update set status = 'active', updated_at = now()`,
+          [user.id, providerPaymentId, resolvedPlanKey, plan.months || 1]
+        );
+        await sql.query(`update users set tier = 'pro', updated_at = now() where id = $1`, [user.id]);
+      }
+
+      return json({
+        ok: true,
+        provider: 'google_play',
+        planKey: resolvedPlanKey,
+        message: 'Pembelian Google Play berhasil diverifikasi dan diaktifkan.',
+      });
     }
 
     if (path === '/api/admin/me' && method === 'GET') {
