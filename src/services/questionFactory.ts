@@ -11,6 +11,7 @@ import { IQRA_1_PAGES } from '../data/iqraBook1Data';
 import { IQRA_2_PAGES } from '../data/iqraBook2Data';
 import { MEMORIZATION_BLOCKS } from '../data/blocksData';
 import { AdaptiveEloService } from './adaptiveEloService';
+import { getAgeTierConfig, getStoredGradeYear } from './ageCurriculumService';
 
 // -------------------------------------------------------------
 // QUESTION INTERFACES FOR ALL 8 GAMES
@@ -183,9 +184,12 @@ export class QuestionFactory {
       return { surahNumbers: graphActiveSurahs, isCustomHafalan: true };
     }
 
-    // Default starter surahs from Juz 30
+    const child = childId ? StorageService.getChildren().find((c) => c.id === childId) : undefined;
+    const tierConfig = getAgeTierConfig(getStoredGradeYear(childId, child?.age, child?.learningLevel));
+
+    // Default starter surahs calibrated by 9-year age tier (7-15 tahun)
     return {
-      surahNumbers: [112, 1, 114, 113, 108, 103, 107, 109, 106, 105],
+      surahNumbers: tierConfig.difficulty.preferredSurahs,
       isCustomHafalan: false,
     };
   }
@@ -194,10 +198,13 @@ export class QuestionFactory {
   // 1. GAME: SAMBUNG AYAT (continue_ayah)
   // -----------------------------------------------------------
   static generateContinueAyahQuestions(childId?: string, count: number = 8): ContinueAyahQuestion[] {
+    const child = childId ? StorageService.getChildren().find((c) => c.id === childId) : undefined;
+    const tierConfig = getAgeTierConfig(getStoredGradeYear(childId, child?.age, child?.learningLevel));
     const { surahNumbers, isCustomHafalan } = this.getActiveHafalanSurahs(childId);
-    // Deep pool across active surahs + full short Juz 30 surahs (>= 50 questions)
+    // Deep pool across active surahs + age-calibrated preferred surahs + Juz 30
     const allSurahs = Array.from(new Set([
       ...surahNumbers,
+      ...tierConfig.difficulty.preferredSurahs,
       1, 114, 113, 112, 111, 110, 109, 108, 107, 106, 105, 104, 103, 102, 101, 100, 99, 98, 97, 96, 95, 94, 93
     ]));
 
@@ -228,7 +235,7 @@ export class QuestionFactory {
         const otherDistractors = distractorEndingsPool
           .filter((d) => d.trim() !== correctEnding.trim())
           .sort(() => Math.random() - 0.5)
-          .slice(0, 3);
+          .slice(0, Math.max(2, tierConfig.difficulty.optionCount - 1));
 
         const options = [correctEnding, ...otherDistractors];
 
@@ -1161,7 +1168,63 @@ export class QuestionFactory {
       },
     ];
 
-    return [...rawItems].sort(() => Math.random() - 0.5).slice(0, count);
+    const advancedItems: TajwidBasketQuestion[] = [
+      {
+        arabicText: 'عِوَجًا ۜ قَيِّمًا',
+        question: 'Tanda huruf Sin kecil (س / ۜ) di atas ayat Al-Kahfi: 1–2 dibaca?',
+        buckets: [
+          { id: 'saktah', label: 'Saktah (Berhenti sejenak tanpa napas)', isCorrect: true },
+          { id: 'waqaf_lazim', label: 'Waqaf Lazim (Berhenti sambil ambil napas)', isCorrect: false },
+        ],
+        explanation: 'Saktah berarti berhenti sejenak (±2 harakat) tanpa mengambil napas lalu melanjutkan bacaan.',
+        nodeId: 'tajwid-gharib',
+        sourceLabel: 'Dari: Kurikulum Gharib (Usia 13–15 th)',
+      },
+      {
+        arabicText: 'مَجْرٰ۪ىهَا',
+        question: 'Bacaan huruf Ra berharakat fathah miring ke kasrah pada QS. Hud: 41 disebut?',
+        buckets: [
+          { id: 'imalah', label: 'Imalah (Bunyi antara A dan I / E)', isCorrect: true },
+          { id: 'isymam', label: 'Isymam (Memonyongkan bibir tanpa suara)', isCorrect: false },
+        ],
+        explanation: 'Imalah pada kata Majreha (QS. Hud: 41) dibaca miring antara fathah dan kasrah.',
+        nodeId: 'tajwid-gharib',
+        sourceLabel: 'Dari: Kurikulum Gharib (Usia 13–15 th)',
+      },
+      {
+        arabicText: 'جَاۤءَ نَصْرُ اللّٰهِ',
+        question: 'Huruf Mad bertemu Hamzah dalam satu kata (جَاۤءَ) termasuk hukum?',
+        buckets: [
+          { id: 'mad_wajib', label: 'Mad Wajib Muttashil (4–5 harakat)', isCorrect: true },
+          { id: 'mad_jaiz', label: 'Mad Jaiz Munfashil (di lain kata)', isCorrect: false },
+        ],
+        explanation: 'Mad Thabi’i bertemu Hamzah dalam satu kata dibaca panjang 4–5 harakat (Mad Wajib Muttashil).',
+        nodeId: 'tajwid-mad',
+        sourceLabel: 'Dari: Kurikulum Mad Far’i (Usia 11–15 th)',
+      },
+      {
+        arabicText: 'اَللّٰهُ الصَّمَدُ ۚ',
+        question: 'Cara membaca Lam Jalalah pada lafal اللّٰهُ setelah fathah/awal bacaan?',
+        buckets: [
+          { id: 'tafkhim', label: 'Tafkhim (Tebal)', isCorrect: true },
+          { id: 'tarqiq', label: 'Tarqiq (Tipis)', isCorrect: false },
+        ],
+        explanation: 'Lam Jalalah yang didahului fathah, dhammah, atau di awal kalimat dibaca tebal (Tafkhim).',
+        nodeId: 'tajwid-lam',
+        sourceLabel: 'Dari: Kurikulum Tajwid Lanjutan (Usia 12–15 th)',
+      },
+    ];
+
+    const child = childId ? StorageService.getChildren().find((c) => c.id === childId) : undefined;
+    const tierConfig = getAgeTierConfig(getStoredGradeYear(childId, child?.age, child?.learningLevel));
+    const pool =
+      tierConfig.difficulty.tajwidBand === 'mahir'
+        ? [...advancedItems, ...rawItems]
+        : tierConfig.difficulty.tajwidBand === 'menengah'
+        ? [...rawItems, ...advancedItems.slice(2)]
+        : rawItems;
+
+    return [...pool].sort(() => Math.random() - 0.5).slice(0, count);
   }
 
   // -----------------------------------------------------------

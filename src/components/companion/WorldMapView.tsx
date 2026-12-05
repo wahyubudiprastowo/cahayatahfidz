@@ -1,5 +1,12 @@
 import { CardCurriculum } from '../game/CardCurriculum';
 import { readCardCurriculum } from '../../services/cardCurriculumService';
+import {
+  AGE_CURRICULUM_TIERS,
+  CURRICULUM_YEAR_EVENT,
+  getAgeTierConfig,
+  getStoredGradeYear,
+  setStoredGradeYear,
+} from '../../services/ageCurriculumService';
 import { IMPORTED_CARD_GAMES, cardGameCover } from '../../data/importedCardGames';
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -198,19 +205,28 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const isPro = accountTier === 'pro';
   const [arenaCategory, setArenaCategory] = useState<'all' | 'cards3d' | 'pulau3d' | 'quran'>('all');
   const [cardProgress, setCardProgress] = useState(() => readCardCurriculum(child.id));
+  const [gradeYear, setGradeYear] = useState(() =>
+    getStoredGradeYear(child.id, child.age, child.learningLevel)
+  );
 
   useEffect(() => {
-    const refreshCards = () => setCardProgress(readCardCurriculum(child.id));
+    const refreshCards = () => {
+      setCardProgress(readCardCurriculum(child.id));
+      setGradeYear(getStoredGradeYear(child.id, child.age, child.learningLevel));
+    };
     refreshCards();
     window.addEventListener('storage', refreshCards);
     window.addEventListener('pageshow', refreshCards);
     window.addEventListener('cahaya:points-updated', refreshCards);
+    window.addEventListener(CURRICULUM_YEAR_EVENT, refreshCards);
     return () => {
       window.removeEventListener('storage', refreshCards);
       window.removeEventListener('pageshow', refreshCards);
       window.removeEventListener('cahaya:points-updated', refreshCards);
+      window.removeEventListener(CURRICULUM_YEAR_EVENT, refreshCards);
     };
-  }, [child.id]);
+  }, [child.id, child.age, child.learningLevel]);
+  const activeAgeTier = getAgeTierConfig(gradeYear);
 
   const handleShareCard = (payload: SharePayload, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -658,31 +674,68 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             </div>
           </div>
 
-          {/* Quick Continue Hero + Lightweight Category Filter */}
-          <div className="rounded-3xl border border-cyan-200 bg-gradient-to-r from-sky-50 via-cyan-50 to-emerald-50 p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-600 text-white">
-                  Rekomendasi Hari Ini
-                </span>
-                <span className="text-xs font-extrabold text-amber-700">
-                  ★ {cardProgress.total}/81 Bintang Kartu 3D
-                </span>
-                {cardProgress.dailyDone && (
-                  <span className="text-[11px] font-bold text-emerald-700">✓ Misi harian tercapai</span>
-                )}
+          {/* Quick Continue Hero + 9-Year Age Tier Selector (Ages 7-15) */}
+          <div className="rounded-3xl border border-cyan-200 bg-gradient-to-r from-sky-50 via-cyan-50 to-emerald-50 p-3.5 sm:p-4 space-y-3 shadow-xs">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-600 text-white">
+                    Rekomendasi Hari Ini
+                  </span>
+                  <span className="text-xs font-extrabold text-amber-700">
+                    ★ {cardProgress.total}/81 Bintang Kartu 3D
+                  </span>
+                  {cardProgress.dailyDone && (
+                    <span className="text-[11px] font-bold text-emerald-700">✓ Misi harian tercapai</span>
+                  )}
+                </div>
+                <p className="text-xs sm:text-sm font-bold text-[#164C68] mt-1">
+                  Lanjutkan tantangan berikutnya: <strong>{cardProgress.next.title}</strong>
+                </p>
               </div>
-              <p className="text-xs sm:text-sm font-bold text-[#164C68] mt-1">
-                Lanjutkan tantangan berikutnya: <strong>{cardProgress.next.title}</strong>
-              </p>
+              <button
+                type="button"
+                onClick={() => onLaunchMiniGame(cardProgress.next.id)}
+                className="min-h-11 shrink-0 rounded-2xl bg-gradient-to-r from-[#08B9EF] to-cyan-600 hover:from-cyan-500 hover:to-cyan-700 text-white px-4 py-2 text-xs sm:text-sm font-black shadow-sm cursor-pointer active:scale-95 transition-all"
+              >
+                ▶ Mainkan: {cardProgress.next.title}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => onLaunchMiniGame(cardProgress.next.id)}
-              className="min-h-11 shrink-0 rounded-2xl bg-gradient-to-r from-[#08B9EF] to-cyan-600 hover:from-cyan-500 hover:to-cyan-700 text-white px-4 py-2 text-xs sm:text-sm font-black shadow-sm cursor-pointer active:scale-95 transition-all"
-            >
-              ▶ Mainkan: {cardProgress.next.title}
-            </button>
+
+            <div className="pt-2.5 border-t border-cyan-200/70 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#164C68] text-white">
+                    Tahun {activeAgeTier.year} • {activeAgeTier.age} th ({activeAgeTier.schoolLabel})
+                  </span>
+                  <span className="text-[11px] font-bold text-cyan-900">
+                    {activeAgeTier.focusTitle}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 mt-0.5">{activeAgeTier.arenaFocus}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <select
+                  aria-label="Pilih jenjang usia belajar di Arena Game"
+                  value={gradeYear}
+                  onChange={(e) => setGradeYear(setStoredGradeYear(child.id, Number(e.target.value)))}
+                  className="min-h-11 rounded-xl bg-white border border-cyan-300 px-2.5 py-1.5 text-xs font-bold text-[#164C68] cursor-pointer shadow-2xs"
+                >
+                  {AGE_CURRICULUM_TIERS.map((t) => (
+                    <option key={t.year} value={t.year}>
+                      Tahun {t.year} • {t.age} th ({t.schoolLabel})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => onLaunchMiniGame(activeAgeTier.recommendedArenaGameId)}
+                  className="min-h-11 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 px-3 py-1.5 text-xs font-black shadow-2xs cursor-pointer active:scale-95 transition-all"
+                >
+                  Latihan Usia {activeAgeTier.age} th →
+                </button>
+              </div>
+            </div>
           </div>
 
           <div role="tablist" aria-label="Filter kategori arena game" className="flex gap-2 overflow-x-auto no-scrollbar pb-1">

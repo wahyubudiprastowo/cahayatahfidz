@@ -37,6 +37,11 @@ import { useAppAuth } from '../auth/ClerkAuthContext';
 import { SURAHS_METADATA } from '../../data/surahsMetadata';
 import { hydrateCanonicalQuranData } from '../../data/quranData';
 import {
+  CURRICULUM_YEAR_EVENT,
+  getAgeTierConfig,
+  getStoredGradeYear,
+} from '../../services/ageCurriculumService';
+import {
   QuestionFactory,
   ContinueAyahQuestion,
   ArrangeAyahQuestion,
@@ -171,6 +176,20 @@ export const GameHub: React.FC<GameHubProps> = ({
   const [showCelebration, setShowCelebration] = useState<boolean>(false);
   const [showVoiceSttModal, setShowVoiceSttModal] = useState<boolean>(false);
   const [companionStateVersion, setCompanionStateVersion] = useState<number>(0);
+  const [gradeYear, setGradeYear] = useState<number>(() => {
+    const child = StorageService.getChildren().find((c) => c.id === childId);
+    return getStoredGradeYear(childId, child?.age, child?.learningLevel);
+  });
+  useEffect(() => {
+    const syncYear = () => {
+      const child = StorageService.getChildren().find((c) => c.id === childId);
+      setGradeYear(getStoredGradeYear(childId, child?.age, child?.learningLevel));
+    };
+    syncYear();
+    window.addEventListener(CURRICULUM_YEAR_EVENT, syncYear);
+    return () => window.removeEventListener(CURRICULUM_YEAR_EVENT, syncYear);
+  }, [childId]);
+  const activeAgeTier = getAgeTierConfig(gradeYear);
 
   // Common Question Pointer
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0);
@@ -474,7 +493,7 @@ export const GameHub: React.FC<GameHubProps> = ({
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(arabic);
       utterance.lang = 'ar-SA';
-      utterance.rate = 0.75;
+      utterance.rate = activeAgeTier.difficulty.audioRate;
       utterance.pitch = 1.15;
       const voices = window.speechSynthesis.getVoices();
       const arVoice = voices.find((v) => v.lang.startsWith('ar') || v.lang.includes('SA'));
@@ -991,9 +1010,14 @@ export const GameHub: React.FC<GameHubProps> = ({
             <span>Pilih Game Lain</span>
           </button>
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-yellow-50 border border-yellow-200 text-amber-800 font-black text-xs shadow-xs">
-            <Star size={14} className="fill-yellow-400 text-yellow-500" />
-            <span>Skor: {score}</span>
+          <div className="flex items-center gap-2">
+            <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-2xl bg-cyan-50 border border-cyan-200 text-[#164C68] font-black text-[11px]">
+              Tahun {activeAgeTier.year} • {activeAgeTier.age} th
+            </span>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-yellow-50 border border-yellow-200 text-amber-800 font-black text-xs shadow-xs">
+              <Star size={14} className="fill-yellow-400 text-yellow-500" />
+              <span>Skor: {score}</span>
+            </div>
           </div>
         </div>
 
