@@ -85,9 +85,19 @@ export const AkunHome: React.FC<AkunHomeProps> = ({
   const toggleWebPush = async () => {
     setPushBusy(true);
     try {
+      if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        throw new Error(NotificationService.getCapability() === 'android-bridge'
+          ? 'Di aplikasi Android, pengingat dijadwalkan oleh sistem Android. Web Push hanya tersedia di browser/PWA.'
+          : 'Browser ini belum mendukung Web Push. Pengingat di dalam aplikasi tetap berjalan.');
+      }
       const token = await getToken();
       if (!token) throw new Error('Masuk dengan akun Google terlebih dahulu.');
-      if (!pushEnabled && !(await NotificationService.requestPermission())) throw new Error('Izin notifikasi belum diberikan di browser.');
+      if (!pushEnabled && !(await NotificationService.requestPermission())) {
+        const denied = typeof Notification !== 'undefined' && Notification.permission === 'denied';
+        throw new Error(denied
+          ? 'Izin notifikasi diblokir browser. Buka Pengaturan Situs di browser Anda lalu izinkan Notifikasi.'
+          : 'Izin notifikasi belum diberikan di browser.');
+      }
       const success = pushEnabled ? await NotificationService.unregisterServerSubscription(token) : await NotificationService.registerServerSubscription(token);
       if (!success) throw new Error('Perangkat belum berhasil dihubungkan. Coba lagi setelah memastikan notifikasi diizinkan.');
       setPushEnabled(!pushEnabled);

@@ -81,6 +81,7 @@ export type NotificationCapability = 'native' | 'android-bridge' | 'in-app-only'
 
 interface AndroidNotificationBridge {
   getNotificationPermission?: () => string;
+  getFcmToken?: () => string;
   canScheduleExactAlarms?: () => boolean;
   openExactAlarmSettings?: () => void;
   scheduleNotifications?: (settings: string) => boolean;
@@ -161,6 +162,22 @@ class NotificationServiceManager {
     }
   }
 
+  public async registerFcmSubscription(authToken: string, fcmTokenOverride?: string): Promise<boolean> {
+    if (!authToken) return false;
+    try {
+      const fcmToken = (fcmTokenOverride || this.getAndroidBridge()?.getFcmToken?.() || '').trim();
+      if (!fcmToken || fcmToken.length < 20) return false;
+      const response = await fetch('/api/push/fcm-register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', Authorization: `Bearer ${authToken}` },
+        body: JSON.stringify({ token: fcmToken }),
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
   public async registerServerSubscription(token: string): Promise<boolean> {
     if (!token || typeof navigator === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return false;
     try {
@@ -176,6 +193,27 @@ class NotificationServiceManager {
       return response.ok;
     } catch (error) {
       console.warn('Server Web Push subscription unavailable:', error);
+      return false;
+    }
+  }
+
+  public async syncServerSubscription(token: string, subscriptionOverride?: unknown): Promise<boolean> {
+    if (!token || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
+    try {
+      let subscription: unknown = subscriptionOverride || null;
+      if (!subscription) {
+        const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+        subscription = await registration?.pushManager?.getSubscription();
+      }
+      if (!subscription) return false;
+      const response = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ subscription }),
+      });
+      return response.ok;
+    } catch (error) {
+      console.warn('Server Web Push subscription sync unavailable:', error);
       return false;
     }
   }
@@ -508,13 +546,12 @@ class NotificationServiceManager {
   public async triggerAndroidPushNotification(
     title: string,
     body: string,
-    targetUrl: string = '/#calendar'
+    targetUrl: string = '/#/calendar'
   ): Promise<boolean> {
     if (typeof window === 'undefined') return false;
 
-    this.playChimeSound();
-
     const bridge = this.getAndroidBridge();
+    if (!bridge?.showNotificationWithMode) this.playChimeSound();
     if (bridge?.requestNotificationPermission) {
       try {
         await bridge.requestNotificationPermission();
@@ -523,7 +560,11 @@ class NotificationServiceManager {
 
     if (bridge?.showNotification) {
       try {
-        if (await bridge.showNotification(title, body, targetUrl, `android-launcher-push-${Date.now()}`)) return true;
+        const tag = `android-launcher-push-${Date.now()}`;
+        const delivered = bridge.showNotificationWithMode
+          ? await bridge.showNotificationWithMode(title, body, targetUrl, tag, true)
+          : await bridge.showNotification(title, body, targetUrl, tag);
+        if (delivered) return true;
       } catch (error) {
         console.warn('Android notification bridge unavailable:', error);
       }

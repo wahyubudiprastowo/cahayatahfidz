@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "264188871735",
+    "project_id": "gen-lang-client-0439513328",
+    "storage_bucket": "gen-lang-client-0439513328.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:264188871735:android:3705515f343a83b6446bb2",
+        "android_client_info": {
+          "package_name": "id.sch.brightacademy.cahayatahfidz"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "264188871735-5tos4u0ooj6g8kvdvkmki7a7vkqb6kr3.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDNeKWeiYYkaVn_tduFWHMy7iLYRaJLOWE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "264188871735-5tos4u0ooj6g8kvdvkmki7a7vkqb6kr3.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -13,6 +13,7 @@ import { getStageForXp, COMPANION_DIALOGUES, ROOM_DECORATIONS } from '../data/co
 import { StorageService } from './storageService';
 import { MEMORIZATION_BLOCKS } from '../data/blocksData';
 import { SURAHS_METADATA } from '../data/surahsMetadata';
+import { localDateKey } from './localDate';
 
 const COMPANION_KEY_PREFIX = 'cahaya_tahfiz_companion_';
 const QUESTS_KEY_PREFIX = 'cahaya_tahfiz_quests_';
@@ -59,7 +60,7 @@ export class CompanionService {
           data.gardenDays = [false, false, false, false, false, false, false];
         }
 
-        const today = new Date().toISOString().split('T')[0];
+        const today = localDateKey();
         if (data.lastWateredDate !== today) {
           data.gardenWateredToday = false;
         }
@@ -78,10 +79,10 @@ export class CompanionService {
       }
     }
 
-    // Default Companion initialization
+    // Default Companion initialization. A brand-new profile starts with nothing
+    // earned: no garden attendance, no surahs counted, no personality levels.
     const initialStage = getStageForXp(currentXp).id;
     const initialGarden = [false, false, false, false, false, false, false];
-    initialGarden[getTodayDayIndex()] = true;
 
     const initialData: CompanionData = {
       childId,
@@ -95,11 +96,11 @@ export class CompanionService {
       cleanliness: 95,
       energy: 85,
       traits: {
-        hafiz: 5,
-        tartil: 4,
-        reader: 4,
-        scholar: 3,
-        explorer: 4,
+        hafiz: 0,
+        tartil: 0,
+        reader: 0,
+        scholar: 0,
+        explorer: 0,
       },
       roomItems: ['carpet-bintang', 'tanaman-cahaya'],
       unlockedItems: ['carpet-bintang', 'tanaman-cahaya'],
@@ -108,11 +109,11 @@ export class CompanionService {
       gardenWeekId: currentWeekId,
       gardenWateredToday: false,
       seedsCount: 3,
-      surahsCompletedCount: 1,
-      foodTreatsAvailable: 1, // Ready to feed right away!
-      surahsSinceLastFeed: 1,
+      surahsCompletedCount: 0,
+      foodTreatsAvailable: 1, // Starter gift so the first feeding interaction works
+      surahsSinceLastFeed: 0,
       requiredSurahsPerFeed: 1,
-      lastActiveDate: new Date().toISOString().split('T')[0],
+      lastActiveDate: localDateKey(),
       dialogueMessage: 'Assalamu\'alaikum! Lumi senang sekali belajar bersamamu!',
     };
 
@@ -358,7 +359,7 @@ export class CompanionService {
    * Generates or fetches today's dynamic Spaced Repetition & adaptive quests
    */
   static getDailyQuests(childId: string): DailyQuest[] {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
     const key = `${QUESTS_KEY_PREFIX}${childId}_${today}`;
     const stored = localStorage.getItem(key);
 
@@ -541,7 +542,7 @@ export class CompanionService {
     actionType: DailyQuest['actionType'],
     amount: number = 1
   ): DailyQuest[] {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
     const key = `${QUESTS_KEY_PREFIX}${childId}_${today}`;
     const quests = this.getDailyQuests(childId);
 
@@ -561,7 +562,7 @@ export class CompanionService {
         if (q.current >= q.target) {
           q.completed = true;
           anyNewlyCompleted = true;
-          const todayStr = new Date().toISOString().split('T')[0];
+          const todayStr = localDateKey();
           // Award quest bonus to child points with dedup
           StorageService.recordPoints(
             childId,
@@ -602,12 +603,12 @@ export class CompanionService {
    * Check if today's 3-quest completion bonus (30 ⭐) is claimed
    */
   static isDailyBonusClaimed(childId: string): boolean {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
     return localStorage.getItem(`bonus_claimed_${childId}_${today}`) === 'true';
   }
 
   static claimDailyBonus(childId: string): boolean {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
     const quests = this.getDailyQuests(childId);
     const allDone = quests.every((q) => q.completed);
 
@@ -634,25 +635,6 @@ export class CompanionService {
       return true;
     }
     return false;
-  }
-
-  /**
-   * Top-up stars for active child profile (Simulated purchases & parent gifting)
-   */
-  static topupStars(childId: string, starsAmount: number, packageName: string): { success: boolean; newTotalStars: number; message: string } {
-    StorageService.recordPoints(
-      childId,
-      'PRACTICE_AYAH',
-      0,
-      starsAmount,
-      `Beli Bintang: ${packageName}`
-    );
-    const updated = StorageService.getActiveChild();
-    return {
-      success: true,
-      newTotalStars: updated.totalStars,
-      message: `Alhamdulillah! Berhasil menambahkan +${starsAmount} ⭐ Bintang untuk ${updated.name}!`,
-    };
   }
 
   /**
@@ -876,7 +858,7 @@ export class CompanionService {
    */
   static cleanCompanion(childId: string): { success: boolean; message: string } {
     const companion = this.getCompanionData(childId);
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
 
     if (companion.lastCleanedDate === today) {
       return {
@@ -950,8 +932,8 @@ export class CompanionService {
 
     // Check if any block is due tomorrow
     const allBlocks = StorageService.getBlockProgress(childId);
-    const today = new Date().toISOString().split('T')[0];
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    const today = localDateKey();
+    const tomorrow = localDateKey(new Date(Date.now() + 86400000));
     const tomorrowDue = allBlocks.find(
       (b) => b.nextReviewAt && b.nextReviewAt.startsWith(tomorrow) && b.state !== 'NOT_STARTED'
     );
@@ -989,7 +971,7 @@ export class CompanionService {
    */
   static onChildDailyLogin(childId: string): { isNewDay: boolean; companion: CompanionData } {
     const companion = this.getCompanionData(childId);
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
     const isNewDay = companion.lastLoginDate !== today;
 
     if (isNewDay) {
@@ -1064,7 +1046,7 @@ export class CompanionService {
    */
   static waterGarden(childId: string): { success: boolean; message: string; bloomed: boolean } {
     const companion = this.getCompanionData(childId);
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
     const dayIdx = getTodayDayIndex();
 
     if (companion.lastWateredDate === today || companion.gardenWateredToday) {
@@ -1186,7 +1168,7 @@ export class CompanionService {
    * First 3 games = 100% XP (10 XP), next 3 = 50% XP (5 XP), after = 0 XP
    */
   static getGameXpReward(childId: string): number {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
     const key = `${GAME_COUNT_PREFIX}${childId}_${today}`;
     const playedCount = Number(localStorage.getItem(key) || 0);
 
@@ -1202,7 +1184,7 @@ export class CompanionService {
    * First 3 games = 3 Stars, next 3 = 1 Star, after = 0 Stars (daily cap enforced)
    */
   static getGameStarReward(childId: string): number {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
     const key = `${GAME_COUNT_PREFIX}${childId}_${today}`;
     // Read count without double incrementing if called with getGameXpReward
     const playedCount = Math.max(0, Number(localStorage.getItem(key) || 1) - 1);

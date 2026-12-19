@@ -12,6 +12,7 @@ import { IQRA_2_PAGES } from '../data/iqraBook2Data';
 import { MEMORIZATION_BLOCKS } from '../data/blocksData';
 import { AdaptiveEloService } from './adaptiveEloService';
 import { getAgeTierConfig, getStoredGradeYear } from './ageCurriculumService';
+import { localDateKey } from './localDate';
 
 // -------------------------------------------------------------
 // QUESTION INTERFACES FOR ALL 8 GAMES
@@ -1600,7 +1601,7 @@ export class QuestionFactory {
     count: number = 5
   ): { questions: DuelQuestion[]; targetNodes: LearningNode[] } {
     const graph = StorageService.getLearningGraph(childId);
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = localDateKey();
 
     const dueNodes: LearningNode[] = [];
     const inProgressNodes: LearningNode[] = [];

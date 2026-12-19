@@ -105,7 +105,7 @@ const STORAGE_PREFIX = 'cahaya_tahfiz_adab_tasks_';
 
 export class AdabService {
   private static getTodayKey(childId: string): string {
-    const today = new Date().toISOString().split('T')[0];
+    const today = StorageService.localDateKey();
     return `${STORAGE_PREFIX}${childId}_${today}`;
   }
 
@@ -167,7 +167,8 @@ export class AdabService {
     const key = this.getTodayKey(childId);
     localStorage.setItem(key, JSON.stringify(updatedTasks));
 
-    // If completed, award XP and Stars to child profile via Ledger
+    // If completed, award XP and Stars to child profile via Ledger. The
+    // reference key is shared with the calendar checklist so one act pays once.
     if (isNowCompleted && changedTask) {
       const task = changedTask as AdabTaskItem;
       StorageService.recordPoints(
@@ -176,8 +177,8 @@ export class AdabService {
         task.xpReward,
         task.starReward,
         `Adab Santri: ${task.title}`,
-        'adab-task',
-        `${key}:${task.id}`
+        'daily-adab-task',
+        `${childId}:${StorageService.localDateKey()}:${StorageService.adabRewardKey(task.id)}`
       );
     }
 

@@ -1,7 +1,8 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { ProgressLoadBoundary } from './ProgressLoadBoundary';
+import { lazyWithRetry } from '../common/RouteLoadBoundary';
 
-const Chart = React.lazy(() => import('./DailyDurationBarChart').then(module => ({ default: module.DailyDurationBarChart })));
+const Chart = lazyWithRetry(() => import('./DailyDurationBarChart').then(module => ({ default: module.DailyDurationBarChart })));
 type Props = React.ComponentProps<typeof import('./DailyDurationBarChart').DailyDurationBarChart>;
 
 export function DeferredDailyDurationChart(props: Props) {

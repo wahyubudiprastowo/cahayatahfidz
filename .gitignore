@@ -17,3 +17,7 @@ tmp/
 # Python audit caches are generated locally.
 __pycache__/
 *.py[cod]
+.wrangler/
+tools/android-release/.gradle/
+tools/android-release/build/
+tools/android-release/app/build/

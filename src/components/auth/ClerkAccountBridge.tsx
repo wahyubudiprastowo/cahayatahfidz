@@ -3,6 +3,8 @@ import { StorageService } from '../../services/storageService';
 import { UserAccount } from '../../types';
 import { useAppAuth } from './ClerkAuthContext';
 import { getDirectGoogleSession } from '../../services/directGoogleAuth';
+import { installPlayBillingReconciler } from '../../services/playBilling';
+import { NotificationService } from '../../services/notificationService';
 
 interface ClerkAccountBridgeProps {
   onAccountSynced?: (account: UserAccount) => void;
@@ -15,7 +17,64 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
 
   useEffect(() => {
     StorageService.configureCloudTokenProvider(isLoaded && isSignedIn ? getToken : null);
-    return () => StorageService.configureCloudTokenProvider(null);
+    const activeId = getDirectGoogleSession()?.user?.id || userId;
+    const cleanupBilling = isLoaded && isSignedIn
+      ? installPlayBillingReconciler(getToken, ({ planKey, starPackId }) => {
+          if (planKey && activeId) {
+            const updated = StorageService.setServerAccountTier('pro', activeId);
+            onAccountSynced?.(updated);
+          } else if (starPackId) {
+            onAccountSynced?.(StorageService.getUserAccount());
+          }
+        })
+      : () => {};
+    return () => {
+      cleanupBilling();
+      StorageService.configureCloudTokenProvider(null);
+    };
+  }, [getToken, isLoaded, isSignedIn, onAccountSynced, userId]);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+    let cancelled = false;
+    const container = typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? navigator.serviceWorker : null;
+    const syncPush = async (subscription?: unknown) => {
+      const token = await getToken();
+      if (!token || cancelled) return;
+      if (NotificationService.getCapability() === 'android-bridge') {
+        await NotificationService.registerFcmSubscription(token);
+        return;
+      }
+      if (subscription) {
+        await NotificationService.syncServerSubscription(token, subscription);
+        return;
+      }
+      const alreadySubscribed = await NotificationService.hasServerSubscription();
+      if (alreadySubscribed) {
+        await NotificationService.syncServerSubscription(token);
+      } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        await NotificationService.registerServerSubscription(token);
+      }
+    };
+    void syncPush();
+    const handleServiceWorkerMessage = (event: MessageEvent) => {
+      if (event.data?.type !== 'PUSH_SUBSCRIPTION_CHANGED') return;
+      void syncPush(event.data.subscription);
+    };
+    const handleFcmToken = (event: Event) => {
+      const fcmToken = String((event as CustomEvent)?.detail || '').trim();
+      if (!fcmToken) return;
+      void getToken().then((authToken) => {
+        if (authToken && !cancelled) void NotificationService.registerFcmSubscription(authToken, fcmToken);
+      });
+    };
+    if (container) container.addEventListener('message', handleServiceWorkerMessage);
+    window.addEventListener('cahaya:fcm-token', handleFcmToken);
+    return () => {
+      cancelled = true;
+      if (container) container.removeEventListener('message', handleServiceWorkerMessage);
+      window.removeEventListener('cahaya:fcm-token', handleFcmToken);
+    };
   }, [getToken, isLoaded, isSignedIn]);
 
   useEffect(() => {
@@ -85,6 +144,10 @@ export function ClerkAccountBridge({ onAccountSynced }: ClerkAccountBridgeProps)
           StorageService.setServerAccountTier(entitlements.tier, activeId);
         }
       }
+
+      // Hydrate learner profiles from Neon so a new device or a cleared cache
+      // restores the children instead of starting from the guest placeholder.
+      await StorageService.hydrateChildrenFromCloud(activeId);
 
       lastSyncKey.current = syncKey;
       onAccountSynced?.(StorageService.getUserAccount());

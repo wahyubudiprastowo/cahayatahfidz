@@ -3,7 +3,9 @@ import {
   clearDirectGoogleSession,
   DIRECT_GOOGLE_AUTH_EVENT,
   getDirectGoogleSession,
+  hasNativeGoogleSignIn,
   startDirectGoogleOAuth,
+  startNativeGoogleSignIn,
   type DirectGoogleSession,
 } from '../../services/directGoogleAuth';
 
@@ -16,8 +18,8 @@ export interface AppAuthContextValue {
   openSignIn?: (props?: any) => void;
   openSignUp?: (props?: any) => void;
   signOut?: () => Promise<void>;
-  signInWithGoogle?: () => Promise<void>;
-  signUpWithGoogle?: () => Promise<void>;
+  signInWithGoogle?: () => Promise<boolean>;
+  signUpWithGoogle?: () => Promise<boolean>;
   signInWithEmail?: (email: string, password: string) => Promise<{ secondFactorRequired: boolean }>;
   verifyEmailSecondFactor?: (code: string) => Promise<void>;
   signUpWithEmail?: (email: string, password: string) => Promise<{ verificationRequired: boolean }>;
@@ -57,12 +59,30 @@ export function ClerkAuthContextBridge({ children }: { children: ReactNode }) {
     return getDirectGoogleSession()?.token || null;
   }, []);
 
-  const signInWithGoogle = useCallback(async () => {
+  /**
+   * Prefer native Credential Manager inside the Android app so the sign-in uses
+   * the Google account already on the phone. The Chrome round-trip stays as a
+   * fallback for the web build and for devices without Play Services.
+   */
+  const signInWithGoogle = useCallback(async (): Promise<boolean> => {
+    if (hasNativeGoogleSignIn()) {
+      const result = await startNativeGoogleSignIn();
+      // `true` lets the modal close immediately; cancellation keeps it open.
+      if (result.ok) return true;
+      if (result.cancelled) return false;
+    }
     startDirectGoogleOAuth();
+    return false;
   }, []);
 
-  const signUpWithGoogle = useCallback(async () => {
+  const signUpWithGoogle = useCallback(async (): Promise<boolean> => {
+    if (hasNativeGoogleSignIn()) {
+      const result = await startNativeGoogleSignIn();
+      if (result.ok) return true;
+      if (result.cancelled) return false;
+    }
     startDirectGoogleOAuth();
+    return false;
   }, []);
 
   const openSignIn = useCallback(() => {

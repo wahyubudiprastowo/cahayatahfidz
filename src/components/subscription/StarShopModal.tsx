@@ -159,7 +159,16 @@ export const StarShopModal: React.FC<StarShopModalProps> = ({
           return;
         }
         const totalStarsPurchased = selectedPack.baseStars + selectedPack.bonusStars;
-        setPaymentSuccess(`Pembelian Google Play berhasil! ${totalStarsPurchased} ⭐ sudah ditambahkan.`);
+        // The server is authoritative for the purchased balance. Write it back
+        // so the UI reflects the purchase immediately instead of lying.
+        if (typeof result.starsBalance === 'number' && result.starsBalance >= 0) {
+          StorageService.applyServerStarBalance(child.id, result.starsBalance);
+        }
+        setPaymentSuccess(
+          result.alreadyProcessed
+            ? 'Pembelian ini sudah pernah diproses. Saldo bintang sudah sesuai.'
+            : `Pembelian Google Play berhasil! ${totalStarsPurchased} ⭐ sudah ditambahkan.`
+        );
         playSound(659.25);
         try { confetti({ particleCount: 50, spread: 70, origin: { y: 0.6 }, colors: ['#FFD83E', '#08B9EF', '#81E850', '#FF946F'] }); } catch {}
         onStarsUpdated();
@@ -185,6 +194,15 @@ export const StarShopModal: React.FC<StarShopModalProps> = ({
           playSound(659.25);
           try { confetti({ particleCount: 50, spread: 70, origin: { y: 0.6 }, colors: ['#FFD83E', '#08B9EF', '#81E850', '#FF946F'] }); } catch {}
           onStarsUpdated();
+          // Midtrans credits the balance via webhook, not on redirect. Re-read
+          // the server balance a few times so the stars appear without reload.
+          void (async () => {
+            for (const delay of [5000, 15000]) {
+              await new Promise((resolve) => window.setTimeout(resolve, delay));
+              const children = await StorageService.hydrateChildrenFromCloud();
+              if (children.some((entry) => entry.id === child.id)) onStarsUpdated();
+            }
+          })();
           setTimeout(() => setPaymentSuccess(null), 5000);
         },
         onPending: () => setActionNotice('Pembayaran menunggu penyelesaian. Bintang masuk otomatis setelah pembayaran dikonfirmasi.'),

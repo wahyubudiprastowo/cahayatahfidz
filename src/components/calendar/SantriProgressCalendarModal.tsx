@@ -119,7 +119,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
   const [currentYear, setCurrentYear] = useState<number>(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState<number>(today.getMonth() + 1); // 1-12
   const [selectedDate, setSelectedDate] = useState<string>(
-    today.toISOString().split('T')[0]
+    StorageService.localDateKey(today)
   );
 
   // Active Tab inside Day Drawer: 'smart_goal' | 'rekap' | 'adab' | 'target' | 'ujian' | 'learning_graph'
@@ -308,7 +308,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
     'Hadiah Spesial: Buku Cerita Sahabat Nabi & Es Krim Favorit 🍦'
   );
   const [wizardStartDate, setWizardStartDate] = useState<string>(
-    today.toISOString().split('T')[0]
+    StorageService.localDateKey(today)
   );
 
   // New Custom Task Modal State
@@ -326,7 +326,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
   const [targetQty, setTargetQty] = useState<number>(10);
   const [targetUnit, setTargetUnit] = useState<string>('Ayat');
   const [targetDeadline, setTargetDeadline] = useState<string>(
-    new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0]
+    StorageService.localDateKey(new Date(Date.now() + 7 * 86400000))
   );
   const [targetReward, setTargetReward] = useState<string>('Hadiah dari Abi & Bunda');
 
@@ -439,7 +439,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
     const now = new Date();
     setCurrentYear(now.getFullYear());
     setCurrentMonth(now.getMonth() + 1);
-    setSelectedDate(now.toISOString().split('T')[0]);
+    setSelectedDate(StorageService.localDateKey(now));
   };
 
   // Generate calendar days matrix
@@ -466,7 +466,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
         dateStr,
         dayNumber: dayNum,
         isCurrentMonth: false,
-        isToday: dateStr === today.toISOString().split('T')[0],
+        isToday: dateStr === StorageService.localDateKey(today),
         isSelected: dateStr === selectedDate,
       });
     }
@@ -478,7 +478,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
         dateStr,
         dayNumber: day,
         isCurrentMonth: true,
-        isToday: dateStr === today.toISOString().split('T')[0],
+        isToday: dateStr === StorageService.localDateKey(today),
         isSelected: dateStr === selectedDate,
       });
     }
@@ -493,7 +493,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
         dateStr,
         dayNumber: day,
         isCurrentMonth: false,
-        isToday: dateStr === today.toISOString().split('T')[0],
+        isToday: dateStr === StorageService.localDateKey(today),
         isSelected: dateStr === selectedDate,
       });
     }
@@ -506,25 +506,64 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
     NotificationService.playChimeSound();
     const task = adabTasks.find((item) => item.id === taskId);
     const isCompleted = dailyAdabLog.completedTaskIds.includes(taskId);
-    const updatedLog = isCloudCalendar
-      ? {
-          ...dailyAdabLog,
-          completedTaskIds: isCompleted
-            ? dailyAdabLog.completedTaskIds.filter((id) => id !== taskId)
-            : [...dailyAdabLog.completedTaskIds, taskId],
-          earnedStars: Math.max(0, (dailyAdabLog.earnedStars || 0) + (isCompleted ? -(task?.starsReward || 0) : (task?.starsReward || 0))),
-        }
-      : StorageService.toggleAdabTask(activeChild.id, selectedDate, taskId);
+    let awardedStars = 0;
+    let updatedLog: DailyAdabLog;
+    if (isCloudCalendar) {
+      let earnedStars = dailyAdabLog.earnedStars || 0;
+      if (!isCompleted && task) {
+        // Cloud calendar state is cosmetic on its own: it never touched the
+        // reward ledger, so the UI promised stars that were never credited.
+        const entry = StorageService.recordPoints(
+          activeChild.id,
+          'ADAB_TASK',
+          task.xpReward,
+          task.starsReward,
+          `Adab: ${task.title}`,
+          'daily-adab-task',
+          `${activeChild.id}:${selectedDate}:${StorageService.adabRewardKey(taskId)}`
+        );
+        awardedStars = entry.stars || 0;
+        earnedStars += awardedStars;
+      }
+      updatedLog = {
+        ...dailyAdabLog,
+        completedTaskIds: isCompleted
+          ? dailyAdabLog.completedTaskIds.filter((id) => id !== taskId)
+          : [...dailyAdabLog.completedTaskIds, taskId],
+        // Unchecking keeps the stars already credited (same as the local path)
+        // instead of pretending the reward was taken back.
+        earnedStars: Math.max(0, earnedStars),
+      };
+    } else {
+      updatedLog = StorageService.toggleAdabTask(activeChild.id, selectedDate, taskId);
+      awardedStars = task?.starsReward || 0;
+    }
     setDailyAdabLog({ ...updatedLog });
     setMonthOverview(
-      StorageService.getMonthCalendarOverview(activeChild.id, currentYear, currentMonth)
+      isCloudCalendar
+        ? rebuildCloudMonthOverview(
+            {
+              adabTasks,
+              adabLogs: { ...cloudAdabLogsRef.current, [selectedDate]: updatedLog },
+              customTargets,
+              examSchedules,
+              smartGoal,
+            },
+            currentYear,
+            currentMonth
+          )
+        : StorageService.getMonthCalendarOverview(activeChild.id, currentYear, currentMonth)
     );
     setChronologicalActivities(
       StorageService.getDailyChronologicalRecap(activeChild.id, selectedDate)
     );
 
-    if (updatedLog.completedTaskIds.includes(taskId)) {
-      setFeedbackToast(`Alhamdulillah! +${task?.starsReward || 5} Bintang untuk ${task?.title}`);
+    if (!isCompleted) {
+      setFeedbackToast(
+        awardedStars > 0
+          ? `Alhamdulillah! +${awardedStars} Bintang untuk ${task?.title}`
+          : `Tercatat: ${task?.title}`
+      );
       setTimeout(() => setFeedbackToast(null), 3500);
     }
   };
@@ -546,7 +585,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
     const newGoal = isCloudCalendar
       ? (() => {
           const totalAyat = Math.max(1, wizardEndAyah - wizardStartAyah + 1);
-          const endDate = new Date(new Date(wizardStartDate).getTime() + 6 * 86400000).toISOString().split('T')[0];
+          const endDate = StorageService.localDateKey(new Date(new Date(wizardStartDate).getTime() + 6 * 86400000));
           return {
             id: `smart-goal-${Date.now()}`,
             childId: activeChild.id,
@@ -703,7 +742,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
         id: `target-${activeChild.id}-${Date.now()}`,
         childId: activeChild.id,
         currentProgress: 0,
-        startDate: new Date().toISOString().split('T')[0],
+        startDate: StorageService.localDateKey(),
         isAchieved: false,
         createdAt: new Date().toISOString(),
       }]);
@@ -779,7 +818,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
       await NotificationService.triggerAndroidPushNotification(
         `⭐ Agenda Santri: Waktu Murojaah ${activeChild.name}!`,
         `Assalamu'alaikum! Yuk temani ${activeChild.name} murojaah, cek daily task adab, dan pantau progres hafalan hari ini ✨`,
-        '/#calendar'
+        '/#/calendar'
       );
       setFeedbackToast('Push notification berhasil dikirim ke Android Launcher / Mobile Status Bar! 📲');
     } catch {
@@ -1448,7 +1487,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
                     <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
                       {smartGoal.dailyPortions.map((portion) => {
                         const isSelectedDate = portion.date === selectedDate;
-                        const isToday = portion.date === today.toISOString().split('T')[0];
+                        const isToday = portion.date === StorageService.localDateKey(today);
 
                         return (
                           <div
@@ -1558,6 +1597,14 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
 
                 {/* CHRONOLOGICAL TIMELINE LIST */}
                 <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+                  {chronologicalActivities.length === 0 && (
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center">
+                      <p className="text-xs font-bold text-slate-600">Belum ada aktivitas tercatat pada tanggal ini.</p>
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Rekaman murojaah, latihan, adab, dan ujian akan muncul di sini setelah dikerjakan.
+                      </p>
+                    </div>
+                  )}
                   {chronologicalActivities.map((act, i) => (
                     <div
                       key={act.id || i}
@@ -1756,6 +1803,12 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
 
                 {/* TARGETS LIST */}
                 <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                  {customTargets.length === 0 && (
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center">
+                      <p className="text-xs font-bold text-slate-600">Belum ada target belajar.</p>
+                      <p className="text-[11px] text-slate-500 mt-1">Tekan “Buat Target” untuk menetapkan target hafalan bersama orang tua.</p>
+                    </div>
+                  )}
                   {customTargets.map((target) => {
                     const percent = Math.min(
                       100,
@@ -1840,6 +1893,12 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
 
                 {/* EXAM LIST */}
                 <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                  {examSchedules.length === 0 && (
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center">
+                      <p className="text-xs font-bold text-slate-600">Belum ada ujian terjadwal.</p>
+                      <p className="text-[11px] text-slate-500 mt-1">Jadwalkan ujian tasmi’ atau murojaah bersama ustadz/orang tua.</p>
+                    </div>
+                  )}
                   {examSchedules.map((exam) => (
                     <div
                       key={exam.id}
@@ -2004,7 +2063,7 @@ export const SantriProgressCalendarModal: React.FC<SantriProgressCalendarModalPr
                       {Object.values(learningGraph.nodes)
                         .filter((n) => {
                           const s = learningGraph.userProgress[n.nodeId];
-                          const todayStr = new Date().toISOString().split('T')[0];
+                          const todayStr = StorageService.localDateKey();
                           return s && s.nextReviewDate && s.nextReviewDate <= todayStr && s.mastery > 0;
                         })
                         .slice(0, 4)

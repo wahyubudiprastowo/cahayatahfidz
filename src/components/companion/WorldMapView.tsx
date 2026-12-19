@@ -62,8 +62,9 @@ import { CardShareButton } from '../common/CardShareButton';
 import { ShareModal, SharePayload } from '../common/ShareModal';
 import { LeaderboardAndActivityView } from '../game/LeaderboardAndActivityView';
 import { getDecorationAssetSrc } from './assetCatalog';
+import { lazyWithRetry } from '../common/RouteLoadBoundary';
 
-const World3DExplorer = React.lazy(() => import('../game/World3DExplorer').then(module => ({ default: module.World3DExplorer })));
+const World3DExplorer = lazyWithRetry(() => import('../game/World3DExplorer').then(module => ({ default: module.World3DExplorer })));
 
 const HIJAIYAH_3D_GAMES = [
   {
@@ -74,7 +75,7 @@ const HIJAIYAH_3D_GAMES = [
     icon: '🗺️',
     gradient: 'from-[#164C68] via-[#0e638b] to-[#08B9EF]',
     gamePath: '/games/brightoria/arcade-3d.html',
-    cover: '/games/brightoria/covers/pulau-fathah.jpg',
+    cover: '/games/brightoria/covers/arcade-3d.jpg',
   },
   {
     id: 'brightoria_fathah',
@@ -147,6 +148,7 @@ const HIJAIYAH_3D_GAMES = [
     cover: '/games/brightoria/covers/kota-al.jpg',
   },
 ] as const;
+const HIJAIYAH_ISLAND_COUNT = HIJAIYAH_3D_GAMES.filter(game => game.id !== 'brightoria_arcade').length;
 
 const renderDecorationVisual = (id: string, fallbackIcon: string, size = 42) => {
   const suppliedAsset = getDecorationAssetSrc(id);
@@ -695,10 +697,27 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => onLaunchMiniGame(cardProgress.next.id)}
-                className="min-h-11 shrink-0 rounded-2xl bg-gradient-to-r from-[#08B9EF] to-cyan-600 hover:from-cyan-500 hover:to-cyan-700 text-white px-4 py-2 text-xs sm:text-sm font-black shadow-sm cursor-pointer active:scale-95 transition-all"
+                onClick={() => {
+                  if (!StorageService.isGameUnlocked(cardProgress.next.id, accountTier)) {
+                    setLockedGamePrompt({
+                      title: cardProgress.next.title,
+                      desc: accountTier === 'guest'
+                        ? 'Daftar akun FREE untuk membuka kartu 3D pengantar, atau aktifkan PRO untuk seluruh kartu.'
+                        : 'Kartu tahap ini tersedia pada paket PRO. Kartu tahap pertama tetap gratis.',
+                    });
+                    return;
+                  }
+                  onLaunchMiniGame(cardProgress.next.id);
+                }}
+                className={`min-h-11 shrink-0 rounded-2xl text-white px-4 py-2 text-xs sm:text-sm font-black shadow-sm cursor-pointer active:scale-95 transition-all ${
+                  StorageService.isGameUnlocked(cardProgress.next.id, accountTier)
+                    ? 'bg-gradient-to-r from-[#08B9EF] to-cyan-600 hover:from-cyan-500 hover:to-cyan-700'
+                    : 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500'
+                }`}
               >
-                ▶ Mainkan: {cardProgress.next.title}
+                {StorageService.isGameUnlocked(cardProgress.next.id, accountTier)
+                  ? `▶ Mainkan: ${cardProgress.next.title}`
+                  : `🔒 Buka: ${cardProgress.next.title}`}
               </button>
             </div>
 
@@ -729,7 +748,18 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 </select>
                 <button
                   type="button"
-                  onClick={() => onLaunchMiniGame(activeAgeTier.recommendedArenaGameId)}
+                  onClick={() => {
+                    if (!StorageService.isGameUnlocked(activeAgeTier.recommendedArenaGameId, accountTier)) {
+                      setLockedGamePrompt({
+                        title: `Latihan Usia ${activeAgeTier.age} th`,
+                        desc: accountTier === 'guest'
+                          ? 'Daftar akun FREE untuk membuka latihan ini, atau aktifkan PRO untuk seluruh arena.'
+                          : 'Latihan untuk jenjang usia ini memakai game PRO. Arena usia lain tetap bisa dicoba.',
+                      });
+                      return;
+                    }
+                    onLaunchMiniGame(activeAgeTier.recommendedArenaGameId);
+                  }}
                   className="min-h-11 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 px-3 py-1.5 text-xs font-black shadow-2xs cursor-pointer active:scale-95 transition-all"
                 >
                   Latihan Usia {activeAgeTier.age} th →
@@ -742,8 +772,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             {[
               { id: 'all', label: '✨ Semua Arena' },
               { id: 'cards3d', label: '🃏 Kartu 3D (9)' },
-              { id: 'pulau3d', label: '🏝️ Pulau Hijaiyah (8)' },
-              { id: 'quran', label: '📖 Susun, Duel & AI (9)' },
+              { id: 'pulau3d', label: `🏝️ Pulau Hijaiyah (${HIJAIYAH_ISLAND_COUNT})` },
+              { id: 'quran', label: '🧠 Kuis, Susun & AI (12)' },
             ].map((cat) => {
               const active = arenaCategory === cat.id;
               return (
@@ -773,17 +803,24 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
               {IMPORTED_CARD_GAMES.filter(game => game.family === family).map(game => {
                 const earnedStars = cardProgress.starsByGameId[game.id] || 0;
+                const isCardLocked = !StorageService.isGameUnlocked(game.id, accountTier);
                 return (
-                <button key={game.id} type="button" aria-label={`Buka ${game.title}`} onClick={() => onLaunchMiniGame(game.id)} className="min-h-28 rounded-2xl border border-slate-600 bg-slate-800 p-4 text-left hover:border-cyan-300 focus-visible:ring-2 focus-visible:ring-cyan-300 relative">
+                <button key={game.id} type="button" aria-label={`Buka ${game.title}`} onClick={() => onLaunchMiniGame(game.id)} className={`min-h-28 rounded-2xl border bg-slate-800 p-4 text-left focus-visible:ring-2 focus-visible:ring-cyan-300 relative ${isCardLocked ? 'border-amber-500/50 opacity-90' : 'border-slate-600 hover:border-cyan-300'}`}>
                   <img src={cardGameCover(game)} alt="" onError={event => {event.currentTarget.style.display='none';}} loading="lazy" decoding="async" className="mb-3 h-28 w-full rounded-xl bg-slate-900 object-cover" />
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-sm font-bold min-w-0 truncate"><span aria-hidden="true" className="mr-1.5">{game.icon}</span>{game.title}</h4>
+                    <h4 className="text-sm font-bold min-w-0 truncate flex items-center gap-1.5">
+                      <span aria-hidden="true">{game.icon}</span>
+                      <span className="truncate">{game.title}</span>
+                      {isCardLocked && <Lock size={12} className="text-amber-400 shrink-0" />}
+                    </h4>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${earnedStars >= 9 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-amber-400/15 text-amber-200 border border-amber-300/25'}`}>
                       {earnedStars >= 9 ? '✓ Tuntas' : `★ ${earnedStars}/9`}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-slate-300">{game.description}</p>
-                  <span className="mt-3 block text-xs font-bold text-emerald-300">Main sekarang →</span>
+                  <span className={`mt-3 block text-xs font-bold ${isCardLocked ? 'text-amber-300' : 'text-emerald-300'}`}>
+                    {isCardLocked ? (accountTier === 'guest' ? '🔒 Masuk / PRO untuk Main' : '👑 Upgrade PRO untuk Main') : 'Main sekarang →'}
+                  </span>
                 </button>
               );})}
             </div>
@@ -806,7 +843,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 </p>
               </div>
               <span className="shrink-0 inline-flex items-center gap-1.5 rounded-md bg-emerald-400/15 border border-emerald-300/30 text-emerald-300 px-3 py-1.5 text-[10px] font-black">
-                ✨ {HIJAIYAH_3D_GAMES.length} PETUALANGAN · GRATIS
+                ✨ {HIJAIYAH_ISLAND_COUNT} PULAU + LOBI · GRATIS
               </span>
             </div>
 
@@ -819,11 +856,12 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   className="group text-left rounded-2xl overflow-hidden border border-slate-700 bg-[#111827] shadow-[0_8px_20px_rgba(0,0,0,0.25)] hover:border-cyan-400/70 hover:shadow-[0_12px_28px_rgba(8,185,239,0.2)] hover:-translate-y-1 transition-all cursor-pointer"
                   aria-label={`Buka ${game.title}`}
                 >
-                  <div className={`h-28 sm:h-36 bg-gradient-to-br ${game.gradient} relative flex items-center justify-center overflow-hidden`}>
+                  <div className={`aspect-video w-full bg-gradient-to-br ${game.gradient} relative flex items-center justify-center overflow-hidden`}>
                     <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.14)_0_1px,transparent_1px_18px)] opacity-40" />
                     <div className="absolute -right-5 -bottom-7 w-28 h-28 rounded-full bg-white/15 blur-sm" />
                     <span className="relative text-5xl drop-shadow-[0_5px_5px_rgba(0,0,0,0.35)] group-hover:scale-110 transition-transform">{game.icon}</span>
-                    <img src={game.cover} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover" />
+                    <img src={game.cover} alt="" decoding="async" onError={event => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#111827]/75 via-transparent to-slate-950/20 pointer-events-none" />
                     <span className="absolute top-2 left-2 rounded-md bg-slate-950/55 border border-white/20 px-2 py-1 text-[9px] font-black text-white uppercase tracking-wide">
                       3D
                     </span>
@@ -977,6 +1015,39 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 bannerGradient: 'from-rose-500 via-pink-500 to-purple-600',
                 illustration: '🎧 🌟',
               },
+              {
+                id: 'continue_ayah',
+                title: 'Sambung Ayat',
+                isProOnly: false,
+                defaultTag: 'KUIS HAFALAN',
+                desc: 'Pilih potongan lanjutan yang tepat untuk menyambung ayat dari hafalan aktifmu.',
+                icon: '🔗',
+                badgeBg: 'bg-emerald-600',
+                bannerGradient: 'from-emerald-600 via-teal-600 to-cyan-700',
+                illustration: '🔗 📖 ✨',
+              },
+              {
+                id: 'missing_word',
+                title: 'Kata yang Hilang',
+                isProOnly: false,
+                defaultTag: 'KUIS HAFALAN',
+                desc: 'Lengkapi kata yang hilang pada ayat yang sedang kamu hafal.',
+                icon: '🔍',
+                badgeBg: 'bg-amber-600',
+                bannerGradient: 'from-amber-500 via-orange-500 to-rose-500',
+                illustration: '🔍 📖 ⭐',
+              },
+              {
+                id: 'hijaiyah_sound',
+                title: 'Tebak Suara Huruf',
+                isProOnly: false,
+                defaultTag: 'LATIHAN MAKHRAJ',
+                desc: 'Dengarkan bunyi huruf hijaiyah lalu pilih huruf yang sesuai.',
+                icon: '🎧',
+                badgeBg: 'bg-violet-600',
+                bannerGradient: 'from-violet-600 via-purple-600 to-fuchsia-600',
+                illustration: '🎧 🔤 ✨',
+              },
             ].map((game) => {
               const isGameLocked = !StorageService.isGameUnlocked(game.id, accountTier);
 
@@ -1104,7 +1175,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                         </div>
                       ) : (
                         <div className="w-full py-2 px-3 rounded-2xl bg-[#08B9EF] group-hover:bg-[#069bc9] text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-xs transition-colors">
-                          <span>MAIN SEKARANG</span>
+                          <span>{game.id === 'world_3d' ? 'BUKA PETA 3D' : 'MAIN SEKARANG'}</span>
                           <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
                         </div>
                       )}

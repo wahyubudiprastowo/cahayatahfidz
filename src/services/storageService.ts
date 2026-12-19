@@ -46,8 +46,6 @@ import {
   DuelStats,
   DuelLiveMatch,
   INITIAL_RECENT_ACTIVITIES,
-  INITIAL_LEADERBOARD_PLAYERS,
-  INITIAL_LIVE_DUEL_MATCHES,
 } from '../data/leaderboardAndActivityData';
 import { AudioDatabaseService } from './audioDatabaseService';
 import { SURAHS_METADATA } from '../data/surahsMetadata';
@@ -62,6 +60,7 @@ import {
 } from '../data/learningGraphData';
 import { AI_DAILY_QUOTAS } from '../config/pricing';
 import { calculateLeitnerNextReview, isBlockDueForReview, LEITNER_BOXES } from './murojaahHiding';
+import { localDateKey } from './localDate';
 
 const STORAGE_KEYS = {
   USER_ACCOUNT: 'cahaya_tahfiz_user_account',
@@ -119,6 +118,11 @@ const LEGACY_DEMO_USER_IDS = new Set([
 ]);
 const COMMUNITY_BOT_NAMES = ['Nabila', 'Rafi', 'Hana', 'Rayyan', 'Alya', 'Fathan', 'Zahra', 'Ilham'];
 
+/**
+ * Demo ticker shown only when the family has no real activity yet. It is
+ * generated in memory and never written to storage, so sample names and scores
+ * can never be mistaken for (or overwrite) recorded activity.
+ */
 function getDailySyntheticActivities(): UserActivityItem[] {
   const dayNumber = Math.floor(Date.now() / 86400000);
   return INITIAL_RECENT_ACTIVITIES.slice(0, 8).map((item, index) => {
@@ -156,328 +160,6 @@ const DEFAULT_USER: UserAccount = {
   createdAt: new Date().toISOString(),
 };
 
-const DEFAULT_USERS_LIST: UserAccount[] = [
-  DEFAULT_USER,
-  {
-    id: 'usr-abi-rahman',
-    email: 'abi.rahman@gmail.com',
-    parentName: 'Abi Rahman',
-    studentName: 'Zaidan Al-Fatih',
-    studentAge: 8,
-    whatsapp: '08129876543',
-    activeChildId: 'child-zaidan',
-    pin: '1234',
-    entitlement: 'free',
-    planTier: 'free',
-    isRegistered: true,
-    authProvider: 'google',
-    role: 'user',
-    entitlementExpiry: '2026-12-31',
-    createdAt: new Date(Date.now() - 3 * 86400000).toISOString(),
-    referredByCode: 'SARAH828',
-  },
-  {
-    id: 'usr-hendra',
-    email: 'hendra.tahfiz@gmail.com',
-    parentName: 'Ustadz Hendra Kurniawan',
-    studentName: 'Hasan Al-Bashri',
-    studentAge: 9,
-    whatsapp: '08134567890',
-    activeChildId: 'child-hasan',
-    pin: '5678',
-    entitlement: 'pro',
-    planTier: 'pro',
-    isRegistered: true,
-    authProvider: 'email',
-    role: 'user',
-    entitlementExpiry: '2027-10-15',
-    createdAt: new Date(Date.now() - 7 * 86400000).toISOString(),
-    referredByCode: 'SARAH828',
-  },
-  {
-    id: 'usr-maryam',
-    email: 'maryam.hijrah@gmail.com',
-    parentName: 'Ummu Maryam',
-    studentName: 'Maryam Salsabila',
-    studentAge: 6,
-    whatsapp: '08571234567',
-    activeChildId: 'child-maryam',
-    pin: '9999',
-    entitlement: 'free',
-    planTier: 'free',
-    isRegistered: true,
-    authProvider: 'whatsapp',
-    role: 'user',
-    entitlementExpiry: '2026-12-31',
-    createdAt: new Date(Date.now() - 1 * 86400000).toISOString(),
-  },
-  {
-    id: 'usr-fatimah',
-    email: 'fatimah.rq@gmail.com',
-    parentName: 'Ustadzah Fatimah Azzahra',
-    studentName: 'Ibrahim Al-Khalil',
-    studentAge: 10,
-    whatsapp: '08219876543',
-    activeChildId: 'child-ibrahim',
-    pin: '7777',
-    entitlement: 'lifetime',
-    planTier: 'pro',
-    isRegistered: true,
-    authProvider: 'email',
-    role: 'affiliate',
-    entitlementExpiry: '2099-12-31',
-    createdAt: new Date(Date.now() - 14 * 86400000).toISOString(),
-    affiliateEnabled: true,
-    affiliateCode: 'FATIMAH777',
-    affiliateCommissionRate: 10,
-    affiliateTotalEarnings: 89700,
-    affiliatePendingBalance: 29900,
-    affiliateBankDetails: {
-      bankName: 'Bank BCA Syariah',
-      accountNumber: '028192384',
-      accountHolder: 'Fatimah Azzahra',
-    },
-  },
-  {
-    id: 'usr-yusuf',
-    email: 'abi.yusuf.m@gmail.com',
-    parentName: 'Abi Yusuf Mansur',
-    studentName: 'Yusuf Junior',
-    studentAge: 8,
-    whatsapp: '08121122334',
-    activeChildId: 'child-yusuf-jr',
-    pin: '2345',
-    entitlement: 'pro',
-    planTier: 'pro',
-    isRegistered: true,
-    authProvider: 'google',
-    role: 'user',
-    entitlementExpiry: '2027-04-10',
-    createdAt: new Date(Date.now() - 2 * 86400000).toISOString(),
-    referredByCode: 'FATIMAH777',
-  },
-  {
-    id: 'usr-khadijah',
-    email: 'khadijah.bunda@gmail.com',
-    parentName: 'Bunda Khadijah Al-Kautsar',
-    whatsapp: '08778899112',
-    activeChildId: 'child-khadijah',
-    pin: '3456',
-    entitlement: 'free',
-    planTier: 'free',
-    isRegistered: true,
-    authProvider: 'google',
-    role: 'user',
-    entitlementExpiry: '2026-12-31',
-    createdAt: new Date(Date.now() - 4 * 3600000).toISOString(),
-  },
-  {
-    id: 'usr-tarmizi',
-    email: 'tarmizi.tahfiz@gmail.com',
-    parentName: 'Ustadz Tarmizi Al-Hafiz',
-    whatsapp: '08190987654',
-    activeChildId: 'child-tarmizi',
-    pin: '4567',
-    entitlement: 'pro',
-    planTier: 'pro',
-    isRegistered: true,
-    authProvider: 'whatsapp',
-    role: 'affiliate',
-    entitlementExpiry: '2027-09-01',
-    createdAt: new Date(Date.now() - 21 * 86400000).toISOString(),
-    affiliateEnabled: true,
-    affiliateCode: 'TARMIZI99',
-    affiliateCommissionRate: 10,
-    affiliateTotalEarnings: 119600,
-    affiliatePendingBalance: 59800,
-    affiliateBankDetails: {
-      bankName: 'Bank Mandiri',
-      accountNumber: '142-00-112233-4',
-      accountHolder: 'Tarmizi',
-    },
-  },
-  {
-    id: 'usr-dian',
-    email: 'dian.permata@yahoo.com',
-    parentName: 'Bunda Dian Permata',
-    whatsapp: '08581122445',
-    activeChildId: 'child-dian',
-    pin: '5678',
-    entitlement: 'pro',
-    planTier: 'pro',
-    isRegistered: true,
-    authProvider: 'email',
-    role: 'user',
-    entitlementExpiry: '2027-02-01',
-    createdAt: new Date(Date.now() - 45 * 86400000).toISOString(),
-    referredByCode: 'SARAH828',
-  },
-  {
-    id: 'usr-ahmad',
-    email: 'ahmad.faisal@gmail.com',
-    parentName: 'Abi Ahmad Faisal',
-    whatsapp: '08139988776',
-    activeChildId: 'child-ahmad',
-    pin: '6789',
-    entitlement: 'free',
-    planTier: 'free',
-    isRegistered: true,
-    authProvider: 'google',
-    role: 'user',
-    entitlementExpiry: '2026-12-31',
-    createdAt: new Date(Date.now() - 60 * 86400000).toISOString(),
-  },
-  {
-    id: 'usr-nurul',
-    email: 'nurul.huda@gmail.com',
-    parentName: 'Ummu Nurul Huda',
-    whatsapp: '08781234990',
-    activeChildId: 'child-nurul',
-    pin: '7890',
-    entitlement: 'pro',
-    planTier: 'pro',
-    isRegistered: true,
-    authProvider: 'email',
-    role: 'user',
-    entitlementExpiry: '2026-03-01', // Expired
-    createdAt: new Date(Date.now() - 120 * 86400000).toISOString(),
-  },
-  {
-    id: 'usr-salman',
-    email: 'salman.alfarisi@gmail.com',
-    parentName: 'Abi Salman Al-Farisi',
-    whatsapp: '08118877665',
-    activeChildId: 'child-salman',
-    pin: '8901',
-    entitlement: 'lifetime',
-    planTier: 'pro',
-    isRegistered: true,
-    authProvider: 'whatsapp',
-    role: 'user',
-    entitlementExpiry: '2099-12-31',
-    createdAt: new Date(Date.now() - 5 * 86400000).toISOString(),
-    referredByCode: 'TARMIZI99',
-  },
-  {
-    id: 'usr-anisa',
-    email: 'anisa.rahma@gmail.com',
-    parentName: 'Bunda Anisa Rahmawati',
-    whatsapp: '08123400998',
-    activeChildId: 'child-anisa',
-    pin: '9012',
-    entitlement: 'free',
-    planTier: 'free',
-    isRegistered: true,
-    authProvider: 'google',
-    role: 'user',
-    entitlementExpiry: '2026-12-31',
-    createdAt: new Date(Date.now() - 12 * 86400000).toISOString(),
-  },
-  {
-    id: 'usr-fajar',
-    email: 'alfajar.tahfiz@gmail.com',
-    parentName: 'Rumah Quran Al-Fajar',
-    whatsapp: '08139988112',
-    activeChildId: 'child-fajar',
-    pin: '0123',
-    entitlement: 'pro',
-    planTier: 'pro',
-    isRegistered: true,
-    authProvider: 'email',
-    role: 'affiliate',
-    entitlementExpiry: '2027-11-20',
-    createdAt: new Date(Date.now() - 30 * 86400000).toISOString(),
-    affiliateEnabled: true,
-    affiliateCode: 'FAJAR2026',
-    affiliateCommissionRate: 10,
-    affiliateTotalEarnings: 179400,
-    affiliatePendingBalance: 89700,
-    affiliateBankDetails: {
-      bankName: 'Bank Syariah Indonesia (BSI)',
-      accountNumber: '4567891230',
-      accountHolder: 'Yayasan Al-Fajar',
-    },
-  },
-  {
-    id: 'usr-rudi',
-    email: 'rudi.hartono@gmail.com',
-    parentName: 'Abi Rudi Hartono',
-    whatsapp: '08529911882',
-    activeChildId: 'child-rudi',
-    pin: '1122',
-    entitlement: 'free',
-    planTier: 'free',
-    isRegistered: true,
-    authProvider: 'whatsapp',
-    role: 'user',
-    entitlementExpiry: '2026-12-31',
-    createdAt: new Date(Date.now() - 3600000 * 0.8).toISOString(),
-    lastLogin: {
-      timestamp: new Date(Date.now() - 3600000 * 0.8).toISOString(),
-      ipAddress: '103.47.132.88',
-      device: 'Tor Browser 13.5 / Linux x86_64',
-      location: 'Jakarta (Datacenter Proxy / VPN)',
-    },
-  },
-  {
-    id: 'usr-suspicious-ip-2',
-    email: 'budi.santoso.bot@gmail.com',
-    parentName: 'Budi Santoso',
-    whatsapp: '08529911999',
-    activeChildId: 'child-budi',
-    pin: '1234',
-    entitlement: 'free',
-    planTier: 'free',
-    isRegistered: true,
-    authProvider: 'email',
-    role: 'user',
-    entitlementExpiry: '2026-12-31',
-    createdAt: new Date(Date.now() - 3600000 * 0.6).toISOString(),
-    lastLogin: {
-      timestamp: new Date(Date.now() - 3600000 * 0.6).toISOString(),
-      ipAddress: '103.47.132.88',
-      device: 'Firefox 130 / Linux',
-      location: 'Jakarta (Datacenter Proxy / VPN)',
-    },
-  },
-  {
-    id: 'usr-suspicious-ip-3',
-    email: 'iwan.bot.auto@gmail.com',
-    parentName: 'Iwan Bot Multi',
-    whatsapp: '08529911888',
-    activeChildId: 'child-iwan',
-    pin: '1234',
-    entitlement: 'free',
-    planTier: 'free',
-    isRegistered: true,
-    authProvider: 'email',
-    role: 'user',
-    entitlementExpiry: '2026-12-31',
-    createdAt: new Date(Date.now() - 3600000 * 0.4).toISOString(),
-    lastLogin: {
-      timestamp: new Date(Date.now() - 3600000 * 0.4).toISOString(),
-      ipAddress: '103.47.132.88',
-      device: 'Python-requests 2.31 / Linux',
-      location: 'Jakarta (Datacenter Proxy / VPN)',
-    },
-  },
-  {
-    id: 'usr-zahra',
-    email: 'zahra.amalia@gmail.com',
-    parentName: 'Bunda Zahra Amalia',
-    whatsapp: '08129900114',
-    activeChildId: 'child-zahra',
-    pin: '2233',
-    entitlement: 'pro',
-    planTier: 'pro',
-    isRegistered: true,
-    authProvider: 'google',
-    role: 'user',
-    entitlementExpiry: '2027-08-15',
-    createdAt: new Date(Date.now() - 18 * 86400000).toISOString(),
-    referredByCode: 'SARAH828',
-  },
-];
 
 const DEFAULT_CHILDREN: ChildProfile[] = [
   {
@@ -682,8 +364,10 @@ export class StorageService {
         this.saveUserToRegistry(parsed);
       }
       if (!parsed.isRegistered && parsed.activeChildId !== GUEST_CHILD_ID) {
-        this.resetGuestWorkspace();
-        return this.getUserAccount();
+        // Never rewrite storage from a read path. A transient signed-out state
+        // (hydration race, Clerk sync hiccup, OAuth return) must not destroy a
+        // family's learner profiles. Clamp the active child in memory instead.
+        return { ...parsed, activeChildId: GUEST_CHILD_ID };
       }
       return parsed;
     } catch {
@@ -902,14 +586,14 @@ export class StorageService {
   }
 
   /** Mirror the Neon entitlement for UI state; API authorization remains server-side. */
-  static setServerAccountTier(tier: 'free' | 'pro', clerkUserId?: string): UserAccount {
+  static setServerAccountTier(tier: 'free' | 'pro', clerkUserId: string | null | undefined): UserAccount {
     const current = this.getUserAccount();
     const updated: UserAccount = {
       ...current,
       isRegistered: true,
       serverTier: tier,
       serverEntitlementSyncedAt: new Date().toISOString(),
-      serverEntitlementUserId: clerkUserId,
+      serverEntitlementUserId: clerkUserId ?? undefined,
       planTier: tier,
       entitlement: tier === 'pro' ? 'active' : 'free',
       dailyAiQuota: tier === 'pro' ? AI_DAILY_QUOTAS.pro : AI_DAILY_QUOTAS.free,
@@ -971,16 +655,27 @@ export class StorageService {
     return updated;
   }
 
+  static localDateKey(date: Date = new Date()): string {
+    return localDateKey(date);
+  }
+
+  /** Local wall-clock "HH:MM" for an ISO timestamp (avoids UTC shown as WIB). */
+  static localTimeLabel(iso: string): string {
+    const parsed = new Date(iso);
+    if (Number.isNaN(parsed.getTime())) return '--:--';
+    return `${String(parsed.getHours()).padStart(2, '0')}:${String(parsed.getMinutes()).padStart(2, '0')}`;
+  }
+
   // --- AI Correction Access & Daily Quota ---
   static getDailyAiUsageCount(childId: string): number {
-    const today = new Date().toISOString().split('T')[0];
+    const today = this.localDateKey();
     const key = `cahaya_tahfiz_ai_usage_${childId}_${today}`;
     const raw = localStorage.getItem(key);
     return raw ? parseInt(raw, 10) : 0;
   }
 
   static incrementDailyAiUsage(childId: string): number {
-    const today = new Date().toISOString().split('T')[0];
+    const today = this.localDateKey();
     const key = `cahaya_tahfiz_ai_usage_${childId}_${today}`;
     const current = this.getDailyAiUsageCount(childId);
     const updated = current + 1;
@@ -989,13 +684,13 @@ export class StorageService {
   }
 
   static getDailyStudyMinutes(childId: string): number {
-    const today = new Date().toISOString().split('T')[0];
+    const today = this.localDateKey();
     const raw = localStorage.getItem(`cahaya_tahfiz_study_minutes_${childId}_${today}`);
     return raw ? Math.max(0, parseInt(raw, 10) || 0) : 0;
   }
 
   static addDailyStudyMinute(childId: string): number {
-    const today = new Date().toISOString().split('T')[0];
+    const today = this.localDateKey();
     const updated = this.getDailyStudyMinutes(childId) + 1;
     localStorage.setItem(`cahaya_tahfiz_study_minutes_${childId}_${today}`, String(updated));
     return updated;
@@ -1150,14 +845,17 @@ export class StorageService {
     if (gameId === 'iqra_letters' || gameId === 'world_3d' || gameId === 'santri_duel' || gameId === 'voice_stt') return true;
     const t = tier || this.getAccountTier();
     if (t === 'pro') return true;
-    // Guest gets trial games
+    // Guest keeps the free Brightoria 3D islands and the core learning games.
     const guestAllowed = ['hijaiyah_sound', 'arrange_ayah', 'world_3d', 'santri_duel', 'voice_stt'];
-    // Free Login gets educational games + multiplayer duel challenge + voice STT + world 3D
-    const freeAllowed = ['hijaiyah_sound', 'arrange_ayah', 'audio_to_ayah', 'world_3d', 'santri_duel', 'voice_stt'];
+    // Free Login gets educational games + all Brightoria islands + the first
+    // 3D card stage ("Kenal huruf"). Later card stages stay PRO.
+    const freeAllowed = ['hijaiyah_sound', 'arrange_ayah', 'audio_to_ayah', 'continue_ayah', 'missing_word', 'world_3d', 'santri_duel', 'voice_stt'];
+    const freeCardGames = ['cards3d_terbang', 'cards3d_fantasi'];
     if (t === 'free') {
-      return freeAllowed.includes(gameId);
+      return freeAllowed.includes(gameId) || gameId.startsWith('brightoria_') || freeCardGames.includes(gameId);
     }
-    return guestAllowed.includes(gameId);
+    // The Brightoria section is labelled "GRATIS / FREE TO PLAY" for everyone.
+    return guestAllowed.includes(gameId) || gameId.startsWith('brightoria_');
   }
 
   static consumeAiEvaluation(childId: string): {
@@ -2005,7 +1703,7 @@ export class StorageService {
       expiryDate.setMonth(expiryDate.getMonth() + payload.durationMonths);
     }
 
-    const expiryStr = expiryDate.toISOString().split('T')[0];
+    const expiryStr = this.localDateKey(expiryDate);
     let targetUser: UserAccount;
 
     if (userIdx >= 0) {
@@ -2128,7 +1826,7 @@ export class StorageService {
 
       users[uIdx].planTier = 'pro';
       users[uIdx].entitlement = months >= 999 ? 'lifetime' : 'pro';
-      users[uIdx].entitlementExpiry = exp.toISOString().split('T')[0];
+      users[uIdx].entitlementExpiry = this.localDateKey(exp);
       localStorage.setItem(STORAGE_KEYS.ALL_USERS, JSON.stringify(users));
 
       const cur = this.getUserAccount();
@@ -2317,58 +2015,20 @@ export class StorageService {
   }
 
   static getAllAffiliateReferrals(): AffiliateReferralRecord[] {
+    if (typeof window === 'undefined') return [];
     const raw = localStorage.getItem(STORAGE_KEYS.AFFILIATE_REFERRALS);
-    if (!raw) {
-      const sample: AffiliateReferralRecord[] = [
-        {
-          id: 'ref-sample-1',
-          affiliateUserId: 'usr-parent-1',
-          referralCode: 'SARAH828',
-          referredUserName: 'Keluarga Ananda Zaidan (Abi Rahman)',
-          referredUserEmail: 'abi.rahman@gmail.com',
-          planName: 'Cahaya Tahfiz Premium 1 Tahun',
-          transactionAmountIdr: 299000,
-          commissionPercent: 10,
-          commissionEarnedIdr: 29900,
-          status: 'ready_to_claim',
-          createdAt: new Date(Date.now() - 3 * 86400000).toISOString(),
-          isRenewal: false,
-        },
-        {
-          id: 'ref-sample-2',
-          affiliateUserId: 'usr-parent-1',
-          referralCode: 'SARAH828',
-          referredUserName: 'Ustadz Hendra (Hasan & Husain)',
-          referredUserEmail: 'hendra.tahfiz@gmail.com',
-          planName: 'Perpanjangan Paket 1 Tahun (Renewal)',
-          transactionAmountIdr: 299000,
-          commissionPercent: 10,
-          commissionEarnedIdr: 29900,
-          status: 'ready_to_claim',
-          createdAt: new Date(Date.now() - 1 * 86400000).toISOString(),
-          isRenewal: true,
-        },
-        {
-          id: 'ref-sample-3',
-          affiliateUserId: 'usr-fatimah',
-          referralCode: 'FATIMAH777',
-          referredUserName: 'Rumah Tahfiz Al-Fajar (10 Santri)',
-          referredUserEmail: 'alfajar.tahfiz@gmail.com',
-          planName: 'Cahaya Tahfiz Premium 1 Tahun',
-          transactionAmountIdr: 299000,
-          commissionPercent: 10,
-          commissionEarnedIdr: 29900,
-          status: 'paid',
-          createdAt: new Date(Date.now() - 10 * 86400000).toISOString(),
-          isRenewal: false,
-        },
-      ];
-      localStorage.setItem(STORAGE_KEYS.AFFILIATE_REFERRALS, JSON.stringify(sample));
-      return sample;
-    }
+    // Commissions are money. A fresh install must never show sample referrals
+    // that look claimable, so the list starts empty and only admin actions add
+    // records.
+    if (!raw) return [];
     try {
-      const list = JSON.parse(raw);
-      return Array.isArray(list) ? list : [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      const clean = parsed.filter((item: AffiliateReferralRecord) => !String(item?.id || '').startsWith('ref-sample-'));
+      if (clean.length !== parsed.length) {
+        localStorage.setItem(STORAGE_KEYS.AFFILIATE_REFERRALS, JSON.stringify(clean));
+      }
+      return clean;
     } catch {
       return [];
     }
@@ -2438,45 +2098,17 @@ export class StorageService {
 
   // --- Affiliate & Referral System (Sahabat Syiar 10%) ---
   static getAffiliateReferrals(userId: string): AffiliateReferralRecord[] {
+    if (typeof window === 'undefined') return [];
     const raw = localStorage.getItem(STORAGE_KEYS.AFFILIATE_REFERRALS);
-    if (!raw) {
-      // Seed initial sample referrals for immediate delight & transparency
-      const sample: AffiliateReferralRecord[] = [
-        {
-          id: 'ref-sample-1',
-          affiliateUserId: userId,
-          referralCode: 'SARAH828',
-          referredUserName: 'Keluarga Ananda Zaidan',
-          referredUserEmail: 'zaidan.tahfiz@gmail.com',
-          planName: 'Cahaya Tahfiz Premium 1 Tahun',
-          transactionAmountIdr: 299000,
-          commissionPercent: 10,
-          commissionEarnedIdr: 29900,
-          status: 'ready_to_claim',
-          createdAt: new Date(Date.now() - 3 * 86400000).toISOString(),
-          isRenewal: false,
-        },
-        {
-          id: 'ref-sample-2',
-          affiliateUserId: userId,
-          referralCode: 'SARAH828',
-          referredUserName: 'Ustadzah Fatimah (Santri Rumah Quran)',
-          referredUserEmail: 'fatimah.rq@gmail.com',
-          planName: 'Perpanjangan Paket 1 Tahun (Renewal)',
-          transactionAmountIdr: 299000,
-          commissionPercent: 10,
-          commissionEarnedIdr: 29900,
-          status: 'ready_to_claim',
-          createdAt: new Date(Date.now() - 1 * 86400000).toISOString(),
-          isRenewal: true,
-        },
-      ];
-      localStorage.setItem(STORAGE_KEYS.AFFILIATE_REFERRALS, JSON.stringify(sample));
-      return sample.filter((r) => r.affiliateUserId === userId);
-    }
+    // Affiliate commissions are real money: never seed sample referrals for a
+    // profile that has not actually recruited anyone.
+    if (!raw) return [];
     try {
-      const all: AffiliateReferralRecord[] = JSON.parse(raw);
-      return all.filter((r) => r.affiliateUserId === userId);
+      const all = JSON.parse(raw);
+      if (!Array.isArray(all)) return [];
+      return all
+        .filter((r: AffiliateReferralRecord) => r?.affiliateUserId === userId)
+        .filter((r: AffiliateReferralRecord) => !String(r?.id || '').startsWith('ref-sample-'));
     } catch {
       return [];
     }
@@ -2692,25 +2324,27 @@ export class StorageService {
 
   // --- Live Activity Feed & Leaderboard ---
   static getRecentActivities(): UserActivityItem[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.RECENT_ACTIVITIES);
-    if (!raw) {
-      const scaffold = getDailySyntheticActivities();
-      localStorage.setItem(STORAGE_KEYS.RECENT_ACTIVITIES, JSON.stringify(scaffold));
-      return scaffold;
-    }
+    if (typeof window === 'undefined') return [];
     try {
+      const raw = localStorage.getItem(STORAGE_KEYS.RECENT_ACTIVITIES);
+      if (!raw) return [];
       const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return getDailySyntheticActivities();
-      const storedSynthetic = parsed.filter((item: UserActivityItem) => item.isSynthetic || String(item.id).startsWith('act-'));
-      if (storedSynthetic.length === parsed.length) {
-        const scaffold = getDailySyntheticActivities();
-        localStorage.setItem(STORAGE_KEYS.RECENT_ACTIVITIES, JSON.stringify(scaffold));
-        return scaffold;
-      }
-      return parsed;
+      if (!Array.isArray(parsed)) return [];
+      // Older builds persisted seeded sample rows into this key. Drop them so a
+      // real feed never shows invented children next to the user's own results.
+      return parsed.filter((item: UserActivityItem) => {
+        if (!item || item.isSynthetic) return false;
+        const id = String(item.id || '');
+        return !id.startsWith('community-bot-') && !/^act-\d$/.test(id);
+      });
     } catch {
-      return getDailySyntheticActivities();
+      return [];
     }
+  }
+
+  /** Sample activities for the "inspiration" ticker. Never persisted. */
+  static getInspirationActivities(): UserActivityItem[] {
+    return getDailySyntheticActivities();
   }
 
   static addActivity(item: Partial<UserActivityItem>) {
@@ -2734,48 +2368,51 @@ export class StorageService {
   }
 
   static getLeaderboard(): LeaderboardPlayerItem[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.LEADERBOARD);
+    // The real leaderboard is served by /api/leaderboard. This local list used
+    // to be seeded with fictional players; keep the method so legacy callers do
+    // not crash, but return only the active child's own standing.
     const activeChild = this.getActiveChild();
-    let players: LeaderboardPlayerItem[] = INITIAL_LEADERBOARD_PLAYERS;
+    if (!activeChild) return [];
+    return [{
+      rank: 1,
+      userName: `${activeChild.name} (Kamu)`,
+      userAvatar: activeChild.avatar,
+      userLevel: activeChild.level,
+      score: activeChild.totalXp * 10,
+      isCurrentUser: true,
+    }];
+  }
 
-    if (raw) {
-      try {
-        players = JSON.parse(raw);
-      } catch {
-        players = INITIAL_LEADERBOARD_PLAYERS;
-      }
+  /**
+   * Raw profile read used by write paths. It never filters, truncates, or
+   * rewrites storage, so a write can never silently drop another profile.
+   */
+  private static readChildrenRaw(): ChildProfile[] {
+    const data = localStorage.getItem(STORAGE_KEYS.CHILDREN_PROFILES);
+    if (!data) return this.cloneDefaultChildren();
+    try {
+      const parsed = JSON.parse(data);
+      return Array.isArray(parsed) ? (parsed as ChildProfile[]) : this.cloneDefaultChildren();
+    } catch {
+      return this.cloneDefaultChildren();
     }
+  }
 
-    if (activeChild) {
-      const exists = players.some((p) => p.userName.toLowerCase() === activeChild.name.toLowerCase());
-      if (!exists) {
-        players.push({
-          rank: players.length + 1,
-          userName: `${activeChild.name} (Kamu)`,
-          userAvatar: activeChild.avatar,
-          userLevel: activeChild.level,
-          score: activeChild.totalXp * 10,
-          isCurrentUser: true,
-        });
-      }
-    }
-
-    return players;
+  /** Copies the constant so callers can never mutate the module default. */
+  private static cloneDefaultChildren(): ChildProfile[] {
+    return DEFAULT_CHILDREN.map((child) => ({ ...child }));
   }
 
   static getChildren(): ChildProfile[] {
     const user = this.getUserAccount();
     const data = localStorage.getItem(STORAGE_KEYS.CHILDREN_PROFILES);
-    if (!data) {
-      localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(DEFAULT_CHILDREN));
-      return DEFAULT_CHILDREN;
-    }
+    if (!data) return this.cloneDefaultChildren();
     try {
       const parsed: ChildProfile[] = JSON.parse(data);
       if (!user.isRegistered && parsed.some((child) => child.id !== GUEST_CHILD_ID)) {
-        localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(DEFAULT_CHILDREN));
-        localStorage.setItem(STORAGE_KEYS.ACTIVE_CHILD_ID, GUEST_CHILD_ID);
-        return DEFAULT_CHILDREN;
+        // Hide registered profiles from a guest view, but never delete them.
+        const guestProfiles = parsed.filter((child) => child.id === GUEST_CHILD_ID);
+        return guestProfiles.length > 0 ? guestProfiles : this.cloneDefaultChildren();
       }
       let updated = false;
       const currentYear = new Date().getFullYear();
@@ -2802,34 +2439,41 @@ export class StorageService {
         localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(enriched));
       }
 
-      // Enforce 1 child limit for Free tier accounts
-      const isPro = this.isProAccount(user);
-      const realChildren = enriched.filter((child) => child.id !== GUEST_CHILD_ID);
-      if (!isPro && realChildren.length > 1) {
-        // The guest placeholder is not a learner profile and must not consume
-        // the Free account's one-child allowance.
-        const trimmed = realChildren.slice(0, 1);
-        localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(trimmed));
-        return trimmed;
-      }
-
+      // The Free tier allowance is enforced on create (createChild / API), never
+      // by truncating stored profiles on read. A temporary entitlement miss must
+      // not cost a PRO family their children.
       return enriched;
     } catch {
-      return DEFAULT_CHILDREN;
+      return this.cloneDefaultChildren();
     }
   }
 
   /** Project Neon learner profiles into the local cache for offline UI and
    * cross-device sessions. Neon remains the source of truth for the record. */
-  static syncChildrenFromCloud(cloudChildren: Array<Record<string, any>>): ChildProfile[] {
+  static syncChildrenFromCloud(cloudChildren: Array<Record<string, any>>, ownerId?: string): ChildProfile[] {
     if (!Array.isArray(cloudChildren) || cloudChildren.length === 0) return this.getChildren();
-    const existing = this.getChildren().filter((child) => child.id !== GUEST_CHILD_ID);
+    const ownerKey = 'cahaya_tahfiz_children_sync_owner';
+    const previousOwner = localStorage.getItem(ownerKey);
+    const sameOwner = !ownerId || !previousOwner || previousOwner === ownerId;
+    const existing = sameOwner
+      ? this.readChildrenRaw().filter((child) => child.id !== GUEST_CHILD_ID)
+      : [];
     const existingById = new Map(existing.map((child) => [child.id, child]));
     const synced = cloudChildren
       .filter((child) => typeof child.id === 'string' && typeof child.name === 'string')
       .map((child) => {
         const previous = existingById.get(child.id);
-        const totalXp = Number(child.total_xp ?? previous?.totalXp ?? 0);
+        // Totals are additive, so keep the larger value: the local ledger may
+        // hold earnings not yet flushed, and Neon may hold purchases that were
+        // never read back on this device. Star spends (pet treats/decorations)
+        // live only in the local ledger, so subtract them from the server
+        // balance or the next sync would silently refund every purchase.
+        const spentLocally = this.getLocalStarSpend(child.id);
+        const totalXp = Math.max(previous?.totalXp ?? 0, Number(child.total_xp ?? 0));
+        const totalStars = Math.max(
+          previous?.totalStars ?? 0,
+          Math.max(0, Number(child.total_stars ?? 0) - spentLocally)
+        );
         return {
           ...previous,
           id: child.id,
@@ -2838,20 +2482,81 @@ export class StorageService {
           birthYear: child.birth_year ?? previous?.birthYear,
           age: previous?.age,
           learningLevel: child.learning_level || previous?.learningLevel || 'pemula',
-          totalStars: Number(child.total_stars ?? previous?.totalStars ?? 0),
+          totalStars,
           totalXp,
-          level: previous?.level || getLevelForXp(totalXp).level,
+          level: getLevelForXp(totalXp).level,
           streakDays: Number(child.streak_days ?? previous?.streakDays ?? 0),
-          lastActiveDate: previous?.lastActiveDate || new Date().toISOString().split('T')[0],
+          // An empty marker means "not studied on this device yet". Defaulting
+          // to today made the first real session look like a repeat visit.
+          lastActiveDate: previous?.lastActiveDate || '',
           createdAt: child.created_at || previous?.createdAt || new Date().toISOString(),
           updatedAt: child.updated_at || previous?.updatedAt || new Date().toISOString(),
         } as ChildProfile;
       });
     if (synced.length === 0) return this.getChildren();
-    localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(synced));
+    // Keep profiles that only exist locally (created offline) instead of
+    // dropping them on the first successful cloud read.
+    const syncedIds = new Set(synced.map((child) => child.id));
+    const localOnly = existing.filter((child) => !syncedIds.has(child.id));
+    const merged = [...synced, ...localOnly];
+    localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(merged));
+    if (ownerId) localStorage.setItem(ownerKey, ownerId);
     const activeId = this.getActiveChildId();
-    if (!synced.some((child) => child.id === activeId)) this.setActiveChildId(synced[0].id);
-    return synced;
+    if (!merged.some((child) => child.id === activeId)) this.setActiveChildId(merged[0].id);
+    return merged;
+  }
+
+  /** Pull the authoritative learner profiles from Neon into the local cache. */
+  static async hydrateChildrenFromCloud(ownerId?: string): Promise<ChildProfile[]> {
+    if (!this.cloudTokenProvider) return this.getChildren();
+    try {
+      const token = await this.cloudTokenProvider();
+      if (!token) return this.getChildren();
+      const response = await fetch('/api/children', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return this.getChildren();
+      const payload = await response.json().catch(() => ({}));
+      const children = Array.isArray(payload?.children) ? payload.children : [];
+      if (children.length === 0) {
+        // A different (or freshly signed-in) account on the same device must not
+        // inherit the previous family's learner profiles.
+        const ownerKey = 'cahaya_tahfiz_children_sync_owner';
+        const previousOwner = localStorage.getItem(ownerKey);
+        if (ownerId && previousOwner !== ownerId) {
+          const reset = this.cloneDefaultChildren();
+          localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(reset));
+          this.setActiveChildId(GUEST_CHILD_ID);
+          localStorage.setItem(ownerKey, ownerId);
+          return reset;
+        }
+        return this.getChildren();
+      }
+      return this.syncChildrenFromCloud(children, ownerId);
+    } catch {
+      return this.getChildren();
+    }
+  }
+
+  /**
+   * Applies the authoritative star balance returned by the payment server.
+   * Purchased stars used to be written to Neon only, so the UI never showed
+   * them until a full re-sync. Writes raw to avoid filtering other profiles.
+   */
+  static applyServerStarBalance(childId: string, stars: number): ChildProfile | null {
+    if (!childId || !Number.isFinite(stars) || stars < 0) return null;
+    const children = this.readChildrenRaw();
+    const idx = children.findIndex((child) => child.id === childId);
+    if (idx === -1) return null;
+    children[idx] = {
+      ...children[idx],
+      // Purchased stars arrive as an absolute server balance, but local spends
+      // are not part of that number yet.
+      totalStars: Math.max(0, Math.floor(stars) - this.getLocalStarSpend(childId)),
+      updatedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(children));
+    return children[idx];
   }
 
   static getActiveChildId(): string {
@@ -2880,8 +2585,11 @@ export class StorageService {
     targetSurahName: string = 'An-Nas',
     serverId?: string
   ): ChildProfile {
-    const children = this.getChildren();
+    const children = this.readChildrenRaw();
     const user = this.getUserAccount();
+    if (!user.isRegistered) {
+      throw new Error('LOGIN_REQUIRED_FOR_CHILD: Silakan masuk dengan akun Google terlebih dahulu untuk menambah profil anak.');
+    }
     const isPro = this.isProAccount(user);
     // The guest placeholder is not a real learner profile. After Google/email
     // login it must be replaced by the first profile, not counted as child #1.
@@ -2904,23 +2612,24 @@ export class StorageService {
       targetSurahName,
       lastPracticedAyah: 1,
       dailyTargetAyahs: 3,
-      totalStars: 20,
-      totalXp: 30,
+      // A new profile starts at zero. Seeding memorized surahs or a streak here
+      // made the parent dashboard claim progress the child never did.
+      totalStars: 0,
+      totalXp: 0,
       level: 1,
-      streakDays: 1,
-      lastActiveDate: new Date().toISOString().split('T')[0],
+      streakDays: 0,
+      lastActiveDate: '',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
     const updatedChildren = [...realChildren, newChild];
     localStorage.setItem(STORAGE_KEYS.CHILDREN_PROFILES, JSON.stringify(updatedChildren));
     this.setActiveChildId(newChild.id);
-    this.seedInitialChildProgress(newChild.id);
     return newChild;
   }
 
   static updateChild(childId: string, updates: Partial<ChildProfile>): ChildProfile {
-    const children = this.getChildren();
+    const children = this.readChildrenRaw();
     const idx = children.findIndex((c) => c.id === childId);
     if (idx !== -1) {
       const currentYear = new Date().getFullYear();
@@ -2944,7 +2653,7 @@ export class StorageService {
   }
 
   static deleteChild(childId: string): void {
-    let children = this.getChildren();
+    let children = this.readChildrenRaw();
     children = children.filter((c) => c.id !== childId);
     if (children.length === 0) {
       children = DEFAULT_CHILDREN;
@@ -2961,47 +2670,6 @@ export class StorageService {
   }
 
   // --- Seed Initial Child Progress ---
-  private static seedInitialChildProgress(childId: string) {
-    if (childId === GUEST_CHILD_ID) return;
-    // Seed initial memorized surahs & blocks for Aisyah
-    const blocks: ChildBlockProgress[] = [
-      { id: '1-1', childId, surahNumber: 1, blockNumber: 1, state: 'MEMORIZED', repeatCount: 15, lastPracticedAt: new Date().toISOString() },
-      { id: '1-2', childId, surahNumber: 1, blockNumber: 2, state: 'MEMORIZED', repeatCount: 12, lastPracticedAt: new Date().toISOString() },
-      { id: '18-1', childId, surahNumber: 18, blockNumber: 1, state: 'MEMORIZED', repeatCount: 20, lastPracticedAt: new Date().toISOString() },
-      { id: '18-2', childId, surahNumber: 18, blockNumber: 2, state: 'MEMORIZED', repeatCount: 18, lastPracticedAt: new Date().toISOString() },
-      { id: '18-3', childId, surahNumber: 18, blockNumber: 3, state: 'MEMORIZED', repeatCount: 14, lastPracticedAt: new Date().toISOString() },
-      { id: '18-12', childId, surahNumber: 18, blockNumber: 12, state: 'LEARNING', repeatCount: 6, lastPracticedAt: new Date().toISOString() },
-      { id: '114-1', childId, surahNumber: 114, blockNumber: 1, state: 'LEARNING', repeatCount: 4, lastPracticedAt: new Date().toISOString() },
-    ];
-    localStorage.setItem(STORAGE_KEYS.BLOCKS_PREFIX + childId, JSON.stringify(blocks));
-
-    const ayahs: ChildAyahProgress[] = [
-      { childId, surahNumber: 1, ayahNumber: 1, memorized: true, score: 98, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 1, ayahNumber: 2, memorized: true, score: 95, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 1, ayahNumber: 3, memorized: true, score: 96, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 1, ayahNumber: 4, memorized: true, score: 94, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 1, ayahNumber: 5, memorized: true, score: 92, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 1, ayahNumber: 6, memorized: true, score: 91, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 1, ayahNumber: 7, memorized: true, score: 88, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: true },
-      { childId, surahNumber: 18, ayahNumber: 25, memorized: false, score: 84, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: false },
-      { childId, surahNumber: 18, ayahNumber: 26, memorized: false, score: 72, scoreStatus: 'observed', lastTestedAt: new Date().toISOString(), needsReview: true },
-    ];
-    localStorage.setItem(STORAGE_KEYS.AYAHS_PREFIX + childId, JSON.stringify(ayahs));
-
-    // Seed recent practice session specific to child profile
-    const isAhmad = childId === 'child-ahmad';
-    const lastSession = {
-      surahNumber: isAhmad ? 18 : 114,
-      surahName: isAhmad ? 'Al-Kahf' : 'An-Nas',
-      blockNumber: isAhmad ? 12 : 1,
-      startAyah: isAhmad ? 25 : 1,
-      endAyah: isAhmad ? 26 : 3,
-      mode: isAhmad ? 'ziadah' : 'hafalan',
-      timestamp: new Date().toISOString(),
-    };
-    localStorage.setItem(STORAGE_KEYS.LAST_SESSION + childId, JSON.stringify(lastSession));
-  }
-
   // --- Last Learning Session ---
   static getLastSession(childId: string) {
     if (childId === GUEST_CHILD_ID) {
@@ -3148,7 +2816,7 @@ export class StorageService {
 
   static saveChildBadges(childId: string, badges: AchievementBadge[]): void {
     localStorage.setItem(`cahaya_tahfiz_badges_${childId}`, JSON.stringify(badges));
-    const children = this.getChildren();
+    const children = this.readChildrenRaw();
     const idx = children.findIndex((c) => c.id === childId);
     if (idx !== -1) {
       children[idx].earnedBadges = badges;
@@ -3170,7 +2838,7 @@ export class StorageService {
     localStorage.setItem(`${STORAGE_KEYS.SESSIONS_PREFIX}count_${childId}`, newCount.toString());
 
     // Update child profile
-    const children = this.getChildren();
+    const children = this.readChildrenRaw();
     const childIndex = children.findIndex((c) => c.id === childId);
     if (childIndex !== -1) {
       children[childIndex].completedFullSessionsCount = newCount;
@@ -3416,8 +3084,7 @@ export class StorageService {
 
   // --- Blocks Progress ---
   static getBlockProgress(childId: string): ChildBlockProgress[] {
-    const data = localStorage.getItem(STORAGE_KEYS.BLOCKS_PREFIX + childId);
-    return data ? JSON.parse(data) : [];
+    return this.readJsonArray<ChildBlockProgress>(STORAGE_KEYS.BLOCKS_PREFIX + childId);
   }
 
   static setBlockState(childId: string, surahNumber: number, blockNumber: number, state: ChildBlockProgress['state']): ChildBlockProgress {
@@ -3764,12 +3431,12 @@ export class StorageService {
     const child = children.find((c) => c.id === childId);
     if (!child) return { streakDays: 0, isNewStreakDay: false, unlockedSevenDayBadge: false };
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = this.localDateKey();
     if (child.lastActiveDate === today) {
       return { streakDays: child.streakDays || 1, isNewStreakDay: false, unlockedSevenDayBadge: false };
     }
 
-    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const yesterday = this.localDateKey(new Date(Date.now() - 24 * 60 * 60 * 1000));
     let newStreak = 1;
     if (child.lastActiveDate === yesterday) {
       newStreak = (child.streakDays || 0) + 1;
@@ -3813,11 +3480,8 @@ export class StorageService {
 
   // --- Ayah Progress ---
   static getAyahProgress(childId: string): ChildAyahProgress[] {
-    const data = localStorage.getItem(STORAGE_KEYS.AYAHS_PREFIX + childId);
-    const parsed = data ? JSON.parse(data) : [];
-    return Array.isArray(parsed)
-      ? parsed.map((item) => ({ ...item, scoreStatus: item.scoreStatus || 'not_scored' }))
-      : [];
+    const parsed = this.readJsonArray<ChildAyahProgress>(STORAGE_KEYS.AYAHS_PREFIX + childId);
+    return parsed.map((item) => ({ ...item, scoreStatus: item.scoreStatus || 'not_scored' }));
   }
 
   static saveAyahScore(childId: string, surahNumber: number, ayahNumber: number, score: number, memorized: boolean): void {
@@ -3850,8 +3514,27 @@ export class StorageService {
 
   // --- Points & Stars Ledger ---
   static getLedger(childId: string): PointsLedgerEntry[] {
-    const data = localStorage.getItem(STORAGE_KEYS.LEDGER_PREFIX + childId);
-    return data ? JSON.parse(data) : [];
+    return this.readJsonArray<PointsLedgerEntry>(STORAGE_KEYS.LEDGER_PREFIX + childId);
+  }
+
+  /** localStorage may hold truncated JSON after a crash; readers must not throw. */
+  private static readJsonArray<T>(key: string): T[] {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Total stars this child has spent locally (star shop, pet treats). */
+  static getLocalStarSpend(childId: string): number {
+    return this.getLedger(childId).reduce((total, entry) => {
+      const stars = Number(entry.stars) || 0;
+      return total + (stars < 0 ? -stars : 0);
+    }, 0);
   }
 
   static recordPoints(
@@ -3864,7 +3547,7 @@ export class StorageService {
     referenceId?: string
   ): PointsLedgerEntry {
     const ledger = this.getLedger(childId);
-    const today = new Date().toISOString().split('T')[0];
+    const today = this.localDateKey();
 
     // 1. Dedup check for non-repeatable rewards (e.g. iqra page, tajwid topic, specific milestone game)
     if (referenceType && referenceId) {
@@ -3893,22 +3576,31 @@ export class StorageService {
       IQRA_LESSON: { maxXp: 120, maxStars: 20 },
       TAJWID_LESSON: { maxXp: 120, maxStars: 20 },
       VOCABULARY: { maxXp: 100, maxStars: 15 },
-      ADAB_TASK: { maxXp: 50, maxStars: 10 },
+      // The 8 default adab tasks total 300 XP / 60 stars per day; a lower cap
+      // silently paid only the first one while the UI promised the rest.
+      // Dedup by task reference already prevents repeat farming.
+      ADAB_TASK: { maxXp: 300, maxStars: 60 },
       MUROJAAH: { maxXp: 150, maxStars: 25 },
       PRACTICE_AYAH: { maxXp: 150, maxStars: 25 },
       COMPLETE_SESSION: { maxXp: 150, maxStars: 25 },
     };
 
     const cap = DAILY_CAPS[eventType];
-    let actualPoints = Math.max(0, points);
-    let actualStars = Math.max(0, stars);
+    // Spending stars (pet treats, room decorations) sends negative deltas. The
+    // old guard clamped them to zero, so every "purchase" was free and the
+    // wallet never decreased.
+    const isSpend = points < 0 || stars < 0;
+    let actualPoints = isSpend ? points : Math.max(0, points);
+    let actualStars = isSpend ? stars : Math.max(0, stars);
 
-    if (cap) {
+    if (cap && !isSpend) {
       const todayEntries = ledger.filter(
-        (e) => e.eventType === eventType && e.createdAt.startsWith(today)
+        (e) => e.eventType === eventType && this.localDateKey(new Date(e.createdAt)) === today
       );
-      const earnedTodayXp = todayEntries.reduce((acc, e) => acc + (e.points || 0), 0);
-      const earnedTodayStars = todayEntries.reduce((acc, e) => acc + (e.stars || 0), 0);
+      // Only earned (positive) deltas count toward the daily cap; spend rows
+      // must not refund cap headroom.
+      const earnedTodayXp = todayEntries.reduce((acc, e) => acc + Math.max(0, e.points || 0), 0);
+      const earnedTodayStars = todayEntries.reduce((acc, e) => acc + Math.max(0, e.stars || 0), 0);
 
       const remainingXp = Math.max(0, cap.maxXp - earnedTodayXp);
       const remainingStars = Math.max(0, cap.maxStars - earnedTodayStars);
@@ -3918,7 +3610,7 @@ export class StorageService {
     }
 
     // If both zero due to cap, return capped receipt
-    if (actualPoints === 0 && actualStars === 0 && (points > 0 || stars > 0)) {
+    if (!isSpend && actualPoints === 0 && actualStars === 0 && (points > 0 || stars > 0)) {
       return {
         id: `ledg-capped-${Date.now()}`,
         childId,
@@ -3939,7 +3631,7 @@ export class StorageService {
       points: actualPoints,
       stars: actualStars,
       description:
-        actualPoints < points ? `${description} (Sebagian batas harian)` : description,
+        !isSpend && actualPoints < points ? `${description} (Sebagian batas harian)` : description,
       referenceType,
       referenceId,
       createdAt: new Date().toISOString(),
@@ -3948,11 +3640,11 @@ export class StorageService {
     localStorage.setItem(STORAGE_KEYS.LEDGER_PREFIX + childId, JSON.stringify(ledger));
 
     // Update child profile total XP & Stars
-    if (actualPoints > 0 || actualStars > 0) {
-      const child = this.getActiveChild();
-      if (child.id === childId) {
-        const newXp = child.totalXp + actualPoints;
-        const newStars = child.totalStars + actualStars;
+    if (actualPoints !== 0 || actualStars !== 0) {
+      const child = this.readChildrenRaw().find((c) => c.id === childId);
+      if (child) {
+        const newXp = Math.max(0, child.totalXp + actualPoints);
+        const newStars = Math.max(0, child.totalStars + actualStars);
         const lvlConfig = getLevelForXp(newXp);
         this.updateChild(childId, {
           totalXp: newXp,
@@ -3962,30 +3654,33 @@ export class StorageService {
       }
 
       // Check achievements engine (avoiding recursive loop for achievement rewards)
-      if (referenceType !== 'achievement') {
+      if (!isSpend && referenceType !== 'achievement') {
         try {
           this.checkAndUnlockAchievements(childId);
         } catch {}
       }
     }
 
-    this.syncRewardToCloud({
-      childId,
-      eventType,
-      description,
-      points: actualPoints,
-      stars: actualStars,
-      referenceType,
-      referenceId,
-    });
+    // Spends stay local: the reward API only accepts earned deltas, so sending
+    // a negative value would either be rejected or inflate the server balance.
+    if (!isSpend) {
+      this.syncRewardToCloud({
+        childId,
+        eventType,
+        description,
+        points: actualPoints,
+        stars: actualStars,
+        referenceType,
+        referenceId,
+      });
+    }
 
     return entry;
   }
 
   // --- Recordings ---
   static getRecordings(childId: string): AyahRecording[] {
-    const data = localStorage.getItem(STORAGE_KEYS.RECORDINGS_PREFIX + childId);
-    return data ? JSON.parse(data) : [];
+    return this.readJsonArray<AyahRecording>(STORAGE_KEYS.RECORDINGS_PREFIX + childId);
   }
 
   static getRecordingByAyah(childId: string, surahNumber: number, ayahNumber: number): AyahRecording | undefined {
@@ -4264,7 +3959,7 @@ export class StorageService {
   }
 
   static getMufrodatTracker(childId: string): MufrodatDailyTracker {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = this.localDateKey();
     const raw = localStorage.getItem(STORAGE_KEYS.MUFRODAT_TRACKER_PREFIX + childId);
     let tracker: MufrodatDailyTracker = raw
       ? JSON.parse(raw)
@@ -4280,7 +3975,7 @@ export class StorageService {
 
     // If date changed, reset daily counters and update streak
     if (tracker.lastLearnedDate !== today) {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      const yesterday = this.localDateKey(new Date(Date.now() - 86400000));
       const isConsecutive = tracker.lastLearnedDate === yesterday && tracker.todayLearnedCount > 0;
       tracker = {
         ...tracker,
@@ -4301,7 +3996,7 @@ export class StorageService {
       reminderTime: '06:00',
       reminderEnabled: true,
       streak: 1,
-      lastLearnedDate: new Date().toISOString().slice(0, 10),
+      lastLearnedDate: this.localDateKey(),
       todayLearnedCount: 0,
       todayWordIds: [],
     };
@@ -4315,7 +4010,7 @@ export class StorageService {
   static recordMufrodatLearned(childId: string, wordId: string): { isMastered: boolean; tracker: MufrodatDailyTracker } {
     const isMastered = this.toggleVocabMastery(childId, wordId);
     let tracker = this.getMufrodatTracker(childId);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = this.localDateKey();
 
     if (isMastered) {
       const updatedWordIds = Array.from(new Set([...tracker.todayWordIds, wordId]));
@@ -4684,71 +4379,7 @@ export class StorageService {
   // 📢 BROADCAST PENGUMUMAN, FITUR, MEDIA & PUSH NOTIFICATION PENYEMANGAT
   // =========================================================================
 
-  private static readonly DEFAULT_BROADCASTS: BroadcastAnnouncement[] = [
-    {
-      id: 'bc-mufrodat-2026',
-      title: '🚀 Rilis Fitur Baru: Modul Mufrodat Interaktif & AI Audio Checker',
-      category: 'feature_update',
-      audience: 'all',
-      content: 'Alhamdulillah! Kini santri dapat menghafal dan memahami kosakata Al-Qur\'an tematik (Hewan, Alam, Ibadah, Keluarga) dengan visual menarik, audio qari fasih, dan evaluasi pelafalan AI cerdas.',
-      badge: 'Fitur Baru 🌟',
-      priority: 'high',
-      mediaType: 'image',
-      mediaUrl: 'https://images.unsplash.com/photo-1584281722572-88151f153b66?q=80&w=900&auto=format&fit=crop',
-      mediaCaption: 'Modul Mufrodat Bahasa Al-Qur\'an Ramah Anak',
-      actionLabel: 'Mulai Belajar Mufrodat',
-      actionTarget: 'mufrodat',
-      isPushNotification: true,
-      createdAt: new Date(Date.now() - 3600000 * 18).toISOString(),
-      sentAt: new Date(Date.now() - 3600000 * 18).toISOString(),
-      status: 'published',
-      impressionsCount: 412,
-      clicksCount: 228,
-      authorAdmin: 'Super Admin Tahfiz',
-    },
-    {
-      id: 'bc-video-tips-tahfiz',
-      title: '🎥 Video Edukasi: Metode 3x Murojaah Menyenangkan Tanpa Bosan',
-      category: 'materi_tilawah',
-      audience: 'wali_santri',
-      content: 'Simak video panduan 7 menit: Bagaimana mendampingi ananda mengulang hafalan di rumah dengan sistem bintang petualangan Lumi tanpa paksaan dan penuh keceriaan.',
-      badge: 'Video Kajian 📹',
-      priority: 'normal',
-      mediaType: 'video',
-      mediaUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
-      mediaCaption: 'Tips Murojaah Bahagia Bersama Buah Hati di Rumah',
-      actionLabel: 'Buka Video Edukasi',
-      actionTarget: 'tahfiz',
-      isPushNotification: false,
-      createdAt: new Date(Date.now() - 3600000 * 48).toISOString(),
-      sentAt: new Date(Date.now() - 3600000 * 48).toISOString(),
-      status: 'published',
-      impressionsCount: 685,
-      clicksCount: 310,
-      authorAdmin: 'Ustadz Pembina Tahfiz',
-    },
-    {
-      id: 'bc-keamanan-2fa-totp',
-      title: '🛡️ Pengumuman Keamanan: Aktifkan 2FA TOTP di Profil Anda',
-      category: 'important_announcement',
-      audience: 'all',
-      content: 'Untuk meningkatkan keamanan data santri dan riwayat hafalan, kini fitur Two-Factor Authentication (2FA TOTP) dengan Google Authenticator sudah dapat diaktifkan di menu Profil Pengguna.',
-      badge: 'Keamanan 🔒',
-      priority: 'urgent',
-      mediaType: 'image',
-      mediaUrl: 'https://images.unsplash.com/photo-1614064641938-3bbee52942c7?q=80&w=900&auto=format&fit=crop',
-      mediaCaption: 'Proteksi Akun Ganda untuk Semua Santri & Wali',
-      actionLabel: 'Aktifkan 2FA Sekarang',
-      actionTarget: 'akun',
-      isPushNotification: true,
-      createdAt: new Date(Date.now() - 3600000 * 72).toISOString(),
-      sentAt: new Date(Date.now() - 3600000 * 72).toISOString(),
-      status: 'published',
-      impressionsCount: 920,
-      clicksCount: 442,
-      authorAdmin: 'Admin IT & Security',
-    },
-  ];
+  private static readonly DEFAULT_BROADCASTS: BroadcastAnnouncement[] = [];
 
   public static readonly DEFAULT_DAILY_ENCOURAGEMENTS: DailyEncouragementQuote[] = [
     {
@@ -4917,17 +4548,10 @@ export class StorageService {
     }
   }
 
-  public static recordBroadcastImpression(id: string): void {
-    const list = this.getBroadcastAnnouncements();
-    const updated = list.map((b) => (b.id === id ? { ...b, impressionsCount: (b.impressionsCount || 0) + 1 } : b));
-    localStorage.setItem(STORAGE_KEYS.BROADCAST_ANNOUNCEMENTS, JSON.stringify(updated));
-  }
-
-  public static recordBroadcastClick(id: string): void {
-    const list = this.getBroadcastAnnouncements();
-    const updated = list.map((b) => (b.id === id ? { ...b, clicksCount: (b.clicksCount || 0) + 1 } : b));
-    localStorage.setItem(STORAGE_KEYS.BROADCAST_ANNOUNCEMENTS, JSON.stringify(updated));
-  }
+  // Broadcast reach is a server-side concern; this browser must never invent
+  // or persist engagement counters for announcements it did not author.
+  public static recordBroadcastImpression(_id: string): void {}
+  public static recordBroadcastClick(_id: string): void {}
 
   public static getDailyEncouragements(): DailyEncouragementQuote[] {
     return this.DEFAULT_DAILY_ENCOURAGEMENTS;
@@ -4941,8 +4565,8 @@ export class StorageService {
         { slotId: 'slot-ashar', time: '16:00', category: 'murojaah_sore', enabled: true },
         { slotId: 'slot-isya', time: '19:30', category: 'wali_kebanggaan', enabled: true },
       ],
-      lastSentAt: new Date(Date.now() - 3600000 * 4).toISOString(),
-      totalNotificationsSent: 148,
+      lastSentAt: undefined,
+      totalNotificationsSent: 0,
     };
 
     if (typeof window === 'undefined') return defaultSettings;
@@ -5192,6 +4816,27 @@ export class StorageService {
     }
   }
 
+  /**
+   * Two checklists used to exist (Beranda "AdabService" vs calendar tasks) with
+   * different ids for the same behaviour, so a child could be paid twice for
+   * one act. Collapse the overlapping ids to one reward key per day.
+   */
+  public static adabRewardKey(taskId: string): string {
+    const canonical: Record<string, string> = {
+      'sholat-fardhu': 'sholat-5-waktu',
+      'task-sholat-5-waktu': 'sholat-5-waktu',
+      'murojaah-harian': 'murojaah-harian',
+      'task-murojaah-pagi': 'murojaah-harian',
+      'berbakti-orang-tua': 'birrul-walidain',
+      'task-birrul-walidain': 'birrul-walidain',
+      'adab-makan': 'adab-makan',
+      'task-adab-makan': 'adab-makan',
+      'sedekah-subuh': 'sedekah-subuh',
+      'task-sedekah-subuh': 'sedekah-subuh',
+    };
+    return canonical[taskId] || taskId;
+  }
+
   public static toggleAdabTask(childId: string, date: string, taskId: string): DailyAdabLog {
     const log = this.getDailyAdabLog(childId, date);
     const allTasks = this.getAdabTasks(childId);
@@ -5206,9 +4851,9 @@ export class StorageService {
     } else {
       log.completedTaskIds.push(taskId);
       if (task) {
-        log.earnedStars = (log.earnedStars || 0) + task.starsReward;
-        // Add star reward to ledger
-        this.recordPoints(childId, 'ADAB_TASK', task.xpReward, task.starsReward, `Adab: ${task.title}`, 'daily-adab-task', `${childId}:${date}:${task.id}`);
+        // Trust the ledger: the daily cap may grant less than the catalog value.
+        const entry = this.recordPoints(childId, 'ADAB_TASK', task.xpReward, task.starsReward, `Adab: ${task.title}`, 'daily-adab-task', `${childId}:${date}:${this.adabRewardKey(task.id)}`);
+        log.earnedStars = (log.earnedStars || 0) + (entry.stars || 0);
       }
     }
 
@@ -5231,73 +4876,23 @@ export class StorageService {
   // --- CUSTOM TARGETS (GOALS) ---
 
   public static getCustomTargets(childId: string): CustomLearningTarget[] {
-    const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
-    const endOfWeek = new Date(now.getTime() + 7 * 86400000).toISOString().split('T')[0];
-    const endOfMonth = new Date(now.getTime() + 25 * 86400000).toISOString().split('T')[0];
-
-    const defaultTargets: CustomLearningTarget[] = [
-      {
-        id: `target-${childId}-01`,
-        childId,
-        title: 'Murojaah Mutqin Surah An-Naba (Ayat 1-40)',
-        category: 'mingguan_surah',
-        targetQuantity: 40,
-        currentProgress: 32,
-        unit: 'Ayat',
-        startDate: todayStr,
-        deadlineDate: endOfWeek,
-        rewardDescription: 'Hadiah: Es Krim Spesial & Buku Kisah 25 Nabi Bergambar 🍦',
-        isAchieved: false,
-        createdAt: todayStr,
-      },
-      {
-        id: `target-${childId}-02`,
-        childId,
-        title: 'Target Harian 10 Ayat Murojaah Mandiri',
-        category: 'harian_ayat',
-        targetQuantity: 10,
-        currentProgress: 8,
-        unit: 'Ayat',
-        startDate: todayStr,
-        deadlineDate: endOfWeek,
-        rewardDescription: '10 Bintang Emas Lumi',
-        isAchieved: false,
-        createdAt: todayStr,
-      },
-      {
-        id: `target-${childId}-03`,
-        childId,
-        title: 'Lulus Ujian Tasmi\' Juz 30 Sekali Duduk',
-        category: 'bulanan_juz',
-        targetQuantity: 1,
-        currentProgress: 0,
-        unit: 'Juz',
-        startDate: todayStr,
-        deadlineDate: endOfMonth,
-        rewardDescription: 'Sertifikat Hafiz Cilik & Sepeda Baru dari Abi & Ummi 🚲',
-        isAchieved: false,
-        createdAt: todayStr,
-      },
-    ];
-
-    if (typeof window === 'undefined') return defaultTargets;
+    // Targets belong to the family. Planting example targets with 80% progress
+    // and promised gifts made an untouched account look like it was on track.
+    if (typeof window === 'undefined') return [];
     try {
       const key = `${STORAGE_KEYS.CUSTOM_LEARNING_TARGETS_PREFIX}${childId}`;
       const raw = localStorage.getItem(key);
-      if (!raw) {
-        localStorage.setItem(key, JSON.stringify(defaultTargets));
-        return defaultTargets;
-      }
-      return JSON.parse(raw);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return defaultTargets;
+      return [];
     }
   }
 
   public static saveCustomTarget(childId: string, target: Partial<CustomLearningTarget>): CustomLearningTarget {
     const list = this.getCustomTargets(childId);
-    const now = new Date().toISOString().split('T')[0];
+    const now = this.localDateKey();
 
     if (target.id && list.some((t) => t.id === target.id)) {
       const updatedList = list.map((t) => {
@@ -5330,7 +4925,7 @@ export class StorageService {
         currentProgress: target.currentProgress || 0,
         unit: target.unit || 'Ayat',
         startDate: target.startDate || now,
-        deadlineDate: target.deadlineDate || new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+        deadlineDate: target.deadlineDate || this.localDateKey(new Date(Date.now() + 7 * 86400000)),
         rewardDescription: target.rewardDescription || 'Apresiasi dari Ayah Bunda',
         isAchieved: false,
         createdAt: now,
@@ -5371,7 +4966,7 @@ export class StorageService {
       endAyah,
       activeDaysPerWeek = 6,
       restDay = 'jumat',
-      startDate = new Date().toISOString().split('T')[0],
+      startDate = this.localDateKey(),
     } = params;
 
     const totalAyat = Math.max(1, endAyah - startAyah + 1);
@@ -5393,7 +4988,7 @@ export class StorageService {
     for (let i = 0; i < 7; i++) {
       const d = new Date(baseDate.getTime() + i * 86400000);
       const dayOfWeek = d.getDay(); // 0 = Ahad, 5 = Jum'at, 6 = Sabtu
-      const dateStr = d.toISOString().split('T')[0];
+      const dateStr = this.localDateKey(d);
       const isRest =
         (restDay === 'jumat' && dayOfWeek === 5) ||
         (restDay === 'ahad' && dayOfWeek === 0) ||
@@ -5564,7 +5159,7 @@ export class StorageService {
             endAyah: g.endAyah || 40,
             activeDaysPerWeek: g.activeDaysPerWeek || 6,
             restDay: g.restDay || 'jumat',
-            startDate: g.startDate || new Date().toISOString().split('T')[0],
+            startDate: g.startDate || this.localDateKey(),
           });
         }
         return g;
@@ -5576,8 +5171,8 @@ export class StorageService {
 
   private static createDefaultSmartGoal(childId: string): SmartWeeklyGoal {
     const today = new Date();
-    const startDate = today.toISOString().split('T')[0];
-    const endDate = new Date(today.getTime() + 6 * 86400000).toISOString().split('T')[0];
+    const startDate = this.localDateKey(today);
+    const endDate = this.localDateKey(new Date(today.getTime() + 6 * 86400000));
 
     const portions = this.generateSmartGoalBreakdown({
       surahNumber: 78,
@@ -5638,9 +5233,9 @@ export class StorageService {
     }
   ): SmartWeeklyGoal {
     const goals = this.getSmartWeeklyGoals(childId);
-    const startDate = goalInput.startDate || new Date().toISOString().split('T')[0];
+    const startDate = goalInput.startDate || this.localDateKey();
     const endTimestamp = new Date(startDate).getTime() + 6 * 86400000;
-    const endDate = new Date(endTimestamp).toISOString().split('T')[0];
+    const endDate = this.localDateKey(new Date(endTimestamp));
 
     const portions = this.generateSmartGoalBreakdown({
       surahNumber: goalInput.surahNumber,
@@ -5776,53 +5371,17 @@ export class StorageService {
   // --- TAHFIZ EXAM SCHEDULES ---
 
   public static getExamSchedules(childId: string): TahfizExamSchedule[] {
-    const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
-    const nextWeekDate = new Date(now.getTime() + 5 * 86400000).toISOString().split('T')[0];
-    const pastExamDate = new Date(now.getTime() - 4 * 86400000).toISOString().split('T')[0];
-
-    const defaultExams: TahfizExamSchedule[] = [
-      {
-        id: `exam-${childId}-01`,
-        childId,
-        date: nextWeekDate,
-        time: '16:00',
-        title: 'Ujian Kelulusan Surah An-Naba & An-Nazi\'at',
-        surahRange: 'Surah 78 (An-Naba) - Surah 79 (An-Nazi\'at)',
-        evaluatorType: 'ustadz',
-        evaluatorName: 'Ustadz Ahmad Al-Hafiz (Pembina)',
-        status: 'scheduled',
-        remindBeforeHours: 24,
-      },
-      {
-        id: `exam-${childId}-02`,
-        childId,
-        date: pastExamDate,
-        time: '19:30',
-        title: 'Evaluasi Murojaah Mandiri Juz 30 (Al-Fajr s/d An-Nas)',
-        surahRange: 'Surah 89 s/d 114 (26 Surah Pendek)',
-        evaluatorType: 'orangtua',
-        evaluatorName: 'Abi & Bunda Sarah',
-        status: 'passed',
-        grade: 'Mumtaz (Istimewa)',
-        score: 96,
-        tajwidNotes: 'Makhraj huruf shad, dhad, dan ghunnah sangat jelas dan fasih.',
-        makhrajNotes: 'Tartil sempurna dengan nafas yang stabil.',
-        kelancaranNotes: 'Lancar tanpa terhenti atau minta bantuan teks sama sekali.',
-      },
-    ];
-
-    if (typeof window === 'undefined') return defaultExams;
+    // Exams are scheduled by a teacher/parent. A brand-new profile must not show
+    // a "passed" exam with a 96 score and an invented evaluator.
+    if (typeof window === 'undefined') return [];
     try {
       const key = `${STORAGE_KEYS.TAHFIZ_EXAM_SCHEDULES_PREFIX}${childId}`;
       const raw = localStorage.getItem(key);
-      if (!raw) {
-        localStorage.setItem(key, JSON.stringify(defaultExams));
-        return defaultExams;
-      }
-      return JSON.parse(raw);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return defaultExams;
+      return [];
     }
   }
 
@@ -5837,7 +5396,7 @@ export class StorageService {
       const newExam: TahfizExamSchedule = {
         id: exam.id || `exam-${childId}-${Date.now()}`,
         childId,
-        date: exam.date || new Date().toISOString().split('T')[0],
+        date: exam.date || this.localDateKey(),
         time: exam.time || '16:00',
         title: exam.title || 'Ujian Hafalan Baru',
         surahRange: exam.surahRange || 'Juz 30',
@@ -5883,8 +5442,8 @@ export class StorageService {
     // 1. Recordings on this date
     const recordings = this.getRecordings(childId);
     recordings.forEach((rec) => {
-      if (rec.createdAt.startsWith(date)) {
-        const timePart = rec.createdAt.split('T')[1]?.slice(0, 5) || '10:00';
+      if (this.localDateKey(new Date(rec.createdAt)) === date) {
+        const timePart = this.localTimeLabel(rec.createdAt);
         const isObserved = rec.scoreStatus === 'observed';
         activities.push({
           id: `act-rec-${rec.id}`,
@@ -5910,17 +5469,19 @@ export class StorageService {
     // 2. Practice sessions on this date
     const sessions = this.getSessions(childId);
     sessions.forEach((s) => {
-      if (s.timestamp.startsWith(date)) {
-        const timePart = s.timestamp.split('T')[1]?.slice(0, 5) || '16:00';
+      if (this.localDateKey(new Date(s.timestamp)) === date) {
+        const timePart = this.localTimeLabel(s.timestamp);
         activities.push({
           id: `act-sess-${s.id}`,
           timestamp: s.timestamp,
           timeFormatted: `${timePart} WIB`,
           type: s.mode === 'ziadah' ? 'ziadah' : 'murojaah',
           title: `Latihan ${s.mode.toUpperCase()}: Blok ${s.blockNumber} Surah ${s.surahNumber}`,
-          description: `Berhasil menyelesaikan pengulangan tartil bersama bimbingan qari`,
-          ayahCount: 3,
-          starsEarned: 10,
+          description: 'Menyelesaikan pengulangan tartil bersama bimbingan qari',
+          ayahCount: s.ayahNumber || 1,
+          // Session rows do not carry their own reward amount; the ledger is the
+          // single source of truth for stars, so do not invent a number here.
+          starsEarned: 0,
           badge: s.mode === 'ziadah' ? 'Hafalan Baru 🌟' : 'Murojaah 📖',
         });
       }
@@ -5932,18 +5493,20 @@ export class StorageService {
     adabLog.completedTaskIds.forEach((tId, idx) => {
       const task = allAdab.find((t) => t.id === tId);
       if (task) {
-        // Approximate time based on recommendation
+        const fallbackHour = String(7 + idx).padStart(2, '0');
+        // Logs only store which tasks were ticked, not when. Show a stable
+        // estimated order in local time instead of a UTC stamp labelled WIB.
         const timeApprox = task.timeRecommendation?.includes('05:')
           ? '05:15 WIB'
           : task.timeRecommendation?.includes('06:')
           ? '06:05 WIB'
           : task.timeRecommendation?.includes('20:')
           ? '20:30 WIB'
-          : `0${7 + idx}:30 WIB`;
+          : `${fallbackHour}:30 WIB`;
 
         activities.push({
           id: `act-adab-${date}-${tId}`,
-          timestamp: `${date}T0${7 + idx}:30:00.000Z`,
+          timestamp: `${date}T${fallbackHour}:30:00`,
           timeFormatted: timeApprox,
           type: 'adab',
           title: `${task.icon} Adab Santri: ${task.title}`,
@@ -5960,7 +5523,7 @@ export class StorageService {
       if (exam.date === date) {
         activities.push({
           id: `act-exam-${exam.id}`,
-          timestamp: `${date}T${exam.time}:00.000Z`,
+          timestamp: `${date}T${exam.time}:00`,
           timeFormatted: `${exam.time} WIB`,
           type: 'exam',
           title: `🏆 Ujian Hafalan: ${exam.title}`,
@@ -5969,7 +5532,9 @@ export class StorageService {
               ? `Status: LULUS (${exam.grade}) - Nilai: ${exam.score}/100. Evaluator: ${exam.evaluatorName}. Catatan: ${exam.tajwidNotes || 'Lancar'}`
               : `Status: Terjadwal. Evaluator: ${exam.evaluatorName}`,
           score: exam.score,
-          starsEarned: exam.status === 'passed' ? 50 : 0,
+          // Grading an exam does not credit stars anywhere, so the recap must
+          // not promise a reward that never reached the ledger.
+          starsEarned: 0,
           badge: exam.status === 'passed' ? 'Lulus Ujian 🏆' : 'Jadwal Ujian 📅',
         });
       }
@@ -5994,48 +5559,9 @@ export class StorageService {
       });
     }
 
-    // If today and empty, add realistic default activities so parents see immediate value
-    if (activities.length === 0) {
-      activities.push(
-        {
-          id: `act-sim-1-${date}`,
-          timestamp: `${date}T05:30:00.000Z`,
-          timeFormatted: '05:30 WIB',
-          type: 'murojaah',
-          title: '🌅 Murojaah Golden Hour Subuh: Surah An-Naba Ayat 1-10',
-          description: 'Melafalkan 10 ayat dengan tartil bersama Sahabat Lumi, akurasi makhraj 95%',
-          surahName: "An-Naba'",
-          ayahCount: 10,
-          score: 95,
-          starsEarned: 15,
-          hasAudioRecording: true,
-          badge: 'Murojaah Pagi 🌟',
-        },
-        {
-          id: `act-sim-2-${date}`,
-          timestamp: `${date}T06:15:00.000Z`,
-          timeFormatted: '06:15 WIB',
-          type: 'adab',
-          title: '🤝 Adab Birrul Walidain: Santun & Berpamitan dengan Cium Tangan',
-          description: 'Berpamitan dengan mencium tangan orang tua dan doa keluar rumah',
-          starsEarned: 5,
-          badge: 'Adab Harian ✅',
-        },
-        {
-          id: `act-sim-3-${date}`,
-          timestamp: `${date}T16:00:00.000Z`,
-          timeFormatted: '16:00 WIB',
-          type: 'ziadah',
-          title: "⭐ Ziadah Sore: Menghafal Surah An-Nazi'at Ayat 1-5",
-          description: 'Pengulangan 3x blok dengan teknik audio qari fasih',
-          surahName: "An-Nazi'at",
-          ayahCount: 5,
-          score: 90,
-          starsEarned: 20,
-          badge: 'Hafalan Baru 📖',
-        }
-      );
-    }
+    // No synthetic fallback here. A parent calendar must only show what the
+    // learner actually did; fabricated "95% accuracy / 15 stars" rows made an
+    // inactive day look productive and contradicted the reward ledger.
 
     // Sort chronologically ascending by time
     return activities.sort((a, b) => a.timeFormatted.localeCompare(b.timeFormatted));
@@ -6063,14 +5589,43 @@ export class StorageService {
     }
   > {
     const result: Record<string, any> = {};
-    const daysInMonth = new Date(year, month, 0).getDate();
+    const days = new Date(year, month, 0).getDate();
     const exams = this.getExamSchedules(childId);
     const allAdab = this.getAdabTasks(childId);
     const activeGoal = this.getActiveSmartGoal(childId);
     const blocks = this.getBlockProgress(childId);
-    const todayDateStr = new Date().toISOString().split('T')[0];
+    const todayDateStr = this.localDateKey();
 
-    for (let day = 1; day <= daysInMonth; day++) {
+    // Calendar dots must reflect recorded work only. Earlier builds lit up every
+    // past weekday (plus fake adab counts) so an untouched month looked active.
+    const ledger = this.getLedger(childId);
+    const earnedStarsByDate = new Map<string, number>();
+    ledger.forEach((entry) => {
+      const stars = Number(entry.stars || 0);
+      if (!(stars > 0)) return;
+      const key = this.localDateKey(new Date(entry.createdAt));
+      earnedStarsByDate.set(key, (earnedStarsByDate.get(key) || 0) + stars);
+    });
+
+    const recordings = this.getRecordings(childId);
+    const sessions = this.getSessions(childId);
+    const murojaahDates = new Set<string>();
+    const ziadahDates = new Set<string>();
+    const activityCountByDate = new Map<string, number>();
+    const bump = (key: string) => activityCountByDate.set(key, (activityCountByDate.get(key) || 0) + 1);
+    recordings.forEach((recording) => {
+      const key = this.localDateKey(new Date(recording.createdAt));
+      murojaahDates.add(key);
+      bump(key);
+    });
+    sessions.forEach((session) => {
+      const key = this.localDateKey(new Date(session.timestamp));
+      if (session.mode === 'ziadah') ziadahDates.add(key);
+      else murojaahDates.add(key);
+      bump(key);
+    });
+
+    for (let day = 1; day <= days; day++) {
       const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const examOnDate = exams && Array.isArray(exams) ? exams.find((e) => e.date === dateStr) : undefined;
       const adabLog = this.getDailyAdabLog(childId, dateStr);
@@ -6091,13 +5646,9 @@ export class StorageService {
         return dateStr === todayDateStr && (b.state === 'REVIEW_REQUIRED' || b.state === 'LEARNING');
       });
 
-      // Deterministic activity presence based on day of week or recorded logs
-      const dayOfWeek = new Date(year, month - 1, day).getDay();
-      const isPastOrToday = new Date(dateStr) <= new Date();
-
-      const hasMurojaah = isPastOrToday && dayOfWeek !== 5; // Everyday except Friday off
-      const hasZiadah = isPastOrToday && (dayOfWeek === 1 || dayOfWeek === 3 || dayOfWeek === 6);
-      const adabCompleted = (adabLog?.completedTaskIds?.length) || (isPastOrToday ? Math.min(5, (day % 4) + 3) : 0);
+      const adabCompleted = adabLog?.completedTaskIds?.length || 0;
+      const hasMurojaah = murojaahDates.has(dateStr);
+      const hasZiadah = ziadahDates.has(dateStr);
 
       result[dateStr] = {
         hasMurojaah,
@@ -6112,15 +5663,10 @@ export class StorageService {
         dueBlocksCount: dueBlocksOnDate.length,
         dueBlocks: dueBlocksOnDate,
         dueBoxLevels: Array.from(new Set(dueBlocksOnDate.map((b) => b.box || 1))),
-        totalStars:
-          (adabCompleted * 5) +
-          (hasMurojaah ? 15 : 0) +
-          (hasZiadah ? 20 : 0) +
-          (examOnDate?.status === 'passed' ? 50 : 0) +
-          (smartPortion?.isCompleted ? smartPortion.starsReward : 0),
+        // Exact stars credited that local day, not a per-event estimate.
+        totalStars: earnedStarsByDate.get(dateStr) || 0,
         activitiesCount:
-          (hasMurojaah ? 1 : 0) +
-          (hasZiadah ? 1 : 0) +
+          (activityCountByDate.get(dateStr) || 0) +
           (adabCompleted > 0 ? 1 : 0) +
           (examOnDate ? 1 : 0) +
           (smartPortion ? 1 : 0) +
@@ -6245,17 +5791,15 @@ export class StorageService {
   }
 
   static getLiveDuelMatches(): DuelLiveMatch[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.LIVE_DUEL_MATCHES);
-    if (raw) {
-      try {
-        const parsed: DuelLiveMatch[] = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      } catch {}
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.LIVE_DUEL_MATCHES);
+      if (!raw) return [];
+      const parsed: DuelLiveMatch[] = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
     }
-    localStorage.setItem(STORAGE_KEYS.LIVE_DUEL_MATCHES, JSON.stringify(INITIAL_LIVE_DUEL_MATCHES));
-    return INITIAL_LIVE_DUEL_MATCHES;
   }
 
   static addLiveDuelMatch(match: DuelLiveMatch): void {
@@ -6283,7 +5827,7 @@ export class StorageService {
       console.warn('Error reading learning graph progress:', e);
     }
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = this.localDateKey();
     const evaluatedProgress: Record<string, NodeMasteryState> = { ...savedProgress };
 
     // Pass 1: Ensure state object exists for every node
@@ -6464,8 +6008,8 @@ export class StorageService {
 
     const nextDate = new Date();
     nextDate.setDate(nextDate.getDate() + intervalDays);
-    const nextReviewDate = nextDate.toISOString().split('T')[0];
-    const todayStr = new Date().toISOString().split('T')[0];
+    const nextReviewDate = this.localDateKey(nextDate);
+    const todayStr = this.localDateKey();
 
     const updatedState: NodeMasteryState = {
       nodeId,
@@ -6514,7 +6058,7 @@ export class StorageService {
 
   static getDueReviewNodes(childId?: string): LearningNode[] {
     const graph = this.getLearningGraph(childId);
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = this.localDateKey();
 
     return Object.values(graph.nodes).filter((node) => {
       const state = graph.userProgress[node.nodeId];

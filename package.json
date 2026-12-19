@@ -31,6 +31,8 @@
     "test:clerk:tiers": "tsx scripts/clerkCliTierBoundarySmoke.ts",
     "test:dev:tilawah": "tsx scripts/clerkCliDevelopmentTilawahE2E.ts",
     "test:request-validation": "tsx scripts/verifyRequestValidation.ts",
+    "test:promo": "tsx scripts/verifyPromoRedeemAtomic.ts",
+    "test:gplay": "tsx scripts/verifyGooglePlayGrantAtomic.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

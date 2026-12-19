@@ -1,5 +1,6 @@
-import type { NeonQueryFunction } from '@neondatabase/serverless';
+import type { SqlExecutor } from '../server/d1Compat';
 import { masteryNodeForEvent, type MasteryInput } from './learningApiValidation';
+import { localDateKey } from './localDate';
 
 type Result = { status: number; payload: Record<string, any> };
 type RewardRule = { xp: number; stars: number; dailyXp: number; dailyStars: number };
@@ -9,7 +10,7 @@ type RewardRule = { xp: number; stars: number; dailyXp: number; dailyStars: numb
  * (child_id, reference_type, reference_id) index prevents reuse without schema
  * changes. Keep receipt, state, node reward and balance in one transaction.
  */
-export async function applyVerifiedMastery(sql: NeonQueryFunction<false, false>, userId: string, input: MasteryInput, rule: RewardRule): Promise<Result> {
+export async function applyVerifiedMastery(sql: SqlExecutor & { isD1?: boolean }, userId: string, input: MasteryInput, rule: RewardRule): Promise<Result> {
   const { childId, nodeId, sourceEventId, version } = input;
   const child = await sql.query('select id from children where id = $1 and user_id = $2 limit 1', [childId, userId]);
   if (!child[0]) return { status: 404, payload: { error: 'Profil anak tidak ditemukan' } };
@@ -49,12 +50,84 @@ export async function applyVerifiedMastery(sql: NeonQueryFunction<false, false>,
   const state = alreadyApplied ? current : {
     ...current, nodeId, mastery, status: mastery >= 70 ? 'mastered' : 'in_progress',
     timesPracticed: Number(current.timesPracticed || 0) + 1,
-    lastPracticedAt: new Date().toISOString().slice(0, 10),
-    nextReviewDate: new Date(Date.now() + intervalDays * 86400000).toISOString().slice(0, 10),
+    lastPracticedAt: localDateKey(),
+    nextReviewDate: localDateKey(new Date(Date.now() + intervalDays * 86400000)),
     srIntervalDays: intervalDays, consecutiveSuccess,
     highestScore: Math.max(Number(current.highestScore || 0), score), sourceEventId,
   };
-  const results = await sql.transaction((tx) => [
+  if (sql.isD1) {
+    const stateJson = JSON.stringify(state);
+    const updatedRows = await sql.query<{ state: any; version: number }>(
+      `insert into mastery_states (child_id, node_id, state, version)
+       select $1, $2, $3, 1
+        where coalesce((select version from mastery_states where child_id = $1 and node_id = $2), 0) = $4
+          and not exists (select 1 from reward_ledger where child_id = $1 and reference_type = 'mastery_event' and reference_id = $5)
+       on conflict (child_id, node_id) do update
+         set state = excluded.state, version = mastery_states.version + 1, updated_at = now()
+         where mastery_states.version = $4
+           and not exists (select 1 from reward_ledger where child_id = $1 and reference_type = 'mastery_event' and reference_id = $5)
+       returning state, version`,
+      [childId, nodeId, stateJson, currentVersion, sourceEventId]
+    );
+    const updatedD1 = updatedRows[0];
+    if (!updatedD1) {
+      const racedReplay = await duplicate();
+      if (racedReplay) return racedReplay;
+      return { status: 409, payload: { error: 'Mastery atau event berubah di perangkat lain' } };
+    }
+    await sql.query(
+      `insert into reward_ledger (user_id, child_id, event_type, reference_type, reference_id, xp_delta, stars_delta, description)
+       values ($1, $2, 'MASTERY_EVENT_APPLIED', 'mastery_event', $3, 0, 0, 'Verified mastery event applied')
+       on conflict (child_id, reference_type, reference_id) where reference_type is not null and reference_id is not null do nothing`,
+      [userId, childId, sourceEventId]
+    );
+    let xpDelta = 0;
+    let starsDelta = 0;
+    if (!alreadyApplied && previousMastery < 70 && mastery >= 70) {
+      const dailyRows = await sql.query<{ xp: number; stars: number }>(
+        `select coalesce(sum(xp_delta), 0) as xp, coalesce(sum(stars_delta), 0) as stars
+           from reward_ledger where child_id = $1 and event_type = 'COMPLETE_SESSION' and created_at >= date('now')`,
+        [childId]
+      );
+      const dailyXp = Number(dailyRows[0]?.xp || 0);
+      const dailyStars = Number(dailyRows[0]?.stars || 0);
+      const awardXp = Math.min(rule.xp, Math.max(0, rule.dailyXp - dailyXp));
+      const awardStars = Math.min(Math.min(5, rule.stars), Math.max(0, rule.dailyStars - dailyStars));
+      const rewardRows = await sql.query<{ xp_delta: number; stars_delta: number }>(
+        `insert into reward_ledger (user_id, child_id, event_type, reference_type, reference_id, xp_delta, stars_delta, description)
+         values ($1, $2, 'COMPLETE_SESSION', 'learning_node', $3, $4, $5, $6)
+         on conflict (child_id, reference_type, reference_id) where reference_type is not null and reference_id is not null do nothing
+         returning xp_delta, stars_delta`,
+        [userId, childId, nodeId, awardXp, awardStars, `Tuntas belajar node: ${nodeId}`]
+      );
+      if (rewardRows[0]) {
+        xpDelta = Number(rewardRows[0].xp_delta || 0);
+        starsDelta = Number(rewardRows[0].stars_delta || 0);
+        await sql.query(
+          `update children set total_xp = total_xp + $2, total_stars = total_stars + $3, updated_at = now() where id = $1`,
+          [childId, xpDelta, starsDelta]
+        );
+      }
+    }
+    const balRows = await sql.query<{ total_xp: number; total_stars: number }>(
+      `select total_xp, total_stars from children where id = $1 limit 1`,
+      [childId]
+    );
+    return {
+      status: 200,
+      payload: {
+        state: updatedD1.state,
+        version: Number(updatedD1.version),
+        reward: {
+          xp_delta: xpDelta,
+          stars_delta: starsDelta,
+          total_xp: balRows[0]?.total_xp ?? null,
+          total_stars: balRows[0]?.total_stars ?? null,
+        },
+      },
+    };
+  }
+  const results = await sql.transaction!((tx) => [
     // Separate statement: READ COMMITTED takes a fresh snapshot after waiting
     // for this lock. A lock CTE in the application statement would not do that.
     tx.query('select id from children where id = $1 and user_id = $2 for update', [childId, userId]),

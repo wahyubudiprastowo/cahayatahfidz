@@ -529,7 +529,7 @@ export const DengarModule: React.FC<DengarModuleProps> = ({
         onClick={() => {
           playerRef.current?.pause();
           if (hasListenedAudio) {
-            const today = new Date().toISOString().split('T')[0];
+            const today = StorageService.localDateKey();
             StorageService.recordPoints(
               activeChildId,
               'PRACTICE_AYAH',

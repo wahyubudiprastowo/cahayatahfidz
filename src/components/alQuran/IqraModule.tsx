@@ -181,10 +181,29 @@ function getArabicLatinGuide(arabic: string): string {
   return '';
 }
 
+// Shared AudioContext prevents exhausting the hardware AudioContext limit (~6 instances) across taps.
+let sharedIqraAudioCtx: AudioContext | null = null;
+function getSharedIqraAudioContext(): AudioContext | null {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!sharedIqraAudioCtx || sharedIqraAudioCtx.state === 'closed') {
+      sharedIqraAudioCtx = new AudioCtx();
+    }
+    if (sharedIqraAudioCtx.state === 'suspended') {
+      void sharedIqraAudioCtx.resume().catch(() => {});
+    }
+    return sharedIqraAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
 // Gentle audio synthesizer for friendly feedback chime
 function playChime(freq = 659.25) {
   try {
-    const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    const ctx = getSharedIqraAudioContext();
+    if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
@@ -202,7 +221,8 @@ function playChime(freq = 659.25) {
 // Celebratory chime when finishing page or answering quiz correctly
 function playSuccessFanfare() {
   try {
-    const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    const ctx = getSharedIqraAudioContext();
+    if (!ctx) return;
     const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
     notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
@@ -429,9 +449,13 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
     };
   }, []);
 
-  // Pronounce Arabic text using Speech Synthesis with friendly tone, male/female selection, and 100% punctuation-free clean
+  // Pronounce Arabic text using native Android TTS when available, or Web Speech Synthesis with safe fallback.
   const speakArabic = (arabicText: string, speed = autoSpeed, onComplete?: () => void, mode: IqraVoiceMode = voiceGender) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    const nativeBridge = typeof window !== 'undefined'
+      ? (window as unknown as { AndroidCahayaTahfidz?: { speakArabic?: (text: string, rate: number) => boolean } }).AndroidCahayaTahfidz
+      : undefined;
+    const hasWebSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window;
+    if (!nativeBridge?.speakArabic && !hasWebSpeech) {
       setVoiceNotice('Perangkat ini belum menyediakan pembaca suara. Bacaan tetap dapat dipelajari dari teks.');
       setIsAutoPlaying(false);
       return;
@@ -445,7 +469,9 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
         } catch (e) {}
         activeAudioRef.current = null;
       }
-      window.speechSynthesis.cancel();
+      if (hasWebSpeech) {
+        window.speechSynthesis.cancel();
+      }
 
       // Clean characters, waqaf circles, notes, and Latin annotations
       let clean = arabicText
@@ -625,35 +651,70 @@ export const IqraModule: React.FC<IqraModuleProps> = ({
           ? 0.95
           : 1.25;
 
+      const estimatedMs = Math.max(4500, Math.min(12000, Math.round((clean.length * 250) / Math.max(0.25, speed))));
+      if (nativeBridge?.speakArabic) {
+        let finished = false;
+        let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+        const finishNative = (ev?: Event) => {
+          if (finished) return;
+          const detail = ev instanceof CustomEvent ? String(ev.detail || '') : '';
+          if (detail === 'unavailable') {
+            if (safetyTimer) clearTimeout(safetyTimer);
+            window.removeEventListener('cahaya:native-tts-done', finishNative);
+            finished = true;
+            if (hasWebSpeech) speakWithWebSpeech(clean);
+            else if (onComplete) onComplete();
+            return;
+          }
+          finished = true;
+          if (safetyTimer) clearTimeout(safetyTimer);
+          window.removeEventListener('cahaya:native-tts-done', finishNative);
+          if (onComplete) onComplete();
+        };
+        window.addEventListener('cahaya:native-tts-done', finishNative);
+        safetyTimer = setTimeout(() => finishNative(), estimatedMs);
+        playChime(620);
+        const started = nativeBridge.speakArabic(clean, mappedRate);
+        if (started) {
+          setVoiceNotice('');
+          return;
+        }
+        window.removeEventListener('cahaya:native-tts-done', finishNative);
+        if (safetyTimer) clearTimeout(safetyTimer);
+      }
+
       const speakWithWebSpeech = (textToSpeak: string) => {
         try {
           const utterance = new SpeechSynthesisUtterance(textToSpeak);
           utterance.lang = 'ar-SA';
           utterance.rate = mappedRate;
           const voices = window.speechSynthesis.getVoices();
-          const selectedVoice = findIqraVoice(voices, mode);
-          if (mode !== 'device' && !selectedVoice) {
-            setVoiceNotice(`Suara Arab ${mode === 'female' ? 'Ustadzah' : 'Ustadz'} tidak tersedia. Pilih suara perangkat.`);
-            setIsAutoPlaying(false);
-            return;
-          }
+          const selectedVoice = findIqraVoice(voices, mode) || findIqraVoice(voices, 'device');
           if (selectedVoice) utterance.voice = selectedVoice;
           utterance.pitch = 1;
-          setVoiceNotice(mode === 'device' ? 'Suara Arab perangkat dipakai; jenis suaranya mengikuti pengaturan perangkat.' : `Suara ${mode === 'female' ? 'Ustadzah' : 'Ustadz'}: ${selectedVoice!.name}`);
+          if (mode !== 'device' && !findIqraVoice(voices, mode)) {
+            setVoiceNotice('Suara perangkat dipakai agar bacaan tetap terdengar.');
+          } else {
+            setVoiceNotice(selectedVoice ? `Suara: ${selectedVoice.name}` : '');
+          }
 
           let hasFinished = false;
+          let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
           const notifyDone = () => {
             if (!hasFinished) {
               hasFinished = true;
+              if (fallbackTimer) clearTimeout(fallbackTimer);
               if (onComplete) onComplete();
             }
           };
 
           utterance.onend = notifyDone;
           utterance.onerror = () => {
+            if (fallbackTimer) clearTimeout(fallbackTimer);
             setIsAutoPlaying(false);
             setVoiceNotice('Suara gagal diputar. Coba lagi atau periksa pengaturan suara perangkat.');
           };
+          fallbackTimer = setTimeout(notifyDone, estimatedMs);
 
           playChime(620);
           window.speechSynthesis.speak(utterance);

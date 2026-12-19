@@ -1,11 +1,12 @@
 # Data & Field Pendaftaran Google Play Console — Cahaya Tahfidz
 
 Semua aset grafis, screenshot, dan isian form Google Play Console telah disiapkan di folder `docs/play-store/`.
+**Status listing:** keterangan Bahasa Indonesia dan en-US tersimpan sebagai draft di Play Console pada 14 Desember 2026; belum dikirim untuk review. Screenshot/video Console belum diubah.
 
 ---
 
 ## 1. Informasi Dasar Aplikasi (App Details)
-- **App name (Nama Aplikasi, maks. 30 karakter):** `Cahaya Tahfidz`
+- **App name (Nama Aplikasi, maks. 30 karakter):** `Cahaya Tahfidz: Iqra & Qur'an`
 - **Default language (Bahasa Utama):** `Indonesian (id-ID)`
 - **App or game:** `App`
 - **Free or paid:** `Free` (dengan opsi fitur PRO / pembelian dalam aplikasi)
@@ -13,51 +14,31 @@ Semua aset grafis, screenshot, dan isian form Google Play Console telah disiapka
 ---
 
 ## 2. Store Listing (Tampilan Google Play Store)
-- **App name:** `Cahaya Tahfidz`
-- **Short description (Deskripsi Singkat, maks. 80 karakter):**
-  `Belajar Iqra, Tajwid, dan Hafalan Al-Qur'an Anak dengan Latihan & Game Edukatif` *(79 karakter)*
-- **Full description (Deskripsi Lengkap, maks. 4000 karakter):**
-```text
-Cahaya Tahfidz adalah aplikasi pendamping belajar dan menghafal Al-Qur'an interaktif untuk anak, santri, dan keluarga. Dirancang dengan antarmuka ramah anak, metode bertahap, serta dukungan pengingat murojaah harian.
+- **App name:** `Cahaya Tahfidz: Iqra & Qur'an` (29/30 karakter)
+- **Short description (maks. 80 karakter):**
+  `Temani anak belajar Iqra, Al-Qur'an, tajwid & tahfidz dengan progres terarah.` (77 karakter)
+- **Full description:** gunakan blok Bahasa Indonesia di `STORE_LISTING_OPTIMIZED.md`, Bagian 3. Itu naskah terbaru yang telah disusun untuk orang tua dan menghindari klaim penilaian bacaan otomatis.
 
-FITUR UTAMA CAHAYA TAHFIDZ:
-1. Metode Tahfiz 3 Langkah (Dengar, Latihan, Hafalan)
-   - Dengar: Menyimak bacaan tartil per ayat dengan tampilan teks Arab yang jelas.
-   - Latihan (Ziadah & Murojaah): Pengulangan bertahap, bantu ingat ayat, dan evaluasi kelancaran.
-   - Hafalan Mandiri: Uji hafalan dan simpan capaian setoran santri.
-
-2. Modul Al-Qur'an Lengkap
-   - Belajar Iqra interaktif dari dasar hingga lancar membaca.
-   - Panduan Tajwid praktis untuk memperbaiki makhraj dan hukum bacaan.
-   - Bahasa Qur'an, Tafsir ringkas, dan Asbab Nuzul untuk memahami makna ayat.
-
-3. Pembiasaan Ibadah & Adab Harian
-   - Pengingat jadwal murojaah, doa harian anak, tasbih digital, dan checklist adab Islami.
-
-4. Dunia Game Edukatif & Sahabat Belajar
-   - Arena kuis, tebak ayat, peringkat santri, dan kebun belajar interaktif untuk menjaga semangat anak.
-
-5. Dasbor Orang Tua / Wali
-   - Pantau progres hafalan anak, atur izin rekaman suara keluarga, kelola multi-profil santri, serta sinkronisasi lintas perangkat menggunakan akun Google.
-
-Aman untuk keluarga, bebas iklan pihak ketiga, dan mendukung belajar Al-Qur'an di rumah maupun lembaga tahfidz.
-```
+> Jangan gunakan naskah lama di versi riwayat dokumen ini. Sebelum mengirim perubahan untuk ditinjau, cek batas karakter, pratinjau listing, dan konsistensi fitur/paket dengan build yang akan dirilis.
 
 - **App category (Kategori):** `Education`
 - **Tags (Tag):** `Education`, `Quran`, `Islam`, `Kids Learning`
 
 ---
 
-## 3. Aset Grafis & Screenshot (Sudah Tersedia)
+## 3. Aset Grafis & Screenshot
 - **App icon (512 × 512 px PNG):** `docs/play-store/app-icon-512x512.png`
 - **Feature graphic (1024 × 500 px PNG):** `docs/play-store/feature-graphic-1024x500.png`
-- **Phone screenshots (1080 × 1920 px PNG, min. 2, tersedia 6):**
-  1. `docs/play-store/screenshots/screenshot-1-beranda.png`
-  2. `docs/play-store/screenshots/screenshot-2-tahfiz.png`
-  3. `docs/play-store/screenshots/screenshot-3-alquran.png`
-  4. `docs/play-store/screenshots/screenshot-4-ibadah.png`
-  5. `docs/play-store/screenshots/screenshot-5-game.png`
-  6. `docs/play-store/screenshots/screenshot-6-akun.png`
+- **Phone screenshots (1080 × 1920 px PNG, native device capture):**
+  1. `docs/play-store/screenshots/native-listing/screenshot-1-beranda.png`
+  2. `docs/play-store/screenshots/native-listing/screenshot-2-tahfiz.png`
+  3. `docs/play-store/screenshots/native-listing/screenshot-3-alquran.png`
+  4. `docs/play-store/screenshots/native-listing/screenshot-4-game-hub.png`
+  5. `docs/play-store/screenshots/native-listing/screenshot-5-karpet-kartu-playing.png`
+  6. `docs/play-store/screenshots/native-listing/screenshot-6-karpet-kartu-result.png`
+- Capture mentah 1080 × 2400 dari Vivo 1919 / Android 12 tersimpan di `docs/play-store/screenshots/device-capture/`; hasil menang Karpet Kartu Lumi menunjukkan 3 bintang dan skor 124. Crop listing mempertahankan seluruh layar dan memakai margin warna latar agar tidak memotong UI.
+- Layar Ibadah dan Akun tidak dipakai pada set ini karena pada waktu capture menampilkan kegagalan memuat konten; jangan unggah screenshot yang memuat pesan tersebut.
+- Rekaman gameplay native 25 detik: `docs/play-store/video-capture/vivo-1919-karpet-kartu-gameplay.mp4`.
 
 ---
 
@@ -91,6 +72,8 @@ Aman untuk keluarga, bebas iklan pihak ketiga, dan mendukung belajar Al-Qur'an d
 
 ---
 
-## 6. Yang Masih Perlu Disiapkan untuk Upload Rilis (.aab)
-1. **Release Keystore (`.jks`)** + **Android App Bundle (`.aab`)** — Google Play Console mewajibkan format `.aab` (bukan `.apk` debug) yang ditandatangani dengan release keystore, serta **Package Name final** (disarankan `id.sch.brightacademy.cahayatahfidz` atau `com.cahayatahfidz.app` — hindari `.audit.gpu` untuk rilis publik).
-2. **Chrome Remote Debugging + Login Google Play Console** agar pengisian form di `https://play.google.com/console` dapat dijalankan langsung via browser.
+## 6. Status AAB dan prasyarat rilis
+- **AAB lokal tersedia:** `docs/play-store/cahaya-tahfidz-release.aab` — package `id.sch.brightacademy.cahayatahfidz`, versionName `1.0.6`, versionCode `7`. Bundle ter-validate dengan `bundletool` dan memiliki tanda tangan sertifikat Bright Academy.
+- **Belum dipastikan siap diunggah:** cocokkan fingerprint sertifikat AAB dengan upload key yang terdaftar di Play Console. Keystore/kredensial rilis tidak tersedia di environment build saat pemeriksaan, jadi AAB baru jangan dibangun sebelum kredensial yang benar disediakan.
+- **APK uji perangkat berbeda dari AAB:** APK yang dipasang di Vivo ditandatangani debug untuk pengujian lokal; jangan unggah APK tersebut sebagai rilis.
+- **Console:** perlu login ulang ke `https://play.google.com/console` untuk menerapkan perubahan keterangan sebagai draft. Jangan tekan `Send for review`.

@@ -1,27 +1,35 @@
 plugins {
     id 'com.android.application'
+    id 'com.google.gms.google-services'
 }
 
 android {
     namespace 'id.sch.brightacademy.cahayatahfidz'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "id.sch.brightacademy.cahayatahfidz"
-        minSdk 23
-        targetSdk 35
-        versionCode 3
-        versionName "1.0.2"
+        minSdk 24
+        targetSdk 36
+        versionCode 8
+        versionName "1.0.7"
     }
 
     signingConfigs {
         release {
-            def ksPath = System.getenv("CAHAYA_RELEASE_KEYSTORE") ?: "${System.getProperty('user.home')}/.android/cahaya-tahfidz-release.jks"
-            def ksPass = System.getenv("CAHAYA_RELEASE_STOREPASS") ?: "CahayaTahfidz2026!"
+            // Release signing is CI/user supplied only. Never commit or
+            // hardcode the keystore password here.
+            def ksPath = System.getenv("CAHAYA_RELEASE_KEYSTORE")
+            def ksPass = System.getenv("CAHAYA_RELEASE_STOREPASS")
+            def ksAlias = System.getenv("CAHAYA_RELEASE_KEY_ALIAS")
+            def ksKeyPass = System.getenv("CAHAYA_RELEASE_KEYPASS")
+            if (!ksPath || !ksPass || !ksAlias || !ksKeyPass) {
+                throw new GradleException("Set CAHAYA_RELEASE_KEYSTORE, CAHAYA_RELEASE_STOREPASS, CAHAYA_RELEASE_KEY_ALIAS, CAHAYA_RELEASE_KEYPASS sebelum build rilis.")
+            }
             storeFile file(ksPath)
             storePassword ksPass
-            keyAlias System.getenv("CAHAYA_RELEASE_KEY_ALIAS") ?: "cahaya-release"
-            keyPassword System.getenv("CAHAYA_RELEASE_KEYPASS") ?: ksPass
+            keyAlias ksAlias
+            keyPassword ksKeyPass
         }
     }
 
@@ -39,5 +47,11 @@ android {
 }
 
 dependencies {
-    implementation 'com.android.billingclient:billing:7.1.1'
+    implementation 'com.android.billingclient:billing:8.0.0'
+    // Native Google sign-in: lets the app use the Google account already
+    // signed in on the device instead of round-tripping through Chrome.
+    implementation 'androidx.credentials:credentials:1.6.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.2.1'
+    implementation 'com.google.firebase:firebase-messaging:24.1.0'
 }

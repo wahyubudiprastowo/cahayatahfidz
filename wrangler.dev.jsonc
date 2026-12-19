@@ -22,5 +22,12 @@
       "binding": "AUDIO_BUCKET",
       "bucket_name": "bucket-cahayatahfidz-dev"
     }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cahayatahfidz-db",
+      "database_id": "09ad23bc-6054-4e51-8afc-8b5f7af3da4c"
+    }
   ]
 }

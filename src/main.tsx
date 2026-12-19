@@ -29,6 +29,22 @@ class AppLoadBoundary extends Component<{ children: ReactNode }, { failed: boole
   }
 }
 
+// Recover automatically once per session if Vite encounters a stale hashed chunk after deploy.
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    try {
+      const key = 'cahaya:vite-preload-reload';
+      if (!window.sessionStorage.getItem(key)) {
+        window.sessionStorage.setItem(key, '1');
+        window.location.reload();
+      }
+    } catch {
+      window.location.reload();
+    }
+  });
+}
+
 // Register Service Worker for PWA & Android launcher push notifications
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -104,3 +120,16 @@ const app = (
 );
 
 createRoot(document.getElementById('root')!).render(<AppLoadBoundary>{app}</AppLoadBoundary>);
+
+// Allow one automatic stale-chunk reload per boot. Clearing the guard after the
+// app has mounted means a later deploy during the same session can still
+// recover instead of showing a permanently broken route.
+if (typeof window !== 'undefined') {
+  window.setTimeout(() => {
+    try {
+      window.sessionStorage.removeItem('cahaya:vite-preload-reload');
+    } catch {
+      // Private-mode storage failures must not break boot.
+    }
+  }, 5000);
+}

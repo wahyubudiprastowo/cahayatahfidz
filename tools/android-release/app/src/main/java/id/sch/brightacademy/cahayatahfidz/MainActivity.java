@@ -7,8 +7,12 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.util.Log;
 import android.view.View;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -25,9 +29,22 @@ import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.PurchasesUpdatedListener;
 import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryPurchasesParams;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.firebase.messaging.FirebaseMessaging;
 import org.json.JSONObject;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /** Production Android wrapper with native reminders, OAuth deep link, and Google Play Billing. */
 public final class MainActivity extends Activity implements PurchasesUpdatedListener {
@@ -35,11 +52,17 @@ public final class MainActivity extends Activity implements PurchasesUpdatedList
     private FrameLayout root;
     private View fullscreen;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private PermissionRequest pendingAudioPermission;
     private int previousSystemUi;
 
     private BillingClient billingClient;
     private String pendingProductId = "";
     private String pendingProductType = "subs";
+    private TextToSpeech arabicTts;
+    private boolean arabicTtsReady = false;
+    private boolean arabicTtsFailed = false;
+    private String queuedArabicText = null;
+    private float queuedArabicRate = 0.85f;
 
     private boolean trusted() {
         String current = web != null ? web.getUrl() : null;
@@ -78,6 +101,33 @@ public final class MainActivity extends Activity implements PurchasesUpdatedList
 
         @JavascriptInterface public String permissionStatus() {
             return trusted() && ReminderReceiver.permitted(MainActivity.this) ? "granted" : "default";
+        }
+
+        /** Alias consumed by src/services/notificationService.ts. */
+        @JavascriptInterface public String getNotificationPermission() {
+            return permissionStatus();
+        }
+
+        @JavascriptInterface public String getFcmToken() {
+            if (!trusted()) return "";
+            String cached = getSharedPreferences("cahaya_fcm", MODE_PRIVATE).getString("fcm_token", "");
+            try {
+                FirebaseMessaging.getInstance().getToken().addOnSuccessListener(tok -> {
+                    if (tok != null && !tok.isEmpty()) {
+                        getSharedPreferences("cahaya_fcm", MODE_PRIVATE).edit().putString("fcm_token", tok).apply();
+                        event("cahaya:fcm-token", tok);
+                    }
+                });
+            } catch (Exception ignored) {}
+            return cached != null ? cached : "";
+        }
+
+        /** Alias consumed by src/services/notificationService.ts. */
+        @JavascriptInterface public boolean requestNotificationPermission() {
+            // true means the request was accepted/started. The final grant or
+            // denial arrives asynchronously through the native permission event.
+            String result = requestPermission();
+            return "granted".equals(result) || "default".equals(result);
         }
 
         @JavascriptInterface public boolean configureReminders(String config) {
@@ -136,6 +186,62 @@ public final class MainActivity extends Activity implements PurchasesUpdatedList
             });
             return true;
         }
+
+        @JavascriptInterface public boolean speakArabic(String text, float rate) {
+            if (!trusted() || text == null || text.trim().isEmpty() || text.length() > 1000) return false;
+            final String cleanText = text.trim();
+            final float clampedRate = Math.max(0.3f, Math.min(1.5f, rate));
+            runOnUiThread(() -> speakWithNativeTts(cleanText, clampedRate));
+            return true;
+        }
+    }
+
+    private void speakWithNativeTts(String text, float rate) {
+        if (arabicTtsFailed) {
+            event("cahaya:native-tts-done", "unavailable");
+            return;
+        }
+        if (arabicTts != null && arabicTtsReady) {
+            arabicTts.setSpeechRate(rate);
+            Bundle params = new Bundle();
+            String utteranceId = "iqra_" + System.currentTimeMillis();
+            arabicTts.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId);
+            return;
+        }
+        queuedArabicText = text;
+        queuedArabicRate = rate;
+        if (arabicTts != null) return;
+        arabicTts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS && arabicTts != null) {
+                int langRes = arabicTts.setLanguage(new Locale("ar", "SA"));
+                if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    langRes = arabicTts.setLanguage(new Locale("ar"));
+                }
+                if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    arabicTtsFailed = true;
+                    event("cahaya:native-tts-done", "unavailable");
+                    return;
+                }
+                arabicTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override public void onStart(String utteranceId) {}
+                    @Override public void onDone(String utteranceId) { event("cahaya:native-tts-done", "done"); }
+                    @Override public void onError(String utteranceId) { event("cahaya:native-tts-done", "error"); }
+                });
+                arabicTtsReady = true;
+                String pendingText = queuedArabicText;
+                float pendingRate = queuedArabicRate;
+                queuedArabicText = null;
+                if (pendingText != null) {
+                    arabicTts.setSpeechRate(pendingRate);
+                    Bundle params = new Bundle();
+                    arabicTts.speak(pendingText, TextToSpeech.QUEUE_FLUSH, params, "iqra_" + System.currentTimeMillis());
+                }
+            } else {
+                arabicTtsFailed = true;
+                arabicTtsReady = false;
+                event("cahaya:native-tts-done", "unavailable");
+            }
+        });
     }
 
     private final class PlayBillingBridge {
@@ -146,6 +252,157 @@ public final class MainActivity extends Activity implements PurchasesUpdatedList
         @JavascriptInterface public void launchPurchase(String productId, String productType) {
             if (!trusted()) return;
             runOnUiThread(() -> startBillingFlow(productId, "inapp".equals(productType) ? BillingClient.ProductType.INAPP : BillingClient.ProductType.SUBS));
+        }
+
+        /** Called only after the backend has verified and credited the purchase. */
+        @JavascriptInterface public boolean completePurchase(String productId, String purchaseToken) {
+            if (!trusted() || productId == null || productId.isEmpty() || productId.length() > 128
+                    || purchaseToken == null || purchaseToken.isEmpty() || purchaseToken.length() > 4096) return false;
+            runOnUiThread(() -> finalizeVerifiedPurchase(productId, purchaseToken));
+            return true;
+        }
+
+        /** Lets JS pull owned purchases after the listener is installed. */
+        @JavascriptInterface public void queryPurchases() {
+            if (!trusted()) return;
+            runOnUiThread(MainActivity.this::reconcileOwnedPurchases);
+        }
+    }
+
+    /**
+     * Native Google sign-in through Credential Manager. This is the only way to
+     * reuse the Google account already connected on the Android device; Google
+     * blocks OAuth inside embedded WebViews (disallowed_useragent).
+     */
+    private final class GoogleAuthBridge {
+        @JavascriptInterface public boolean isAvailable() {
+            return trusted();
+        }
+
+        @JavascriptInterface public void signIn(String serverClientId) {
+            if (!trusted()) return;
+            if (serverClientId == null || serverClientId.isEmpty() || serverClientId.length() > 200) return;
+            runOnUiThread(() -> startNativeGoogleSignIn(serverClientId));
+        }
+    }
+
+    private void emitNativeGoogleAuth(JSONObject payload) {
+        event("cahaya:native-google-auth", payload.toString());
+    }
+
+    private void emitNativeGoogleAuthError(String status) {
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("status", status);
+            emitNativeGoogleAuth(obj);
+        } catch (Exception ignored) {}
+    }
+
+    private void startNativeGoogleSignIn(String serverClientId) {
+        try {
+            GetGoogleIdOption option = new GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(false)
+                .setServerClientId(serverClientId)
+                .build();
+            GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(option)
+                .build();
+            CredentialManager.create(this).getCredentialAsync(
+                this,
+                request,
+                null,
+                runnable -> runOnUiThread(runnable),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override public void onResult(GetCredentialResponse result) {
+                        try {
+                            Credential credential = result.getCredential();
+                            if (!GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                                emitNativeGoogleAuthError("unsupported");
+                                return;
+                            }
+                            GoogleIdTokenCredential googleCredential = GoogleIdTokenCredential.createFrom(credential.getData());
+                            JSONObject obj = new JSONObject();
+                            obj.put("status", "success");
+                            obj.put("idToken", googleCredential.getIdToken());
+                            if (googleCredential.getDisplayName() != null) obj.put("displayName", googleCredential.getDisplayName());
+                            emitNativeGoogleAuth(obj);
+                        } catch (Exception e) {
+                            emitNativeGoogleAuthError("invalid_credential");
+                        }
+                    }
+
+                    @Override public void onError(GetCredentialException e) {
+                        if (e instanceof GetCredentialCancellationException) {
+                            emitNativeGoogleAuthError("cancelled");
+                        } else if (e instanceof NoCredentialException) {
+                            emitNativeGoogleAuthError("no_credential");
+                        } else {
+                            emitNativeGoogleAuthError("error");
+                        }
+                    }
+                }
+            );
+        } catch (Exception e) {
+            emitNativeGoogleAuthError("error");
+        }
+    }
+
+    private String inferProductType(Purchase purchase) {
+        if (purchase != null && purchase.getProducts() != null && !purchase.getProducts().isEmpty()) {
+            String pid = purchase.getProducts().get(0);
+            if (pid.startsWith("cahaya_stars_") || "cahaya_pro_lifetime".equals(pid)) {
+                return "inapp";
+            }
+            return "subs";
+        }
+        return pendingProductType;
+    }
+
+    private void finalizeVerifiedPurchase(String productId, String purchaseToken) {
+        ensureBillingClient();
+        String productType = (productId.startsWith("cahaya_stars_") || "cahaya_pro_lifetime".equals(productId))
+            ? BillingClient.ProductType.INAPP
+            : BillingClient.ProductType.SUBS;
+        Runnable finalize = () -> billingClient.queryPurchasesAsync(
+            QueryPurchasesParams.newBuilder().setProductType(productType).build(),
+            (result, purchases) -> {
+                if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || purchases == null) return;
+                for (Purchase purchase : purchases) {
+                    if (!purchase.getPurchaseToken().equals(purchaseToken)
+                            || !purchase.getProducts().contains(productId)
+                            || purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
+                    if (productId.startsWith("cahaya_stars_")) {
+                        billingClient.consumeAsync(
+                            ConsumeParams.newBuilder().setPurchaseToken(purchaseToken).build(),
+                            (consumeResult, token) -> {
+                                if (consumeResult.getResponseCode() != BillingClient.BillingResponseCode.OK) {
+                                    Log.e("CahayaBilling", "consumeAsync failed: " + consumeResult.getResponseCode() + " " + consumeResult.getDebugMessage());
+                                }
+                            }
+                        );
+                    } else if (!purchase.isAcknowledged()) {
+                        billingClient.acknowledgePurchase(
+                            AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchaseToken).build(),
+                            acknowledgeResult -> {
+                                if (acknowledgeResult.getResponseCode() != BillingClient.BillingResponseCode.OK) {
+                                    Log.e("CahayaBilling", "acknowledgePurchase failed: " + acknowledgeResult.getResponseCode() + " " + acknowledgeResult.getDebugMessage());
+                                }
+                            }
+                        );
+                    }
+                    return;
+                }
+            }
+        );
+        if (billingClient.isReady()) {
+            finalize.run();
+        } else {
+            billingClient.startConnection(new BillingClientStateListener() {
+                @Override public void onBillingSetupFinished(BillingResult result) {
+                    if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) finalize.run();
+                }
+                @Override public void onBillingServiceDisconnected() {}
+            });
         }
     }
 
@@ -175,8 +432,11 @@ public final class MainActivity extends Activity implements PurchasesUpdatedList
             QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder()
                 .setProductList(Collections.singletonList(product))
                 .build();
-            billingClient.queryProductDetailsAsync(params, (billingResult, productDetailsList) -> {
-                if (billingResult.getResponseCode() != BillingClient.BillingResponseCode.OK || productDetailsList == null || productDetailsList.isEmpty()) {
+            billingClient.queryProductDetailsAsync(params, (billingResult, productDetailsResult) -> {
+                List<ProductDetails> productDetailsList = productDetailsResult != null
+                    ? productDetailsResult.getProductDetailsList()
+                    : Collections.emptyList();
+                if (billingResult.getResponseCode() != BillingClient.BillingResponseCode.OK || productDetailsList.isEmpty()) {
                     emitBillingError(pendingProductId, "Produk Google Play (" + pendingProductId + ") belum tersedia. Pastikan SKU sudah aktif di Play Console.");
                     return;
                 }
@@ -194,7 +454,22 @@ public final class MainActivity extends Activity implements PurchasesUpdatedList
                 BillingFlowParams flowParams = BillingFlowParams.newBuilder()
                     .setProductDetailsParamsList(Collections.singletonList(pdBuilder.build()))
                     .build();
-                runOnUiThread(() -> billingClient.launchBillingFlow(MainActivity.this, flowParams));
+                QueryPurchasesParams ownedParams = QueryPurchasesParams.newBuilder()
+                    .setProductType(productType)
+                    .build();
+                billingClient.queryPurchasesAsync(ownedParams, (ownedResult, ownedPurchases) -> {
+                    if (ownedResult.getResponseCode() == BillingClient.BillingResponseCode.OK && ownedPurchases != null) {
+                        for (Purchase owned : ownedPurchases) {
+                            if (owned.getProducts().contains(pendingProductId)
+                                    && (owned.getPurchaseState() == Purchase.PurchaseState.PURCHASED
+                                        || owned.getPurchaseState() == Purchase.PurchaseState.PENDING)) {
+                                emitPurchaseResult(owned, inferProductType(owned));
+                                return;
+                            }
+                        }
+                    }
+                    runOnUiThread(() -> billingClient.launchBillingFlow(MainActivity.this, flowParams));
+                });
             });
         };
 
@@ -228,39 +503,7 @@ public final class MainActivity extends Activity implements PurchasesUpdatedList
         int code = billingResult.getResponseCode();
         if (code == BillingClient.BillingResponseCode.OK && purchases != null && !purchases.isEmpty()) {
             for (Purchase p : purchases) {
-                String pid = !p.getProducts().isEmpty() ? p.getProducts().get(0) : pendingProductId;
-                if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) {
-                    try {
-                        JSONObject obj = new JSONObject();
-                        obj.put("status", "pending");
-                        obj.put("productId", pid);
-                        obj.put("productType", pendingProductType);
-                        billingEvent(obj);
-                    } catch (Exception ignored) {}
-                    continue;
-                }
-                if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
-                    if (pid.startsWith("cahaya_stars_")) {
-                        ConsumeParams consumeParams = ConsumeParams.newBuilder()
-                            .setPurchaseToken(p.getPurchaseToken())
-                            .build();
-                        billingClient.consumeAsync(consumeParams, (res, token) -> {});
-                    } else if (!p.isAcknowledged()) {
-                        AcknowledgePurchaseParams ackParams = AcknowledgePurchaseParams.newBuilder()
-                            .setPurchaseToken(p.getPurchaseToken())
-                            .build();
-                        billingClient.acknowledgePurchase(ackParams, res -> {});
-                    }
-                    try {
-                        JSONObject obj = new JSONObject();
-                        obj.put("status", "purchased");
-                        obj.put("productId", pid);
-                        obj.put("productType", pendingProductType);
-                        obj.put("purchaseToken", p.getPurchaseToken());
-                        obj.put("orderId", p.getOrderId() != null ? p.getOrderId() : "");
-                        billingEvent(obj);
-                    } catch (Exception ignored) {}
-                }
+                emitPurchaseResult(p, inferProductType(p));
             }
         } else if (code == BillingClient.BillingResponseCode.USER_CANCELED) {
             try {
@@ -274,10 +517,39 @@ public final class MainActivity extends Activity implements PurchasesUpdatedList
         }
     }
 
+    private void emitPurchaseResult(Purchase purchase, String productType) {
+        String productId = !purchase.getProducts().isEmpty() ? purchase.getProducts().get(0) : pendingProductId;
+        try {
+            JSONObject obj = new JSONObject();
+            if (purchase.getPurchaseState() == Purchase.PurchaseState.PENDING) {
+                obj.put("status", "pending");
+            } else if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                obj.put("status", "purchased");
+                obj.put("purchaseToken", purchase.getPurchaseToken());
+                obj.put("orderId", purchase.getOrderId() != null ? purchase.getOrderId() : "");
+            } else {
+                return;
+            }
+            obj.put("productId", productId);
+            obj.put("productType", productType);
+            billingEvent(obj);
+        } catch (Exception ignored) {}
+    }
+
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         if (request == 41) {
             event("cahaya:native-notification-permission", ReminderReceiver.permitted(this) ? "granted" : "denied");
             ReminderReceiver.schedule(this);
+        } else if (request == 42) {
+            PermissionRequest pending = pendingAudioPermission;
+            pendingAudioPermission = null;
+            if (pending != null) {
+                if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+                    pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                } else {
+                    pending.deny();
+                }
+            }
         }
     }
 
@@ -303,7 +575,11 @@ public final class MainActivity extends Activity implements PurchasesUpdatedList
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleAuthDeepLink(intent);
+        if (handleAuthDeepLink(intent)) return;
+        String route = intent.getStringExtra("route");
+        if (route != null && !route.isEmpty() && web != null) {
+            web.loadUrl(ReminderReceiver.ORIGIN + ReminderReceiver.target(route));
+        }
     }
 
     @Override public void onCreate(Bundle saved) {
@@ -321,6 +597,7 @@ public final class MainActivity extends Activity implements PurchasesUpdatedList
         web.getSettings().setMediaPlaybackRequiresUserGesture(true);
         web.addJavascriptInterface(new NotificationBridge(), "AndroidCahayaTahfidz");
         web.addJavascriptInterface(new PlayBillingBridge(), "AndroidPlayBilling");
+        web.addJavascriptInterface(new GoogleAuthBridge(), "AndroidGoogleAuth");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
@@ -331,6 +608,26 @@ public final class MainActivity extends Activity implements PurchasesUpdatedList
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(final PermissionRequest request) {
+                Uri origin = request.getOrigin();
+                boolean sameOrigin = origin != null
+                    && ReminderReceiver.ORIGIN.equals(origin.getScheme() + "://" + origin.getHost());
+                boolean audio = false;
+                for (String resource : request.getResources()) {
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) audio = true;
+                }
+                if (!sameOrigin || !audio) {
+                    request.deny();
+                    return;
+                }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                } else {
+                    pendingAudioPermission = request;
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 42);
+                }
+            }
+
             @Override public void onShowCustomView(View view, CustomViewCallback callback) {
                 if (fullscreen != null) { callback.onCustomViewHidden(); return; }
                 fullscreen = view;
@@ -372,16 +669,67 @@ public final class MainActivity extends Activity implements PurchasesUpdatedList
         });
     }
     @Override protected void onSaveInstanceState(Bundle saved) { web.saveState(saved); super.onSaveInstanceState(saved); }
-    @Override protected void onPause() { web.onPause(); super.onPause(); }
+    @Override protected void onPause() {
+        if (arabicTts != null) arabicTts.stop();
+        web.onPause();
+        super.onPause();
+    }
+    private void reconcileOwnedPurchases() {
+        ensureBillingClient();
+        Runnable queryAll = () -> {
+            String[] types = new String[]{BillingClient.ProductType.SUBS, BillingClient.ProductType.INAPP};
+            for (String type : types) {
+                billingClient.queryPurchasesAsync(
+                    QueryPurchasesParams.newBuilder().setProductType(type).build(),
+                    (result, purchases) -> {
+                        if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || purchases == null) return;
+                        for (Purchase p : purchases) {
+                            if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
+                            String pid = !p.getProducts().isEmpty() ? p.getProducts().get(0) : "";
+                            boolean needsReconcile = pid.startsWith("cahaya_stars_") || !p.isAcknowledged();
+                            if (!needsReconcile) continue;
+                            try {
+                                JSONObject obj = new JSONObject();
+                                obj.put("status", "purchased");
+                                obj.put("productId", pid);
+                                obj.put("productType", BillingClient.ProductType.INAPP.equals(type) ? "inapp" : "subs");
+                                obj.put("purchaseToken", p.getPurchaseToken());
+                                obj.put("orderId", p.getOrderId() != null ? p.getOrderId() : "");
+                                obj.put("reconciled", true);
+                                billingEvent(obj);
+                            } catch (Exception ignored) {}
+                        }
+                    }
+                );
+            }
+        };
+        if (billingClient.isReady()) {
+            queryAll.run();
+        } else {
+            billingClient.startConnection(new BillingClientStateListener() {
+                @Override public void onBillingSetupFinished(BillingResult result) {
+                    if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) queryAll.run();
+                }
+                @Override public void onBillingServiceDisconnected() {}
+            });
+        }
+    }
+
     @Override protected void onResume() {
         super.onResume();
         if (web != null) {
             web.onResume();
             event("cahaya:native-notification-permission", ReminderReceiver.permitted(this) ? "granted" : "default");
             ReminderReceiver.schedule(this);
+            reconcileOwnedPurchases();
         }
     }
     @Override protected void onDestroy() {
+        if (arabicTts != null) {
+            arabicTts.stop();
+            arabicTts.shutdown();
+            arabicTts = null;
+        }
         if (billingClient != null) {
             billingClient.endConnection();
             billingClient = null;

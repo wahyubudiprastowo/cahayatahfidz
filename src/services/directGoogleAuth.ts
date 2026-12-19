@@ -111,29 +111,99 @@ export function consumeDirectGoogleHashCallback(): Promise<boolean> {
   }
   window.history.replaceState(null, '', `${window.location.pathname}${returnHash}`);
 
-  pendingCallbackPromise = fetch('/api/auth/google/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(
-      code
-        ? { code, redirectUri: `${window.location.origin}/` }
-        : { idToken }
-    ),
-  })
-    .then(async (res) => {
-      if (!res.ok) return false;
-      const data = await res.json();
-      if (data?.sessionToken && data?.user?.id) {
-        saveDirectGoogleSession({
-          token: data.sessionToken,
-          user: data.user,
-          createdAt: Date.now(),
-        });
-        return true;
-      }
-      return false;
-    })
-    .catch(() => false);
+  pendingCallbackPromise = exchangeGoogleCredential(
+    code ? { code, redirectUri: `${window.location.origin}/` } : { idToken: idToken! }
+  );
 
   return pendingCallbackPromise;
+}
+
+/** Swaps a Google authorization code or ID token for a Cahaya session. */
+async function exchangeGoogleCredential(payload: { code?: string; idToken?: string; redirectUri?: string }): Promise<boolean> {
+  try {
+    const res = await fetch('/api/auth/google/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    if (data?.sessionToken && data?.user?.id) {
+      saveDirectGoogleSession({
+        token: data.sessionToken,
+        user: data.user,
+        createdAt: Date.now(),
+      });
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+const NATIVE_EVENT = 'cahaya:native-google-auth';
+
+export interface NativeGoogleSignInResult {
+  ok: boolean;
+  cancelled?: boolean;
+  reason?: string;
+}
+
+/** True when the Android wrapper exposes native Credential Manager sign-in. */
+export function hasNativeGoogleSignIn(): boolean {
+  if (typeof window === 'undefined') return false;
+  const bridge = (window as any).AndroidGoogleAuth;
+  return typeof bridge?.signIn === 'function';
+}
+
+/**
+ * Signs in with the Google account already connected on the Android device.
+ * Uses the native bridge, then verifies the returned ID token on the server.
+ */
+export function startNativeGoogleSignIn(timeoutMs = 60000): Promise<NativeGoogleSignInResult> {
+  if (typeof window === 'undefined' || !hasNativeGoogleSignIn()) {
+    return Promise.resolve({ ok: false, reason: 'unavailable' });
+  }
+  return new Promise<NativeGoogleSignInResult>((resolve) => {
+    let settled = false;
+    let timer: number | undefined;
+    const finish = (result: NativeGoogleSignInResult) => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener(NATIVE_EVENT, onNativeEvent);
+      if (timer) window.clearTimeout(timer);
+      resolve(result);
+    };
+    const onNativeEvent = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      let payload: any = detail;
+      if (typeof detail === 'string') {
+        try { payload = JSON.parse(detail); } catch { payload = {}; }
+      }
+      const status = String(payload?.status || '');
+      if (status === 'started') {
+        return;
+      }
+      if (status === 'success' && payload?.idToken) {
+        void exchangeGoogleCredential({ idToken: String(payload.idToken) }).then((ok) => {
+          finish(ok ? { ok: true } : { ok: false, reason: 'session_exchange_failed' });
+        });
+        return;
+      }
+      finish({
+        ok: false,
+        cancelled: status === 'cancelled',
+        reason: status || 'unknown',
+      });
+    };
+    window.addEventListener(NATIVE_EVENT, onNativeEvent);
+    timer = window.setTimeout(() => finish({ ok: false, reason: 'timeout' }), timeoutMs);
+    try {
+      window.dispatchEvent(new CustomEvent(NATIVE_EVENT, { detail: { status: 'started' } }));
+      (window as any).AndroidGoogleAuth.signIn(DIRECT_GOOGLE_CLIENT_ID);
+    } catch {
+      finish({ ok: false, reason: 'bridge_error' });
+    }
+  });
 }

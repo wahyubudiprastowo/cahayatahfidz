@@ -11,6 +11,7 @@ import { buildAdaptiveRecitationReview } from './src/services/adaptiveRecitation
 import { transcribeArabicAudio } from './src/services/arabicAsr';
 import { transcribeWithQuranAsr } from './src/services/quranAsr';
 import { neon } from '@neondatabase/serverless';
+import { createD1SqlAdapter, type D1LikeDatabase, type SqlExecutor } from './src/server/d1Compat';
 import { AI_DAILY_QUOTAS, SUBSCRIPTION_PLANS, publishedPlans, type PlanPriceRow } from './src/config/pricing';
 import { SURAHS_METADATA } from './src/data/surahsMetadata';
 import { audioBase64Payload } from './src/services/audioDataUrl';
@@ -23,6 +24,7 @@ import { USTADZ_AI_SCORING_ENABLED, USTADZ_AI_NOTICE } from './src/config/recita
 import { isUuid } from './src/services/requestValidation';
 
 interface Env {
+  DB?: D1LikeDatabase;
   WORLD_PRESENCE?: PresenceNamespace;
   API_RATE_LIMITER?: PresenceNamespace;
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -103,6 +105,22 @@ const plans: Record<string, { name: string; months: number; amountIdr: number; k
   stars_pack_175: { name: 'Paket Bintang Populer Berkah', months: 0, amountIdr: 25000, kind: 'stars', stars: 175 },
   stars_pack_600: { name: 'Paket Bintang Juara Tahfiz', months: 0, amountIdr: 50000, kind: 'stars', stars: 600 },
   stars_pack_1500: { name: 'Paket Bintang Sultan Santri', months: 0, amountIdr: 100000, kind: 'stars', stars: 1500 },
+};
+
+/**
+ * Google Play product catalog. The plan is derived ONLY from the productId that
+ * Google verified, never from client-supplied planKey/starPackId. Keep this in
+ * sync with src/services/playBilling.ts.
+ */
+const googlePlayProducts: Record<string, { planKey: string; productType: 'subs' | 'inapp' }> = {
+  cahaya_pro_1_month: { planKey: '1_month', productType: 'subs' },
+  cahaya_pro_3_months: { planKey: '3_months', productType: 'subs' },
+  cahaya_pro_1_year: { planKey: '1_year', productType: 'subs' },
+  cahaya_pro_lifetime: { planKey: 'lifetime', productType: 'inapp' },
+  cahaya_stars_pack_50: { planKey: 'stars_pack_50', productType: 'inapp' },
+  cahaya_stars_pack_175: { planKey: 'stars_pack_175', productType: 'inapp' },
+  cahaya_stars_pack_600: { planKey: 'stars_pack_600', productType: 'inapp' },
+  cahaya_stars_pack_1500: { planKey: 'stars_pack_1500', productType: 'inapp' },
 };
 
 // Published Midtrans regular-merchant rates. A merchant contract can differ,
@@ -381,6 +399,82 @@ const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
 
 const errorJson = (message: string, status: number) => json({ error: message }, status);
 
+function uuidParamOrError(value: string): string | Response {
+  return isUuid(value) ? value : errorJson('ID tidak valid', 400);
+}
+
+export const PROMO_REDEEM_SQL = `with target as (
+  select id, duration_days, redeemed_count, max_redemptions
+    from promo_codes
+   where code = $2 and active = true
+     and (expires_at is null or expires_at > now())
+   for update
+), redeemed as (
+  update promo_codes pc
+     set redeemed_count = pc.redeemed_count + 1
+    from target t
+   where pc.id = t.id and pc.redeemed_count < pc.max_redemptions
+  returning pc.id, pc.duration_days
+), redemption as (
+  insert into promo_code_redemptions (promo_code_id, user_id)
+  select r.id, $1 from redeemed r
+  returning promo_code_id
+), subscription as (
+  insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at)
+  select $1, 'promo_code', 'promo-' || rd.promo_code_id || '-' || $1, 'trial', 'active', now(), now() + (r.duration_days::text || ' days')::interval
+    from redemption rd join redeemed r on r.id = rd.promo_code_id
+  on conflict (provider_subscription_id) do update
+    set status = 'active', ends_at = excluded.ends_at, updated_at = now()
+  returning id
+), changed as (
+  update users set tier = 'pro', updated_at = now()
+   where id = $1 and exists (select 1 from subscription)
+  returning id
+), audit as (
+  insert into admin_audit_logs (actor_user_id, target_user_id, action, metadata)
+  select $1, $1, 'promo_code_redeemed', jsonb_build_object('code', $2::text, 'durationDays', r.duration_days)
+    from changed cross join redeemed r
+  returning id
+)
+select
+  exists(select 1 from target) as code_found,
+  exists(select 1 from redeemed) as redeemed_now,
+  (select duration_days from target) as duration_days`;
+
+// Params: $1 user, $2 child, $3 provider payment id, $4 invoice, $5 plan key,
+// $6 amount idr, $7 raw event json, $8 plan kind, $9 stars, $10 months, $11 google expiry.
+export const GOOGLE_PLAY_GRANT_SQL = `with inserted as (
+  insert into payments (user_id, child_id, provider, provider_payment_id, invoice_number, plan_key, payment_method, amount_minor, base_amount_minor, currency, status, paid_at, raw_event)
+  values ($1, $2, 'google_play', $3, $4, $5, 'google_play_billing', $6::bigint, $6::integer, 'IDR', 'paid', now(), $7::jsonb)
+  on conflict do nothing
+  returning id, user_id, child_id, plan_key
+), stars_credit as (
+  update children c
+     set total_stars = c.total_stars + $9, updated_at = now()
+    from inserted i
+   where $8 = 'stars' and i.child_id = c.id and i.user_id = c.user_id
+  returning c.total_stars
+), subscription as (
+  insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at)
+  select i.user_id, 'google_play', $3, i.plan_key, 'active', now(),
+         coalesce($11::timestamptz, case when $10 >= 999 then null else now() + ($10::text || ' months')::interval end)
+    from inserted i
+   where $8 <> 'stars'
+  on conflict (provider_subscription_id) do update set
+    status = 'active',
+    ends_at = coalesce(excluded.ends_at, subscriptions.ends_at),
+    updated_at = now()
+  returning id
+), changed as (
+  update users set tier = 'pro', updated_at = now()
+   where id = $1 and exists (select 1 from subscription)
+  returning id
+)
+select
+  (select count(*)::int from inserted) as inserted_count,
+  (select total_stars from stars_credit limit 1) as stars_balance,
+  (select count(*)::int from changed) as tier_changed`;
+
 async function sendTransactionalEmail(
   env: Env,
   input: { to: string; subject: string; html: string; text: string }
@@ -407,9 +501,50 @@ async function sendTransactionalEmail(
   return true;
 }
 
+async function expirePendingPaymentsWithRelease(
+  sql: ReturnType<typeof db>,
+  whereSql: string,
+  params: any[],
+): Promise<number> {
+  const expired = await sql.query(
+    `update payments
+        set status = 'expired', archived_at = coalesce(archived_at, now()), updated_at = now()
+      where ${whereSql}
+      returning id`,
+    params,
+  ) as Array<{ id: string }>;
+  if (!expired.length) return 0;
+  const expiredIds = expired.map((r) => r.id);
+  const released = await sql.query(
+    `update discount_code_redemptions
+        set status = 'released'
+      where payment_id = any($1) and status = 'reserved'
+      returning discount_code_id`,
+    [expiredIds],
+  ) as Array<{ discount_code_id: string }>;
+  const counts = new Map<string, number>();
+  for (const row of released) counts.set(row.discount_code_id, (counts.get(row.discount_code_id) || 0) + 1);
+  for (const [codeId, releasedCount] of counts.entries()) {
+    await sql.query(
+      `update discount_codes set reserved_count = max(0, reserved_count - $2), updated_at = now() where id = $1`,
+      [codeId, releasedCount],
+    );
+  }
+  return expired.length;
+}
+
 async function archiveExpiredPayments(env: Env): Promise<void> {
-  if (!env.DATABASE_URL) return;
-  await db(env).query(`
+  if (!hasDb(env)) return;
+  const sql = db(env);
+  // Midtrans Snap invoices expire after 24 hours. If the expiry webhook is
+  // missed, stale pending rows must still be expired and their discount
+  // reservations released so they never block redemptions or PRO revocation.
+  await expirePendingPaymentsWithRelease(
+    sql,
+    `provider = 'midtrans' and status = 'pending' and created_at < now() - interval '24 hours'`,
+    [],
+  );
+  await sql.query(`
     update payments
     set archived_at = coalesce(archived_at, now()), updated_at = now()
     where status = 'expired' and archived_at is null
@@ -417,7 +552,7 @@ async function archiveExpiredPayments(env: Env): Promise<void> {
 }
 
 async function reconcileTilawahJobs(env: Env): Promise<void> {
-  if (!env.DATABASE_URL) return;
+  if (!hasDb(env)) return;
   // The request path is the synchronous processor for now. The durable Neon
   // queue still needs a lease reconciler so a crashed isolate cannot leave a
   // chunk permanently locked and so the next client retry can safely reclaim it.
@@ -429,16 +564,16 @@ async function reconcileTilawahJobs(env: Env): Promise<void> {
       where status = 'processing' and locked_at < now() - interval '3 minutes'`
   );
   await db(env).query(
-    `update tilawah_audio_chunks c
+    `update tilawah_audio_chunks
         set processing_status = 'failed', processing_started_at = null,
             last_processing_error = coalesce(last_processing_error, 'processing lease expired'), updated_at = now()
-      where c.processing_status = 'processing'
-        and c.processing_started_at < now() - interval '3 minutes'`
+      where processing_status = 'processing'
+        and processing_started_at < now() - interval '3 minutes'`
   );
 }
 
 async function retryFailedTilawahJobs(env: Env): Promise<boolean> {
-  if (!env.DATABASE_URL || !env.AUDIO_BUCKET || (!env.GROQ_API_KEY && !env.QURAN_ASR_ENGINE_URL)) return false;
+  if (!hasDb(env) || !env.AUDIO_BUCKET || (!env.GROQ_API_KEY && !env.QURAN_ASR_ENGINE_URL)) return false;
   const jobs = await db(env).query(
     `select j.id as job_id, j.chunk_id, j.session_id, j.attempts,
             c.chunk_index, c.object_key, c.mime_type, c.metadata, s.user_id, s.child_id,
@@ -544,7 +679,7 @@ async function retryFailedTilawahJobs(env: Env): Promise<boolean> {
             set last_global_word=case when $1::integer is not null and (last_global_word is null or $1::integer > last_global_word) then $1::integer else last_global_word end,
                 last_observed_ayah=case when $1::integer is not null and (last_global_word is null or $1::integer > last_global_word) then coalesce($2::integer,last_observed_ayah) else last_observed_ayah end,
                 consecutive_low_confidence = case when $1 is null or $5 = 'low_confidence' then consecutive_low_confidence + 1 else 0 end,
-                metadata = metadata || $4::jsonb, updated_at=now()
+                metadata = json_patch(coalesce(metadata, '{}'), $4), updated_at=now()
           where id=$3`,
         [positionCommitted ? alignment.end : null, positionCommitted ? alignment.matchedAyah : null, job.session_id, JSON.stringify({ tilawahAudioContext: metadata.tilawahAudioContext }), alignment.eventType]
       );
@@ -581,24 +716,24 @@ async function retryFailedTilawahJobs(env: Env): Promise<boolean> {
  * same keys safely; a short lease prevents two cron invocations from racing.
  */
 export async function purgeExpiredTilawahAudio(env: Env): Promise<void> {
-  if (!env.DATABASE_URL || !env.AUDIO_BUCKET) return;
+  if (!hasDb(env) || !env.AUDIO_BUCKET) return;
   const sql = db(env);
   const sessions = await sql.query(
-    `with candidates as (
-       select id from tilawah_sessions
-        where (audio_retention_state = 'active'
-               or (audio_retention_state = 'deleting' and audio_retention_claimed_at < now() - interval '10 minutes'))
-          and audio_purged_at is null
-          and (created_at < now() - interval '3 days'
-            or (human_review_status in ('approved','needs_revision') and human_reviewed_at < now() - interval '24 hours')
-            or (status = 'cancelled' and updated_at < now() - interval '24 hours')
-            )
-        order by created_at asc
-        limit 3 for update skip locked
-     )
-     update tilawah_sessions s set audio_retention_state = 'deleting', audio_retention_claimed_at = now()
-       from candidates c where s.id = c.id
-     returning s.id`,
+    `update tilawah_sessions
+        set audio_retention_state = 'deleting', audio_retention_claimed_at = now()
+      where id in (
+        select id from tilawah_sessions
+         where (audio_retention_state = 'active'
+                or (audio_retention_state = 'deleting' and audio_retention_claimed_at < now() - interval '10 minutes'))
+           and audio_purged_at is null
+           and (created_at < now() - interval '3 days'
+             or (human_review_status in ('approved','needs_revision') and human_reviewed_at < now() - interval '24 hours')
+             or (status = 'cancelled' and updated_at < now() - interval '24 hours')
+             )
+         order by created_at asc
+         limit 3
+      )
+     returning id`,
   ) as Array<{ id: string }>;
   for (const session of sessions) {
     try {
@@ -641,9 +776,9 @@ export async function purgeExpiredTilawahAudio(env: Env): Promise<void> {
                 audio_purged_at = now(),
                 status = case when human_review_status = 'unreviewed' then 'expired' else status end,
                 review_status = case when human_review_status = 'unreviewed' then 'rejected' else review_status end,
-                metadata = metadata || jsonb_build_object('audioRetention', jsonb_build_object(
+                metadata = json_patch(coalesce(metadata, '{}'), json_object('audioRetention', json_object(
                   'policy', 'reviewed_24h_pending_3d', 'purgedAt', now(),
-                  'reviewExpired', human_review_status = 'unreviewed')),
+                  'reviewExpired', case when human_review_status = 'unreviewed' then json('true') else json('false') end))),
                 updated_at = now()
           where id = $1 and audio_retention_state = 'deleting'`,
         [session.id],
@@ -670,22 +805,24 @@ export async function purgeExpiredTilawahAudio(env: Env): Promise<void> {
     }
   }
   // Sweep family summaries already purged by an older release as well.
-  await sql.query(
-    `with stale as (
-       select id from tilawah_sessions
-        where review_mode = 'family_observation' and audio_retention_state = 'purged'
-          and created_at < now() - interval '3 days'
-        order by created_at asc limit 20
-     ), removed_observations as (
-       delete from tilawah_sequence_observations o using stale s
-        where o.metadata->>'sessionId' = s.id::text
-     )
-     delete from tilawah_sessions t using stale s where t.id = s.id`
-  );
+  const staleSessions = await sql.query(
+    `select id from tilawah_sessions
+      where review_mode = 'family_observation' and audio_retention_state = 'purged'
+        and created_at < now() - interval '3 days'
+      order by created_at asc limit 20`
+  ) as Array<{ id: string }>;
+  if (staleSessions.length) {
+    const staleIds = staleSessions.map((s) => s.id);
+    await sql.query(
+      `delete from tilawah_sequence_observations where json_extract(metadata, '$.sessionId') = any($1)`,
+      [staleIds]
+    );
+    await sql.query(`delete from tilawah_sessions where id = any($1)`, [staleIds]);
+  }
 }
 
 export async function purgeExpiredStandaloneRecordings(env: Env): Promise<void> {
-  if (!env.DATABASE_URL || !env.AUDIO_BUCKET) return;
+  if (!hasDb(env) || !env.AUDIO_BUCKET) return;
   const sql = db(env);
   // No standalone verified recordings exist in the current review flow. If a
   // future review path marks one verified without a timestamp, start its 24h
@@ -697,19 +834,19 @@ export async function purgeExpiredStandaloneRecordings(env: Env): Promise<void> 
           order by created_at asc limit 50)`,
   );
   const rows = await sql.query(
-    `with candidates as (
-       select id from recordings
-        where session_id is null and audio_purged_at is null
-          and (audio_retention_state = 'active'
-               or (audio_retention_state = 'deleting' and audio_retention_claimed_at < now() - interval '10 minutes'))
-          and (created_at < now() - interval '3 days'
-            or (evaluation_status = 'verified' and evaluation_verified_at < now() - interval '24 hours')
-            or (evaluation_status <> 'verified' and created_at < now() - interval '3 days'))
-        order by created_at asc limit 50 for update skip locked
-     )
-     update recordings r set audio_retention_state = 'deleting', audio_retention_claimed_at = now()
-       from candidates c where r.id = c.id
-     returning r.id, r.object_key, r.evaluation_status`,
+    `update recordings
+        set audio_retention_state = 'deleting', audio_retention_claimed_at = now()
+      where id in (
+        select id from recordings
+         where session_id is null and audio_purged_at is null
+           and (audio_retention_state = 'active'
+                or (audio_retention_state = 'deleting' and audio_retention_claimed_at < now() - interval '10 minutes'))
+           and (created_at < now() - interval '3 days'
+             or (evaluation_status = 'verified' and evaluation_verified_at < now() - interval '24 hours')
+             or (evaluation_status <> 'verified' and created_at < now() - interval '3 days'))
+         order by created_at asc limit 50
+      )
+     returning id, object_key, evaluation_status`,
   ) as Array<{ id: string; object_key: string; evaluation_status: string }>;
   if (!rows.length) return;
   try {
@@ -735,7 +872,7 @@ export async function purgeExpiredStandaloneRecordings(env: Env): Promise<void> 
 }
 
 async function purgeArchivedPayments(env: Env): Promise<void> {
-  if (!env.DATABASE_URL) return;
+  if (!hasDb(env)) return;
   const sql = db(env);
   const retentionWhere = `
     p.archived_at < now() - interval '2 months'
@@ -763,25 +900,28 @@ async function purgeArchivedPayments(env: Env): Promise<void> {
   `);
 
   const deleted = await sql.query(`
-    with candidates as (
+    delete from payments
+    where id in (
       select p.id
       from payments p
       where ${retentionWhere}
       order by p.archived_at asc
       limit 500
     )
-    delete from payments p
-    using candidates c
-    where p.id = c.id
-    returning p.id
+    returning id
   `) as any[];
 
   if (deleted.length) console.log(`[Payment retention] deleted ${deleted.length} archived payment(s)`);
 }
 
-function db(env: Env) {
-  if (!env.DATABASE_URL) throw new Error('DATABASE_URL belum dikonfigurasi');
-  return neon(env.DATABASE_URL);
+function hasDb(env: Env): boolean {
+  return Boolean(env.DB || env.DATABASE_URL);
+}
+
+function db(env: Env): SqlExecutor {
+  if (env.DB) return createD1SqlAdapter(env.DB);
+  if (env.DATABASE_URL) return neon(env.DATABASE_URL) as unknown as SqlExecutor;
+  throw new Error('Database belum dikonfigurasi');
 }
 
 function adminPage(url: URL, defaultLimit = 100) {
@@ -811,31 +951,113 @@ async function updateAffiliateLink(env: Env, userId: string, rawSlug: string, pr
 
 async function queueBroadcastPush(env: Env, broadcastId: string, audience: string): Promise<number> {
   const rows = await db(env).query(
-    `with queued as (
-       insert into push_delivery_jobs (broadcast_id, subscription_id)
-       select $1::uuid, ps.id from push_subscriptions ps join users u on u.id = ps.user_id
-       where u.is_suspended = false and (
-         $2 = 'all' or
-         ($2 = 'pro_users' and u.tier = 'pro') or
-         ($2 = 'free_users' and u.tier = 'free') or
-         ($2 in ('wali_santri', 'santri_aktif') and exists (select 1 from children c where c.user_id = u.id))
-       ) on conflict (broadcast_id, subscription_id) do nothing returning id
-     ) select count(*)::int as count from queued`,
+    `insert into push_delivery_jobs (broadcast_id, subscription_id)
+     select $1, ps.id from push_subscriptions ps join users u on u.id = ps.user_id
+     where u.is_suspended = false and (
+       $2 = 'all' or
+       ($2 = 'pro_users' and u.tier = 'pro') or
+       ($2 = 'free_users' and u.tier = 'free') or
+       ($2 in ('wali_santri', 'santri_aktif') and exists (select 1 from children c where c.user_id = u.id))
+     ) on conflict (broadcast_id, subscription_id) do nothing returning id`,
     [broadcastId, audience],
-  ) as { count: number }[];
-  return Number(rows[0]?.count || 0);
+  ) as { id: string }[];
+  return rows.length;
+}
+
+async function getGoogleAccessToken(serviceAccountJson: string, scope: string): Promise<{ accessToken: string; projectId?: string }> {
+  const sa = JSON.parse(serviceAccountJson) as { client_email?: string; private_key?: string; project_id?: string };
+  if (!sa.client_email || !sa.private_key) throw new Error('Service Account JSON tidak lengkap.');
+  const pemBody = sa.private_key
+    .replace(/-----BEGIN PRIVATE KEY-----/g, '')
+    .replace(/-----END PRIVATE KEY-----/g, '')
+    .replace(/\s+/g, '');
+  const keyBytes = Uint8Array.from(atob(pemBody), (c) => c.charCodeAt(0));
+  const privateKey = await crypto.subtle.importKey(
+    'pkcs8',
+    keyBytes.buffer,
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const nowSec = Math.floor(Date.now() / 1000);
+  const b64u = (obj: unknown) =>
+    btoa(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  const unsignedJwt = `${b64u({ alg: 'RS256', typ: 'JWT' })}.${b64u({
+    iss: sa.client_email,
+    scope,
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: nowSec,
+    exp: nowSec + 3600,
+  })}`;
+  const sigBuf = await crypto.subtle.sign(
+    'RSASSA-PKCS1-v1_5',
+    privateKey,
+    new TextEncoder().encode(unsignedJwt)
+  );
+  const sigB64u = btoa(String.fromCharCode(...new Uint8Array(sigBuf)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+  const oauthRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: `${unsignedJwt}.${sigB64u}`,
+    }),
+  });
+  const oauthJson = await oauthRes.json().catch(() => ({})) as { access_token?: string; error_description?: string };
+  if (!oauthRes.ok || !oauthJson.access_token) {
+    throw new Error(oauthJson.error_description || 'Gagal otorisasi Google OAuth2.');
+  }
+  return { accessToken: oauthJson.access_token, projectId: sa.project_id };
+}
+
+async function deliverFcmPush(
+  serviceAccountJson: string,
+  fcmToken: string,
+  message: { title: string; body: string; url: string; tag: string },
+): Promise<number> {
+  const { accessToken, projectId } = await getGoogleAccessToken(
+    serviceAccountJson,
+    'https://www.googleapis.com/auth/firebase.messaging',
+  );
+  const pid = projectId || 'gen-lang-client-0439513328';
+  const res = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(pid)}/messages:send`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      message: {
+        token: fcmToken,
+        notification: { title: message.title, body: message.body },
+        data: { url: message.url, tag: message.tag, title: message.title, body: message.body },
+        android: {
+          priority: 'HIGH',
+          notification: { channel_id: 'cahaya_tahfiz_reminders', tag: message.tag },
+        },
+      },
+    }),
+  });
+  return res.status;
 }
 
 async function processPushJobs(env: Env): Promise<void> {
-  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) return;
+  const canWebPush = Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT);
+  const canFcmPush = Boolean(env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON);
+  if (!canWebPush && !canFcmPush) return;
   const jobs = await db(env).query(
-    `with picked as (
-       select j.id from push_delivery_jobs j
-       where (j.status = 'queued' and j.available_at <= now())
-          or (j.status = 'processing' and j.claimed_at < now() - interval '5 minutes')
-       order by j.available_at, j.created_at limit 10 for update skip locked
-     ) update push_delivery_jobs j set status='processing', claimed_at=now(), attempts=j.attempts+1
-       from picked where j.id=picked.id returning j.id, j.broadcast_id, j.subscription_id, j.attempts`,
+    `update push_delivery_jobs
+        set status='processing', claimed_at=now(), attempts=attempts+1
+      where id in (
+        select j.id from push_delivery_jobs j
+        where (j.status = 'queued' and j.available_at <= now())
+           or (j.status = 'processing' and j.claimed_at < now() - interval '5 minutes')
+        order by j.available_at, j.created_at limit 25
+      )
+     returning id, broadcast_id, subscription_id, attempts`,
   ) as { id: string; broadcast_id: string; subscription_id: string; attempts: number }[];
   for (const job of jobs) {
     const rows = await db(env).query(
@@ -853,16 +1075,24 @@ async function processPushJobs(env: Env): Promise<void> {
     try {
       const target = String(rows[0].action_target || '').trim();
       const url = target.startsWith('/') && !target.startsWith('//') ? target : '/';
-      status = await deliverWebPush(rows[0], { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT },
-        { title: rows[0].title, body: rows[0].content.slice(0, 250), url, tag: `broadcast-${job.broadcast_id}` });
+      if (rows[0].endpoint.startsWith('fcm://')) {
+        if (!env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON) throw new Error('FCM service account belum dikonfigurasi');
+        status = await deliverFcmPush(env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, rows[0].endpoint.slice(6),
+          { title: rows[0].title, body: rows[0].content.slice(0, 250), url, tag: `broadcast-${job.broadcast_id}` });
+      } else {
+        status = await deliverWebPush(rows[0], { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT },
+          { title: rows[0].title, body: rows[0].content.slice(0, 250), url, tag: `broadcast-${job.broadcast_id}` });
+      }
     } catch (caught) { error = caught instanceof Error ? caught.message.slice(0, 200) : 'Gagal mengirim push'; }
     const delivered = status >= 200 && status < 300;
     const terminal = status === 404 || status === 410 || job.attempts >= 5 || error === 'Endpoint push tidak diizinkan';
+    const retryMinutes = Math.pow(2, Math.min(Number(job.attempts || 0), 5));
+    const retryAvailableAt = new Date(Date.now() + retryMinutes * 60_000).toISOString();
     await db(env).query(
       `update push_delivery_jobs set status=$2, response_status=$3, last_error=$4, delivered_at=case when $5 then now() else null end,
-        available_at=case when $5 or $6 then available_at else now() + (power(2, least(attempts,5))::int * interval '1 minute') end
+        available_at=case when $5 or $6 then available_at else $7 end
        where id=$1`,
-      [job.id, delivered || terminal ? (delivered ? 'delivered' : 'failed') : 'queued', status || null, error || (delivered ? null : `HTTP ${status}`), delivered, terminal],
+      [job.id, delivered || terminal ? (delivered ? 'delivered' : 'failed') : 'queued', status || null, error || (delivered ? null : `HTTP ${status}`), delivered, terminal, retryAvailableAt],
     );
     if (status === 404 || status === 410) await db(env).query(`delete from push_subscriptions where id=$1`, [job.subscription_id]);
   }
@@ -992,7 +1222,7 @@ async function signDirectSessionToken(
   return `cg1.${body}.${toBase64Url(sig)}`;
 }
 
-async function verifyDirectSessionToken(token: string, env: Env): Promise<{ sub: string; email?: string } | null> {
+async function verifyDirectSessionToken(token: string, env: Env): Promise<{ sub: string; email?: string; name?: string } | null> {
   if (!token.startsWith('cg1.')) return null;
   const parts = token.split('.');
   if (parts.length !== 3) return null;
@@ -1015,27 +1245,33 @@ async function verifyDirectSessionToken(token: string, env: Env): Promise<{ sub:
   }
 }
 
-async function clerkUserId(request: Request, env: Env): Promise<string | null> {
+async function clerkIdentity(request: Request, env: Env): Promise<{ sub: string; email?: string; name?: string } | null> {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
   if (token?.startsWith('cg1.')) {
     const direct = await verifyDirectSessionToken(token, env);
-    if (direct?.sub) return direct.sub;
+    if (direct?.sub) return direct;
   }
   if (env.ALLOW_DEV_IDENTITY === 'true') {
-    return request.headers.get('x-dev-user-id')?.trim() || null;
+    const devSub = request.headers.get('x-dev-user-id')?.trim();
+    if (devSub) return { sub: devSub };
   }
   return null;
 }
 
+async function clerkUserId(request: Request, env: Env): Promise<string | null> {
+  return (await clerkIdentity(request, env))?.sub || null;
+}
+
 async function requireUser(request: Request, env: Env, options: { recordLogin?: boolean } = {}): Promise<UserRow | Response> {
-  const clerkId = await clerkUserId(request, env);
+  const identity = await clerkIdentity(request, env);
+  const clerkId = identity?.sub || null;
   if (!clerkId) return errorJson('Autentikasi Clerk diperlukan', 401);
   const pathname = new URL(request.url).pathname;
   const category = pathname === '/api/world3d/presence' ? 'presence' : request.method === 'GET' ? 'read' : /^\/api\/(tilawah|recitation)(?:\/|$)/.test(pathname) ? 'stream' : 'write';
   const limited = await enforceApiRateLimit(env.API_RATE_LIMITER, 'user:' + clerkId, category);
   if (limited) return limited;
   const sql = db(env);
-  const rows = await sql.query(
+  let rows = await sql.query(
     `select u.id, u.clerk_user_id, u.email, u.display_name, u.role,
             case when u.tier = 'pro'
               and exists (select 1 from subscriptions s where s.user_id = u.id)
@@ -1046,6 +1282,22 @@ async function requireUser(request: Request, env: Env, options: { recordLogin?: 
      from users u where u.clerk_user_id = $1 limit 1`,
     [clerkId]
   ) as UserRow[];
+  if (!rows[0] && identity?.email) {
+    const lowerEmail = identity.email.toLowerCase();
+    const initialRole = lowerEmail === 'wahyubudiprastowo@gmail.com' ? 'super_admin' : lowerEmail === 'brightacademyindonesia@gmail.com' ? 'admin' : 'user';
+    const initialTier = lowerEmail === 'wahyubudiprastowo@gmail.com' ? 'pro' : 'free';
+    const displayName = identity.name || identity.email.split('@')[0] || 'Pengguna';
+    rows = await sql.query(
+      `insert into users (clerk_user_id, email, display_name, role, tier)
+       values ($1, $2, $3, $4, $5)
+       on conflict (clerk_user_id) do update set
+         email = coalesce(excluded.email, users.email),
+         display_name = coalesce(nullif(users.display_name, ''), excluded.display_name),
+         updated_at = now()
+       returning id, clerk_user_id, email, display_name, role, tier, is_suspended`,
+      [clerkId, identity.email, displayName, initialRole, initialTier]
+    ) as UserRow[];
+  }
   if (!rows[0] || rows[0].is_suspended) return errorJson('Akun tidak ditemukan atau ditangguhkan', 403);
   if (options.recordLogin === true) {
     // Login recording is opt-in on /api/me; caller-supplied session headers are not trusted.
@@ -1236,6 +1488,24 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       }
 
       if (!userRow) return errorJson('Gagal menyimpan akun Google', 500);
+      const lowerEmail = String(userRow.email || email || '').toLowerCase();
+      if (lowerEmail === 'wahyubudiprastowo@gmail.com' && (userRow.role !== 'super_admin' || userRow.tier !== 'pro')) {
+        const promoted = (await sql.query(
+          `update users set role = 'super_admin', tier = 'pro', updated_at = now()
+            where id = $1 and is_suspended = false
+            returning id, clerk_user_id, email, display_name, role, tier, is_suspended`,
+          [userRow.id]
+        )) as UserRow[];
+        if (promoted[0]) userRow = promoted[0];
+      } else if (lowerEmail === 'brightacademyindonesia@gmail.com' && !['admin', 'super_admin'].includes(userRow.role)) {
+        const promoted = (await sql.query(
+          `update users set role = 'admin', updated_at = now()
+            where id = $1 and is_suspended = false
+            returning id, clerk_user_id, email, display_name, role, tier, is_suspended`,
+          [userRow.id]
+        )) as UserRow[];
+        if (promoted[0]) userRow = promoted[0];
+      }
       const sessionToken = await signDirectSessionToken(
         { sub: userRow.clerk_user_id, email, name: userRow.display_name || displayName },
         env
@@ -1287,7 +1557,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
           `insert into affiliate_leads (affiliate_id, user_id, referral_code, status, registered_at)
            select id, $2, code, 'registered_free', now() from affiliate_partners
            where upper(code) = upper($1) or lower(custom_slug) = lower($1)
-           on conflict (affiliate_id, user_id) do update set status = 'registered_free', updated_at = now()`,
+           on conflict (affiliate_id, user_id) where user_id is not null do update set status = 'registered_free', updated_at = now()`,
           [String(body.referralCode).trim(), rows[0].id]
         );
       }
@@ -1358,6 +1628,24 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       return json({ ok: true });
     }
 
+    if (path === '/api/push/fcm-register' && method === 'POST') {
+      const user = await requireUser(request, env);
+      if (user instanceof Response) return user;
+      const body = await readJson(request);
+      const token = String(body.token || '').trim();
+      if (!token || token.length < 20 || token.length > 4096 || /\s/.test(token)) {
+        return errorJson('Token FCM Android tidak valid', 400);
+      }
+      const endpoint = `fcm://${token}`;
+      await db(env).query(
+        `insert into push_subscriptions (user_id, endpoint, p256dh, auth, user_agent, updated_at)
+         values ($1, $2, 'fcm', 'android', $3, now())
+         on conflict (endpoint) do update set user_id = excluded.user_id, user_agent = excluded.user_agent, updated_at = now()`,
+        [user.id, endpoint, request.headers.get('User-Agent')?.slice(0, 500) || 'AndroidAPK']
+      );
+      return json({ ok: true });
+    }
+
     if (path === '/api/push/unsubscribe' && method === 'POST') {
       const user = await requireUser(request, env);
       if (user instanceof Response) return user;
@@ -1373,8 +1661,8 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (user instanceof Response) return user;
       const children = await db(env).query(
         `select c.id, c.name, c.birth_year, c.learning_level,
-                coalesce((select sum(rl.stars_delta) from reward_ledger rl where rl.child_id = c.id), 0)::int as total_stars,
-                coalesce((select sum(rl.xp_delta) from reward_ledger rl where rl.child_id = c.id), 0)::int as total_xp,
+                greatest(c.total_stars, coalesce((select sum(rl.stars_delta) from reward_ledger rl where rl.child_id = c.id), 0))::int as total_stars,
+                greatest(c.total_xp, coalesce((select sum(rl.xp_delta) from reward_ledger rl where rl.child_id = c.id), 0))::int as total_xp,
                 c.streak_days, c.created_at, c.updated_at
          from children c where c.user_id = $1 order by c.created_at asc`,
         [user.id]
@@ -1388,7 +1676,9 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const body = await readJson(request);
       const name = String(body.name || '').trim();
       const level = String(body.learningLevel || 'pemula');
+      const birthYear = body.birthYear == null || body.birthYear === '' ? null : Number(body.birthYear);
       if (!name || name.length > 120 || !['pemula', 'menengah', 'mahir'].includes(level)) return errorJson('Profil anak tidak valid', 400);
+      if (birthYear !== null && (!Number.isInteger(birthYear) || birthYear < 1900 || birthYear > new Date().getFullYear() + 1)) return errorJson('Tahun lahir tidak valid', 400);
       const sql = db(env);
       const count = await sql.query('select count(*)::text as count from children where user_id = $1', [user.id]) as { count: string }[];
       const childCount = Number(count[0]?.count || 0);
@@ -1397,7 +1687,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const rows = await sql.query(
         `insert into children (user_id, name, birth_year, learning_level) values ($1, $2, $3, $4)
          returning id, name, birth_year, learning_level, total_stars, total_xp, streak_days, created_at, updated_at`,
-        [user.id, name, body.birthYear ?? null, level]
+        [user.id, name, birthYear, level]
       );
       return json({ child: rows[0] }, 201);
     }
@@ -1406,13 +1696,21 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     if (childMatch && method === 'PATCH') {
       const user = await requireUser(request, env);
       if (user instanceof Response) return user;
+      const childId = uuidParamOrError(decodeURIComponent(childMatch[1]));
+      if (childId instanceof Response) return childId;
       const body = await readJson(request);
+      const name = body.name == null ? null : String(body.name).trim();
+      if (name !== null && (!name || name.length > 120)) return errorJson('Nama profil anak tidak valid', 400);
+      const learningLevel = body.learningLevel == null ? null : String(body.learningLevel).trim();
+      if (learningLevel !== null && !['pemula', 'menengah', 'mahir'].includes(learningLevel)) return errorJson('Tingkat belajar tidak valid', 400);
+      const birthYear = body.birthYear == null || body.birthYear === '' ? null : Number(body.birthYear);
+      if (birthYear !== null && (!Number.isInteger(birthYear) || birthYear < 1900 || birthYear > new Date().getFullYear() + 1)) return errorJson('Tahun lahir tidak valid', 400);
       const rows = await db(env).query(
         `update children set name = coalesce($3, name), birth_year = coalesce($4, birth_year),
          learning_level = coalesce($5, learning_level), updated_at = now()
          where id = $1 and user_id = $2
          returning id, name, birth_year, learning_level, total_stars, total_xp, streak_days, created_at, updated_at`,
-        [decodeURIComponent(childMatch[1]), user.id, body.name == null ? null : String(body.name).trim(), body.birthYear ?? null, body.learningLevel ?? null]
+        [childId, user.id, name, birthYear, learningLevel]
       );
       return rows[0] ? json({ child: rows[0] }) : errorJson('Profil anak tidak ditemukan', 404);
     }
@@ -1420,8 +1718,10 @@ async function api(request: Request, env: Env): Promise<Response | null> {
     if (path === '/api/progress' && method === 'GET') {
       const user = await requireUser(request, env);
       if (user instanceof Response) return user;
-      const childId = url.searchParams.get('childId');
+      const childId = String(url.searchParams.get('childId') || '').trim();
       if (!childId) return errorJson('childId wajib diisi', 400);
+      const invalidChildId = uuidParamOrError(childId);
+      if (invalidChildId instanceof Response) return invalidChildId;
       const progress = await db(env).query(
         `select lp.id, lp.feature_key, lp.resource_key, lp.progress, lp.updated_at
          from learning_progress lp join children c on c.id = lp.child_id
@@ -1435,19 +1735,26 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const user = await requireUser(request, env);
       if (user instanceof Response) return user;
       const body = await readJson(request);
-      if (!body.childId || !body.featureKey || !body.resourceKey || typeof body.progress !== 'object') return errorJson('Data progres tidak valid', 400);
+      const childId = String(body.childId || '').trim();
+      const featureKey = typeof body.featureKey === 'string' ? body.featureKey.trim() : '';
+      const resourceKey = typeof body.resourceKey === 'string' ? body.resourceKey.trim() : '';
+      if (!isUuid(childId) || !featureKey || featureKey.length > 120 || !resourceKey || resourceKey.length > 160 || !body.progress || typeof body.progress !== 'object' || Array.isArray(body.progress)) {
+        return errorJson('Data progres tidak valid', 400);
+      }
+      const encodedProgress = JSON.stringify(body.progress);
+      if (encodedProgress.length > 512 * 1024) return errorJson('Data progres terlalu besar', 413);
       const rows = await db(env).query(
         `insert into learning_progress (child_id, feature_key, resource_key, progress)
          select $1, $2, $3, $4::jsonb from children where id = $1 and user_id = $5
          on conflict (child_id, feature_key, resource_key) do update set progress = excluded.progress, updated_at = now()
          returning id, feature_key, resource_key, progress, updated_at`,
-        [body.childId, body.featureKey, body.resourceKey, JSON.stringify(body.progress), user.id]
+        [childId, featureKey, resourceKey, encodedProgress, user.id]
       );
       if (!rows[0]) return errorJson('Profil anak tidak ditemukan', 404);
       await db(env).query(
         `insert into learning_events (user_id, child_id, event_type, feature_key, resource_key, metadata)
          values ($1, $2, 'progress_update', $3, $4, $5::jsonb)`,
-        [user.id, body.childId, String(body.featureKey).slice(0, 120), String(body.resourceKey).slice(0, 120), JSON.stringify(body.progress)]
+        [user.id, childId, featureKey, resourceKey, encodedProgress]
       );
       return json({ progress: rows[0] });
     }
@@ -1457,6 +1764,8 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (user instanceof Response) return user;
       const childId = String(url.searchParams.get('childId') || '').trim();
       if (!childId) return errorJson('childId wajib diisi', 400);
+      const invalidChildId = uuidParamOrError(childId);
+      if (invalidChildId instanceof Response) return invalidChildId;
       const rows = await db(env).query(
         `select cs.state, cs.version, cs.updated_at
          from calendar_states cs
@@ -1474,7 +1783,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const childId = String(body.childId || '').trim();
       const version = Number(body.version ?? 0);
       const state = body.state;
-      if (!childId || !Number.isInteger(version) || version < 0 || !state || typeof state !== 'object' || Array.isArray(state)) {
+      if (!isUuid(childId) || !Number.isInteger(version) || version < 0 || !state || typeof state !== 'object' || Array.isArray(state)) {
         return errorJson('Dokumen kalender tidak valid', 400);
       }
       const encodedState = JSON.stringify(state);
@@ -1516,7 +1825,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const eventType = String(body.eventType || '').trim();
       const childId = String(body.childId || '').trim();
       const allowed = ['game_session', 'audio_recording', 'ai_correction', 'ayah_completed', 'practice_session'];
-      if (!allowed.includes(eventType) || !childId) return errorJson('Event belajar tidak valid', 400);
+      if (!allowed.includes(eventType) || !isUuid(childId)) return errorJson('Event belajar tidak valid', 400);
       const valueNumeric = body.valueNumeric == null ? null : Number(body.valueNumeric);
       if (valueNumeric !== null && (!Number.isFinite(valueNumeric) || valueNumeric < 0 || valueNumeric > 100)) return errorJson('Nilai event belajar tidak valid', 400);
       const rows = await db(env).query(
@@ -1539,7 +1848,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const referenceType = String(body.referenceType || '').trim().slice(0, 80) || null;
       const referenceId = String(body.referenceId || '').trim().slice(0, 180) || null;
       const rule = SERVER_REWARD_RULES[eventType];
-      if (!childId || !rule || referenceType !== 'learning_event' || !referenceId) return errorJson('Klaim reward harus berasal dari event belajar server', 400);
+      if (!isUuid(childId) || !rule || referenceType !== 'learning_event' || !referenceId) return errorJson('Klaim reward harus berasal dari event belajar server', 400);
       const description = String(body.description || '').slice(0, 240);
       const metadata = JSON.stringify(body.metadata || {});
       const sql = db(env);
@@ -1553,38 +1862,38 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         [referenceId, childId, user.id, SERVER_REWARD_EVENT_TYPES[eventType]]
       );
       if (!sourceEvent[0]) return errorJson('Event belajar server tidak ditemukan atau tidak cocok', 409);
-      const rows = await sql.query(
+      const insertedRewards = await sql.query(
         `with daily as (
-           select coalesce(sum(xp_delta), 0)::int as xp, coalesce(sum(stars_delta), 0)::int as stars
+           select coalesce(sum(xp_delta), 0) as xp, coalesce(sum(stars_delta), 0) as stars
            from reward_ledger
            where child_id = $1 and event_type = $2 and created_at >= current_date
-         ), inserted as (
-           insert into reward_ledger
-             (user_id, child_id, event_type, reference_type, reference_id, xp_delta, stars_delta, description, metadata)
-           select $3, $1, $2, $4, $5,
-             least($6, greatest(0, $7 - daily.xp)),
-             least($8, greatest(0, $9 - daily.stars)),
-             $10, $11::jsonb
-           from daily
-           where not exists (
-             select 1 from reward_ledger
-             where child_id = $1 and reference_type = $4 and reference_id = $5
-           )
-           on conflict (child_id, reference_type, reference_id)
-             where reference_type is not null and reference_id is not null
-           do nothing
-           returning id, xp_delta, stars_delta, event_type, created_at
-         ), updated_child as (
-           update children c set total_xp = c.total_xp + inserted.xp_delta,
-             total_stars = c.total_stars + inserted.stars_delta, updated_at = now()
-           from inserted where c.id = $1
-           returning c.total_xp, c.total_stars
          )
-         select inserted.id, inserted.xp_delta, inserted.stars_delta, inserted.event_type,
-           inserted.created_at, updated_child.total_xp, updated_child.total_stars
-         from inserted cross join updated_child`,
+         insert into reward_ledger
+           (user_id, child_id, event_type, reference_type, reference_id, xp_delta, stars_delta, description, metadata)
+         select $3, $1, $2, $4, $5,
+           min($6, max(0, $7 - daily.xp)),
+           min($8, max(0, $9 - daily.stars)),
+           $10, $11
+         from daily
+         where not exists (
+           select 1 from reward_ledger
+           where child_id = $1 and reference_type = $4 and reference_id = $5
+         )
+         on conflict (child_id, reference_type, reference_id)
+           where reference_type is not null and reference_id is not null
+         do nothing
+         returning id, xp_delta, stars_delta, event_type, created_at`,
         [childId, eventType, user.id, referenceType, referenceId, rule.xp, rule.dailyXp, rule.stars, rule.dailyStars, description, metadata]
       ) as any[];
+      let rows: any[] = [];
+      if (insertedRewards[0]) {
+        const updatedChild = await sql.query(
+          `update children set total_xp = total_xp + $2, total_stars = total_stars + $3, updated_at = now()
+            where id = $1 returning total_xp, total_stars`,
+          [childId, insertedRewards[0].xp_delta, insertedRewards[0].stars_delta]
+        ) as any[];
+        rows = [{ ...insertedRewards[0], total_xp: updatedChild[0]?.total_xp ?? 0, total_stars: updatedChild[0]?.total_stars ?? 0 }];
+      }
       if (!rows[0]) {
         const existing = await sql.query(
           `select id, xp_delta, stars_delta, event_type, created_at from reward_ledger
@@ -1608,7 +1917,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const surahNumber = Number(body.surahNumber);
       const ayahNumber = Number(body.ayahNumber);
       const durationSeconds = Math.max(0, Number(body.durationSeconds || 0));
-      if (!childId || !targetArabicText || !Number.isInteger(surahNumber) || !Number.isInteger(ayahNumber)) {
+      if (!isUuid(childId) || !targetArabicText || !Number.isInteger(surahNumber) || !Number.isInteger(ayahNumber)) {
         return errorJson('Data evaluasi tilawah tidak lengkap', 400);
       }
       if (user.tier !== 'pro') return errorJson('Evaluasi audio server tersedia untuk akun PRO.', 403);
@@ -1696,8 +2005,16 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         if (sourceId) {
           await sql.query(
             `insert into mastery_states (child_id, node_id, state, version)
-             values ($1,$2,$3::jsonb,1)
-             on conflict (child_id,node_id) do update set state = jsonb_set(jsonb_set(mastery_states.state, '{mastery}', to_jsonb(greatest(coalesce(nullif(mastery_states.state->>'mastery','')::numeric,0), $4::numeric))), '{highestScore}', to_jsonb(greatest(coalesce(nullif(mastery_states.state->>'highestScore','')::numeric,0), $4::numeric))), version = mastery_states.version + 1, updated_at = now()`,
+             values ($1,$2,$3,1)
+             on conflict (child_id,node_id) do update set
+               state = json_set(
+                 json_set(
+                   coalesce(mastery_states.state, '{}'),
+                   '$.mastery', max(coalesce(cast(nullif(json_extract(mastery_states.state, '$.mastery'), '') as real), 0), $4)
+                 ),
+                 '$.highestScore', max(coalesce(cast(nullif(json_extract(mastery_states.state, '$.highestScore'), '') as real), 0), $4)
+               ),
+               version = mastery_states.version + 1, updated_at = now()`,
             [childId, `ayah:${surahNumber}:${ayahNumber}`, JSON.stringify({ nodeId: `ayah:${surahNumber}:${ayahNumber}`, mastery: evaluated.overallScore, highestScore: evaluated.overallScore, status: evaluated.isPassed ? 'mastered' : 'in_progress', timesPracticed: 1, lastPracticedAt: new Date().toISOString().slice(0, 10), sourceEventId: sourceId }), evaluated.overallScore]
           );
           await sql.query(
@@ -1854,7 +2171,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const confidence = body.confidence == null ? null : Number(body.confidence);
       const skippedAyahCount = body.skippedAyahCount == null ? 0 : Number(body.skippedAyahCount);
       const allowed = ['skip_ayah', 'wrong_ayah', 'word_mismatch', 'page_mismatch', 'backward_reading', 'low_confidence', 'out_of_order_word'];
-      if (!childId || !allowed.includes(eventType) || !Number.isInteger(surahNumber) || !Number.isFinite(skippedAyahCount) || skippedAyahCount < 0 || (confidence !== null && (!Number.isFinite(confidence) || confidence < 0 || confidence > 1))) return errorJson('Observasi sequence tidak valid', 400);
+      if (!isUuid(childId) || !allowed.includes(eventType) || !Number.isInteger(surahNumber) || !Number.isFinite(skippedAyahCount) || skippedAyahCount < 0 || (confidence !== null && (!Number.isFinite(confidence) || confidence < 0 || confidence > 1))) return errorJson('Observasi sequence tidak valid', 400);
       const child = await db(env).query('select id from children where id = $1 and user_id = $2 limit 1', [childId, user.id]);
       if (!child[0]) return errorJson('Profil anak tidak ditemukan', 404);
       const rows = await db(env).query(
@@ -1869,6 +2186,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const user = await requireUser(request, env);
       if (user instanceof Response) return user;
       const childId = String(url.searchParams.get('childId') || '').trim();
+      if (childId && !isUuid(childId)) return errorJson('ID profil anak tidak valid', 400);
       const rows = await db(env).query(
         `select o.id, o.child_id, o.surah_number, o.page_number, o.expected_ayah, o.observed_ayah, o.event_type, o.confidence, o.skipped_ayah_count, o.metadata, o.created_at
            from tilawah_sequence_observations o join children c on c.id = o.child_id
@@ -1983,6 +2301,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (user instanceof Response) return user;
       if (!env.AUDIO_BUCKET) return errorJson('Penyimpanan audio server belum dikonfigurasi', 503);
       const sessionId = decodeURIComponent(tilawahAudioMatch[1]);
+      if (!isUuid(sessionId)) return errorJson('ID sesi tilawah tidak valid', 400);
       const chunkIndex = Number(tilawahAudioMatch[2]);
       const rows = await db(env).query(
         `select c.object_key, c.mime_type, s.audio_retention_state,
@@ -2005,6 +2324,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const user = await requireTeacher(request, env);
       if (user instanceof Response) return user;
       const sessionId = decodeURIComponent(tilawahReviewMatch[1]);
+      if (!isUuid(sessionId)) return errorJson('ID sesi tilawah tidak valid', 400);
       const body = await readJson(request);
       const status = String(body.status || 'needs_revision');
       const score = body.score == null || body.score === '' ? null : Number(body.score);
@@ -2012,11 +2332,11 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (!['approved', 'needs_revision'].includes(status) || (score !== null && (!Number.isInteger(score) || score < 0 || score > 100)) || (status === 'approved' && score === null) || !notes) return errorJson('Status, nilai, dan catatan review tidak valid', 400);
       if (!(await hasPlayableTilawahAudio(env, sessionId))) return errorJson('Audio sesi tidak tersedia di R2; review belum bisa disahkan.', 409);
       const rows = await db(env).query(
-        `update tilawah_sessions s set human_review_status = $3, human_reviewer_user_id = $2, human_score = $4, human_notes = $5, human_reviewed_at = now(), updated_at = now()
-          where s.id = $1 and s.status = 'completed' and s.review_mode = 'private_coaching' and s.review_status in ('ready_for_review','rejected')
-            and s.audio_retention_state = 'active' and s.created_at >= now() - interval '3 days'
-            and (exists (select 1 from teacher_child_assignments a where a.teacher_user_id = $2 and a.child_id = s.child_id) or $6 in ('admin','super_admin'))
-            and exists (select 1 from tilawah_audio_chunks c where c.session_id = s.id and c.object_key is not null)
+        `update tilawah_sessions set human_review_status = $3, human_reviewer_user_id = $2, human_score = $4, human_notes = $5, human_reviewed_at = now(), updated_at = now()
+          where id = $1 and status = 'completed' and review_mode = 'private_coaching' and review_status in ('ready_for_review','rejected')
+            and audio_retention_state = 'active' and created_at >= now() - interval '3 days'
+            and (exists (select 1 from teacher_child_assignments a where a.teacher_user_id = $2 and a.child_id = tilawah_sessions.child_id) or $6 in ('admin','super_admin'))
+            and exists (select 1 from tilawah_audio_chunks c where c.session_id = tilawah_sessions.id and c.object_key is not null)
           returning id, child_id, user_id, module, surah_number, start_ayah, human_review_status, human_reviewer_user_id, human_score, human_notes, human_reviewed_at`,
         [sessionId, user.id, status, score, notes, user.role]
       );
@@ -2026,23 +2346,17 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         [sessionId, status]
       );
       try {
+        const nextDays = status === 'needs_revision' ? 1 : (score ?? 0) >= 85 ? 14 : (score ?? 0) >= 70 ? 7 : 3;
+        const nextDueAt = new Date(Date.now() + nextDays * 86400000).toISOString();
         await db(env).query(
           `update tilawah_adaptive_review_schedule
-            set interval_days = case
-              when $2 = 'needs_revision' then 1
-              when $3 >= 85 then 14
-              when $3 >= 70 then 7
-              else 3 end,
-                due_at = now() + make_interval(days => case
-                  when $2 = 'needs_revision' then 1
-                  when $3 >= 85 then 14
-                  when $3 >= 70 then 7
-                  else 3 end),
+            set interval_days = $5,
+                due_at = $6,
                 review_status = $2, last_reviewed_at = now(),
-                metadata = metadata || jsonb_build_object('reviewerUserId', $4, 'reviewScore', $3, 'reviewAdjustedAt', now()),
+                metadata = json_patch(coalesce(metadata, '{}'), json_object('reviewerUserId', $4, 'reviewScore', $3, 'reviewAdjustedAt', now())),
                 version = version + 1, updated_at = now()
             where source_session_id = $1`,
-          [sessionId, status, score == null ? 0 : score, user.id],
+          [sessionId, status, score == null ? 0 : score, user.id, nextDays, nextDueAt],
         );
       } catch (error) {
         if (!isMissingAdaptiveReviewSchedule(error)) throw error;
@@ -2090,7 +2404,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
              )
              insert into tilawah_voice_profiles (child_id, status, sample_count, confidence_bias, avg_signal_level, avg_silence_ratio, avg_clipping_ratio, last_reviewed_at, updated_at)
              select $1, case when sample_count >= 3 then 'active' else 'collecting' end, sample_count, new_bias, avg_signal_level, avg_silence_ratio, avg_clipping_ratio, last_reviewed_at, now()
-               from profile_values
+               from profile_values where 1=1
              on conflict (child_id) do update set status=excluded.status, sample_count=excluded.sample_count, confidence_bias=excluded.confidence_bias,
                avg_signal_level=excluded.avg_signal_level, avg_silence_ratio=excluded.avg_silence_ratio, avg_clipping_ratio=excluded.avg_clipping_ratio,
                last_reviewed_at=excluded.last_reviewed_at, updated_at=now(), calibration_version=tilawah_voice_profiles.calibration_version + 1`,
@@ -2098,9 +2412,18 @@ async function api(request: Request, env: Env): Promise<Response | null> {
           );
           await db(env).query(
             `insert into mastery_states (child_id, node_id, state, version)
-             values ($1,$2,$3::jsonb,1)
+             values ($1,$2,$3,1)
              on conflict (child_id,node_id) do update set
-               state = jsonb_set(jsonb_set(jsonb_set(mastery_states.state, '{mastery}', to_jsonb(greatest(coalesce(nullif(mastery_states.state->>'mastery','')::numeric,0), $4::numeric))), '{highestScore}', to_jsonb(greatest(coalesce(nullif(mastery_states.state->>'highestScore','')::numeric,0), $4::numeric))), '{lastHumanReviewEventId}', to_jsonb($5::text)),
+               state = json_set(
+                 json_set(
+                   json_set(
+                     coalesce(mastery_states.state, '{}'),
+                     '$.mastery', max(coalesce(cast(nullif(json_extract(mastery_states.state, '$.mastery'), '') as real), 0), $4)
+                   ),
+                   '$.highestScore', max(coalesce(cast(nullif(json_extract(mastery_states.state, '$.highestScore'), '') as real), 0), $4)
+                 ),
+                 '$.lastHumanReviewEventId', $5
+               ),
                version = mastery_states.version + 1, updated_at = now()`,
             [rows[0].child_id, `ayah:${rows[0].surah_number}:${rows[0].start_ayah}`, JSON.stringify({ nodeId: `ayah:${rows[0].surah_number}:${rows[0].start_ayah}`, mastery: score, highestScore: score, status: score >= 70 ? 'mastered' : 'in_progress', timesPracticed: 1, lastPracticedAt: new Date().toISOString().slice(0, 10), sourceEventId: learningEvent.id, source: 'human_review' }), score, learningEvent.id]
           );
@@ -2154,11 +2477,11 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         await db(env).query(`delete from tilawah_audio_chunks where session_id = $1`, [sessionId]);
         const updated = await db(env).query(
           `update tilawah_sessions
-              set metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object(
-                    'audioUnavailable', true,
-                    'savedByUser', false,
+              set metadata = json_patch(coalesce(metadata, '{}'), json_object(
+                    'audioUnavailable', json('true'),
+                    'savedByUser', json('false'),
                     'ephemeralAudioDiscardedAt', now()
-                  ),
+                  )),
                   updated_at = now()
             where id = $1 and user_id = $2
             returning id, status, review_status, metadata, updated_at`,
@@ -2355,7 +2678,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         const finalized = await db(env).query(
           `update tilawah_sessions
               set review_status = case when review_mode = 'private_coaching' then 'ready_for_review' else 'observed' end,
-                  metadata = metadata || jsonb_build_object('machineReview', $3::jsonb), updated_at = now()
+                  metadata = json_patch(coalesce(metadata, '{}'), json_object('machineReview', json($3))), updated_at = now()
             where id = $1 and user_id = $2 and audio_retention_state = 'active'
             returning id, status, review_status, metadata, updated_at, completed_at`,
           [sessionId, user.id, JSON.stringify({
@@ -2381,23 +2704,25 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         let adaptiveScheduleAvailability: 'stored' | 'not_needed' | 'schema_unavailable' = adaptiveReviewPlan.length > 0 ? 'stored' : 'not_needed';
         if (finalized[0] && adaptiveReviewPlan.length > 0) {
           try {
-            await db(env).query(
-            `insert into tilawah_adaptive_review_schedule
-               (child_id, surah_number, ayah_number, priority, issue_count, confidence, interval_days, due_at, last_observed_at, review_status, repetition_count, source_session_id, reason, metadata)
-             select $1, $2, (item->>'ayah')::integer, item->>'priority', (item->>'issueCount')::integer,
-                    nullif(item->>'confidence','')::numeric, (item->>'intervalDays')::integer, (item->>'dueAt')::timestamptz,
-                    now(), 'observed', coalesce(s.repetition_count, 0) + 1, $3, item->>'reason', jsonb_build_object('source','session_observation')
-               from jsonb_array_elements($4::jsonb) item
-               left join tilawah_adaptive_review_schedule s
-                 on s.child_id = $1 and s.surah_number = $2 and s.ayah_number = (item->>'ayah')::integer
-             on conflict (child_id, surah_number, ayah_number) do update set
-               priority = excluded.priority, issue_count = excluded.issue_count, confidence = excluded.confidence,
-               interval_days = excluded.interval_days, due_at = excluded.due_at, last_observed_at = now(),
-               review_status = 'observed', repetition_count = tilawah_adaptive_review_schedule.repetition_count + 1,
-               source_session_id = excluded.source_session_id, reason = excluded.reason, metadata = excluded.metadata,
-               version = tilawah_adaptive_review_schedule.version + 1, updated_at = now()`,
-              [summary.child_id, summary.surah_number, sessionId, JSON.stringify(adaptiveReviewPlan)],
-            );
+            for (const item of adaptiveReviewPlan) {
+              const existingSched = await db(env).query(
+                `select repetition_count from tilawah_adaptive_review_schedule where child_id = $1 and surah_number = $2 and ayah_number = $3 limit 1`,
+                [summary.child_id, summary.surah_number, item.ayah]
+              ) as Array<{ repetition_count: number }>;
+              const repCount = Number(existingSched[0]?.repetition_count || 0) + 1;
+              await db(env).query(
+                `insert into tilawah_adaptive_review_schedule
+                   (child_id, surah_number, ayah_number, priority, issue_count, confidence, interval_days, due_at, last_observed_at, review_status, repetition_count, source_session_id, reason, metadata)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, now(), 'observed', $9, $10, $11, $12)
+                 on conflict (child_id, surah_number, ayah_number) do update set
+                   priority = excluded.priority, issue_count = excluded.issue_count, confidence = excluded.confidence,
+                   interval_days = excluded.interval_days, due_at = excluded.due_at, last_observed_at = now(),
+                   review_status = 'observed', repetition_count = tilawah_adaptive_review_schedule.repetition_count + 1,
+                   source_session_id = excluded.source_session_id, reason = excluded.reason, metadata = excluded.metadata,
+                   version = tilawah_adaptive_review_schedule.version + 1, updated_at = now()`,
+                [summary.child_id, summary.surah_number, item.ayah, item.priority, item.issueCount, item.confidence ?? null, item.intervalDays, item.dueAt, repCount, sessionId, item.reason, JSON.stringify({ source: 'session_observation' })]
+              );
+            }
           } catch (error) {
             if (!isMissingAdaptiveReviewSchedule(error)) throw error;
             adaptiveScheduleAvailability = 'schema_unavailable';
@@ -2426,6 +2751,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (user instanceof Response) return user;
       if (user.tier !== 'pro') return errorJson('Chunk audio tersedia untuk akun PRO.', 403);
       const sessionId = decodeURIComponent(tilawahChunkMatch[1]);
+      if (!isUuid(sessionId)) return errorJson('ID sesi tilawah tidak valid', 400);
       const body = await readJson(request);
       const chunkIndex = Number(body.chunkIndex);
       const mimeType = String(body.mimeType || 'audio/webm').slice(0, 120);
@@ -2530,24 +2856,27 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         if (!rows[0]) return errorJson('Rekaman utuh belum berhasil disimpan di R2.', 503);
         return json({ chunk: rows[0], storageReady: true, asr: { status: 'unavailable', provider: 'archive_only' }, alignment: {}, state: 'observed', archiveOnly: true }, 201);
       }
-      const claimed = await db(env).query(
-        `with claimed_chunk as (
-           update tilawah_audio_chunks c
-              set processing_status = 'processing', processing_started_at = now(),
-                  processing_attempts = processing_attempts + 1, last_processing_error = null, updated_at = now()
-           where c.id = $1 and c.content_sha256 = $3
-             and (c.processing_status in ('uploaded','queued','failed')
-               or (c.processing_status = 'processing' and c.processing_started_at < now() - interval '3 minutes'))
-           returning c.id
-         )
-         insert into tilawah_audio_jobs (chunk_id, session_id, status, attempts, locked_at)
-         select c.id, $2, 'processing', 1, now() from claimed_chunk c
-         on conflict (chunk_id) do update
-           set status = 'processing', attempts = tilawah_audio_jobs.attempts + 1,
-               locked_at = now(), updated_at = now()
-         returning chunk_id as id`,
-        [chunkId, sessionId, contentSha256]
+      const claimedChunk = await db(env).query(
+        `update tilawah_audio_chunks
+            set processing_status = 'processing', processing_started_at = now(),
+                processing_attempts = processing_attempts + 1, last_processing_error = null, updated_at = now()
+          where id = $1 and content_sha256 = $2
+            and (processing_status in ('uploaded','queued','failed')
+              or (processing_status = 'processing' and processing_started_at < now() - interval '3 minutes'))
+          returning id`,
+        [chunkId, contentSha256]
       ) as Array<{ id: string }>;
+      const claimed = claimedChunk[0]
+        ? await db(env).query(
+            `insert into tilawah_audio_jobs (chunk_id, session_id, status, attempts, locked_at)
+             values ($1, $2, 'processing', 1, now())
+             on conflict (chunk_id) do update
+               set status = 'processing', attempts = tilawah_audio_jobs.attempts + 1,
+                   locked_at = now(), updated_at = now()
+             returning chunk_id as id`,
+            [chunkId, sessionId]
+          ) as Array<{ id: string }>
+        : [];
       if (!claimed[0]) {
         return json({ chunk: existingChunk, state: existingStatus, queued: true, idempotent: true }, 202);
       }
@@ -2768,60 +3097,57 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const processingStatus = asr.status === 'failed' ? 'failed' : 'observed';
       const persistStartedAt = Date.now();
       const rows = await db(env).query(
-        `with updated_chunk as (
-           update tilawah_audio_chunks
-              set object_key=$2, mime_type=$3, byte_size=$4, storage_provider=$5, transcript=$6,
-                  confidence=$7, sequence_status=$8, metadata=$9::jsonb, matched_ayah=$10,
-                  global_start_word=$11, global_end_word=$12, alignment_confidence=$13,
-                  state='observed', processing_status=$14, processing_started_at=null,
-                  alignment_state=$15::jsonb, updated_at=now(), last_processing_error=case when $14 = 'failed' then 'ASR provider failed' else null end
-            where id = $1
-            returning id, session_id, chunk_index, object_key, storage_provider, byte_size, transcript,
-                      sequence_status, state, processing_status, alignment_state, matched_ayah,
-                      global_start_word, global_end_word, alignment_confidence, created_at
-         ), updated_job as (
-           update tilawah_audio_jobs j
-              set status=$14, locked_at=null, completed_at=case when $14 = 'observed' then now() else null end,
-                  available_at=case when $14 = 'failed' then now() + interval '2 minutes' else available_at end,
-                  updated_at=now(), last_error=case when $14 = 'failed' then coalesce(j.last_error, 'ASR provider failed') else null end
-             from updated_chunk c
-            where j.chunk_id = c.id
-         )
-         select * from updated_chunk`,
+        `update tilawah_audio_chunks
+            set object_key=$2, mime_type=$3, byte_size=$4, storage_provider=$5, transcript=$6,
+                confidence=$7, sequence_status=$8, metadata=$9, matched_ayah=$10,
+                global_start_word=$11, global_end_word=$12, alignment_confidence=$13,
+                state='observed', processing_status=$14, processing_started_at=null,
+                alignment_state=$15, updated_at=now(), last_processing_error=case when $14 = 'failed' then 'ASR provider failed' else null end
+          where id = $1
+          returning id, session_id, chunk_index, object_key, storage_provider, byte_size, transcript,
+                    sequence_status, state, processing_status, alignment_state, matched_ayah,
+                    global_start_word, global_end_word, alignment_confidence, created_at`,
         [chunkId, objectKey, mimeType, byteSize, storageProvider, transcript || null, alignment.confidence, alignment.eventType, JSON.stringify(metadata), alignment.matchedAyah, alignment.start, alignment.end, transcript ? alignment.confidence : null, processingStatus, alignmentState]
+      );
+      await db(env).query(
+        `update tilawah_audio_jobs
+            set status=$2, locked_at=null, completed_at=case when $2 = 'observed' then now() else null end,
+                available_at=case when $2 = 'failed' then now() + interval '2 minutes' else available_at end,
+                updated_at=now(), last_error=case when $2 = 'failed' then coalesce(last_error, 'ASR provider failed') else null end
+          where chunk_id = $1`,
+        [chunkId, processingStatus]
       );
       const persistLatencyMs = Date.now() - persistStartedAt;
       processingChunkId = null;
       const shouldUpdateSession = positionCommitted || alignment.eventType === 'low_confidence' || (liveMarker && rawAsr.status === 'completed');
       const isSequenceAlert = alignment.eventType === 'low_confidence' || (positionCommitted && ['skip_ayah', 'word_mismatch'].includes(alignment.eventType));
-      if (shouldUpdateSession || isSequenceAlert) {
+      if (shouldUpdateSession) {
+        const audioCtxJson = liveMarker ? JSON.stringify({ tilawahAudioContext: {
+          audioWindowStartMs,
+          audioWindowEndMs,
+          lastProcessedAudioMs: rawAsr.status === 'completed' ? audioWindowEndMs : priorLastProcessedAudioMs,
+          contextChunkCount,
+          contextDurationMs,
+          incremental: asr.hasTimestamps === true,
+        } }) : null;
         await db(env).query(
-          `with updated_session as (
-             update tilawah_sessions
-                set last_global_word = case when $1::integer is not null and (last_global_word is null or $1::integer > last_global_word) then $1::integer else last_global_word end,
-                    last_observed_ayah = case when $1::integer is not null and (last_global_word is null or $1::integer > last_global_word) then coalesce($2::integer,last_observed_ayah) else last_observed_ayah end,
-                    consecutive_low_confidence = case when $1 is null or $6 = 'low_confidence' then consecutive_low_confidence + 1 else 0 end,
-                    metadata = case when $5::jsonb is null then metadata else metadata || $5::jsonb end,
-                    updated_at = now()
-              where id = $3 and user_id = $4 and $7::boolean
-          ), inserted_observation as (
-             insert into tilawah_sequence_observations (user_id, child_id, surah_number, page_number, expected_ayah, observed_ayah, event_type, confidence, skipped_ayah_count, source, metadata)
-             select $4, s.child_id, s.surah_number, $8, $9, $10, $11, $12, $13, 'server_alignment', $14::jsonb
-               from tilawah_sessions s
-              where s.id = $15 and s.user_id = $4 and $16::boolean
-          )
-          select 1`,
-          [positionCommitted ? alignment.end : null, positionCommitted ? alignment.matchedAyah : null, sessionId, user.id, liveMarker ? JSON.stringify({ tilawahAudioContext: {
-            audioWindowStartMs,
-            audioWindowEndMs,
-            lastProcessedAudioMs: rawAsr.status === 'completed' ? audioWindowEndMs : priorLastProcessedAudioMs,
-            contextChunkCount,
-            contextDurationMs,
-            incremental: asr.hasTimestamps === true,
-          } }) : null, alignment.eventType, shouldUpdateSession,
-          expectedObservationPosition.page,
-          expectedObservationPosition.ayah, alignment.matchedAyah,
-          alignment.eventType, alignment.confidence, alignment.skippedAyahCount, JSON.stringify({ ...metadata, sessionId }), sessionId, isSequenceAlert]
+          `update tilawah_sessions
+              set last_global_word = case when $1 is not null and (last_global_word is null or $1 > last_global_word) then $1 else last_global_word end,
+                  last_observed_ayah = case when $1 is not null and (last_global_word is null or $1 > last_global_word) then coalesce($2,last_observed_ayah) else last_observed_ayah end,
+                  consecutive_low_confidence = case when $1 is null or $6 = 'low_confidence' then consecutive_low_confidence + 1 else 0 end,
+                  metadata = case when $5 is null then metadata else json_patch(coalesce(metadata, '{}'), $5) end,
+                  updated_at = now()
+            where id = $3 and user_id = $4`,
+          [positionCommitted ? alignment.end : null, positionCommitted ? alignment.matchedAyah : null, sessionId, user.id, audioCtxJson, alignment.eventType]
+        );
+      }
+      if (isSequenceAlert) {
+        await db(env).query(
+          `insert into tilawah_sequence_observations (user_id, child_id, surah_number, page_number, expected_ayah, observed_ayah, event_type, confidence, skipped_ayah_count, source, metadata)
+           select $1, s.child_id, s.surah_number, $3, $4, $5, $6, $7, $8, 'server_alignment', $9
+             from tilawah_sessions s
+            where s.id = $2 and s.user_id = $1`,
+          [user.id, sessionId, expectedObservationPosition.page, expectedObservationPosition.ayah, alignment.matchedAyah, alignment.eventType, alignment.confidence, alignment.skippedAyahCount, JSON.stringify({ ...metadata, sessionId })]
         );
       }
       return json({
@@ -2849,10 +3175,12 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (user.tier !== 'pro') return errorJson('Penyimpanan dan evaluasi audio rekaman tersedia untuk akun PRO.', 403);
       const body = await readJson(request);
       const childId = String(body.childId || '').trim();
+      if (!isUuid(childId)) return errorJson('ID profil anak tidak valid', 400);
       const recordingId = String(body.recordingId || crypto.randomUUID()).slice(0, 120);
       const mimeType = String(body.mimeType || 'audio/webm').slice(0, 120);
       const objectKey = `recordings/${user.id}/${recordingId}`;
       const sessionId = body.sessionId ? String(body.sessionId).trim() : null;
+      if (sessionId && !isUuid(sessionId)) return errorJson('ID sesi tilawah tidak valid', 400);
       const module = body.module == null ? null : String(body.module).trim();
       const surahNumber = body.surahNumber == null ? null : Number(body.surahNumber);
       const ayahNumber = body.ayahNumber == null ? null : Number(body.ayahNumber);
@@ -2908,6 +3236,8 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const user = await requireUser(request, env);
       if (user instanceof Response) return user;
       if (user.tier !== 'pro' && !['guru', 'admin', 'super_admin'].includes(user.role)) return errorJson('Akses rekaman santri tersedia untuk akun PRO atau guru yang ditugaskan.', 403);
+      const recordingId = decodeURIComponent(recordingMatch[1]);
+      if (!isUuid(recordingId)) return errorJson('ID rekaman tidak valid', 400);
       const rows = await db(env).query(
         `select r.object_key, r.mime_type, r.audio_retention_state, r.audio_purged_at, r.storage_provider,
                 (r.created_at < now() - interval '3 days'
@@ -2919,7 +3249,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
               and (r.session_id is null or exists (select 1 from tilawah_sessions s where s.id = r.session_id and s.review_mode in ('private_coaching','legacy_review')))) or
             exists (select 1 from users u where u.id = $2 and u.role in ('admin', 'super_admin'))
           ) limit 1`,
-        [decodeURIComponent(recordingMatch[1]), user.id]
+        [recordingId, user.id]
       ) as any[];
       if (!rows[0]) return errorJson('Rekaman tidak ditemukan', 404);
       if (rows[0].audio_retention_state !== 'active' || rows[0].audio_purged_at || rows[0].access_expired || rows[0].storage_provider !== 'cloudflare_r2') {
@@ -2939,6 +3269,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (parent.tier !== 'pro') return errorJson('Riwayat Coach tersedia untuk akun PRO.', 403);
       const childId = decodeURIComponent(parentTilawahDeleteMatch[1]);
       const sessionId = decodeURIComponent(parentTilawahDeleteMatch[2]);
+      if (!isUuid(childId) || !isUuid(sessionId)) return errorJson('ID tidak valid', 400);
       const childRows = await db(env).query(
         `select id from children where id = $1 and user_id = $2 limit 1`,
         [childId, parent.id],
@@ -2978,6 +3309,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (parent instanceof Response) return parent;
       if (parent.tier !== 'pro') return errorJson('Riwayat Coach Tilawah tersedia untuk akun PRO.', 403);
       const childId = decodeURIComponent(parentTilawahMatch[1]);
+      if (!isUuid(childId)) return errorJson('ID profil anak tidak valid', 400);
       const childRows = await db(env).query(
         `select id, name from children where id = $1 and user_id = $2 limit 1`,
         [childId, parent.id]
@@ -2987,31 +3319,54 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         `select s.id, s.module, s.review_mode, s.surah_number, s.start_ayah, s.end_ayah, s.status,
                 s.review_status, s.human_review_status, s.human_score, s.human_notes,
                 s.human_reviewed_at, s.created_at, s.completed_at, s.audio_purged_at,
-                coalesce((s.metadata->>'audioUnavailable')::boolean, false) as audio_missing,
-                s.metadata->'machineReview'->'coachPractice'->>'mode' as coach_mode,
-                s.metadata->'machineReview'->'coachPractice'->>'recallMode' as recall_mode,
-                s.metadata->'machineReview'->'nextPractice' as next_practice,
-                s.metadata->'machineReview'->'adaptiveReviewPlan' as adaptive_review_plan,
-                s.metadata->'machineReview'->'ayahReviews' as ayah_reviews,
-                s.metadata->'machineReview'->'sessionMistakes' as session_mistakes,
-                coalesce(nullif(count(c.id)::int, 0), (s.metadata->'machineReview'->>'chunkCount')::int, 0) as chunk_count,
-                min(c.chunk_index) filter (where c.object_key is not null)::int as audio_chunk_index,
-                coalesce(array_agg(c.chunk_index order by c.chunk_index) filter (where c.object_key is not null), '{}'::integer[]) as audio_chunk_indices,
-                s.metadata->'machineReview'->'ayahFindings' as ayah_findings,
-                coalesce(avg(c.alignment_confidence) filter (where c.metadata->>'positionCommitted' = 'true'), 0)::numeric as average_confidence,
-                count(c.id) filter (where c.metadata->>'positionCommitted' = 'true' and c.sequence_status in ('skip_ayah','word_mismatch'))::int as alert_count,
-                coalesce(nullif(count(c.id) filter (where c.metadata->>'asrStatus' = 'completed')::int, 0), (s.metadata->'machineReview'->>'asrChunkCount')::int, 0) as asr_chunk_count
+                coalesce(json_extract(s.metadata, '$.audioUnavailable') = 1 or json_extract(s.metadata, '$.audioUnavailable') = 'true', 0) as audio_missing,
+                json_extract(s.metadata, '$.machineReview.coachPractice.mode') as coach_mode,
+                json_extract(s.metadata, '$.machineReview.coachPractice.recallMode') as recall_mode,
+                json_extract(s.metadata, '$.machineReview.nextPractice') as next_practice,
+                json_extract(s.metadata, '$.machineReview.adaptiveReviewPlan') as adaptive_review_plan,
+                json_extract(s.metadata, '$.machineReview.ayahReviews') as ayah_reviews,
+                json_extract(s.metadata, '$.machineReview.sessionMistakes') as session_mistakes,
+                coalesce(nullif(count(c.id), 0), json_extract(s.metadata, '$.machineReview.chunkCount'), 0) as chunk_count,
+                min(c.chunk_index) filter (where c.object_key is not null) as audio_chunk_index,
+                json_group_array(c.chunk_index) filter (where c.object_key is not null) as audio_chunk_indices,
+                json_extract(s.metadata, '$.machineReview.ayahFindings') as ayah_findings,
+                coalesce(avg(c.alignment_confidence) filter (where c.metadata->>'positionCommitted' = 'true' or json_extract(c.metadata, '$.positionCommitted') = 1), 0) as average_confidence,
+                count(c.id) filter (where (c.metadata->>'positionCommitted' = 'true' or json_extract(c.metadata, '$.positionCommitted') = 1) and c.sequence_status in ('skip_ayah','word_mismatch')) as alert_count,
+                coalesce(nullif(count(c.id) filter (where c.metadata->>'asrStatus' = 'completed'), 0), json_extract(s.metadata, '$.machineReview.asrChunkCount'), 0) as asr_chunk_count
            from tilawah_sessions s
            left join tilawah_audio_chunks c on c.session_id = s.id
           where s.child_id = $1 and s.user_id = $2
             and (s.created_at >= now() - interval '3 days' or s.review_mode in ('private_coaching','legacy_review'))
-            and coalesce((s.metadata->>'audioUnavailable')::boolean, false) = false
+            and coalesce(json_extract(s.metadata, '$.audioUnavailable') = 1 or json_extract(s.metadata, '$.audioUnavailable') = 'true', 0) = 0
           group by s.id
           order by s.created_at desc
           limit 30`,
         [childId, parent.id]
       );
-      return json({ child: childRows[0], sessions, source: 'neon_server_alignment' });
+      const normalizedSessions = (sessions as any[]).map((row) => {
+        let indices: number[] = [];
+        try {
+          const parsed = typeof row.audio_chunk_indices === 'string' ? JSON.parse(row.audio_chunk_indices) : row.audio_chunk_indices;
+          if (Array.isArray(parsed)) indices = parsed.filter((v) => v != null).map(Number).sort((a, b) => a - b);
+        } catch {}
+        const parseJsonField = (v: unknown) => {
+          if (typeof v === 'string' && (v.startsWith('{') || v.startsWith('['))) {
+            try { return JSON.parse(v); } catch { return v; }
+          }
+          return v;
+        };
+        return {
+          ...row,
+          audio_missing: Boolean(row.audio_missing),
+          audio_chunk_indices: indices,
+          next_practice: parseJsonField(row.next_practice),
+          adaptive_review_plan: parseJsonField(row.adaptive_review_plan),
+          ayah_reviews: parseJsonField(row.ayah_reviews),
+          session_mistakes: parseJsonField(row.session_mistakes),
+          ayah_findings: parseJsonField(row.ayah_findings),
+        };
+      });
+      return json({ child: childRows[0], sessions: normalizedSessions, source: 'd1_server_alignment' });
     }
 
     const parentReviewScheduleMatch = path.match(/^\/api\/parent\/children\/([^/]+)\/tilawah-review-schedule$/);
@@ -3020,6 +3375,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (parent instanceof Response) return parent;
       if (parent.tier !== 'pro') return errorJson('Jadwal murajaah Coach tersedia untuk akun PRO.', 403);
       const childId = decodeURIComponent(parentReviewScheduleMatch[1]);
+      if (!isUuid(childId)) return errorJson('ID profil anak tidak valid', 400);
       const childRows = await db(env).query(`select id, name from children where id = $1 and user_id = $2 limit 1`, [childId, parent.id]);
       if (!childRows[0]) return errorJson('Profil anak tidak ditemukan', 404);
       try {
@@ -3069,6 +3425,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const teacher = await requireTeacher(request, env);
       if (teacher instanceof Response) return teacher;
       const childId = decodeURIComponent(teacherStudentMatch[1]);
+      if (!isUuid(childId)) return errorJson('ID profil anak tidak valid', 400);
       const sql = db(env);
       const childRows = await sql.query(
         `select c.id, c.name, c.learning_level,
@@ -3093,11 +3450,11 @@ async function api(request: Request, env: Env): Promise<Response | null> {
                      or exists (select 1 from tilawah_sessions s where s.id = r.session_id and s.review_mode in ('private_coaching','legacy_review')))
                    order by r.created_at desc limit 50`, [childId]),
         sql.query(`select s.id, s.surah_number, s.start_ayah, s.status, s.review_status, s.human_review_status, s.audio_purged_at,
-                          coalesce((s.metadata->>'audioUnavailable')::boolean, false) as audio_missing,
+                          coalesce(json_extract(s.metadata, '$.audioUnavailable') = 1 or json_extract(s.metadata, '$.audioUnavailable') = 'true', 0) as audio_missing,
                           s.human_score, s.human_notes, s.human_reviewed_at, s.created_at,
-                          coalesce(nullif(count(c.id)::int, 0), (s.metadata->'machineReview'->>'chunkCount')::int, 0) as chunk_count,
-                          coalesce(avg(c.alignment_confidence) filter (where c.metadata->>'positionCommitted' = 'true'), 0)::numeric as average_confidence,
-                          count(c.id) filter (where c.metadata->>'positionCommitted' = 'true' and c.sequence_status in ('skip_ayah','word_mismatch'))::int as alert_count
+                          coalesce(nullif(count(c.id), 0), json_extract(s.metadata, '$.machineReview.chunkCount'), 0) as chunk_count,
+                          coalesce(avg(c.alignment_confidence) filter (where c.metadata->>'positionCommitted' = 'true' or json_extract(c.metadata, '$.positionCommitted') = 1), 0) as average_confidence,
+                          count(c.id) filter (where (c.metadata->>'positionCommitted' = 'true' or json_extract(c.metadata, '$.positionCommitted') = 1) and c.sequence_status in ('skip_ayah','word_mismatch')) as alert_count
                      from tilawah_sessions s left join tilawah_audio_chunks c on c.session_id = s.id
                     where s.child_id = $1 and s.review_mode in ('private_coaching','legacy_review') group by s.id order by s.created_at desc limit 50`, [childId]),
       ]);
@@ -3114,7 +3471,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const notes = String(body.notes || '').trim().slice(0, 2000);
       const score = body.score == null || body.score === '' ? null : Number(body.score);
       const grade = body.grade == null ? null : String(body.grade).trim().slice(0, 40) || null;
-      if (!childId || !featureKey || !resourceKey || !notes || (score !== null && (!Number.isInteger(score) || score < 0 || score > 100))) {
+      if (!isUuid(childId) || !featureKey || !resourceKey || !notes || (score !== null && (!Number.isInteger(score) || score < 0 || score > 100))) {
         return errorJson('Data evaluasi guru tidak valid', 400);
       }
       const sql = db(env);
@@ -3238,18 +3595,60 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const sql = db(env);
       const updated = await sql.query(
         `update payments set status = $2, paid_at = case when $2 = 'paid' then coalesce(paid_at, now()) else paid_at end,
-         archived_at = case when $2 = 'expired' then coalesce(archived_at, now()) else archived_at end,
+         archived_at = case when $2 = 'paid' then null when $2 = 'expired' then coalesce(archived_at, now()) else archived_at end,
          receipt_reviewed_at = case when $2 in ('paid', 'failed', 'expired', 'refunded') then coalesce(receipt_reviewed_at, now()) else receipt_reviewed_at end,
          raw_event = $3::jsonb, updated_at = now() where invoice_number = $1 and status is distinct from $2 returning id, user_id, child_id, plan_key, referral_code, discount_code, amount_minor, created_at`,
         [String(event.order_id), paymentStatus, JSON.stringify(event)]
       ) as { id: string; user_id: string; child_id: string | null; plan_key: string; referral_code: string | null; discount_code: string | null; amount_minor: number; created_at: string }[];
       if (updated[0]?.discount_code) {
         if (paymentStatus === 'paid') {
-          await sql.query(`update discount_code_redemptions set status = 'settled', settled_at = coalesce(settled_at, now()) where payment_id = $1 and status = 'reserved'`, [updated[0].id]);
-          await sql.query(`update discount_codes set reserved_count = greatest(0, reserved_count - 1), redeemed_count = redeemed_count + 1, updated_at = now() where upper(code) = upper($1)`, [updated[0].discount_code]);
+          const targets = await sql.query(
+            `select id, discount_code_id, status
+               from discount_code_redemptions
+              where payment_id = $1 and status in ('reserved', 'released')`,
+            [updated[0].id],
+          ) as Array<{ id: string; discount_code_id: string; status: string }>;
+          if (targets.length) {
+            await sql.query(
+              `update discount_code_redemptions
+                  set status = 'settled', settled_at = coalesce(settled_at, now())
+                where id = any($1)`,
+              [targets.map((t) => t.id)],
+            );
+            const adj = new Map<string, { reserved: number; redeemed: number }>();
+            for (const t of targets) {
+              const cur = adj.get(t.discount_code_id) || { reserved: 0, redeemed: 0 };
+              if (t.status === 'reserved') cur.reserved += 1;
+              cur.redeemed += 1;
+              adj.set(t.discount_code_id, cur);
+            }
+            for (const [codeId, delta] of adj.entries()) {
+              await sql.query(
+                `update discount_codes
+                    set reserved_count = max(0, reserved_count - $2),
+                        redeemed_count = redeemed_count + $3,
+                        updated_at = now()
+                  where id = $1`,
+                [codeId, delta.reserved, delta.redeemed],
+              );
+            }
+          }
         } else if (['failed', 'expired', 'refunded'].includes(paymentStatus)) {
-          await sql.query(`update discount_code_redemptions set status = 'released' where payment_id = $1 and status = 'reserved'`, [updated[0].id]);
-          await sql.query(`update discount_codes set reserved_count = greatest(0, reserved_count - 1), updated_at = now() where upper(code) = upper($1)`, [updated[0].discount_code]);
+          const released = await sql.query(
+            `update discount_code_redemptions
+                set status = 'released'
+              where payment_id = $1 and status = 'reserved'
+              returning discount_code_id`,
+            [updated[0].id],
+          ) as Array<{ discount_code_id: string }>;
+          const relCounts = new Map<string, number>();
+          for (const r of released) relCounts.set(r.discount_code_id, (relCounts.get(r.discount_code_id) || 0) + 1);
+          for (const [codeId, delta] of relCounts.entries()) {
+            await sql.query(
+              `update discount_codes set reserved_count = max(0, reserved_count - $2), updated_at = now() where id = $1`,
+              [codeId, delta],
+            );
+          }
         }
       }
       if (paymentStatus === 'paid' && updated[0]) {
@@ -3265,11 +3664,13 @@ async function api(request: Request, env: Env): Promise<Response | null> {
           if (revocation[0]?.pro_revoked_at && new Date(updated[0].created_at).getTime() <= new Date(revocation[0].pro_revoked_at).getTime()) {
             await sql.query(`insert into admin_audit_logs (action, target_user_id, metadata) values ('payment_after_pro_revocation', $1, $2::jsonb)`, [updated[0].user_id, JSON.stringify({ invoice: String(event.order_id), paymentId: updated[0].id })]);
           } else {
+            const subMonths = Number(plan?.months || 1);
+            const midtransEndsAt = subMonths >= 999 ? null : new Date(Date.now() + subMonths * 30 * 86400000).toISOString();
             await sql.query(
               `insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at)
-               values ($1, 'midtrans', $2, $3, 'active', now(), case when $4 >= 999 then null else now() + ($4::text || ' months')::interval end)
+               values ($1, 'midtrans', $2, $3, 'active', now(), $4)
                on conflict (provider_subscription_id) do update set status = 'active', updated_at = now()`,
-              [updated[0].user_id, String(event.order_id), updated[0].plan_key, plan?.months || 1]
+              [updated[0].user_id, String(event.order_id), updated[0].plan_key, midtransEndsAt]
             );
             await sql.query(`update users set tier = 'pro', updated_at = now() where id = $1`, [updated[0].user_id]);
             proEntitlementGranted = true;
@@ -3327,11 +3728,19 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         return errorJson('Harga paket berubah. Tutup lalu buka ulang halaman pembayaran untuk melihat harga terbaru.', 409);
       }
       const paymentMethod = String(body.paymentMethod || 'qris');
-      const selectedBank = String(body.selectedBank || 'bca');
+      const selectedBank = String(body.selectedBank || 'mandiri');
       const selectedEwallet = String(body.selectedEwallet || 'gopay');
+      const bankVaMap: Record<string, string> = {
+        mandiri: 'echannel',
+        bri: 'bri_va',
+        bni: 'bni_va',
+        permata: 'permata_va',
+        cimb: 'cimb_va',
+        bca: 'bca_va',
+      };
       const enabledPayments: Record<string, string[]> = {
-        qris: ['other_qris'],
-        bank_va: [selectedBank === 'mandiri' ? 'echannel' : `${selectedBank}_va`],
+        qris: ['gopay', 'other_qris'],
+        bank_va: [bankVaMap[selectedBank] || `${selectedBank}_va`],
         ewallet: [selectedEwallet],
         card: ['credit_card'],
       };
@@ -3339,6 +3748,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const sql = db(env);
       const childId = plan.kind === 'stars' ? String(body.childId || '').trim() : '';
       if (plan.kind === 'stars') {
+        if (!isUuid(childId)) return errorJson('Profil santri untuk pembelian bintang tidak valid', 400);
         const child = await sql.query(`select id from children where id = $1 and user_id = $2 limit 1`, [childId, user.id]);
         if (!child[0]) return errorJson('Profil santri untuk pembelian bintang tidak valid', 400);
       }
@@ -3370,7 +3780,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       ) as any[];
       const existingToken = existing[0]?.raw_event?.token;
       if (existing[0] && !existingToken) {
-        await sql.query(`update payments set status = 'expired', archived_at = now(), updated_at = now() where invoice_number = $1 and status = 'pending'`, [existing[0].invoice_number]);
+        await expirePendingPaymentsWithRelease(sql, `invoice_number = $1 and provider = 'midtrans' and status = 'pending'`, [existing[0].invoice_number]);
       }
       const orderId = existingToken ? existing[0].invoice_number : `CT-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
       if (existing[0] && existingToken) {
@@ -3442,19 +3852,24 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const purchaseToken = String(body.purchaseToken || '').trim();
       const productId = String(body.productId || '').trim();
       const productType = body.productType === 'subs' ? 'subs' : 'inapp';
-      const orderId = String(body.orderId || `GP-${Date.now()}`).trim().slice(0, 120);
-      const planKey = String(body.planKey || '').trim();
-      const starPackId = String(body.starPackId || '').trim();
+      const orderId = String(body.orderId || `GP-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`).trim().slice(0, 120);
       const childId = String(body.childId || '').trim();
+      // planKey / starPackId from the client are intentionally ignored. The
+      // entitlement is derived only from the productId Google verified.
 
       if (!purchaseToken || !productId) return errorJson('Data pembelian Google Play tidak lengkap.', 400);
       if (!env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON) {
         return errorJson('Verifikasi Google Play Billing di server belum dikonfigurasi (GOOGLE_PLAY_SERVICE_ACCOUNT_JSON).', 503);
       }
 
-      const resolvedPlanKey = starPackId || planKey;
+      const catalog = googlePlayProducts[productId];
+      if (!catalog) return errorJson('Produk Google Play tidak dikenali.', 400);
+      if (catalog.productType !== productType) {
+        return errorJson('Tipe produk Google Play tidak cocok dengan katalog server.', 400);
+      }
+      const resolvedPlanKey = catalog.planKey;
       const plan = plans[resolvedPlanKey];
-      if (!plan) return errorJson('Paket produk Google Play tidak dikenali.', 400);
+      if (!plan) return errorJson('Katalog paket server belum sinkron dengan produk Google Play.', 500);
 
       let sa: { client_email?: string; private_key?: string };
       try {
@@ -3522,45 +3937,140 @@ async function api(request: Request, env: Env): Promise<Response | null> {
         return errorJson('Pembelian Google Play tidak valid atau belum terkonfirmasi.', 400);
       }
 
+      let googleExpiry: string | null = null;
       if (productType === 'subs') {
         const subState = String(gpData.subscriptionState || '');
         if (subState !== 'SUBSCRIPTION_STATE_ACTIVE' && subState !== 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD') {
           return errorJson(`Status langganan Google Play belum aktif (${subState || 'unknown'}).`, 402);
+        }
+        const lineItems = Array.isArray(gpData.lineItems) ? gpData.lineItems as Array<Record<string, unknown>> : [];
+        const lineProductId = String(lineItems[0]?.productId || '');
+        if (lineProductId && lineProductId !== productId) {
+          return errorJson('Produk langganan Google Play tidak cocok dengan pembelian.', 400);
+        }
+        const expiryRaw = String(lineItems[0]?.expiryTime || gpData.expiryTime || '');
+        if (expiryRaw && Number.isFinite(Date.parse(expiryRaw))) {
+          googleExpiry = new Date(expiryRaw).toISOString();
         }
       } else if (Number(gpData.purchaseState) !== 0) {
         return errorJson('Pembelian Google Play belum berstatus lunas.', 402);
       }
 
       const sql = db(env);
-      const providerPaymentId = `gp:${purchaseToken.slice(0, 96)}`;
-      await sql.query(
-        `insert into payments (user_id, child_id, provider, provider_payment_id, invoice_number, plan_key, payment_method, amount_minor, base_amount_minor, currency, status, paid_at, raw_event)
-         values ($1, $2, 'google_play', $3, $4, $5, 'google_play_billing', $6, $6, 'IDR', 'paid', now(), $7::jsonb)
-         on conflict (provider_payment_id) do update set status = 'paid', paid_at = coalesce(payments.paid_at, now()), updated_at = now()`,
-        [user.id, childId || null, providerPaymentId, orderId, resolvedPlanKey, plan.amountIdr, JSON.stringify({ productId, productType, gpData })]
-      );
+      // Full token: truncating to 96 chars made distinct purchases collide.
+      const providerPaymentId = `gp:${purchaseToken}`;
 
       if (plan.kind === 'stars') {
-        if (childId && plan.stars) {
-          await sql.query(
-            `update children set total_stars = total_stars + $1, updated_at = now() where id = $2 and user_id = $3`,
-            [plan.stars, childId, user.id]
-          );
-        }
-      } else {
-        await sql.query(
-          `insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at)
-           values ($1, 'google_play', $2, $3, 'active', now(), case when $4 >= 999 then null else now() + ($4::text || ' months')::interval end)
-           on conflict (provider_subscription_id) do update set status = 'active', updated_at = now()`,
-          [user.id, providerPaymentId, resolvedPlanKey, plan.months || 1]
-        );
-        await sql.query(`update users set tier = 'pro', updated_at = now() where id = $1`, [user.id]);
+        if (!isUuid(childId)) return errorJson('Profil anak untuk paket bintang tidak valid.', 400);
+        const owned = await sql.query(
+          `select id from children where id = $1 and user_id = $2 limit 1`,
+          [childId, user.id]
+        ) as Array<{ id: string }>;
+        if (!owned[0]) return errorJson('Profil anak tidak ditemukan pada akun ini.', 404);
       }
+
+      // Record the payment and grant the entitlement in one statement. If any
+      // part fails, the payment row rolls back too, so a replay can retry the
+      // whole purchase instead of being stuck as "already processed" without
+      // stars or PRO.
+      const months = Number(plan.months || 1);
+      const computedEndsAt = googleExpiry || (months >= 999 ? null : new Date(Date.now() + months * 30 * 86400000).toISOString());
+      let insertedCount = 0;
+      let gpStarsBalance: number | null = null;
+      let tierChanged = 0;
+      const insertedPay = await sql.query(
+        `insert into payments (user_id, child_id, provider, provider_payment_id, invoice_number, plan_key, payment_method, amount_minor, base_amount_minor, currency, status, paid_at, raw_event)
+         values ($1, $2, 'google_play', $3, $4, $5, 'google_play_billing', $6, $6, 'IDR', 'paid', now(), $7)
+         on conflict do nothing
+         returning id, user_id, child_id, plan_key`,
+        [user.id, childId || null, providerPaymentId, orderId, resolvedPlanKey, plan.amountIdr, JSON.stringify({ productId, productType, gpData })]
+      ) as Array<{ id: string; user_id: string; child_id: string | null; plan_key: string }>;
+      if (insertedPay[0]) {
+        insertedCount = 1;
+        if ((plan.kind || 'pro') === 'stars' && insertedPay[0].child_id) {
+          const starsUp = await sql.query(
+            `update children set total_stars = total_stars + $1, updated_at = now()
+              where id = $2 and user_id = $3 returning total_stars`,
+            [plan.stars || 0, insertedPay[0].child_id, insertedPay[0].user_id]
+          ) as Array<{ total_stars: number }>;
+          gpStarsBalance = starsUp[0] ? Number(starsUp[0].total_stars) : null;
+        } else if ((plan.kind || 'pro') !== 'stars') {
+          await sql.query(
+            `insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at)
+             values ($1, 'google_play', $2, $3, 'active', now(), $4)
+             on conflict (provider_subscription_id) do update set
+               status = 'active',
+               ends_at = coalesce(excluded.ends_at, subscriptions.ends_at),
+               updated_at = now()`,
+            [user.id, providerPaymentId, resolvedPlanKey, computedEndsAt]
+          );
+          const tierUp = await sql.query(
+            `update users set tier = 'pro', updated_at = now() where id = $1 returning id`,
+            [user.id]
+          );
+          tierChanged = tierUp.length;
+        }
+      }
+      const granted = [{ inserted_count: insertedCount, stars_balance: gpStarsBalance, tier_changed: tierChanged }];
+
+      if (!Number(granted[0]?.inserted_count)) {
+        const existing = await sql.query(
+          `select user_id, plan_key from payments where provider_payment_id = $1 limit 1`,
+          [providerPaymentId]
+        ) as Array<{ user_id: string; plan_key: string }>;
+        if (!existing[0]) return errorJson('Pembelian Google Play tidak dapat dicatat.', 500);
+        if (existing[0].user_id !== user.id) {
+          return errorJson('Pembelian ini sudah terhubung ke akun lain.', 409);
+        }
+        // Keep PRO subscriptions in sync on renewal/re-verification with the
+        // same purchaseToken (extend ends_at and ensure tier = 'pro'), while
+        // never re-crediting consumable star packs.
+        if (plan.kind !== 'stars') {
+          const months = Number(plan.months || 1);
+          const fallbackEnds = months >= 999 ? null : new Date(Date.now() + months * 30 * 86400000).toISOString();
+          const targetEnds = googleExpiry || fallbackEnds;
+          await sql.query(
+            `insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at)
+             values ($1, 'google_play', $2, $3, 'active', now(), $4)
+             on conflict (provider_subscription_id) do update set
+               status = 'active',
+               ends_at = case
+                 when $5 >= 999 then null
+                 when $6 is not null then max(coalesce(subscriptions.ends_at, $6), $6)
+                 else subscriptions.ends_at
+               end,
+               updated_at = now()`,
+            [user.id, providerPaymentId, resolvedPlanKey, targetEnds, months, googleExpiry]
+          );
+          await sql.query(`update users set tier = 'pro', updated_at = now() where id = $1`, [user.id]);
+        }
+        let starsBalance: number | null = null;
+        if (plan.kind === 'stars' && childId) {
+          const rows = await sql.query(
+            `select total_stars from children where id = $1 and user_id = $2 limit 1`,
+            [childId, user.id]
+          ) as Array<{ total_stars: number }>;
+          starsBalance = rows[0] ? Number(rows[0].total_stars) : null;
+        }
+        return json({
+          ok: true,
+          provider: 'google_play',
+          planKey: existing[0].plan_key,
+          alreadyProcessed: true,
+          starsBalance,
+          message: 'Pembelian ini sudah pernah diproses.',
+        });
+      }
+
+      const starsBalance = plan.kind === 'stars' && granted[0]?.stars_balance != null
+        ? Number(granted[0].stars_balance)
+        : null;
 
       return json({
         ok: true,
         provider: 'google_play',
         planKey: resolvedPlanKey,
+        starsBalance,
         message: 'Pembelian Google Play berhasil diverifikasi dan diaktifkan.',
       });
     }
@@ -3583,19 +4093,20 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (!Number.isSafeInteger(priceIdr) || priceIdr < 1000 || priceIdr > 100000000) return errorJson('Harga aktif harus antara Rp 1.000 dan Rp 100.000.000', 400);
       if (originalPriceIdr !== null && (!Number.isSafeInteger(originalPriceIdr) || originalPriceIdr <= priceIdr || originalPriceIdr > 100000000)) return errorJson('Harga coret harus lebih besar dari harga aktif', 400);
       const rows = await db(env).query(
-        `with saved as (
-           insert into subscription_plan_prices (plan_key, price_idr, original_price_idr, updated_by)
-           values ($1, $2, $3, $4)
-           on conflict (plan_key) do update set price_idr = excluded.price_idr,
-             original_price_idr = excluded.original_price_idr, updated_by = excluded.updated_by, updated_at = now()
-           returning plan_key, price_idr, original_price_idr
-         ), audit as (
-           insert into admin_audit_logs (actor_user_id, action, metadata)
-           select $4, 'subscription_plan_price_changed', jsonb_build_object('planKey', plan_key, 'priceIdr', price_idr, 'originalPriceIdr', original_price_idr)
-           from saved returning id
-         ) select saved.* from saved cross join audit`,
+        `insert into subscription_plan_prices (plan_key, price_idr, original_price_idr, updated_by)
+         values ($1, $2, $3, $4)
+         on conflict (plan_key) do update set price_idr = excluded.price_idr,
+           original_price_idr = excluded.original_price_idr, updated_by = excluded.updated_by, updated_at = now()
+         returning plan_key, price_idr, original_price_idr`,
         [planKey, priceIdr, originalPriceIdr, admin.id],
       ) as PlanPriceRow[];
+      if (rows[0]) {
+        await db(env).query(
+          `insert into admin_audit_logs (actor_user_id, action, metadata)
+           values ($1, 'subscription_plan_price_changed', $2)`,
+          [admin.id, JSON.stringify({ planKey: rows[0].plan_key, priceIdr: rows[0].price_idr, originalPriceIdr: rows[0].original_price_idr })],
+        );
+      }
       return json({ plan: publishedPlans(rows).find(plan => plan.id === planKey) });
     }
 
@@ -3606,21 +4117,44 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const users = await db(env).query(
         `select u.id, u.clerk_user_id, u.email, u.display_name, u.phone, u.role, u.tier,
                 u.is_suspended, u.suspended_reason, u.created_at, u.updated_at,
-                c.id as child_id, c.name as child_name, c.total_stars, c.total_xp,
-                c.streak_days, c.learning_level, s.plan_key as active_plan_key, s.ends_at as subscription_ends_at,
-                coalesce((select json_agg(json_build_object(
-                  'id', le.id, 'timestamp', le.created_at, 'ipAddress', coalesce(le.ip_address, 'unknown'),
-                  'device', coalesce(le.user_agent, 'unknown'), 'location', 'Unknown',
-                  'status', 'success', 'isSuspicious', false
-                ) order by le.created_at desc) from (
-                  select id, created_at, ip_address, user_agent
-                  from user_login_events where user_id = u.id order by created_at desc limit 20
-                ) le), '[]'::json) as login_history
+                (select c.id from children c where c.user_id = u.id order by c.created_at asc limit 1) as child_id,
+                (select c.name from children c where c.user_id = u.id order by c.created_at asc limit 1) as child_name,
+                (select c.total_stars from children c where c.user_id = u.id order by c.created_at asc limit 1) as total_stars,
+                (select c.total_xp from children c where c.user_id = u.id order by c.created_at asc limit 1) as total_xp,
+                (select c.streak_days from children c where c.user_id = u.id order by c.created_at asc limit 1) as streak_days,
+                (select c.learning_level from children c where c.user_id = u.id order by c.created_at asc limit 1) as learning_level,
+                (select s.plan_key from subscriptions s where s.user_id = u.id and s.status = 'active' and (s.ends_at is null or s.ends_at > now()) order by s.created_at desc limit 1) as active_plan_key,
+                (select s.ends_at from subscriptions s where s.user_id = u.id and s.status = 'active' and (s.ends_at is null or s.ends_at > now()) order by s.created_at desc limit 1) as subscription_ends_at
          from users u
-         left join lateral (select * from children where children.user_id = u.id order by created_at asc limit 1) c on true
-         left join lateral (select plan_key, ends_at from subscriptions where user_id = u.id and status = 'active' and (ends_at is null or ends_at > now()) order by created_at desc limit 1) s on true
          order by u.created_at desc, u.id desc limit $1 offset $2`, [limit + 1, offset]
-      );
+      ) as any[];
+      const userIds = users.slice(0, limit).map((u) => u.id);
+      const loginRows = userIds.length
+        ? await db(env).query(
+            `select id, user_id, created_at, ip_address, user_agent
+               from user_login_events
+              where user_id = any($1)
+              order by created_at desc`,
+            [userIds]
+          ) as any[]
+        : [];
+      const loginsByUser = new Map<string, any[]>();
+      for (const le of loginRows) {
+        const list = loginsByUser.get(le.user_id) || [];
+        if (list.length < 20) {
+          list.push({
+            id: le.id,
+            timestamp: le.created_at,
+            ipAddress: le.ip_address || 'unknown',
+            device: le.user_agent || 'unknown',
+            location: 'Unknown',
+            status: 'success',
+            isSuspicious: false,
+          });
+          loginsByUser.set(le.user_id, list);
+        }
+      }
+      for (const u of users) u.login_history = loginsByUser.get(u.id) || [];
       const result = paged(users, limit, offset);
       return json({ users: result.rows, page: result.page });
     }
@@ -3652,7 +4186,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
                 coalesce((select count(*) from recordings r where r.child_id = c.id and r.evaluation_status = 'verified'), 0)::int as recording_count,
                 coalesce((select count(*) from mastery_states ms where ms.child_id = c.id), 0)::int as mastery_state_count,
                 coalesce((select count(*) from mastery_states ms where ms.child_id = c.id and (ms.state->>'status' = 'needs_review' or coalesce(nullif(ms.state->>'mastery', '')::numeric, 0) < 70)), 0)::int as weak_ayah_count,
-                coalesce((select count(*) from calendar_states cs, jsonb_array_elements(coalesce(cs.state->'examSchedules', '[]'::jsonb)) exam where cs.child_id = c.id and exam->>'status' = 'passed'), 0)::int as passed_exam_count
+                coalesce((select count(*) from calendar_states cs, json_each(coalesce(json_extract(cs.state, '$.examSchedules'), '[]')) exam where cs.child_id = c.id and json_extract(exam.value, '$.status') = 'passed'), 0) as passed_exam_count
            from children c
           order by c.updated_at desc, c.id desc limit $1 offset $2`, [limit + 1, offset]
       );
@@ -3665,6 +4199,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const admin = await requireAdmin(request, env);
       if (admin instanceof Response) return admin;
       const childId = decodeURIComponent(adminChildReportMatch[1]);
+      if (!isUuid(childId)) return errorJson('ID profil anak tidak valid', 400);
       const sql = db(env);
       const childRows = await sql.query(
         `select c.id, c.user_id, c.name, c.learning_level,
@@ -3694,91 +4229,116 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const admin = await requireAdmin(request, env);
       if (admin instanceof Response) return admin;
       const sql = db(env);
-      const [users, payments, subscriptions, children, registrations, monthlyRegistrations, activities, peakHours] = await Promise.all([
-        sql.query(`select count(*)::int as total, count(*) filter (where tier = 'pro' and exists (select 1 from subscriptions s where s.user_id = users.id and s.status = 'active' and (s.ends_at is null or s.ends_at > now())))::int as pro, count(*) filter (where is_suspended)::int as suspended from users`),
-        sql.query(`select count(*)::int as total, count(*) filter (where status = 'paid' and archived_at is null and provider not in ('admin_manual','admin_verified'))::int as paid, coalesce(sum(amount_minor) filter (where status = 'paid' and archived_at is null and provider not in ('admin_manual','admin_verified')), 0)::bigint as revenue from payments`),
-        sql.query(`select count(*)::int as active from subscriptions where status = 'active' and (ends_at is null or ends_at > now())`),
-        sql.query(`select count(*)::int as total, coalesce((select sum(stars_delta) from reward_ledger), 0)::int as stars, coalesce((select sum(xp_delta) from reward_ledger), 0)::int as xp from children`),
+      const since30d = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+      const [users, payments, subscriptions, children, regRows, monthlyRows, leRows, recRows] = await Promise.all([
+        sql.query(`select count(*) as total, count(*) filter (where tier = 'pro' and exists (select 1 from subscriptions s where s.user_id = users.id and s.status = 'active' and (s.ends_at is null or s.ends_at > now()))) as pro, count(*) filter (where is_suspended = 1) as suspended from users`),
+        sql.query(`select count(*) as total, count(*) filter (where status = 'paid' and archived_at is null and provider not in ('admin_manual','admin_verified')) as paid, coalesce(sum(amount_minor) filter (where status = 'paid' and archived_at is null and provider not in ('admin_manual','admin_verified')), 0) as revenue from payments`),
+        sql.query(`select count(*) as active from subscriptions where status = 'active' and (ends_at is null or ends_at > now())`),
+        sql.query(`select count(*) as total, coalesce((select sum(stars_delta) from reward_ledger), 0) as stars, coalesce((select sum(xp_delta) from reward_ledger), 0) as xp from children`),
         sql.query(`
-          with days as (
-            select generate_series(current_date - interval '29 days', current_date, interval '1 day')::date as day
-          ), counts as (
-            select created_at::date as day, count(*)::int as signups,
-                   count(*) filter (where tier = 'pro')::int as pro
-            from users where created_at >= current_date - interval '29 days'
-            group by created_at::date
-          )
-          select d.day, coalesce(c.signups, 0)::int as signups,
-                 coalesce(c.pro, 0)::int as pro,
-                 (coalesce(c.signups, 0) - coalesce(c.pro, 0))::int as free
-          from days d left join counts c using (day) order by d.day
-        `),
+          select substr(created_at, 1, 10) as day, count(*) as signups,
+                 count(*) filter (where tier = 'pro') as pro
+          from users where substr(created_at, 1, 10) >= $1
+          group by substr(created_at, 1, 10)
+        `, [since30d]),
         sql.query(`
-          with days as (
-            select generate_series(current_date - interval '29 days', current_date, interval '1 day')::date as day
-          ), progress as (
-            select created_at::date as day, count(*) filter (where event_type in ('progress_update','practice_session'))::int as sessions,
-                   count(distinct child_id)::int as active_santri
-            from learning_events where status = 'verified' and created_at >= current_date - interval '29 days'
-            group by created_at::date
-          ), audio as (
-            select created_at::date as day, count(*)::int as recordings
-            from recordings where evaluation_status = 'verified' and created_at >= current_date - interval '29 days'
-            group by created_at::date
-          ), events as (
-            select created_at::date as day,
-              count(*) filter (where event_type in ('progress_update','practice_session'))::int as event_sessions,
-              count(distinct child_id)::int as event_active_santri,
-              count(*) filter (where event_type = 'audio_recording')::int as event_audio,
-              count(*) filter (where event_type = 'ayah_completed')::int as ayahs_memorized,
-              count(*) filter (where event_type = 'game_session')::int as game_sessions,
-              count(*) filter (where event_type = 'ai_correction')::int as ai_corrections
-            from learning_events where status = 'verified' and created_at >= current_date - interval '29 days'
-            group by created_at::date
-          )
-          select d.day, greatest(coalesce(p.active_santri, 0), coalesce(e.event_active_santri, 0))::int as active_santri,
-                 greatest(coalesce(p.sessions, 0), coalesce(e.event_sessions, 0))::int as practice_sessions,
-                 greatest(coalesce(a.recordings, 0), coalesce(e.event_audio, 0))::int as audio_recordings,
-                 coalesce(e.ayahs_memorized, 0)::int as ayahs_memorized,
-                 coalesce(e.game_sessions, 0)::int as game_sessions,
-                 coalesce(e.ai_corrections, 0)::int as ai_corrections
-          from days d left join progress p using (day) left join audio a using (day) left join events e using (day)
-          order by d.day
-        `),
-        sql.query(`
-          select to_char(date_trunc('month', created_at), 'Mon YY') as label,
-                 date_trunc('month', created_at)::date as month,
-                 count(*)::int as signups,
-                 count(*) filter (where tier = 'pro')::int as pro,
-                 count(*) filter (where tier <> 'pro')::int as free
+          select substr(created_at, 1, 7) as ym,
+                 count(*) as signups,
+                 count(*) filter (where tier = 'pro') as pro,
+                 count(*) filter (where tier <> 'pro') as free
           from users
-          group by date_trunc('month', created_at)
-          order by month desc limit 12
+          group by substr(created_at, 1, 7)
+          order by ym desc limit 12
         `),
         sql.query(`
-          with events as (
-            select created_at as event_at, child_id, 'event' as kind from learning_events where status = 'verified'
-            union all
-            select created_at as event_at, child_id, 'audio' as kind from recordings where evaluation_status = 'verified'
-          ), buckets as (
-            select case
-              when extract(hour from event_at) between 4 and 5 then '04:00 - 06:00'
-              when extract(hour from event_at) between 6 and 8 then '06:00 - 09:00'
-              when extract(hour from event_at) between 9 and 11 then '09:00 - 12:00'
-              when extract(hour from event_at) between 12 and 14 then '12:00 - 15:00'
-              when extract(hour from event_at) between 15 and 17 then '15:00 - 18:00'
-              when extract(hour from event_at) between 18 and 20 then '18:00 - 20:30'
-              else '20:30 - 04:00'
-            end as hour, child_id, kind
-            from events
-          )
-          select hour, count(distinct child_id)::int as santri_aktif,
-                 count(*)::int as sesi_belajar,
-                 count(*) filter (where kind = 'audio')::int as audio_disetor
-          from buckets group by hour
-          order by hour
+          select substr(created_at, 1, 10) as day,
+                 cast(strftime('%H', created_at) as integer) as hr,
+                 child_id, event_type
+          from learning_events where status = 'verified'
+        `),
+        sql.query(`
+          select substr(created_at, 1, 10) as day,
+                 cast(strftime('%H', created_at) as integer) as hr,
+                 child_id
+          from recordings where evaluation_status = 'verified'
         `),
       ]);
+      const dayKeys: string[] = [];
+      for (let d = 29; d >= 0; d -= 1) {
+        dayKeys.push(new Date(Date.now() - d * 86400000).toISOString().slice(0, 10));
+      }
+      const regByDay = new Map((regRows as any[]).map((r) => [r.day, r]));
+      const registrations = dayKeys.map((day) => {
+        const r = regByDay.get(day);
+        const signups = Number(r?.signups || 0);
+        const pro = Number(r?.pro || 0);
+        return { day, signups, pro, free: signups - pro };
+      });
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const monthlyRegistrations = (monthlyRows as any[]).map((r) => {
+        const [y, m] = String(r.ym || '').split('-');
+        const mIdx = Math.max(0, Math.min(11, Number(m) - 1));
+        return { label: `${monthNames[mIdx]} ${y.slice(-2)}`, month: `${r.ym}-01`, signups: Number(r.signups || 0), pro: Number(r.pro || 0), free: Number(r.free || 0) };
+      });
+      const actMap = new Map<string, { santri: Set<string>; sessions: number; recordings: number; ayahs: number; games: number; ai: number }>();
+      const ensureAct = (day: string) => {
+        let cur = actMap.get(day);
+        if (!cur) { cur = { santri: new Set(), sessions: 0, recordings: 0, ayahs: 0, games: 0, ai: 0 }; actMap.set(day, cur); }
+        return cur;
+      };
+      const peakMap = new Map<string, { santri: Set<string>; sesi: number; audio: number }>();
+      const hourBucket = (hr: number) =>
+        hr >= 4 && hr <= 5 ? '04:00 - 06:00' :
+        hr >= 6 && hr <= 8 ? '06:00 - 09:00' :
+        hr >= 9 && hr <= 11 ? '09:00 - 12:00' :
+        hr >= 12 && hr <= 14 ? '12:00 - 15:00' :
+        hr >= 15 && hr <= 17 ? '15:00 - 18:00' :
+        hr >= 18 && hr <= 20 ? '18:00 - 20:30' : '20:30 - 04:00';
+      const ensurePeak = (b: string) => {
+        let cur = peakMap.get(b);
+        if (!cur) { cur = { santri: new Set(), sesi: 0, audio: 0 }; peakMap.set(b, cur); }
+        return cur;
+      };
+      for (const ev of leRows as any[]) {
+        if (ev.day >= since30d) {
+          const a = ensureAct(ev.day);
+          if (ev.child_id) a.santri.add(ev.child_id);
+          if (['progress_update', 'practice_session'].includes(ev.event_type)) a.sessions += 1;
+          if (ev.event_type === 'audio_recording') a.recordings += 1;
+          if (ev.event_type === 'ayah_completed') a.ayahs += 1;
+          if (ev.event_type === 'game_session') a.games += 1;
+          if (ev.event_type === 'ai_correction') a.ai += 1;
+        }
+        const p = ensurePeak(hourBucket(Number(ev.hr || 0)));
+        if (ev.child_id) p.santri.add(ev.child_id);
+        p.sesi += 1;
+      }
+      for (const rec of recRows as any[]) {
+        if (rec.day >= since30d) {
+          const a = ensureAct(rec.day);
+          if (rec.child_id) a.santri.add(rec.child_id);
+          a.recordings += 1;
+        }
+        const p = ensurePeak(hourBucket(Number(rec.hr || 0)));
+        if (rec.child_id) p.santri.add(rec.child_id);
+        p.sesi += 1;
+        p.audio += 1;
+      }
+      const activities = dayKeys.map((day) => {
+        const a = actMap.get(day);
+        return {
+          day,
+          active_santri: a ? a.santri.size : 0,
+          practice_sessions: a ? a.sessions : 0,
+          audio_recordings: a ? a.recordings : 0,
+          ayahs_memorized: a ? a.ayahs : 0,
+          game_sessions: a ? a.games : 0,
+          ai_corrections: a ? a.ai : 0,
+        };
+      });
+      const peakHours = Array.from(peakMap.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([hour, p]) => ({ hour, santri_aktif: p.santri.size, sesi_belajar: p.sesi, audio_disetor: p.audio }));
       return json({ report: {
         users: users[0] || {}, payments: payments[0] || {}, subscriptions: subscriptions[0] || {}, children: children[0] || {},
         registrationTrend: registrations,
@@ -3860,6 +4420,54 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       return json({ broadcast: row[0] }, 201);
     }
 
+    if (path === '/api/admin/push/test' && method === 'POST') {
+      const admin = await requireAdmin(request, env);
+      if (admin instanceof Response) return admin;
+      const denied = requireRole(admin, ['admin', 'super_admin']);
+      if (denied) return denied;
+      if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) {
+        return errorJson('Web Push belum dikonfigurasi lengkap', 503);
+      }
+      const subs = await db(env).query(
+        `select id, endpoint, p256dh, auth from push_subscriptions where user_id = $1 order by updated_at desc limit 5`,
+        [admin.id]
+      ) as Array<{ id: string; endpoint: string; p256dh: string; auth: string }>;
+      if (!subs.length) {
+        return errorJson('Perangkat admin ini belum terdaftar untuk Web Push. Aktifkan notifikasi terlebih dahulu.', 404);
+      }
+      let sent = 0;
+      let failed = 0;
+      let lastStatus = 0;
+      for (const sub of subs) {
+        try {
+          if (sub.endpoint.startsWith('fcm://')) {
+            if (!env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON) throw new Error('FCM service account belum dikonfigurasi');
+            lastStatus = await deliverFcmPush(
+              env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON,
+              sub.endpoint.slice(6),
+              { title: '🔔 Tes Push Cahaya Tahfidz', body: 'Push notification Android FCM dari server Cloudflare aktif.', url: '/#/myquran', tag: `admin-test-${Date.now()}` }
+            );
+          } else {
+            lastStatus = await deliverWebPush(
+              sub,
+              { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT },
+              { title: '🔔 Tes Push Cahaya Tahfidz', body: 'Push notification dari server Cloudflare aktif dan berjalan normal.', url: '/#/myquran', tag: `admin-test-${Date.now()}` }
+            );
+          }
+          if (lastStatus >= 200 && lastStatus < 300) sent += 1;
+          else {
+            failed += 1;
+            if (lastStatus === 404 || lastStatus === 410) {
+              await db(env).query(`delete from push_subscriptions where id = $1`, [sub.id]);
+            }
+          }
+        } catch {
+          failed += 1;
+        }
+      }
+      return json({ ok: sent > 0, sent, failed, total: subs.length, lastStatus });
+    }
+
     if (path === '/api/admin/broadcasts' && method === 'GET') {
       const admin = await requireAdmin(request, env);
       if (admin instanceof Response) return admin;
@@ -3869,9 +4477,29 @@ async function api(request: Request, env: Env): Promise<Response | null> {
                 media_url, media_caption, action_label, action_target,
                 is_push_notification, status, author_admin, created_at, sent_at
          from admin_broadcasts order by created_at desc, id desc limit $1 offset $2`, [limit + 1, offset]
-      );
+      ) as any[];
       const result = paged(broadcasts, limit, offset);
-      return json({ broadcasts: result.rows, page: result.page });
+      const ids = result.rows.map((r: any) => r.id);
+      const [jobStatsRows, subCountRows] = await Promise.all([
+        ids.length
+          ? db(env).query(
+              `select broadcast_id,
+                      count(*) filter (where status in ('queued','processing')) as queued,
+                      count(*) filter (where status = 'delivered') as delivered,
+                      count(*) filter (where status = 'failed') as failed
+                 from push_delivery_jobs
+                where broadcast_id = any($1)
+                group by broadcast_id`,
+              [ids]
+            ) as Promise<any[]>
+          : Promise.resolve([]),
+        db(env).query(`select count(*) as total from push_subscriptions`) as Promise<Array<{ total: number }>>,
+      ]);
+      const statsMap = new Map(jobStatsRows.map((s) => [s.broadcast_id, { queued: Number(s.queued || 0), delivered: Number(s.delivered || 0), failed: Number(s.failed || 0) }]));
+      for (const row of result.rows as any[]) {
+        row.push_stats = statsMap.get(row.id) || { queued: 0, delivered: 0, failed: 0 };
+      }
+      return json({ broadcasts: result.rows, page: result.page, subscriberCount: Number(subCountRows[0]?.total || 0) });
     }
 
     if (path === '/api/admin/broadcasts' && method === 'POST') {
@@ -3903,7 +4531,9 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (admin instanceof Response) return admin;
       const denied = requireRole(admin, ['admin', 'super_admin']);
       if (denied) return denied;
-      const rows = await db(env).query(`update admin_broadcasts set status = 'archived' where id = $1 and status <> 'archived' returning id, title`, [decodeURIComponent(broadcastDeleteMatch[1])]) as any[];
+      const broadcastId = uuidParamOrError(decodeURIComponent(broadcastDeleteMatch[1]));
+      if (broadcastId instanceof Response) return broadcastId;
+      const rows = await db(env).query(`update admin_broadcasts set status = 'archived' where id = $1 and status <> 'archived' returning id, title`, [broadcastId]) as any[];
       if (!rows[0]) return errorJson('Broadcast tidak ditemukan', 404);
       await db(env).query(`insert into admin_audit_logs (actor_user_id, action, metadata) values ($1, 'delete_broadcast', $2::jsonb)`, [admin.id, JSON.stringify({ broadcastId: rows[0].id, title: rows[0].title })]);
       return json({ ok: true });
@@ -3932,73 +4562,122 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (admin instanceof Response) return admin;
       const denied = requireRole(admin, ['finance', 'admin', 'super_admin']);
       if (denied) return denied;
-      const paymentAlerts = await db(env).query(`
-        select
-          'pending-repeat-' || md5(concat(p.user_id::text, ':', p.plan_key, ':', date_trunc('day', p.created_at)::text)) as id,
-          'duplicate_transfer_proof' as type,
-          case when count(*) >= 3 then 'critical' else 'warning' end as severity,
-          'Percobaan pembayaran berulang untuk invoice yang belum selesai' as title,
-          concat(count(*), ' invoice pending untuk pengguna yang sama, paket ', p.plan_key, ' dalam 24 jam terakhir.') as description,
-          min(p.created_at) as timestamp,
-          now() as detected_at,
-          json_agg(concat('Invoice ', p.invoice_number, ' · ', p.provider, ' · ', p.amount_minor, ' ', p.currency) order by p.created_at) as indicators,
-          json_agg(p.id::text order by p.created_at) as affected_transaction_ids,
-          json_agg(distinct p.user_id::text) as affected_user_ids,
-          max(u.display_name) as affected_user_name,
-          coalesce(bool_or(s.is_dismissed), false) as is_dismissed,
-          coalesce(bool_or(s.is_resolved), false) as is_resolved,
-          'Periksa apakah checkout lama masih valid; gunakan kembali invoice pending atau arsipkan invoice uji yang tidak valid.' as recommended_action
-        from payments p join users u on u.id = p.user_id
-        left join admin_alert_states s on s.alert_id = 'pending-repeat-' || md5(concat(p.user_id::text, ':', p.plan_key, ':', date_trunc('day', p.created_at)::text))
-        where p.status = 'pending' and p.archived_at is null and p.created_at > now() - interval '24 hours'
-        group by p.user_id, p.plan_key, date_trunc('day', p.created_at)
-        having count(*) >= 2
-        order by min(p.created_at) desc limit 100`);
-      const ipAlerts = await db(env).query(`
-        select
-          'same-ip-' || md5(p.last_seen_ip) as id,
-          'rapid_registrations_same_ip' as type,
-          case when count(*) >= 4 then 'critical' else 'warning' end as severity,
-          'Beberapa akun aktif dari alamat IP yang sama' as title,
-          concat(count(*), ' akun tercatat dari IP yang sama dalam 24 jam terakhir.') as description,
-          max(u.last_seen_at) as timestamp,
-          now() as detected_at,
-          json_agg(concat(u.display_name, ' · ', coalesce(u.email, 'tanpa email')) order by u.last_seen_at desc) as indicators,
-          json_agg(u.id::text order by u.last_seen_at desc) as affected_user_ids,
-          p.last_seen_ip as ip_address,
-          coalesce(bool_or(s.is_dismissed), false) as is_dismissed,
-          coalesce(bool_or(s.is_resolved), false) as is_resolved,
-          'Verifikasi akun terkait dan suspend hanya jika pola benar-benar mencurigakan.' as recommended_action
-        from users u
-        cross join lateral (select u.last_seen_ip) p
-        left join admin_alert_states s on s.alert_id = 'same-ip-' || md5(p.last_seen_ip)
-        where p.last_seen_ip is not null and p.last_seen_ip not in ('127.0.0.1', '::1')
-          and u.last_seen_at > now() - interval '24 hours' and u.is_suspended = false
-        group by p.last_seen_ip
-        having count(*) >= 2
-        order by max(u.last_seen_at) desc limit 100`);
-      const proofAlerts = await db(env).query(`
-        select
-          'duplicate-proof-' || md5(coalesce(nullif(lower(p.rrn), ''), p.receipt_hash)) as id,
-          'duplicate_transfer_proof' as type,
-          'critical' as severity,
-          'Bukti transfer atau RRN terduplikasi' as title,
-          concat(count(*), ' transaksi memakai RRN/hash bukti yang sama.') as description,
-          min(p.created_at) as timestamp, now() as detected_at,
-          json_agg(concat('Invoice ', p.invoice_number, ' · ', coalesce(p.rrn, 'hash:' || left(p.receipt_hash, 12))) order by p.created_at) as indicators,
-          json_agg(p.id::text order by p.created_at) as affected_transaction_ids,
-          json_agg(distinct p.user_id::text) as affected_user_ids,
-          max(u.display_name) as affected_user_name,
-          coalesce(bool_or(s.is_dismissed), false) as is_dismissed,
-          coalesce(bool_or(s.is_resolved), false) as is_resolved,
-          'Tahan verifikasi dan cocokkan mutasi bank sebelum menyetujui salah satu klaim.' as recommended_action,
-          max(nullif(p.rrn, '')) as duplicate_rrn
-        from payments p join users u on u.id = p.user_id
-        left join admin_alert_states s on s.alert_id = 'duplicate-proof-' || md5(coalesce(nullif(lower(p.rrn), ''), p.receipt_hash))
-        where p.archived_at is null and (nullif(trim(p.rrn), '') is not null or nullif(trim(p.receipt_hash), '') is not null)
-        group by coalesce(nullif(lower(p.rrn), ''), p.receipt_hash)
-        having count(*) > 1
-        order by min(p.created_at) desc limit 100`);
+      const sql = db(env);
+      const [pendingRows, ipRows, proofRows, alertStateRows] = await Promise.all([
+        sql.query(`
+          select p.id, p.user_id, p.plan_key, p.invoice_number, p.provider, p.amount_minor, p.currency,
+                 p.created_at, substr(p.created_at, 1, 10) as day_key, u.display_name
+          from payments p join users u on u.id = p.user_id
+          where p.status = 'pending' and p.archived_at is null and p.created_at > now() - interval '24 hours'
+          order by p.created_at asc
+        `),
+        sql.query(`
+          select u.id, u.display_name, u.email, u.last_seen_ip, u.last_seen_at
+          from users u
+          where u.last_seen_ip is not null and u.last_seen_ip not in ('127.0.0.1', '::1')
+            and u.last_seen_at > now() - interval '24 hours' and u.is_suspended = false
+          order by u.last_seen_at desc
+        `),
+        sql.query(`
+          select p.id, p.user_id, p.invoice_number, p.rrn, p.receipt_hash, p.created_at, u.display_name
+          from payments p join users u on u.id = p.user_id
+          where p.archived_at is null and (nullif(trim(p.rrn), '') is not null or nullif(trim(p.receipt_hash), '') is not null)
+          order by p.created_at asc
+        `),
+        sql.query(`select alert_id, is_dismissed, is_resolved from admin_alert_states`),
+      ]);
+      const alertStates = new Map((alertStateRows as any[]).map((s) => [s.alert_id, s]));
+      const shortHash = async (val: string) => {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(val));
+        return Array.from(new Uint8Array(buf)).slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+      };
+      const pendingGroups = new Map<string, any[]>();
+      for (const r of pendingRows as any[]) {
+        const k = `${r.user_id}:${r.plan_key}:${r.day_key}`;
+        const list = pendingGroups.get(k) || [];
+        list.push(r);
+        pendingGroups.set(k, list);
+      }
+      const paymentAlerts: any[] = [];
+      for (const [k, list] of pendingGroups.entries()) {
+        if (list.length < 2) continue;
+        const id = `pending-repeat-${await shortHash(k)}`;
+        const st = alertStates.get(id);
+        paymentAlerts.push({
+          id,
+          type: 'duplicate_transfer_proof',
+          severity: list.length >= 3 ? 'critical' : 'warning',
+          title: 'Percobaan pembayaran berulang untuk invoice yang belum selesai',
+          description: `${list.length} invoice pending untuk pengguna yang sama, paket ${list[0].plan_key} dalam 24 jam terakhir.`,
+          timestamp: list[0].created_at,
+          detected_at: new Date().toISOString(),
+          indicators: list.map((p) => `Invoice ${p.invoice_number} · ${p.provider} · ${p.amount_minor} ${p.currency}`),
+          affected_transaction_ids: list.map((p) => p.id),
+          affected_user_ids: Array.from(new Set(list.map((p) => p.user_id))),
+          affected_user_name: list[0].display_name,
+          is_dismissed: Boolean(st?.is_dismissed),
+          is_resolved: Boolean(st?.is_resolved),
+          recommended_action: 'Periksa apakah checkout lama masih valid; gunakan kembali invoice pending atau arsipkan invoice uji yang tidak valid.',
+        });
+      }
+      const ipGroups = new Map<string, any[]>();
+      for (const u of ipRows as any[]) {
+        const list = ipGroups.get(u.last_seen_ip) || [];
+        list.push(u);
+        ipGroups.set(u.last_seen_ip, list);
+      }
+      const ipAlerts: any[] = [];
+      for (const [ip, list] of ipGroups.entries()) {
+        if (list.length < 2) continue;
+        const id = `same-ip-${await shortHash(ip)}`;
+        const st = alertStates.get(id);
+        ipAlerts.push({
+          id,
+          type: 'rapid_registrations_same_ip',
+          severity: list.length >= 4 ? 'critical' : 'warning',
+          title: 'Beberapa akun aktif dari alamat IP yang sama',
+          description: `${list.length} akun tercatat dari IP yang sama dalam 24 jam terakhir.`,
+          timestamp: list[0].last_seen_at,
+          detected_at: new Date().toISOString(),
+          indicators: list.map((u) => `${u.display_name} · ${u.email || 'tanpa email'}`),
+          affected_user_ids: list.map((u) => u.id),
+          ip_address: ip,
+          is_dismissed: Boolean(st?.is_dismissed),
+          is_resolved: Boolean(st?.is_resolved),
+          recommended_action: 'Verifikasi akun terkait dan suspend hanya jika pola benar-benar mencurigakan.',
+        });
+      }
+      const proofGroups = new Map<string, any[]>();
+      for (const p of proofRows as any[]) {
+        const key = String(p.rrn || '').trim().toLowerCase() || String(p.receipt_hash || '').trim();
+        if (!key) continue;
+        const list = proofGroups.get(key) || [];
+        list.push(p);
+        proofGroups.set(key, list);
+      }
+      const proofAlerts: any[] = [];
+      for (const [key, list] of proofGroups.entries()) {
+        if (list.length <= 1) continue;
+        const id = `duplicate-proof-${await shortHash(key)}`;
+        const st = alertStates.get(id);
+        proofAlerts.push({
+          id,
+          type: 'duplicate_transfer_proof',
+          severity: 'critical',
+          title: 'Bukti transfer atau RRN terduplikasi',
+          description: `${list.length} transaksi memakai RRN/hash bukti yang sama.`,
+          timestamp: list[0].created_at,
+          detected_at: new Date().toISOString(),
+          indicators: list.map((p) => `Invoice ${p.invoice_number} · ${p.rrn || `hash:${String(p.receipt_hash || '').slice(0, 12)}`}`),
+          affected_transaction_ids: list.map((p) => p.id),
+          affected_user_ids: Array.from(new Set(list.map((p) => p.user_id))),
+          affected_user_name: list[0].display_name,
+          is_dismissed: Boolean(st?.is_dismissed),
+          is_resolved: Boolean(st?.is_resolved),
+          recommended_action: 'Tahan verifikasi dan cocokkan mutasi bank sebelum menyetujui salah satu klaim.',
+          duplicate_rrn: list.find((p) => p.rrn)?.rrn || null,
+        });
+      }
       return json({ alerts: [...paymentAlerts, ...proofAlerts, ...ipAlerts] });
     }
 
@@ -4041,6 +4720,8 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (admin instanceof Response) return admin;
       const denied = requireRole(admin, ['finance', 'admin', 'super_admin']);
       if (denied) return denied;
+      const paymentId = uuidParamOrError(decodeURIComponent(paymentEvidenceMatch[1]));
+      if (paymentId instanceof Response) return paymentId;
       const body = await readJson(request);
       const rrn = String(body.rrn || '').trim().slice(0, 120) || null;
       const receiptHash = String(body.receiptHash || '').trim().slice(0, 200) || null;
@@ -4050,7 +4731,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const rows = await sql.query(
         `update payments set rrn = $2, receipt_hash = $3, receipt_url = $4, updated_at = now()
          where id = $1 and archived_at is null returning id, user_id, invoice_number, rrn, receipt_hash, receipt_url`,
-        [decodeURIComponent(paymentEvidenceMatch[1]), rrn, receiptHash, receiptUrl]
+        [paymentId, rrn, receiptHash, receiptUrl]
       ) as any[];
       if (!rows[0]) return errorJson('Pembayaran tidak ditemukan', 404);
       await sql.query(`insert into admin_audit_logs (actor_user_id, target_user_id, action, metadata) values ($1, $2, 'payment_evidence_updated', $3::jsonb)`, [admin.id, rows[0].user_id, JSON.stringify({ paymentId: rows[0].id, invoice: rows[0].invoice_number, hasRrn: Boolean(rrn), hasHash: Boolean(receiptHash), hasUrl: Boolean(receiptUrl) })]);
@@ -4063,11 +4744,13 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (admin instanceof Response) return admin;
       const denied = requireRole(admin, ['finance', 'admin', 'super_admin']);
       if (denied) return denied;
+      const paymentId = uuidParamOrError(decodeURIComponent(paymentReviewMatch[1]));
+      if (paymentId instanceof Response) return paymentId;
       const sql = db(env);
       const rows = await sql.query(
         `update payments set receipt_reviewed_at = coalesce(receipt_reviewed_at, now()), receipt_reviewed_by = $2, updated_at = now()
          where id = $1 and archived_at is null returning id, user_id, receipt_reviewed_at`,
-        [decodeURIComponent(paymentReviewMatch[1]), admin.id]
+        [paymentId, admin.id]
       ) as any[];
       if (!rows[0]) return errorJson('Pembayaran tidak ditemukan', 404);
       await sql.query(`insert into admin_audit_logs (actor_user_id, target_user_id, action, metadata) values ($1, $2, 'payment_receipt_reviewed', $3::jsonb)`, [admin.id, rows[0].user_id, JSON.stringify({ paymentId: rows[0].id })]);
@@ -4116,7 +4799,8 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const denied = requireRole(admin, ['admin', 'super_admin']);
       if (denied) return denied;
       const body = await readJson(request);
-      const targetId = decodeURIComponent(affiliateLinkAdminMatch[1]);
+      const targetId = uuidParamOrError(decodeURIComponent(affiliateLinkAdminMatch[1]));
+      if (targetId instanceof Response) return targetId;
       const result = await updateAffiliateLink(env, targetId, String(body.slug || ''), String(body.prefix || 'reff'));
       if (result.ok) await db(env).query(`insert into admin_audit_logs (actor_user_id,target_user_id,action,metadata) values ($1,$2,'affiliate_link_changed',$3::jsonb)`, [admin.id, targetId, JSON.stringify({ slug: body.slug, prefix: body.prefix })]);
       return result;
@@ -4174,11 +4858,13 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const denied = requireRole(admin, ['finance', 'admin', 'super_admin']);
       if (denied) return denied;
       if (!env.MIDTRANS_IRIS_API_KEY) return errorJson('Payout otomatis belum aktif: MIDTRANS_IRIS_API_KEY belum dikonfigurasi untuk Midtrans Iris.', 503);
+      const payoutId = uuidParamOrError(decodeURIComponent(payoutDispatchMatch[1]));
+      if (payoutId instanceof Response) return payoutId;
       const sql = db(env);
       const rows = await sql.query(
         `select p.id, p.amount_minor, p.bank_name, p.account_number, p.account_holder, p.status, p.payout_reference
          from affiliate_payouts p where p.id = $1 and p.status in ('requested', 'approved') limit 1`,
-        [decodeURIComponent(payoutDispatchMatch[1])]
+        [payoutId]
       ) as any[];
       if (!rows[0]) return errorJson('Payout tidak ditemukan, sudah selesai, atau tidak dapat dikirim ulang.', 404);
       if (rows[0].payout_reference) return json({ payout: rows[0], reused: true });
@@ -4210,8 +4896,10 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const denied = requireRole(admin, ['finance', 'admin', 'super_admin']);
       if (denied) return denied;
       if (!env.MIDTRANS_IRIS_API_KEY) return errorJson('Midtrans Iris belum dikonfigurasi', 503);
+      const payoutId = uuidParamOrError(decodeURIComponent(payoutReconcileMatch[1]));
+      if (payoutId instanceof Response) return payoutId;
       const sql = db(env);
-      const rows = await sql.query(`select id, payout_reference from affiliate_payouts where id = $1 and payout_reference is not null limit 1`, [decodeURIComponent(payoutReconcileMatch[1])]) as any[];
+      const rows = await sql.query(`select id, payout_reference from affiliate_payouts where id = $1 and payout_reference is not null limit 1`, [payoutId]) as any[];
       if (!rows[0]) return errorJson('Payout belum memiliki reference provider', 404);
       const baseUrl = env.MIDTRANS_IRIS_BASE_URL || (env.MIDTRANS_IS_PRODUCTION === 'true' ? 'https://app.midtrans.com/iris/api/v1' : 'https://app.sandbox.midtrans.com/iris/api/v1');
       const response = await fetch(`${baseUrl.replace(/\/$/, '')}/payouts/${encodeURIComponent(rows[0].payout_reference)}`, { headers: { authorization: `Basic ${btoa(`${env.MIDTRANS_IRIS_API_KEY}:`)}`, accept: 'application/json' } });
@@ -4237,6 +4925,8 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const status = ['approved', 'paid', 'rejected', 'cancelled'].includes(String(body.status)) ? String(body.status) : '';
       if (!status) return errorJson('Status payout tidak valid', 400);
       const reference = String(body.reference || '').trim().slice(0, 120) || null;
+      const payoutId = uuidParamOrError(decodeURIComponent(payoutMatch[1]));
+      if (payoutId instanceof Response) return payoutId;
       const sql = db(env);
       const rows = await sql.query(
         `update affiliate_payouts set status = $2,
@@ -4244,7 +4934,7 @@ async function api(request: Request, env: Env): Promise<Response | null> {
          payout_reference = coalesce($3, payout_reference),
          admin_notes = $4, processed_at = case when $2 in ('paid', 'rejected', 'cancelled') then now() else processed_at end,
          updated_at = now() where id = $1 and status in ('requested', 'approved') returning id, affiliate_id, amount_minor, status`,
-        [decodeURIComponent(payoutMatch[1]), status, reference, String(body.notes || '').slice(0, 500) || null]
+        [payoutId, status, reference, String(body.notes || '').slice(0, 500) || null]
       ) as any[];
       if (!rows[0]) return errorJson('Payout tidak ditemukan atau sudah diproses', 404);
       if (status === 'paid') {
@@ -4325,18 +5015,20 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const resolvedUserId = userRows[0].id;
       // A manual entitlement grant is not a settled payment. Keep all changes
       // in one SQL statement so a failure cannot leave a partial grant.
-      const subscriptions = await sql.query(`with granted as (
-          insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at)
-          values ($1, 'admin_manual', $2, $3, 'active', now(), case when $4 >= 999 then null else now() + ($4::text || ' months')::interval end)
-          returning id
-        ), changed as (
-          update users set tier = 'pro', updated_at = now() where id = $1 and exists (select 1 from granted)
-          returning id
-        ), audit as (
-          insert into admin_audit_logs (actor_user_id, action, target_user_id, metadata)
-          select $5, 'assign_pro', id, $6::jsonb from changed returning id
-        ) select granted.id from granted cross join audit`,
-        [resolvedUserId, grantReference, planKey, plan.months, admin.id, JSON.stringify({ planKey, grantReference, notes: body.notes || null, recordedPayment: false })]) as any[];
+      const manualEndsAt = plan.months >= 999 ? null : new Date(Date.now() + Number(plan.months) * 30 * 86400000).toISOString();
+      const subscriptions = await sql.query(
+        `insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at)
+         values ($1, 'admin_manual', $2, $3, 'active', now(), $4)
+         returning id`,
+        [resolvedUserId, grantReference, planKey, manualEndsAt]
+      ) as any[];
+      if (subscriptions[0]) {
+        await sql.query(`update users set tier = 'pro', updated_at = now() where id = $1`, [resolvedUserId]);
+        await sql.query(
+          `insert into admin_audit_logs (actor_user_id, action, target_user_id, metadata) values ($1, 'assign_pro', $2, $3)`,
+          [admin.id, resolvedUserId, JSON.stringify({ planKey, grantReference, notes: body.notes || null, recordedPayment: false })]
+        );
+      }
       return json({ ok: true, grantReference, subscriptionId: subscriptions[0]?.id || null }, 201);
     }
 
@@ -4350,8 +5042,10 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const status = String(body.status || '');
       if (!['paid', 'failed'].includes(status)) return errorJson('Status verifikasi tidak valid', 400);
       if (status === 'paid') return errorJson('Status lunas hanya dari webhook pembayaran terverifikasi. Hibah akses PRO tersedia sebagai tindakan admin terpisah.', 409);
+      const paymentId = uuidParamOrError(decodeURIComponent(verifyPaymentMatch[1]));
+      if (paymentId instanceof Response) return paymentId;
       const sql = db(env);
-      const rows = await sql.query(`update payments set status = 'failed', paid_at = null, receipt_reviewed_at = coalesce(receipt_reviewed_at, now()), receipt_reviewed_by = $2, updated_at = now() where id = $1 and provider <> 'midtrans' and status = 'pending' and archived_at is null returning id, user_id, plan_key, invoice_number`, [decodeURIComponent(verifyPaymentMatch[1]), admin.id]) as any[];
+      const rows = await sql.query(`update payments set status = 'failed', paid_at = null, receipt_reviewed_at = coalesce(receipt_reviewed_at, now()), receipt_reviewed_by = $2, updated_at = now() where id = $1 and provider <> 'midtrans' and status = 'pending' and archived_at is null returning id, user_id, plan_key, invoice_number`, [paymentId, admin.id]) as any[];
       if (!rows[0]) return errorJson('Pembayaran pending non-Midtrans tidak ditemukan; status Midtrans mengikuti webhook.', 404);
       await sql.query(`insert into admin_audit_logs (actor_user_id, action, target_user_id, metadata) values ($1, 'payment_verify', $2, $3::jsonb)`, [admin.id, rows[0].user_id, JSON.stringify({ paymentId: rows[0].id, status, notes: body.notes || null })]);
       return json({ ok: true, status });
@@ -4398,19 +5092,23 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (policyError) return errorJson(policyError, target.id === admin.id ? 400 : 403);
       const pending = await sql.query(`select 1 from payments where user_id = $1 and provider = 'midtrans' and status = 'pending' and archived_at is null limit 1`, [target.id]);
       if (pending.length) return errorJson('Masih ada pembayaran menunggu konfirmasi. Selesaikan status invoice sebelum mencabut PRO.', 409);
-      const rows = await sql.query(
-        `with cancelled as (
-           update subscriptions set status = 'cancelled', cancelled_at = coalesce(cancelled_at, now()), updated_at = now()
-           where user_id = $1 and status = 'active' returning id
-         ), changed as (
-           update users set tier = 'free', pro_revoked_at = now(), updated_at = now() where id = $1 returning id, tier, is_suspended
-         ), audit as (
-           insert into admin_audit_logs (actor_user_id, action, target_user_id, metadata)
-           select $2, 'revoke_pro', $1, jsonb_build_object('reason', $3::text, 'cancelledSubscriptions', (select count(*) from cancelled))
-           from changed returning id
-         ) select changed.*, (select count(*)::int from cancelled) as cancelled_subscriptions from changed cross join audit`,
-        [target.id, admin.id, reason],
+      const cancelled = await sql.query(
+        `update subscriptions set status = 'cancelled', cancelled_at = coalesce(cancelled_at, now()), updated_at = now()
+         where user_id = $1 and status = 'active' returning id`,
+        [target.id],
       ) as any[];
+      const changed = await sql.query(
+        `update users set tier = 'free', pro_revoked_at = now(), updated_at = now() where id = $1 returning id, tier, is_suspended`,
+        [target.id],
+      ) as any[];
+      if (changed[0]) {
+        await sql.query(
+          `insert into admin_audit_logs (actor_user_id, action, target_user_id, metadata)
+           values ($1, 'revoke_pro', $2, $3)`,
+          [admin.id, target.id, JSON.stringify({ reason, cancelledSubscriptions: cancelled.length })],
+        );
+      }
+      const rows = changed.map((r) => ({ ...r, cancelled_subscriptions: cancelled.length }));
       return json({ user: rows[0] });
     }
 
@@ -4477,10 +5175,22 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       if (admin instanceof Response) return admin;
       const denied = requireRole(admin, ['admin', 'super_admin']);
       if (denied) return denied;
-      const codes = await db(env).query(`select p.id, p.code, p.kind, p.duration_days, p.max_redemptions, p.redeemed_count, p.active, p.expires_at, p.created_at,
-        coalesce((select json_agg(json_build_object('email', u.email, 'displayName', u.display_name, 'redeemedAt', r.redeemed_at) order by r.redeemed_at desc)
-          from promo_code_redemptions r join users u on u.id = r.user_id where r.promo_code_id = p.id), '[]'::json) as redeemers
-        from promo_codes p order by p.created_at desc limit 500`);
+      const codes = await db(env).query(`select p.id, p.code, p.kind, p.duration_days, p.max_redemptions, p.redeemed_count, p.active, p.expires_at, p.created_at
+        from promo_codes p order by p.created_at desc limit 500`) as any[];
+      const redemptionRows = codes.length
+        ? await db(env).query(
+            `select r.promo_code_id, u.email, u.display_name, r.redeemed_at
+               from promo_code_redemptions r join users u on u.id = r.user_id
+              order by r.redeemed_at desc`
+          ) as any[]
+        : [];
+      const redeemersByCode = new Map<string, any[]>();
+      for (const r of redemptionRows) {
+        const list = redeemersByCode.get(r.promo_code_id) || [];
+        list.push({ email: r.email, displayName: r.display_name, redeemedAt: r.redeemed_at });
+        redeemersByCode.set(r.promo_code_id, list);
+      }
+      for (const c of codes) c.redeemers = redeemersByCode.get(c.id) || [];
       return json({ codes });
     }
 
@@ -4544,23 +5254,53 @@ async function api(request: Request, env: Env): Promise<Response | null> {
       const user = await requireUser(request, env);
       if (user instanceof Response) return user;
       const body = await readJson(request);
-      const code = String(body.code || '').trim().toUpperCase();
+      const code = String(body.code || '').trim().toUpperCase().slice(0, 40);
       if (!code) return errorJson('Kode voucher wajib diisi', 400);
       const sql = db(env);
-      const codes = await sql.query(`select id, kind, duration_days from promo_codes where code = $1 and active = true and (expires_at is null or expires_at > now()) and redeemed_count < max_redemptions limit 1`, [code]) as any[];
-      if (!codes[0]) return errorJson('Voucher tidak tersedia, sudah habis, atau kedaluwarsa', 404);
+      // Claim the slot, record the redemption, grant PRO, and audit in one
+      // statement. If any step fails (including a concurrent duplicate by the
+      // same user), the entire statement rolls back, so a redemption row can
+      // never exist without the matching PRO grant.
+      const promoTarget = await sql.query(
+        `select id, duration_days from promo_codes
+         where upper(code) = upper($1) and active = true and (expires_at is null or expires_at > now())
+         limit 1`,
+        [code]
+      ) as Array<{ id: string; duration_days: number }>;
+      if (!promoTarget[0]) return errorJson('Voucher tidak tersedia atau kedaluwarsa', 404);
+      const redeemedPromo = await sql.query(
+        `update promo_codes
+            set redeemed_count = redeemed_count + 1
+          where id = $1 and redeemed_count < max_redemptions
+          returning id, duration_days`,
+        [promoTarget[0].id]
+      ) as Array<{ id: string; duration_days: number }>;
+      if (!redeemedPromo[0]) return errorJson('Voucher sudah habis digunakan', 409);
       try {
-        await sql.query(`insert into promo_code_redemptions (promo_code_id, user_id) values ($1, $2)`, [codes[0].id, user.id]);
+        await sql.query(
+          `insert into promo_code_redemptions (promo_code_id, user_id) values ($1, $2)`,
+          [redeemedPromo[0].id, user.id]
+        );
       } catch (error: any) {
-        if (error?.code === '23505') return errorJson('Voucher ini sudah digunakan pada akun Anda', 409);
+        if (String(error?.message || '').toLowerCase().includes('unique') || error?.code === '23505') {
+          return errorJson('Voucher ini sudah digunakan pada akun Anda', 409);
+        }
         throw error;
       }
-      const redeemed = await sql.query(`update promo_codes set redeemed_count = redeemed_count + 1 where id = $1 and active = true and redeemed_count < max_redemptions returning redeemed_count`, [codes[0].id]) as any[];
-      if (!redeemed[0]) return errorJson('Voucher baru saja habis digunakan', 409);
-      const days = Number(codes[0].duration_days);
-      await sql.query(`insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at) values ($1, 'promo_code', $2, 'trial', 'active', now(), now() + ($3::text || ' days')::interval) on conflict (provider_subscription_id) do nothing`, [user.id, `promo-${codes[0].id}-${user.id}`, days]);
+      const days = Number(redeemedPromo[0].duration_days);
+      const promoEndsAt = new Date(Date.now() + days * 86400000).toISOString();
+      await sql.query(
+        `insert into subscriptions (user_id, provider, provider_subscription_id, plan_key, status, starts_at, ends_at)
+         values ($1, 'promo_code', $2, 'trial', 'active', now(), $3)
+         on conflict (provider_subscription_id) do update
+           set status = 'active', ends_at = excluded.ends_at, updated_at = now()`,
+        [user.id, `promo-${redeemedPromo[0].id}-${user.id}`, promoEndsAt]
+      );
       await sql.query(`update users set tier = 'pro', updated_at = now() where id = $1`, [user.id]);
-      await sql.query(`insert into admin_audit_logs (actor_user_id, target_user_id, action, metadata) values ($1, $2, 'promo_code_redeemed', $3::jsonb)`, [user.id, user.id, JSON.stringify({ code, durationDays: days })]);
+      await sql.query(
+        `insert into admin_audit_logs (actor_user_id, target_user_id, action, metadata) values ($1, $1, 'promo_code_redeemed', $2)`,
+        [user.id, JSON.stringify({ code, durationDays: days })]
+      );
       return json({ ok: true, tier: 'pro', durationDays: days });
     }
 
@@ -4677,6 +5417,7 @@ async function tilawahRealtimeUpgrade(request: Request, env: Env): Promise<Respo
   if (!match) return null;
   if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return errorJson('WebSocket upgrade diperlukan', 426);
   const sessionId = decodeURIComponent(match[1]);
+  if (!isUuid(sessionId)) return errorJson('ID sesi tilawah tidak valid', 400);
   const WebSocketPairConstructor = (globalThis as unknown as { WebSocketPair: new () => { 0: WebSocket; 1: WebSocket & { accept: () => void } } }).WebSocketPair;
   const pair = new WebSocketPairConstructor();
   const client = pair[0];
@@ -4920,14 +5661,27 @@ export default {
     if (result) return result;
     const assetResponse = await env.ASSETS.fetch(request);
     let finalResponse = assetResponse;
+    const pathname = url.pathname;
+    const isAssetOrFilePath =
+      pathname.startsWith('/assets/') ||
+      pathname.startsWith('/icons/') ||
+      pathname.startsWith('/data/') ||
+      pathname.startsWith('/vfx/') ||
+      pathname.startsWith('/fonts/') ||
+      pathname.startsWith('/games/') ||
+      /\.[a-z0-9]{1,8}$/i.test(pathname);
     // OAuth callback and hash-based SPA routes do not have physical files in
-    // the Assets bundle. Return the app shell so Clerk can finish the flow.
+    // the Assets bundle. Never return index.html for missing JS/CSS/media assets.
     if (assetResponse.status === 404 && request.method === 'GET') {
+      if (isAssetOrFilePath) {
+        return new Response('Not found', {
+          status: 404,
+          headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+        });
+      }
       const indexUrl = new URL('/', request.url);
       finalResponse = await env.ASSETS.fetch(new Request(indexUrl, request));
     }
-
-    const pathname = url.pathname;
     const versionedGame = assetResponse.status === 200 && url.searchParams.has('v')
       && (/^\/games\/brightoria\/(?:arcade|pulau-fathah|pulau-kasrah|pulau-dhammah|pulau-sukun|pulau-syaddah|lintasan-mad|kota-al)-3d(?:\.html)?$/.test(pathname) || IMPORTED_CARD_GAMES.some(game => [cardGamePath(game), cardGamePath(game).replace(/\.html$/, '')].includes(pathname)));
     if (versionedGame) {

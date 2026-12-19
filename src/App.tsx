@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { RouteLoadBoundary, RouteLoading } from './components/common/RouteLoadBoundary';
+import { RouteLoadBoundary, RouteLoading, lazyWithRetry } from './components/common/RouteLoadBoundary';
 import React, { useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import { NavigationTab, ChildProfile, ChildAyahProgress, UserAccount, MemorizationBlock, BroadcastAnnouncement } from './types';
 import { getVerifiedAccountTier } from './services/accountAccess';
@@ -26,38 +26,38 @@ import { AndroidInstallPrompt } from './components/common/AndroidInstallPrompt';
 import { useShareVisibility } from './hooks/useShareVisibility';
 import { QuietActionButton } from './components/common/QuietActionButton';
 
-const BerandaHome = React.lazy(() => import('./components/beranda/BerandaHome').then((module) => ({ default: module.BerandaHome })));
-const TahfizHome = React.lazy(() => import('./components/tahfiz/TahfizHome').then((module) => ({ default: module.TahfizHome })));
-const DengarModule = React.lazy(() => import('./components/tahfiz/DengarModule').then((module) => ({ default: module.DengarModule })));
-const LatihanMenu = React.lazy(() => import('./components/tahfiz/LatihanMenu').then((module) => ({ default: module.LatihanMenu })));
-const ZiadahModule = React.lazy(() => import('./components/tahfiz/ZiadahModule').then((module) => ({ default: module.ZiadahModule })));
-const ZiadahPlayer = React.lazy(() => import('./components/tahfiz/ZiadahPlayer').then((module) => ({ default: module.ZiadahPlayer })));
-const MurojaahModule = React.lazy(() => import('./components/tahfiz/MurojaahModule').then((module) => ({ default: module.MurojaahModule })));
-const HafalanModule = React.lazy(() => import('./components/tahfiz/HafalanModule').then((module) => ({ default: module.HafalanModule })));
-const AlQuranHub = React.lazy(() => import('./components/alQuran/AlQuranHub').then((module) => ({ default: module.AlQuranHub })));
-const IqraModule = React.lazy(() => import('./components/alQuran/IqraModule').then((module) => ({ default: module.IqraModule })));
-const TajwidModule = React.lazy(() => import('./components/alQuran/TajwidModule').then((module) => ({ default: module.TajwidModule })));
-const TilawahModule = React.lazy(() => import('./components/alQuran/TilawahModule').then((module) => ({ default: module.TilawahModule })));
-const BahasaQuranModule = React.lazy(() => import('./components/alQuran/BahasaQuranModule').then((module) => ({ default: module.BahasaQuranModule })));
-const TafsirModule = React.lazy(() => import('./components/alQuran/TafsirModule').then((module) => ({ default: module.TafsirModule })));
-const AsbabNuzulModule = React.lazy(() => import('./components/alQuran/AsbabNuzulModule').then((module) => ({ default: module.AsbabNuzulModule })));
-const GameHub = React.lazy(() => import('./components/game/GameHub').then((module) => ({ default: module.GameHub })));
-const AkunHome = React.lazy(() => import('./components/akun/AkunHome').then((module) => ({ default: module.AkunHome })));
-const PusatIbadahDoaModal = React.lazy(() => import('./components/ibadah/PusatIbadahDoaModal').then((module) => ({ default: module.PusatIbadahDoaModal })));
-const AdminDashboard = React.lazy(() => import('./components/admin/AdminDashboard').then((module) => ({ default: module.AdminDashboard })));
-const TeacherDashboard = React.lazy(() => import('./components/teacher/TeacherDashboard').then((module) => ({ default: module.TeacherDashboard })));
-const BroadcastNoticeModal = React.lazy(() => import('./components/broadcast/BroadcastNoticeModal').then((module) => ({ default: module.BroadcastNoticeModal })));
-const SantriProgressCalendarModal = React.lazy(() => import('./components/calendar/SantriProgressCalendarModal').then((module) => ({ default: module.SantriProgressCalendarModal })));
-const ChildProfileModal = React.lazy(() => import('./components/akun/ChildProfileModal').then((module) => ({ default: module.ChildProfileModal })));
-const QuickChildSwitcherModal = React.lazy(() => import('./components/akun/QuickChildSwitcherModal').then((module) => ({ default: module.QuickChildSwitcherModal })));
-const AuthModal = React.lazy(() => import('./components/auth/AuthModal').then((module) => ({ default: module.AuthModal })));
-const ProVsFreeModal = React.lazy(() => import('./components/subscription/ProVsFreeModal').then((module) => ({ default: module.ProVsFreeModal })));
-const PaymentCheckoutModal = React.lazy(() => import('./components/subscription/PaymentCheckoutModal').then((module) => ({ default: module.PaymentCheckoutModal })));
-const AiTokenTopupModal = React.lazy(() => import('./components/subscription/AiTokenTopupModal').then((module) => ({ default: module.AiTokenTopupModal })));
-const StarShopModal = React.lazy(() => import('./components/subscription/StarShopModal').then((module) => ({ default: module.StarShopModal })));
-const ShareModal = React.lazy(() => import('./components/common/ShareModal').then((module) => ({ default: module.ShareModal })));
+const BerandaHome = lazyWithRetry(() => import('./components/beranda/BerandaHome').then((module) => ({ default: module.BerandaHome })));
+const TahfizHome = lazyWithRetry(() => import('./components/tahfiz/TahfizHome').then((module) => ({ default: module.TahfizHome })));
+const DengarModule = lazyWithRetry(() => import('./components/tahfiz/DengarModule').then((module) => ({ default: module.DengarModule })));
+const LatihanMenu = lazyWithRetry(() => import('./components/tahfiz/LatihanMenu').then((module) => ({ default: module.LatihanMenu })));
+const ZiadahModule = lazyWithRetry(() => import('./components/tahfiz/ZiadahModule').then((module) => ({ default: module.ZiadahModule })));
+const ZiadahPlayer = lazyWithRetry(() => import('./components/tahfiz/ZiadahPlayer').then((module) => ({ default: module.ZiadahPlayer })));
+const MurojaahModule = lazyWithRetry(() => import('./components/tahfiz/MurojaahModule').then((module) => ({ default: module.MurojaahModule })));
+const HafalanModule = lazyWithRetry(() => import('./components/tahfiz/HafalanModule').then((module) => ({ default: module.HafalanModule })));
+const AlQuranHub = lazyWithRetry(() => import('./components/alQuran/AlQuranHub').then((module) => ({ default: module.AlQuranHub })));
+const IqraModule = lazyWithRetry(() => import('./components/alQuran/IqraModule').then((module) => ({ default: module.IqraModule })));
+const TajwidModule = lazyWithRetry(() => import('./components/alQuran/TajwidModule').then((module) => ({ default: module.TajwidModule })));
+const TilawahModule = lazyWithRetry(() => import('./components/alQuran/TilawahModule').then((module) => ({ default: module.TilawahModule })));
+const BahasaQuranModule = lazyWithRetry(() => import('./components/alQuran/BahasaQuranModule').then((module) => ({ default: module.BahasaQuranModule })));
+const TafsirModule = lazyWithRetry(() => import('./components/alQuran/TafsirModule').then((module) => ({ default: module.TafsirModule })));
+const AsbabNuzulModule = lazyWithRetry(() => import('./components/alQuran/AsbabNuzulModule').then((module) => ({ default: module.AsbabNuzulModule })));
+const GameHub = lazyWithRetry(() => import('./components/game/GameHub').then((module) => ({ default: module.GameHub })));
+const AkunHome = lazyWithRetry(() => import('./components/akun/AkunHome').then((module) => ({ default: module.AkunHome })));
+const PusatIbadahDoaModal = lazyWithRetry(() => import('./components/ibadah/PusatIbadahDoaModal').then((module) => ({ default: module.PusatIbadahDoaModal })));
+const AdminDashboard = lazyWithRetry(() => import('./components/admin/AdminDashboard').then((module) => ({ default: module.AdminDashboard })));
+const TeacherDashboard = lazyWithRetry(() => import('./components/teacher/TeacherDashboard').then((module) => ({ default: module.TeacherDashboard })));
+const BroadcastNoticeModal = lazyWithRetry(() => import('./components/broadcast/BroadcastNoticeModal').then((module) => ({ default: module.BroadcastNoticeModal })));
+const SantriProgressCalendarModal = lazyWithRetry(() => import('./components/calendar/SantriProgressCalendarModal').then((module) => ({ default: module.SantriProgressCalendarModal })));
+const ChildProfileModal = lazyWithRetry(() => import('./components/akun/ChildProfileModal').then((module) => ({ default: module.ChildProfileModal })));
+const QuickChildSwitcherModal = lazyWithRetry(() => import('./components/akun/QuickChildSwitcherModal').then((module) => ({ default: module.QuickChildSwitcherModal })));
+const AuthModal = lazyWithRetry(() => import('./components/auth/AuthModal').then((module) => ({ default: module.AuthModal })));
+const ProVsFreeModal = lazyWithRetry(() => import('./components/subscription/ProVsFreeModal').then((module) => ({ default: module.ProVsFreeModal })));
+const PaymentCheckoutModal = lazyWithRetry(() => import('./components/subscription/PaymentCheckoutModal').then((module) => ({ default: module.PaymentCheckoutModal })));
+const AiTokenTopupModal = lazyWithRetry(() => import('./components/subscription/AiTokenTopupModal').then((module) => ({ default: module.AiTokenTopupModal })));
+const StarShopModal = lazyWithRetry(() => import('./components/subscription/StarShopModal').then((module) => ({ default: module.StarShopModal })));
+const ShareModal = lazyWithRetry(() => import('./components/common/ShareModal').then((module) => ({ default: module.ShareModal })));
 
-const MilestoneCelebrationModal = React.lazy(() => import('./components/companion/MilestoneCelebrationModal').then((module) => ({ default: module.MilestoneCelebrationModal })));
+const MilestoneCelebrationModal = lazyWithRetry(() => import('./components/companion/MilestoneCelebrationModal').then((module) => ({ default: module.MilestoneCelebrationModal })));
 
 type NavigationRoute = {
   tab: NavigationTab;
@@ -201,6 +201,14 @@ export default function App() {
   const [showStarShopModal, setShowStarShopModal] = useState<boolean>(false);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | 'switch'>('register');
+  // Native Google sign-in never reloads the page, so the modal must close as soon
+  // as a previously signed-out session becomes signed in.
+  const wasSignedInRef = React.useRef(isSignedIn);
+  useEffect(() => {
+    const wasSignedIn = wasSignedInRef.current;
+    wasSignedInRef.current = isSignedIn;
+    if (!wasSignedIn && isSignedIn && showAuthModal) setShowAuthModal(false);
+  }, [isSignedIn, showAuthModal]);
   useEffect(() => {
     const handleOpenAuth = (event: Event) => {
       const mode = (event as CustomEvent<{ mode?: 'login' | 'register' | 'switch' }>).detail?.mode || 'login';
@@ -245,42 +253,69 @@ export default function App() {
     return false;
   });
 
+  const hasRegisteredChild = isSignedIn && childrenList.some((child) => child.id !== 'guest-child');
+
   // Published announcements are served by Neon so every device receives the
   // same production content. localStorage is used only for this browser's
   // dismissed/read marker, never as the source of the announcement itself.
   useEffect(() => {
-    void fetch('/api/broadcasts')
-      .then(async (response) => {
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || 'Broadcast unavailable');
-        const readIds = JSON.parse(localStorage.getItem('cahaya_tahfiz_read_broadcast_ids') || '[]') as string[];
-        const broadcasts: BroadcastAnnouncement[] = (payload.broadcasts || []).map((item: any) => ({
-          id: item.id,
-          title: item.title,
-          category: item.category,
-          audience: item.audience,
-          content: item.content,
-          badge: item.badge || undefined,
-          priority: item.priority || 'normal',
-          mediaType: item.media_type || 'none',
-          mediaUrl: item.media_url || undefined,
-          mediaCaption: item.media_caption || undefined,
-          actionLabel: item.action_label || undefined,
-          actionTarget: item.action_target || undefined,
-          isPushNotification: Boolean(item.is_push_notification),
-          createdAt: item.created_at,
-          sentAt: item.sent_at || undefined,
-          status: item.status,
-          impressionsCount: 0,
-          clicksCount: 0,
-          authorAdmin: item.author_admin || 'Admin',
-        }));
-        setUnreadBroadcasts(broadcasts.filter((item) => !readIds.includes(item.id)));
-      })
-      .catch(() => {
-        // An unavailable notification feed must not block the application.
-      });
-  }, []);
+    let cancelled = false;
+    const loadBroadcasts = () => {
+      void fetch('/api/broadcasts')
+        .then(async (response) => {
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(payload.error || 'Broadcast unavailable');
+          let readIds: string[] = [];
+          try {
+            const parsed = JSON.parse(localStorage.getItem('cahaya_tahfiz_read_broadcast_ids') || '[]');
+            if (Array.isArray(parsed)) readIds = parsed.filter((id): id is string => typeof id === 'string');
+          } catch { /* Read markers are optional; blocked storage must not hide announcements. */ }
+          const broadcasts: BroadcastAnnouncement[] = (payload.broadcasts || []).map((item: any) => ({
+            id: item.id,
+            title: item.title,
+            category: item.category,
+            audience: item.audience,
+            content: item.content,
+            badge: item.badge || undefined,
+            priority: item.priority || 'normal',
+            mediaType: item.media_type || 'none',
+            mediaUrl: item.media_url || undefined,
+            mediaCaption: item.media_caption || undefined,
+            actionLabel: item.action_label || undefined,
+            actionTarget: item.action_target || undefined,
+            isPushNotification: Boolean(item.is_push_notification),
+            createdAt: item.created_at,
+            sentAt: item.sent_at || undefined,
+            status: item.status,
+            impressionsCount: 0,
+            clicksCount: 0,
+            authorAdmin: item.author_admin || 'Admin',
+          }));
+          const visible = broadcasts.filter((item) => {
+            if (readIds.includes(item.id)) return false;
+            const audience = item.audience || 'all';
+            if (audience === 'all') return true;
+            if (audience === 'free_users') return accountTier === 'free';
+            if (audience === 'pro_users') return accountTier === 'pro';
+            if (audience === 'wali_santri' || audience === 'santri_aktif') return hasRegisteredChild;
+            return true;
+          });
+          if (!cancelled) setUnreadBroadcasts(visible);
+        })
+        .catch(() => {
+          // An unavailable notification feed must not block the application.
+        });
+    };
+    loadBroadcasts();
+    const refresh = () => { if (document.visibilityState !== 'hidden') loadBroadcasts(); };
+    window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [accountTier, hasRegisteredChild]);
   const [calendarInitialTab, setCalendarInitialTab] = useState<'smart_goal' | 'rekap' | 'adab' | 'target' | 'ujian'>('smart_goal');
   const [calendarOpenWizard, setCalendarOpenWizard] = useState<boolean>(false);
 
@@ -712,7 +747,15 @@ export default function App() {
           activeChild={activeChild}
           childrenList={childrenList}
           onSwitchChild={handleSwitchChild}
-          onOpenAddChild={() => setShowAddChildModal(true)}
+          onOpenAddChild={() => {
+            // Guests need a Google account before a learner profile can be saved.
+            if (!isSignedIn || !userAccount.isRegistered) {
+              setAuthModalMode('register');
+              setShowAuthModal(true);
+              return;
+            }
+            setShowAddChildModal(true);
+          }}
           userAccount={presentationAccount}
           onOpenAuth={(mode) => {
             setAuthModalMode(mode);
@@ -834,10 +877,11 @@ export default function App() {
             <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={() => {
-                  setActiveBroadcastNotice(unreadBroadcasts[0]);
-                  StorageService.recordBroadcastImpression(unreadBroadcasts[0].id);
-                  StorageService.markBroadcastAsRead(unreadBroadcasts[0].id);
-                  setUnreadBroadcasts(StorageService.getUnreadBroadcasts());
+                  const notice = unreadBroadcasts[0];
+                  if (!notice) return;
+                  setActiveBroadcastNotice(notice);
+                  StorageService.markBroadcastAsRead(notice.id);
+                  setUnreadBroadcasts((items) => items.filter((item) => item.id !== notice.id));
                 }}
                 className="px-3 py-1.5 rounded-xl bg-slate-950 text-white font-black text-xs hover:bg-slate-900 active:scale-95 transition-all cursor-pointer whitespace-nowrap shadow-xs"
               >
@@ -845,8 +889,10 @@ export default function App() {
               </button>
               <button
                 onClick={() => {
-                  StorageService.markBroadcastAsRead(unreadBroadcasts[0].id);
-                  setUnreadBroadcasts(StorageService.getUnreadBroadcasts());
+                  const notice = unreadBroadcasts[0];
+                  if (!notice) return;
+                  StorageService.markBroadcastAsRead(notice.id);
+                  setUnreadBroadcasts((items) => items.filter((item) => item.id !== notice.id));
                 }}
                 className="p-1 rounded-lg hover:bg-black/10 text-slate-900 cursor-pointer"
                 title="Tutup"
@@ -891,7 +937,7 @@ export default function App() {
               </QuietActionButton>
             </div>
           )}
-          <RouteLoadBoundary key={`${activeTab}:${tahfizSubView}:${alQuranSubView}`}><React.Suspense fallback={<RouteLoading />}>
+          <RouteLoadBoundary key={`${activeTab}:${tahfizSubView}:${alQuranSubView}`} resetKey={`${activeTab}:${tahfizSubView}:${alQuranSubView}`}><React.Suspense fallback={<RouteLoading />}>
           {/* TAB 1: BERANDA */}
           {activeTab === 'beranda' && (
             <BerandaHome

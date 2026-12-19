@@ -78,7 +78,8 @@ type ExternalGameId = ImportedCardGameId
   | 'brightoria_mad'
   | 'brightoria_kota_al';
 
-const IqraLetterGame = React.lazy(() => import('../alQuran/IqraMilestoneGameModal').then(m => ({ default: m.IqraMilestoneGameModal })));
+import { lazyWithRetry } from '../common/RouteLoadBoundary';
+const IqraLetterGame = lazyWithRetry(() => import('../alQuran/IqraMilestoneGameModal').then(m => ({ default: m.IqraMilestoneGameModal })));
 
 const EXTERNAL_GAME_PATHS: Record<ExternalGameId, { title: string; path: string }> = {
   ...Object.fromEntries(IMPORTED_CARD_GAMES.map(game => [game.id, { title:game.title, path:cardGamePath(game) }])) as Record<ImportedCardGameId,{title:string;path:string}>,
@@ -174,6 +175,7 @@ export const GameHub: React.FC<GameHubProps> = ({
   }, [externalGame]);
   const [score, setScore] = useState<number>(0);
   const [showCelebration, setShowCelebration] = useState<boolean>(false);
+  const [lastReward, setLastReward] = useState<{ stars: number; xp: number }>({ stars: 0, xp: 0 });
   const [showVoiceSttModal, setShowVoiceSttModal] = useState<boolean>(false);
   const [companionStateVersion, setCompanionStateVersion] = useState<number>(0);
   const [gradeYear, setGradeYear] = useState<number>(() => {
@@ -242,6 +244,8 @@ export const GameHub: React.FC<GameHubProps> = ({
   const [unlockedClues, setUnlockedClues] = useState<number>(1);
   const [surahGuessSelected, setSurahGuessSelected] = useState<number | null>(null);
   const [surahGuessFeedback, setSurahGuessFeedback] = useState<'correct' | 'wrong' | null>(null);
+  const gameSessionIdRef = useRef<string>(typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `sess-${Date.now()}`);
+  const finishScheduledRef = useRef<boolean>(false);
 
   const activeChild = StorageService.getActiveChild();
   const companion = CompanionService.getCompanionData(childId);
@@ -262,7 +266,7 @@ export const GameHub: React.FC<GameHubProps> = ({
     setScore((prev) => prev + bonusScore);
     const earnedXp = CompanionService.getGameXpReward(childId);
     const earnedStars = CompanionService.getGameStarReward(childId);
-    const today = new Date().toISOString().split('T')[0];
+    const today = StorageService.localDateKey();
 
     StorageService.recordPoints(
       childId,
@@ -271,16 +275,16 @@ export const GameHub: React.FC<GameHubProps> = ({
       earnedStars,
       `Bermain game Qur'an: ${activeGame}`,
       'game_session',
-      `${activeGame || 'game'}_${today}_${Date.now()}`
+      `${activeGame || 'game'}_${today}_${gameSessionIdRef.current}`
     );
 
     const gameTitles: Record<string, string> = {
       santri_duel: 'Duel Kuis Santri ⚔️',
-      continue_ayah: 'Sambung Ayat (PVP)',
+      continue_ayah: 'Sambung Ayat',
       arrange_ayah: 'Susun Ayat',
       iqra_letters: 'Susun Huruf Al-Qur’an',
-      missing_word: 'Hujan Kata',
-      hijaiyah_sound: 'Lebah Ejaan',
+      missing_word: 'Kata yang Hilang',
+      hijaiyah_sound: 'Tebak Suara Huruf',
       arabic_matching: 'Cocokkan Kata & Arti',
       tajwid_class: 'Klasifikasi Tajwid',
       guess_surah: 'Detektif Surah',
@@ -314,6 +318,7 @@ export const GameHub: React.FC<GameHubProps> = ({
 
     CompanionService.recordActivity(childId, 'game', earnedXp, earnedStars);
     setCompanionStateVersion((v) => v + 1);
+    setLastReward({ stars: earnedStars, xp: earnedXp });
     SoundEffects.playFanfareSound();
     triggerPopConfetti();
     setShowCelebration(true);
@@ -406,6 +411,14 @@ export const GameHub: React.FC<GameHubProps> = ({
 
   // Start selected game
   const handleStartGame = (gameId: GameType | ExternalGameId) => {
+    if (gameId && !StorageService.isGameUnlocked(gameId, accountTier)) {
+      // Guests need an account before a paid upgrade makes sense.
+      if (accountTier === 'guest') onOpenRegisterModal?.();
+      else onOpenUpgradeModal?.();
+      return;
+    }
+    gameSessionIdRef.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `sess-${Date.now()}`;
+    finishScheduledRef.current = false;
     if (gameId && gameId in EXTERNAL_GAME_PATHS) {
       externalBaselineStarsRef.current = readCardCurriculum(childId).total;
       setActiveGame(null);
@@ -414,10 +427,6 @@ export const GameHub: React.FC<GameHubProps> = ({
     }
     if (gameId === 'voice_stt') {
       setShowVoiceSttModal(true);
-      return;
-    }
-    if (gameId && !StorageService.isGameUnlocked(gameId, accountTier)) {
-      onOpenUpgradeModal?.();
       return;
     }
     setActiveGame(gameId as GameType);
@@ -642,6 +651,7 @@ export const GameHub: React.FC<GameHubProps> = ({
   const handleSelectArabicMatch = (idx: number) => {
     if (matchedPairs.has(idx)) return;
     const item = matchingPairs.find((p) => p.id === idx);
+    if (matchedPairs.has(idx) || finishScheduledRef.current) return;
     if (item) speakHijaiyah(item.arabic);
 
     setSelectedArabicIndex(idx);
@@ -654,7 +664,7 @@ export const GameHub: React.FC<GameHubProps> = ({
         SoundEffects.playRewardSound();
         const nextSet = new Set([...matchedPairs, idx]);
         setMatchedPairs(nextSet);
-        setScore((s) => s + 10);
+        setScore(nextSet.size * 10);
         setSelectedArabicIndex(null);
         setSelectedMeaningIndex(null);
         triggerPopConfetti();
@@ -666,8 +676,10 @@ export const GameHub: React.FC<GameHubProps> = ({
         }
 
         if (nextSet.size === matchingPairs.length) {
+          finishScheduledRef.current = true;
           if (matchingRoundIndex < matchingRounds.length - 1) {
             setTimeout(() => {
+              finishScheduledRef.current = false;
               setMatchingRoundIndex((r) => r + 1);
               setMatchedPairs(new Set());
               setSelectedArabicIndex(null);
@@ -691,7 +703,7 @@ export const GameHub: React.FC<GameHubProps> = ({
   };
 
   const handleSelectMeaningMatch = (idx: number) => {
-    if (matchedPairs.has(idx)) return;
+    if (matchedPairs.has(idx) || finishScheduledRef.current) return;
     setSelectedMeaningIndex(idx);
     setMatchingError(false);
 
@@ -701,7 +713,7 @@ export const GameHub: React.FC<GameHubProps> = ({
         SoundEffects.playRewardSound();
         const nextSet = new Set([...matchedPairs, idx]);
         setMatchedPairs(nextSet);
-        setScore((s) => s + 10);
+        setScore(nextSet.size * 10);
         setSelectedArabicIndex(null);
         setSelectedMeaningIndex(null);
         triggerPopConfetti();
@@ -713,8 +725,10 @@ export const GameHub: React.FC<GameHubProps> = ({
         }
 
         if (nextSet.size === matchingPairs.length) {
+          finishScheduledRef.current = true;
           if (matchingRoundIndex < matchingRounds.length - 1) {
             setTimeout(() => {
+              finishScheduledRef.current = false;
               setMatchingRoundIndex((r) => r + 1);
               setMatchedPairs(new Set());
               setSelectedArabicIndex(null);
@@ -890,6 +904,9 @@ export const GameHub: React.FC<GameHubProps> = ({
         onBack={() => setActiveGame(null)}
         onFinish={(finalScore) => {
           setScore(finalScore);
+          // Mirrors the duel rewards recorded inside SantriDuelArena so the
+          // celebration never promises a different amount than the ledger.
+          setLastReward(finalScore >= 90 ? { stars: 10, xp: 50 } : { stars: 3, xp: 15 });
           setShowCelebration(true);
         }}
       />
@@ -897,7 +914,7 @@ export const GameHub: React.FC<GameHubProps> = ({
   }
 
   if (activeGame === 'iqra_letters') {
-    const today = new Date().toISOString().split('T')[0];
+    const today = StorageService.localDateKey();
     return (
       <React.Suspense fallback={<p role="status">Menyiapkan kartu huruf…</p>}>
         <IqraLetterGame
@@ -957,7 +974,7 @@ export const GameHub: React.FC<GameHubProps> = ({
               const afterStars = readCardCurriculum(childId).total;
               const deltaStars = Math.max(0, afterStars - externalBaselineStarsRef.current);
               if (deltaStars > 0) {
-                const today = new Date().toISOString().split('T')[0];
+                const today = StorageService.localDateKey();
                 const receipt = StorageService.recordPoints(
                   childId,
                   'GAME',
@@ -2015,8 +2032,8 @@ export const GameHub: React.FC<GameHubProps> = ({
           }}
           title="Permainan Selesai!"
           message={`Skor akhir kamu: ${score}. Terus jelajahi arena game Qur'an lainnya!`}
-          starsEarned={5}
-          xpEarned={20}
+          starsEarned={lastReward.stars}
+          xpEarned={lastReward.xp}
           nextLabel="Kembali ke Arena & Peta Dunia"
           onNext={() => {
             setShowCelebration(false);

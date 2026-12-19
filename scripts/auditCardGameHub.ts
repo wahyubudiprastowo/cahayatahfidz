@@ -13,7 +13,7 @@ try {
  for(const g of await groups.all()) assert.equal(await g.getAttribute('open'),null);
  assert.equal(await page.locator('iframe').count(),0);
  await groups.first().locator('summary').click();
- const next=page.getByRole('button',{name:'Lanjut belajar: Karpet Kartu Lumi',exact:false});await next.click();
+ const next=page.getByRole('button',{name:'Lanjut belajar: Lumi Kartu Terbang',exact:false});await next.click();
  const firstFrame=page.locator('iframe');await firstFrame.waitFor();
  const firstSource=new URL((await firstFrame.getAttribute('src'))!,'http://127.0.0.1:5175');
  assert(firstSource.pathname.endsWith('/bri-kartu-terbang.html'));

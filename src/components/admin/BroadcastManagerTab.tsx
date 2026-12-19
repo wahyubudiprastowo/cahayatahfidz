@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { NotificationService } from '../../services/notificationService';
 import {
   Megaphone,
   Send,
@@ -95,6 +96,8 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
 
   // Broadcast List State
   const [broadcasts, setBroadcasts] = useState<BroadcastAnnouncement[]>([]);
+  const [subscriberCount, setSubscriberCount] = useState<number>(0);
+  const [testingPush, setTestingPush] = useState<boolean>(false);
   const [nextBroadcastOffset, setNextBroadcastOffset] = useState<number | null>(null);
   const [loadingMoreBroadcasts, setLoadingMoreBroadcasts] = useState(false);
   const [filterCategory, setFilterCategory] = useState<string>('all');
@@ -163,6 +166,7 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || 'Gagal memuat broadcast dari server.');
     setBroadcasts((payload.broadcasts || []).map(mapBroadcast));
+    setSubscriberCount(Number(payload.subscriberCount || 0));
     setNextBroadcastOffset(payload.page?.nextOffset ?? null);
   };
 
@@ -212,7 +216,9 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
         const res = await Notification.requestPermission();
         setNotificationPermission(res);
         if (res === 'granted') {
-          onNotify?.('Izin notifikasi browser admin diberikan. Pengiriman ke pengguna belum aktif.');
+          const token = await getToken();
+          if (token) await NotificationService.registerServerSubscription(token);
+          onNotify?.('Izin notifikasi browser admin diberikan dan perangkat terdaftar untuk Web Push.');
         }
       } catch (e) {
         console.warn('Failed to request notification permission', e);
@@ -355,7 +361,36 @@ export const BroadcastManagerTab: React.FC<BroadcastManagerTabProps> = ({ onNoti
           </div>
           <div className="bg-white/5 backdrop-blur-xs rounded-2xl p-3 border border-white/10">
             <span className="text-xs text-teal-200/80 font-medium block">Distribusi Web Push</span>
-            <span className="text-sm font-black text-amber-300">Belum aktif</span>
+            <span className="text-sm font-black text-emerald-300">Aktif ({subscriberCount} perangkat)</span>
+            <button
+              type="button"
+              disabled={testingPush}
+              onClick={async () => {
+                setTestingPush(true);
+                try {
+                  const token = await getToken();
+                  if (!token) throw new Error('Sesi admin belum tersedia.');
+                  if (NotificationService.getPermissionStatus() !== 'granted') {
+                    await NotificationService.requestPermission();
+                  }
+                  await NotificationService.registerServerSubscription(token);
+                  const r = await fetch('/api/admin/push/test', {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}` },
+                  });
+                  const d = await r.json().catch(() => ({}));
+                  if (!r.ok) throw new Error(d.error || 'Tes push gagal.');
+                  onNotify?.(`Tes push terkirim ke ${d.sent}/${d.total} perangkat admin.`);
+                } catch (err: any) {
+                  onNotify?.(err?.message || 'Tes push gagal.');
+                } finally {
+                  setTestingPush(false);
+                }
+              }}
+              className="mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white cursor-pointer disabled:opacity-50"
+            >
+              {testingPush ? 'Mengirim…' : 'Tes Push Saya'}
+            </button>
           </div>
           <div className="bg-white/5 backdrop-blur-xs rounded-2xl p-3 border border-white/10">
             <span className="text-xs text-teal-200/80 font-medium block">Izin notifikasi browser admin</span>

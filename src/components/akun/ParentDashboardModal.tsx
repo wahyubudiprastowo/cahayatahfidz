@@ -41,8 +41,9 @@ import { getAyahAudioUrl } from '../../data/recitersData';
 import { WeeklyReportService } from '../../services/weeklyReportService';
 import { ProgressLoadBoundary } from '../progress/ProgressLoadBoundary';
 
-const WeeklyProgressCharts = React.lazy(() => import('../progress/WeeklyProgressCharts').then(module => ({ default: module.WeeklyProgressCharts })));
-const DailyDurationBarChart = React.lazy(() => import('../progress/DailyDurationBarChart').then(module => ({ default: module.DailyDurationBarChart })));
+import { lazyWithRetry } from '../common/RouteLoadBoundary';
+const WeeklyProgressCharts = lazyWithRetry(() => import('../progress/WeeklyProgressCharts').then(module => ({ default: module.WeeklyProgressCharts })));
+const DailyDurationBarChart = lazyWithRetry(() => import('../progress/DailyDurationBarChart').then(module => ({ default: module.DailyDurationBarChart })));
 import { Button } from '../common/Button';
 import { EvaluationEngine } from '../../services/evaluationEngine';
 import { useAppAuth } from '../auth/ClerkAuthContext';

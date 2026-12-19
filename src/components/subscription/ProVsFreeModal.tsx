@@ -38,7 +38,7 @@ export const ProVsFreeModal: React.FC<ProVsFreeModalProps> = ({
   const [selectedPlanId, setSelectedPlanId] = useState<string>('1_year');
   const [promoCode, setPromoCode] = useState('');
   const [promoMessage, setPromoMessage] = useState('');
-  const { getToken } = useAppAuth();
+  const { getToken, userId } = useAppAuth();
   const { plans, status: pricingStatus } = usePublishedSubscriptionPlans(isOpen);
 
   if (!isOpen) return null;
@@ -63,7 +63,7 @@ export const ProVsFreeModal: React.FC<ProVsFreeModalProps> = ({
       if (!entitlementResponse.ok || !['free', 'pro'].includes(entitlements.tier)) {
         throw new Error('Voucher tercatat, tetapi status akun belum tersinkron. Muat ulang sebentar lagi.');
       }
-      const updated = StorageService.setServerAccountTier(entitlements.tier);
+      const updated = StorageService.setServerAccountTier(entitlements.tier, userId);
       onPlanChanged(updated);
       setPromoMessage(`Trial PRO aktif selama ${payload.durationDays} hari.`);
     } catch (error: any) {

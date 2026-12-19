@@ -104,7 +104,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
   userAccount,
   onSuccess,
 }) => {
-  const { getToken, isSignedIn } = useAppAuth();
+  const { getToken, isSignedIn, userId } = useAppAuth();
   const isPlayBilling = isAndroidPlayBillingAvailable();
   const { plans, status: pricingStatus } = usePublishedSubscriptionPlans(isOpen);
   const [currentPlanId, setCurrentPlanId] = useState<string>(selectedPlanId);
@@ -118,7 +118,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
 
   // Payment Gateway method
   const [paymentMethod, setPaymentMethod] = useState<'qris' | 'bank_va' | 'ewallet' | 'card' | 'paypal'>('qris');
-  const [selectedBank, setSelectedBank] = useState<'bca' | 'mandiri' | 'bri' | 'bni'>('bca');
+  const [selectedBank, setSelectedBank] = useState<'mandiri' | 'bri' | 'bni' | 'permata'>('mandiri');
   const [selectedEwallet, setSelectedEwallet] = useState<'gopay' | 'shopeepay' | 'ovo' | 'dana'>('gopay');
 
   // Referral discount
@@ -308,7 +308,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
           const entitlementResponse = await fetch('/api/me/entitlements', { headers: { Authorization: `Bearer ${token}` } });
           const entitlements = await entitlementResponse.json().catch(() => ({}));
           if (entitlementResponse.ok && (entitlements.tier === 'pro' || entitlements.tier === 'free')) {
-            onSuccess(StorageService.setServerAccountTier(entitlements.tier));
+            onSuccess(StorageService.setServerAccountTier(entitlements.tier, userId));
             return;
           }
         }
@@ -390,7 +390,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
           createdAt: new Date().toISOString(),
         };
         StorageService.recordPayment(txRecord);
-        const updatedAcc = StorageService.setServerAccountTier('pro');
+        const updatedAcc = StorageService.setServerAccountTier('pro', userId);
         setCompletedTx(txRecord);
         onSuccess(updatedAcc);
         try {
@@ -471,10 +471,10 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
         initial={{ opacity: 0, scale: 0.96, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 15 }}
-        className="bg-white rounded-3xl border border-[#C9E1ED] shadow-2xl max-w-4xl w-full overflow-hidden max-h-[90dvh] my-4 flex flex-col font-sans"
+        className="bg-white rounded-3xl border border-[#C9E1ED] shadow-2xl max-w-4xl w-full overflow-y-auto overscroll-contain max-h-[90dvh] my-4 flex flex-col font-sans"
       >
         {/* Top Header */}
-        <div className="bg-[#164C68] text-white p-4 sm:p-5 flex items-center justify-between">
+        <div className="sticky top-0 z-10 bg-[#164C68] text-white p-4 sm:p-5 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-300 text-amber-950 flex items-center justify-center font-black text-xl shadow-md">
               👑
@@ -824,21 +824,24 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
-                    { id: 'qris', label: 'QRIS 1-Klik', icon: <QrCode size={18} /> },
-                    { id: 'bank_va', label: 'Virtual Account', icon: <Building2 size={18} /> },
-                    { id: 'ewallet', label: 'E-Wallet', icon: <Smartphone size={18} /> },
-                    { id: 'card', label: 'Kartu Kredit/Debit', icon: <CreditCard size={18} /> },
+                    { id: 'qris', label: 'QRIS 1-Klik', icon: <QrCode size={18} />, active: true },
+                    { id: 'bank_va', label: 'Virtual Account', icon: <Building2 size={18} />, active: true },
+                    { id: 'ewallet', label: 'E-Wallet', icon: <Smartphone size={18} />, active: true },
+                    { id: 'card', label: 'Kartu (Segera)', icon: <CreditCard size={18} />, active: false },
                   ].map((m) => {
                     const isSelected = paymentMethod === m.id;
                     return (
                       <button
                         key={m.id}
                         type="button"
-                        onClick={() => setPaymentMethod(m.id as any)}
-                        className={`flex flex-col items-center justify-center p-2.5 rounded-2xl border-2 transition-all cursor-pointer text-center ${
-                          isSelected
-                            ? 'border-[#08B9EF] bg-cyan-50/50 shadow-xs ring-1 ring-[#08B9EF]'
-                            : 'border-slate-200 hover:border-slate-300 bg-white text-slate-600'
+                        disabled={!m.active}
+                        onClick={() => m.active && setPaymentMethod(m.id as any)}
+                        className={`flex flex-col items-center justify-center p-2.5 rounded-2xl border-2 transition-all text-center ${
+                          !m.active
+                            ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
+                            : isSelected
+                            ? 'border-[#08B9EF] bg-cyan-50/50 shadow-xs ring-1 ring-[#08B9EF] cursor-pointer'
+                            : 'border-slate-200 hover:border-slate-300 bg-white text-slate-600 cursor-pointer'
                         }`}
                       >
                         <span className={`mb-1 ${isSelected ? 'text-[#08B9EF]' : 'text-slate-500'}`}>
@@ -888,10 +891,10 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                   {/* Bank selector */}
                   <div className="grid grid-cols-4 gap-1.5">
                     {[
-                      { id: 'bca', name: 'BCA' },
                       { id: 'mandiri', name: 'Mandiri' },
                       { id: 'bri', name: 'BRI' },
                       { id: 'bni', name: 'BNI' },
+                      { id: 'permata', name: 'Permata' },
                     ].map((b) => (
                       <button
                         key={b.id}
@@ -942,19 +945,22 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
                 <div className="p-4 bg-purple-50/70 border border-purple-200 rounded-2xl space-y-3">
                   <div className="grid grid-cols-4 gap-1.5">
                     {[
-                      { id: 'gopay', name: 'GoPay' },
-                      { id: 'shopeepay', name: 'ShopeePay' },
-                      { id: 'ovo', name: 'OVO' },
-                      { id: 'dana', name: 'DANA' },
+                      { id: 'gopay', name: 'GoPay', active: true },
+                      { id: 'shopeepay', name: 'ShopeePay (Segera)', active: false },
+                      { id: 'ovo', name: 'OVO (Segera)', active: false },
+                      { id: 'dana', name: 'DANA (Segera)', active: false },
                     ].map((ew) => (
                       <button
                         key={ew.id}
                         type="button"
-                        onClick={() => setSelectedEwallet(ew.id as any)}
-                        className={`min-h-11 py-1.5 px-2 rounded-xl text-xs font-black transition-all cursor-pointer border flex items-center justify-center ${
-                          selectedEwallet === ew.id
-                            ? 'bg-purple-700 text-white border-purple-700 shadow-2xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                        disabled={!ew.active}
+                        onClick={() => ew.active && setSelectedEwallet(ew.id as any)}
+                        className={`min-h-11 py-1.5 px-2 rounded-xl text-xs font-black transition-all border flex items-center justify-center ${
+                          !ew.active
+                            ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-60'
+                            : selectedEwallet === ew.id
+                            ? 'bg-purple-700 text-white border-purple-700 shadow-2xs cursor-pointer'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 cursor-pointer'
                         }`}
                       >
                         {ew.name}

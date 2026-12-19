@@ -12,10 +12,10 @@ export interface PlanFeatureItem {
 export const PLAN_LIMITS = {
   GUEST_SURAHS: 4, // Al-Fatihah, Al-Ikhlas, Al-Falaq, An-Nas
   FREE_SURAHS: 22, // 60% Juz 30 (22 Surah: Ad-Duha s/d An-Nas) + Al-Fatihah
-  FREE_GAMES: 3, // 3 Game Pilihan sesuai enforcement tier server
+  FREE_GAMES: 18, // 8 Pulau 3D Brightoria + 8 game inti + 2 Kartu 3D awal
   IQRA_FREE_PAGES: 32, // Iqra Jilid 1 Penuh (32 Halaman)
   PRO_SURAHS: 114, // 30 Juz Penuh (114 Surah)
-  PRO_GAMES: 8, // Semua 8 Arena Game
+  PRO_GAMES: 25, // Semua 8 Pulau 3D, Game Inti & Seluruh Stage Kartu 3D
 };
 
 export const PLAN_FEATURES: PlanFeatureItem[] = [
@@ -50,8 +50,8 @@ export const PLAN_FEATURES: PlanFeatureItem[] = [
     category: 'Arena Belajar & Game Edukasi',
     name: 'Mini-Game Islami Interaktif',
     description: 'Permainan edukatif asah otak hafalan dan makhraj anak',
-    freeValue: `${PLAN_LIMITS.FREE_GAMES} Game Edukasi Pilihan`,
-    proValue: `Semua ${PLAN_LIMITS.PRO_GAMES} Arena Game Lengkap`,
+    freeValue: `8 Pulau 3D + 10 Mini-Game Pilihan`,
+    proValue: `Semua Arena Game & Seluruh Stage Kartu 3D Lengkap`,
     isProHighlight: true,
   },
   {

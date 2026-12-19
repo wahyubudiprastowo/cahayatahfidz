@@ -92,7 +92,7 @@ export const TahfizHome: React.FC<TahfizHomeProps> = ({
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
   const [showPuzzle, setShowPuzzle] = useState(false);
   const activeSmartGoal = StorageService.getActiveSmartGoal(activeChild.id);
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = StorageService.localDateKey();
   const todayPortion =
     activeSmartGoal?.dailyPortions && Array.isArray(activeSmartGoal.dailyPortions)
       ? activeSmartGoal.dailyPortions.find((p) => p.date === todayStr) || activeSmartGoal.dailyPortions[0]

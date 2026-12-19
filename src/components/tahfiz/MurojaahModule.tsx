@@ -366,7 +366,7 @@ export const MurojaahModule: React.FC<MurojaahModuleProps> = ({
     ];
     setRewardBreakdown(breakdown);
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = StorageService.localDateKey();
     StorageService.recordPoints(
       childId,
       'MUROJAAH',

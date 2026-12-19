@@ -121,7 +121,8 @@ export const ChildProfileModal: React.FC<ChildProfileModalProps> = ({
       onChildCreated(newChild);
       onClose();
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Profil belum tersimpan. Silakan coba lagi.');
+      const rawMessage = error instanceof Error ? error.message : '';
+      setFormError(rawMessage.replace(/^[A-Z][A-Z_]+:\s*/, '') || 'Profil belum tersimpan. Silakan coba lagi.');
     } finally {
       setIsSubmitting(false);
     }

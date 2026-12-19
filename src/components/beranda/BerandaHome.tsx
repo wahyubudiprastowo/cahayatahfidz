@@ -34,9 +34,10 @@ import { ProgressLoadBoundary } from '../progress/ProgressLoadBoundary';
 import { WeeklyReportService } from '../../services/weeklyReportService';
 import { StorageService } from '../../services/storageService';
 import { AdabService } from '../../services/adabService';
+import { lazyWithRetry } from '../common/RouteLoadBoundary';
 
-const AyahPuzzle = React.lazy(() => import('../game/AyahPuzzle').then(module => ({ default: module.AyahPuzzle })));
-const WeeklyProgressModal = React.lazy(() => import('../progress/WeeklyProgressModal').then(module => ({ default: module.WeeklyProgressModal })));
+const AyahPuzzle = lazyWithRetry(() => import('../game/AyahPuzzle').then(module => ({ default: module.AyahPuzzle })));
+const WeeklyProgressModal = lazyWithRetry(() => import('../progress/WeeklyProgressModal').then(module => ({ default: module.WeeklyProgressModal })));
 
 interface BerandaHomeProps {
   child: ChildProfile;
@@ -66,6 +67,16 @@ interface BerandaHomeProps {
   onOpenCalendar?: () => void;
   onOpenSmartGoalWizard?: () => void;
 }
+
+/** A stored "Baru saja" label goes stale; recompute from the timestamp. */
+const relativeActivityTime = (timestamp?: number): string => {
+  if (!timestamp) return 'Baru saja';
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (seconds < 60) return 'Baru saja';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} menit lalu`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} jam lalu`;
+  return `${Math.floor(seconds / 86400)} hari lalu`;
+};
 
 export const BerandaHome: React.FC<BerandaHomeProps> = ({
   child,
@@ -113,6 +124,14 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
   const dueBlocksCount = dueBlocks.length;
   const weeklyReport = WeeklyReportService.getWeeklyReport(child.id, 0);
 
+  // Real recorded activity first; the sample ticker is an explicit fallback for
+  // a brand-new family and is never mixed into the persisted feed.
+  const realActivities = StorageService.getRecentActivities();
+  const showsSimulatedActivity = realActivities.length === 0;
+  const activityTicker = (
+    showsSimulatedActivity ? StorageService.getInspirationActivities() : realActivities
+  ).slice(0, 3);
+
   const adabTasks = AdabService.getDailyTasks(child.id);
   const completedAdabCount = AdabService.getCompletedCount(adabTasks);
   const auth = useAppAuth();
@@ -129,7 +148,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
   }, [isGuestWorkspace, showAcademySlide, academyExpanded]);
 
   const activeSmartGoal = StorageService.getActiveSmartGoal(child.id);
-  const todayDateStr = new Date().toISOString().split('T')[0];
+  const todayDateStr = StorageService.localDateKey();
   const todayPortion =
     activeSmartGoal?.dailyPortions && Array.isArray(activeSmartGoal.dailyPortions)
       ? activeSmartGoal.dailyPortions.find((p) => p.date === todayDateStr) || activeSmartGoal.dailyPortions[0]
@@ -627,18 +646,24 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                     Aktivitas Komunitas & Papan Peringkat
                   </h4>
                   <p className="text-[11px] text-[#8C9BA7]">
-                    Contoh aktivitas sintetis untuk memberi inspirasi belajar
+                    {showsSimulatedActivity
+                      ? 'Contoh aktivitas sintetis untuk memberi inspirasi belajar'
+                      : 'Aktivitas terbaru yang tercatat di perangkat ini'}
                   </p>
                 </div>
               </div>
-              <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                ● Simulasi Harian
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                showsSimulatedActivity
+                  ? 'text-emerald-600 bg-emerald-50 border-emerald-200'
+                  : 'text-cyan-700 bg-cyan-50 border-cyan-200'
+              }`}>
+                {showsSimulatedActivity ? '● Simulasi Harian' : '● Aktivitas Nyata'}
               </span>
             </div>
 
             {/* Top 3 Live Activity Ticker */}
             <div className="space-y-2">
-              {StorageService.getRecentActivities().slice(0, 3).map((act) => (
+              {activityTicker.map((act) => (
                 <div
                   key={act.id}
                   className="flex items-center justify-between p-2 rounded-2xl bg-slate-50/80 hover:bg-slate-100/80 transition-colors text-xs"
@@ -655,7 +680,7 @@ export const BerandaHome: React.FC<BerandaHomeProps> = ({
                     </div>
                   </div>
                   <span className="text-[10px] font-bold text-[#08B9EF] shrink-0 font-mono bg-cyan-50 px-2 py-0.5 rounded-md border border-cyan-100">
-                    {act.timeAgoText}
+                    {showsSimulatedActivity ? act.timeAgoText : relativeActivityTime(act.timestamp)}
                   </span>
                 </div>
               ))}

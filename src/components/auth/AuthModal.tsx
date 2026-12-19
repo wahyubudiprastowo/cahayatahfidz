@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
-  Mail,
-  ArrowRight,
   Users,
   LogOut,
   CheckCircle2,
@@ -29,22 +27,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onAuthSuccess,
 }) => {
   const [activeTab, setActiveTab] = useState<'login' | 'register' | 'switch'>(initialMode);
-  const [authChannel, setAuthChannel] = useState<'google' | 'email'>('google');
-  const { signInWithGoogle, signUpWithGoogle, signInWithEmail, verifyEmailSecondFactor, signUpWithEmail, verifyEmailSignup, openSignIn } = useAppAuth();
+  const { signInWithGoogle, signUpWithGoogle } = useAppAuth();
 
   // Input states
-  const [emailInput, setEmailInput] = useState<string>('');
-  const [passwordInput, setPasswordInput] = useState<string>('');
-  const [verificationCode, setVerificationCode] = useState<string>('');
-  const [emailVerificationPending, setEmailVerificationPending] = useState(false);
-  const [emailMfaPending, setEmailMfaPending] = useState(false);
-  const [mfaCode, setMfaCode] = useState('');
   const [whatsappInput, setWhatsappInput] = useState<string>('');
   const [parentNameInput, setParentNameInput] = useState<string>('');
 
   // Notices
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
 
   if (!isOpen) return null;
 
@@ -72,64 +64,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   // Clerk handles authentication; WhatsApp is collected only as a contact.
   const handleGoogleLogin = () => {
+    if (isProcessing) return;
     setErrorMessage(null);
     const clerkAction = activeTab === 'register' ? signUpWithGoogle : signInWithGoogle;
     if (!clerkAction) {
-      setErrorMessage('SSO Google belum aktif. Konfigurasikan Clerk dan aktifkan Google OAuth terlebih dahulu.');
+      setErrorMessage('Login Google belum aktif.');
       return;
     }
     if (activeTab === 'register' && !savePendingRegistrationProfile()) return;
-    void clerkAction().catch((error: any) => setErrorMessage(error?.errors?.[0]?.message || 'Google login gagal dimulai.'));
+    setIsProcessing(true);
+    void clerkAction()
+      .then((res: unknown) => {
+        if (res === true) {
+          onAuthSuccess(StorageService.getUserAccount());
+          onClose();
+        }
+      })
+      .catch((error: any) => setErrorMessage(error?.errors?.[0]?.message || error?.message || 'Google login gagal dimulai.'))
+      .finally(() => {
+        setIsProcessing(false);
+      });
   };
 
-  // Email remains powered by Clerk, but uses this app form so users do not see a second Clerk modal.
-  const handleEmailSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
-    const cleanEmail = emailInput.trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      setErrorMessage('Silakan masukkan format alamat email yang valid.');
-      return;
-    }
-
-    if (passwordInput.length < 8) {
-      setErrorMessage('Kata sandi minimal 8 karakter.');
-      return;
-    }
-    const clerkAction = activeTab === 'register' ? signUpWithEmail : signInWithEmail;
-    if (!clerkAction) {
-      setErrorMessage('Autentikasi email belum aktif. Konfigurasikan Clerk terlebih dahulu.');
-      return;
-    }
-    if (activeTab === 'register' && !savePendingRegistrationProfile()) return;
-    if (activeTab === 'register') {
-      void (clerkAction as NonNullable<typeof signUpWithEmail>)(cleanEmail, passwordInput)
-        .then(({ verificationRequired }) => setEmailVerificationPending(verificationRequired))
-        .catch((error: any) => setErrorMessage(error?.errors?.[0]?.message || error?.message || 'Pendaftaran email gagal.'));
-    } else {
-      void (clerkAction as NonNullable<typeof signInWithEmail>)(cleanEmail, passwordInput)
-        .then(({ secondFactorRequired }) => setEmailMfaPending(secondFactorRequired))
-        .catch((error: any) => setErrorMessage(error?.errors?.[0]?.message || error?.message || 'Login email gagal.'));
-    }
-  };
-
-  const handleEmailVerification = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-    if (!verifyEmailSignup) return setErrorMessage('Verifikasi email belum siap.');
-    void verifyEmailSignup(verificationCode.trim())
-      .then(() => setEmailVerificationPending(false))
-      .catch((error: any) => setErrorMessage(error?.errors?.[0]?.message || error?.message || 'Kode verifikasi email tidak valid.'));
-  };
-  const handleMfaVerification = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-    if (!verifyEmailSecondFactor) return setErrorMessage('Verifikasi 2FA belum siap.');
-    void verifyEmailSecondFactor(mfaCode.trim())
-      .then(() => { setEmailMfaPending(false); setMfaCode(''); })
-      .catch((error: any) => setErrorMessage(error?.errors?.[0]?.message || error?.message || 'Kode authenticator tidak sesuai.'));
-  };
+  // Email sign-in is intentionally not offered: authentication is Google-only.
+  // A previous email form was unreachable dead code and has been removed.
 
   // Switch between existing registered users on device
   const handleSwitchAccount = (userId: string) => {
@@ -335,16 +293,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {/* TAB CONTENT: LOGIN / REGISTER CHANNELS */}
               {activeTab !== 'switch' && (
                 <div className="mt-4 space-y-4">
-                  {/* Channel Switcher Tab: Direct Google Sign-In */}
+                  {/* Authentication is Google-only by product decision. */}
                   <div className="grid grid-cols-1 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setAuthChannel('google')}
-                      className="py-2 px-2 rounded-xl text-xs font-black border border-[#08B9EF] bg-cyan-50/60 text-[#08B9EF] shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
+                    <div className="py-2 px-2 rounded-xl text-xs font-black border border-[#08B9EF] bg-cyan-50/60 text-[#08B9EF] shadow-2xs flex items-center justify-center gap-1.5">
                       <span>🌐</span>
                       <span>Google / Gmail</span>
-                    </button>
+                    </div>
                   </div>
 
                   {activeTab === 'register' && (
@@ -368,107 +322,53 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     </div>
                   )}
 
-                  {/* 1. GOOGLE SIGN-IN */}
-                  {authChannel === 'google' && (
-                    <div className="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                      <div className="text-center space-y-1">
-                        <span className="text-xs font-bold text-slate-700 block">
-                          Masuk Cepat dengan Akun Google
-                        </span>
-                        <p className="text-[11px] text-slate-500">
-                          Satu klik tanpa ribet mengingat kata sandi.
-                        </p>
-                      </div>
-
-                      {/* Direct Google OAuth; no personal account is prefilled. */}
-                      <button
-                        type="button"
-                        onClick={() => handleGoogleLogin()}
-                        className="w-full py-3 px-4 rounded-2xl bg-white hover:bg-slate-100 border-2 border-slate-300 text-slate-800 text-xs font-bold shadow-xs cursor-pointer flex items-center justify-center gap-2.5 transition-all group"
-                      >
-                        <svg className="w-4 h-4" viewBox="0 0 24 24">
-                          <path
-                            fill="#4285F4"
-                            d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-                          />
-                          <path
-                            fill="#34A853"
-                            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
-                          />
-                          <path
-                            fill="#FBBC05"
-                            d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.17 0 9.97 0 12s.45 3.83 1.25 5.42l4.03-3.15z"
-                          />
-                          <path
-                            fill="#EA4335"
-                            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
-                          />
-                        </svg>
-                        <span className="truncate">
-                          Lanjutkan dengan Google
-                        </span>
-                      </button>
-
+                  {/* Google sign-in is the only supported channel. */}
+                  <div className="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div className="text-center space-y-1">
+                      <span className="text-xs font-bold text-slate-700 block">
+                        Masuk Cepat dengan Akun Google
+                      </span>
+                      <p className="text-[11px] text-slate-500">
+                        Satu klik tanpa ribet mengingat kata sandi.
+                      </p>
                     </div>
-                  )}
 
-                  {/* 2. EMAIL SIGN-IN */}
-                  {authChannel === 'email' && (
-                    emailMfaPending ? (
-                      <form onSubmit={handleMfaVerification} className="space-y-3 rounded-2xl border border-cyan-200 bg-cyan-50 p-4">
-                        <p className="text-xs font-bold text-cyan-900">Masukkan kode dari aplikasi authenticator untuk menyelesaikan login Clerk.</p>
-                        <input inputMode="numeric" autoComplete="one-time-code" value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="Kode 6 digit" className="w-full rounded-xl border border-cyan-300 bg-white px-3 py-2 text-center text-sm font-bold text-slate-800" />
-                        <button type="submit" disabled={mfaCode.length !== 6} className="w-full rounded-xl bg-cyan-700 py-2.5 text-xs font-bold text-white disabled:opacity-50">Verifikasi dan masuk</button>
-                        <button type="button" onClick={() => { setEmailMfaPending(false); openSignIn?.({}); }} className="w-full text-xs font-semibold text-cyan-800 underline">Gunakan metode pemulihan lain di Clerk</button>
-                      </form>
-                    ) : emailVerificationPending ? (
-                      <form onSubmit={handleEmailVerification} className="space-y-3 p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
-                        <p className="text-xs font-bold text-emerald-900">Kode verifikasi telah dikirim ke email Anda.</p>
-                        <input
-                          inputMode="numeric"
-                          value={verificationCode}
-                          onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                          placeholder="Masukkan kode 6 digit"
-                          className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-xl text-center tracking-[0.35em] text-sm font-black text-slate-800 focus:outline-none focus:border-emerald-500"
+                    {/* Direct Google OAuth; no personal account is prefilled. */}
+                    <button
+                      type="button"
+                      onClick={() => handleGoogleLogin()}
+                      disabled={isProcessing}
+                      className="w-full py-3 px-4 rounded-2xl bg-white hover:bg-slate-100 border-2 border-slate-300 text-slate-800 text-xs font-bold shadow-xs cursor-pointer flex items-center justify-center gap-2.5 transition-all group disabled:opacity-60 disabled:cursor-wait"
+                    >
+                      {isProcessing ? (
+                        <span className="text-xs font-bold text-[#164C68]">Membuka akun Google…</span>
+                      ) : (
+                      <>
+                      <svg className="w-4 h-4" viewBox="0 0 24 24">
+                        <path
+                          fill="#4285F4"
+                          d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
                         />
-                        <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer">Verifikasi Email</button>
-                      </form>
-                    ) : (
-                    <form onSubmit={handleEmailSubmit} className="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 block mb-1">
-                          Alamat Email
-                        </label>
-                        <input
-                          type="email"
-                          value={emailInput}
-                          onChange={(e) => setEmailInput(e.target.value)}
-                          placeholder="keluarga@email.com"
-                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#08B9EF]"
+                        <path
+                          fill="#34A853"
+                          d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
                         />
-                      </div>
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 block mb-1">Kata Sandi</label>
-                        <input
-                          type="password"
-                          value={passwordInput}
-                          onChange={(e) => setPasswordInput(e.target.value)}
-                          placeholder="Minimal 8 karakter"
-                          autoComplete={activeTab === 'register' ? 'new-password' : 'current-password'}
-                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#08B9EF]"
+                        <path
+                          fill="#FBBC05"
+                          d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.17 0 9.97 0 12s.45 3.83 1.25 5.42l4.03-3.15z"
                         />
-                      </div>
-
-                      <button
-                        type="submit"
-                        className="w-full py-2.5 rounded-xl bg-[#164C68] hover:bg-[#08B9EF] text-white text-xs font-black shadow-xs cursor-pointer flex items-center justify-center gap-2 transition-colors"
-                      >
-                        <span>Lanjutkan dengan Email</span>
-                        <ArrowRight size={14} />
-                      </button>
-                    </form>
-                    )
-                  )}
+                        <path
+                          fill="#EA4335"
+                          d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+                        />
+                      </svg>
+                      <span className="truncate">
+                        Lanjutkan dengan Google
+                      </span>
+                      </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -506,7 +406,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {/* Checklist */}
               <div className="space-y-2.5 pt-2 text-xs">
                 {[
-                  'Login cepat lewat Gmail atau Email',
+                  'Login cepat lewat akun Google',
                   'Ganti akun multi-wali murid di 1 HP',
                   'Akses 8 arena mini-game edukatif',
                   'Laporan hafalan mingguan visual',

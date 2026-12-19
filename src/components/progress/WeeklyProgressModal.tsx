@@ -22,8 +22,9 @@ import { WeeklyReportService } from '../../services/weeklyReportService';
 import { ProgressLoadBoundary } from './ProgressLoadBoundary';
 import { Button } from '../common/Button';
 import { useShareVisibility } from '../../hooks/useShareVisibility';
+import { lazyWithRetry } from '../common/RouteLoadBoundary';
 
-const WeeklyProgressCharts = React.lazy(() => import('./WeeklyProgressCharts').then(module => ({ default: module.WeeklyProgressCharts })));
+const WeeklyProgressCharts = lazyWithRetry(() => import('./WeeklyProgressCharts').then(module => ({ default: module.WeeklyProgressCharts })));
 
 interface WeeklyProgressModalProps {
   isOpen: boolean;

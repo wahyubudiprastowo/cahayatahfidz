@@ -8,8 +8,7 @@ const STATIC_ASSETS = [
   '/icons/cahaya-tahfidz-logo.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/icons/icon-maskable.png',
-  '/data/quran.json'
+  '/icons/icon-maskable.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -70,7 +69,10 @@ self.addEventListener('fetch', (event) => {
         if (cached) return cached;
         return fetch(event.request)
           .then((response) => {
-            if (response.status === 200) {
+            const contentType = response.headers.get('content-type') || '';
+            const expectsAsset = url.pathname.startsWith('/assets/') || /\.(?:js|mjs|css|json|png|jpg|jpeg|webp|svg|woff2?|mp3|mp4|wasm)$/i.test(url.pathname);
+            const isPoisonedHtml = expectsAsset && contentType.includes('text/html');
+            if (response.status === 200 && !isPoisonedHtml) {
               const clone = response.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
             }
@@ -125,6 +127,46 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, options)
   );
+});
+
+// Push subscription rotation: browsers may drop or replace the subscription.
+// Re-subscribe immediately and tell open pages to sync the new endpoint to the
+// authenticated server record (the service worker has no session token).
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    let subscription = event.newSubscription || null;
+    try {
+      if (!subscription) {
+        const applicationServerKey = event.oldSubscription?.options?.applicationServerKey;
+        subscription = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey,
+        });
+      }
+    } catch {
+      try {
+        const response = await fetch('/api/push/public-key', { cache: 'no-store' });
+        const payload = await response.json();
+        if (payload?.publicKey) {
+          const padding = '='.repeat((4 - (payload.publicKey.length % 4)) % 4);
+          const base64 = (payload.publicKey + padding).replace(/-/g, '+').replace(/_/g, '/');
+          const raw = atob(base64);
+          const applicationServerKey = Uint8Array.from(raw, (char) => char.charCodeAt(0));
+          subscription = await self.registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey,
+          });
+        }
+      } catch {
+        subscription = null;
+      }
+    }
+    const serialized = subscription && typeof subscription.toJSON === 'function' ? subscription.toJSON() : subscription;
+    const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clientList) {
+      client.postMessage({ type: 'PUSH_SUBSCRIPTION_CHANGED', subscription: serialized });
+    }
+  })());
 });
 
 // Notification Click Handler (Works for Android App Launcher & Browser)

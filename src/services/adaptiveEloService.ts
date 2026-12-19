@@ -7,6 +7,7 @@
  */
 
 import { StorageService } from './storageService';
+import { localDateKey } from './localDate';
 
 export interface ChildEloProfile {
   childId: string;
@@ -285,7 +286,7 @@ export class AdaptiveEloService {
     replayCountToday: number;
     diminishingLabel?: string;
   } {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
     const key = `${GAME_REPLAY_PREFIX}${childId}_${gameType}_${today}`;
     const replayCount = Number(localStorage.getItem(key) || 0) + 1;
     localStorage.setItem(key, String(replayCount));
@@ -344,7 +345,7 @@ export class AdaptiveEloService {
    * used for anti-hafal-urutan bank rotating.
    */
   static getDailySeed(childId: string = 'default'): number {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateKey();
     const str = `${today}-${childId}`;
     let hash = 0;
     for (let i = 0; i < str.length; i++) {
